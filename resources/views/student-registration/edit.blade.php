@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Student Registration</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-light">
+
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-7 col-md-9">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body p-4 p-md-5">
+                        <div class="text-center mb-4">
+                            <h1 class="h2 fw-bold mb-2">Edit Student Registration</h1>
+                            <p class="text-muted mb-0">Update your registration details below.</p>
+                        </div>
+
+                        @if ($errors->any())
+                            <div class="alert alert-danger" role="alert">
+                                <strong>Please fix the following errors:</strong>
+                                <ul class="mb-0 mt-2">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        <form method="POST" action="{{ route('student.registration.update') }}" enctype="multipart/form-data">
+                            @csrf
+                            @method('PUT')
+
+                            <div class="mb-3">
+                                <label for="barangay_id" class="form-label">Barangay</label>
+                                <select name="barangay_id" id="barangay_id" class="form-select" required>
+                                    @foreach ($barangays as $barangay)
+                                        <option value="{{ $barangay->id }}" {{ old('barangay_id', $student->barangay_id) == $barangay->id ? 'selected' : '' }}>
+                                            {{ $barangay->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="full_name" class="form-label">Full Name</label>
+                                <input type="text" name="full_name" id="full_name" class="form-control" value="{{ old('full_name', $student->full_name) }}" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" name="email" id="email" class="form-control" value="{{ old('email', $student->email) }}" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="contact_number" class="form-label">Contact Number</label>
+                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number', $student->contact_number) }}" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="student_id_number" class="form-label">Student ID Number</label>
+                                <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" pattern="[0-9]{9}" maxlength="9" inputmode="numeric" required>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="student_id_photo" class="form-label">Student ID Picture</label>
+                                <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
+                                <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.</div>
+
+                                @if ($student->student_id_photo)
+                                    <div class="mt-2">
+                                        <small class="text-muted">Current file: {{ basename($student->student_id_photo) }}</small>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    Save Changes
+                                </button>
+
+                                <a href="{{ route('student.dashboard') }}" class="btn btn-outline-secondary">
+                                    Back to Dashboard
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

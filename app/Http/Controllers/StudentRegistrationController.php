@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Barangay;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+class StudentRegistrationController extends Controller
+{
+    public function create(): View
+    {
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('student-registration.create', compact('barangays'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email|unique:students,email',
+            'password' => 'required|string|min:8|confirmed',
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number'],
+            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+        ]);
+
+        $studentIdPhotoPath = null;
+
+        if ($request->hasFile('student_id_photo')) {
+            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+        }
+
+        $user = User::create([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'student',
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'is_active' => true,
+        ]);
+
+        Student::create([
+            'user_id' => $user->id,
+            'barangay_id' => $validated['barangay_id'],
+            'student_id_number' => $validated['student_id_number'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_photo' => $studentIdPhotoPath,
+            'status' => 'pending',
+            'is_approved' => false,
+        ]);
+
+        return redirect()
+            ->route('login')
+            ->with('status', 'Student registration submitted successfully. You may now log in and wait for admin approval.');
+    }
+
+    public function edit(): View
+    {
+        $user = Auth::user();
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($student->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('student-registration.edit', compact('student', 'barangays'));
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($student->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number,' . $student->id],
+            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+        ]);
+
+        $studentIdPhotoPath = $student->student_id_photo;
+
+        if ($request->hasFile('student_id_photo')) {
+            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+        }
+
+        $user->update([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+        ]);
+
+        $student->update([
+            'barangay_id' => $validated['barangay_id'],
+            'student_id_number' => $validated['student_id_number'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_photo' => $studentIdPhotoPath,
+            'status' => 'pending',
+            'is_approved' => false,
+        ]);
+
+        return redirect()
+            ->route('student.dashboard')
+            ->with('success', 'Student registration updated successfully. Your status is now pending review.');
+    }
+}
