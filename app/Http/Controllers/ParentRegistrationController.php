@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ParentRegistrationController extends Controller
@@ -93,6 +94,7 @@ class ParentRegistrationController extends Controller
             'proof_document' => $proofDocumentPath,
             'status' => 'pending',
             'is_approved' => false,
+            'rejection_reason' => null,
         ]);
 
         return redirect()
@@ -171,6 +173,10 @@ class ParentRegistrationController extends Controller
         $proofDocumentPath = $parent->proof_document;
 
         if ($request->hasFile('proof_document')) {
+            if ($parent->proof_document && Storage::disk('local')->exists($parent->proof_document)) {
+                Storage::disk('local')->delete($parent->proof_document);
+            }
+
             $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
         }
 
@@ -191,6 +197,7 @@ class ParentRegistrationController extends Controller
             'proof_document' => $proofDocumentPath,
             'status' => 'pending',
             'is_approved' => false,
+            'rejection_reason' => null,
         ]);
 
         return redirect()

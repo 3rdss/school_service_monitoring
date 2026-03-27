@@ -29,11 +29,13 @@
 
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4">
+
                         @if (session('success'))
                             <div class="alert alert-success">
                                 {{ session('success') }}
                             </div>
                         @endif
+
                         <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
 
                         @if (!$parent)
@@ -56,6 +58,16 @@
                                 @endif
                             </p>
 
+                            <p><strong>Proof Document:</strong>
+                                @if ($parent->proof_document)
+                                    <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm ms-2">
+                                        View Current File
+                                    </a>
+                                @else
+                                    <span class="text-muted">No file uploaded</span>
+                                @endif
+                            </p>
+
                             @if ($parent->status === 'pending')
                                 <div class="alert alert-warning mt-3">
                                     Your registration is currently pending approval. You cannot use parent features yet.
@@ -66,7 +78,8 @@
                                 </a>
                             @elseif ($parent->status === 'rejected')
                                 <div class="alert alert-danger mt-3">
-                                    Your registration was rejected. Please update your registration details.
+                                    <strong>Your registration was rejected.</strong><br>
+                                    Reason: {{ $parent->rejection_reason ?? 'No reason provided.' }}
                                 </div>
 
                                 <a href="{{ route('parent.registration.edit') }}" class="btn btn-success">

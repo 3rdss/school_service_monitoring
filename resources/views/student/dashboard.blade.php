@@ -29,11 +29,13 @@
 
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4">
+
                         @if (session('success'))
                             <div class="alert alert-success">
                                 {{ session('success') }}
                             </div>
                         @endif
+
                         <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
                         @if (!$student)
@@ -55,6 +57,16 @@
                                 @endif
                             </p>
 
+                            <p><strong>Student ID File:</strong>
+                                @if ($student->student_id_photo)
+                                    <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm ms-2">
+                                        View Current File
+                                    </a>
+                                @else
+                                    <span class="text-muted">No file uploaded</span>
+                                @endif
+                            </p>
+
                             @if ($student->status === 'pending')
                                 <div class="alert alert-warning mt-3">
                                     Your registration is currently pending approval. You cannot use student features yet.
@@ -65,7 +77,8 @@
                                 </a>
                             @elseif ($student->status === 'rejected')
                                 <div class="alert alert-danger mt-3">
-                                    Your registration was rejected. Please update your registration details.
+                                    <strong>Your registration was rejected.</strong><br>
+                                    Reason: {{ $student->rejection_reason ?? 'No reason provided.' }}
                                 </div>
 
                                 <a href="{{ route('student.registration.edit') }}" class="btn btn-primary">

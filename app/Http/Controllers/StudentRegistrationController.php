@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class StudentRegistrationController extends Controller
@@ -65,6 +66,7 @@ class StudentRegistrationController extends Controller
             'student_id_photo' => $studentIdPhotoPath,
             'status' => 'pending',
             'is_approved' => false,
+            'rejection_reason' => null,
         ]);
 
         return redirect()
@@ -116,6 +118,10 @@ class StudentRegistrationController extends Controller
         $studentIdPhotoPath = $student->student_id_photo;
 
         if ($request->hasFile('student_id_photo')) {
+            if ($student->student_id_photo && Storage::disk('local')->exists($student->student_id_photo)) {
+                Storage::disk('local')->delete($student->student_id_photo);
+            }
+
             $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
         }
 
@@ -135,6 +141,7 @@ class StudentRegistrationController extends Controller
             'student_id_photo' => $studentIdPhotoPath,
             'status' => 'pending',
             'is_approved' => false,
+            'rejection_reason' => null,
         ]);
 
         return redirect()

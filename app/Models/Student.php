@@ -20,6 +20,7 @@ class Student extends Model
         'student_id_photo',
         'status',
         'is_approved',
+        'rejection_reason',
     ];
 
     protected $casts = [

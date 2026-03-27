@@ -23,7 +23,14 @@ class FileAccessController extends Controller
                 abort(404, 'Student ID file not found.');
             }
 
-            return response()->file(Storage::disk('local')->path($student->student_id_photo));
+            return response()->file(
+                Storage::disk('local')->path($student->student_id_photo),
+                [
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
+                    'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                ]
+            );
         }
 
         abort(403, 'Unauthorized access to student ID file.');
@@ -42,7 +49,14 @@ class FileAccessController extends Controller
                 abort(404, 'Parent proof document not found.');
             }
 
-            return response()->file(Storage::disk('local')->path($parent->proof_document));
+            return response()->file(
+                Storage::disk('local')->path($parent->proof_document),
+                [
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
+                    'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                ]
+            );
         }
 
         abort(403, 'Unauthorized access to parent proof document.');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ParentModel;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -15,8 +16,7 @@ class ParentManagementController extends Controller
         $user = Auth::user();
 
         $parents = ParentModel::where('barangay_id', $user->barangay_id)
-            ->orderByRaw("FIELD(status, 'pending', 'approved', 'rejected')")
-            ->orderBy('full_name')
+            ->orderByDesc('id')
             ->get();
 
         return view('admin.parents.index', compact('parents'));
@@ -27,12 +27,13 @@ class ParentManagementController extends Controller
         $user = Auth::user();
 
         if ($parent->barangay_id !== $user->barangay_id) {
-            abort(403, 'Unauthorized access to this parent record.');
+            abort(403, 'Unauthorized action.');
         }
 
         $parent->update([
             'status' => 'approved',
             'is_approved' => true,
+            'rejection_reason' => null,
         ]);
 
         return redirect()
@@ -40,17 +41,24 @@ class ParentManagementController extends Controller
             ->with('success', 'Parent approved successfully.');
     }
 
-    public function reject(ParentModel $parent): RedirectResponse
+    public function reject(Request $request, ParentModel $parent): RedirectResponse
     {
         $user = Auth::user();
 
         if ($parent->barangay_id !== $user->barangay_id) {
-            abort(403, 'Unauthorized access to this parent record.');
+            abort(403, 'Unauthorized action.');
         }
+
+        $validated = $request->validate([
+            'rejection_reason' => 'required|string|max:1000',
+        ], [
+            'rejection_reason.required' => 'Rejection reason is required.',
+        ]);
 
         $parent->update([
             'status' => 'rejected',
             'is_approved' => false,
+            'rejection_reason' => $validated['rejection_reason'],
         ]);
 
         return redirect()

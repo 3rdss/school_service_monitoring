@@ -18,6 +18,13 @@
                             <p class="text-muted mb-0">Update your registration details below.</p>
                         </div>
 
+                        @if ($student->rejection_reason)
+                            <div class="alert alert-danger">
+                                <strong>Previous Rejection Reason:</strong><br>
+                                {{ $student->rejection_reason }}
+                            </div>
+                        @endif
+
                         @if ($errors->any())
                             <div class="alert alert-danger" role="alert">
                                 <strong>Please fix the following errors:</strong>
@@ -64,16 +71,26 @@
                                 <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" pattern="[0-9]{9}" maxlength="9" inputmode="numeric" required>
                             </div>
 
+                            <div class="mb-2">
+                                <label class="form-label">Current Student ID File</label>
+                                <div>
+                                    @if ($student->student_id_photo)
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                            View Current File
+                                        </a>
+                                        <div class="mt-1">
+                                            <small class="text-muted">{{ basename($student->student_id_photo) }}</small>
+                                        </div>
+                                    @else
+                                        <span class="text-muted">No file uploaded</span>
+                                    @endif
+                                </div>
+                            </div>
+
                             <div class="mb-4">
-                                <label for="student_id_photo" class="form-label">Student ID Picture</label>
+                                <label for="student_id_photo" class="form-label">Replace Student ID File (Optional)</label>
                                 <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
                                 <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.</div>
-
-                                @if ($student->student_id_photo)
-                                    <div class="mt-2">
-                                        <small class="text-muted">Current file: {{ basename($student->student_id_photo) }}</small>
-                                    </div>
-                                @endif
                             </div>
 
                             <div class="d-grid gap-2">

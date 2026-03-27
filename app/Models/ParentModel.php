@@ -23,6 +23,7 @@ class ParentModel extends Model
         'proof_document',
         'status',
         'is_approved',
+        'rejection_reason',
     ];
 
     protected $casts = [

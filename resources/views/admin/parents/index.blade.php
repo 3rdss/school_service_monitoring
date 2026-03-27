@@ -67,7 +67,8 @@
                                 <th>Relationship</th>
                                 <th>Proof File</th>
                                 <th>Status</th>
-                                <th style="min-width: 180px;">Actions</th>
+                                <th>Rejection Reason</th>
+                                <th style="min-width: 260px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -81,10 +82,10 @@
                                     <td>{{ $parent->relationship ?? 'N/A' }}</td>
                                     <td>
                                         @if ($parent->proof_document)
-                                            <div class="mt-1">
-                                                <small class="text-muted">{{ basename($parent->proof_document) }}</small>
+                                            <div class="mb-1">
+                                                <small class="text-muted d-block">{{ basename($parent->proof_document) }}</small>
                                             </div>
-                                            <a href="{{ route('files.parent-proof', $parent->id) }}" target="_blank" class="btn btn-outline-success btn-sm">
+                                            <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">
                                                 View File
                                             </a>
                                         @else
@@ -101,30 +102,55 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <div class="d-flex flex-wrap gap-2">
+                                        {{ $parent->rejection_reason ?? 'N/A' }}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column gap-2">
                                             @if ($parent->status !== 'approved')
                                                 <form method="POST" action="{{ route('admin.parents.approve', $parent->id) }}">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-success btn-sm">
+                                                    <button type="submit" class="btn btn-success btn-sm w-100">
                                                         Approve
                                                     </button>
                                                 </form>
                                             @endif
 
                                             @if ($parent->status !== 'rejected')
-                                                <form method="POST" action="{{ route('admin.parents.reject', $parent->id) }}">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-danger btn-sm">
-                                                        Reject
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    class="btn btn-danger btn-sm w-100"
+                                                    type="button"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#rejectParent{{ $parent->id }}"
+                                                    aria-expanded="false"
+                                                    aria-controls="rejectParent{{ $parent->id }}"
+                                                >
+                                                    Reject
+                                                </button>
+
+                                                <div class="collapse mt-2" id="rejectParent{{ $parent->id }}">
+                                                    <form method="POST" action="{{ route('admin.parents.reject', $parent->id) }}">
+                                                        @csrf
+                                                        <div class="mb-2">
+                                                            <textarea
+                                                                name="rejection_reason"
+                                                                class="form-control form-control-sm"
+                                                                rows="2"
+                                                                placeholder="Enter rejection reason"
+                                                                required
+                                                            ></textarea>
+                                                        </div>
+                                                        <button type="submit" class="btn btn-danger btn-sm w-100">
+                                                            Confirm Reject
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             @endif
                                         </div>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="text-center">No parents found.</td>
+                                    <td colspan="10" class="text-center">No parents found.</td>
                                 </tr>
                             @endforelse
                         </tbody>

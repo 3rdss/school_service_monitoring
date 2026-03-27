@@ -18,6 +18,13 @@
                             <p class="text-muted mb-0">Update your registration details below.</p>
                         </div>
 
+                        @if ($parent->rejection_reason)
+                            <div class="alert alert-danger">
+                                <strong>Previous Rejection Reason:</strong><br>
+                                {{ $parent->rejection_reason }}
+                            </div>
+                        @endif
+
                         @if ($errors->any())
                             <div class="alert alert-danger" role="alert">
                                 <strong>Please fix the following errors:</strong>
@@ -108,8 +115,24 @@
                                 >
                             </div>
 
+                            <div class="mb-2">
+                                <label class="form-label">Current Proof Document</label>
+                                <div>
+                                    @if ($parent->proof_document)
+                                        <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">
+                                            View Current File
+                                        </a>
+                                        <div class="mt-1">
+                                            <small class="text-muted">{{ basename($parent->proof_document) }}</small>
+                                        </div>
+                                    @else
+                                        <span class="text-muted">No file uploaded</span>
+                                    @endif
+                                </div>
+                            </div>
+
                             <div class="mb-4">
-                                <label for="proof_document" class="form-label">Proof of Relationship / Verification Document</label>
+                                <label for="proof_document" class="form-label">Replace Proof Document (Optional)</label>
                                 <input
                                     type="file"
                                     name="proof_document"
@@ -118,12 +141,6 @@
                                     accept=".jpg,.jpeg,.png,.pdf"
                                 >
                                 <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.</div>
-
-                                @if ($parent->proof_document)
-                                    <div class="mt-2">
-                                        <small class="text-muted">Current file: {{ basename($parent->proof_document) }}</small>
-                                    </div>
-                                @endif
                             </div>
 
                             <div class="d-grid gap-2">

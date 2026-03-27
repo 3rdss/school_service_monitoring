@@ -66,7 +66,8 @@
                                 <th>Student ID Number</th>
                                 <th>Student ID File</th>
                                 <th>Status</th>
-                                <th style="min-width: 180px;">Actions</th>
+                                <th>Rejection Reason</th>
+                                <th style="min-width: 260px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -79,10 +80,10 @@
                                     <td>{{ $student->student_id_number }}</td>
                                     <td>
                                         @if ($student->student_id_photo)
-                                            <div class="mt-1">
-                                                <small class="text-muted">{{ basename($student->student_id_photo) }}</small>
+                                            <div class="mb-1">
+                                                <small class="text-muted d-block">{{ basename($student->student_id_photo) }}</small>
                                             </div>
-                                            <a href="{{ route('files.student-id', $student->id) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm">
                                                 View File
                                             </a>
                                         @else
@@ -99,30 +100,55 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <div class="d-flex flex-wrap gap-2">
+                                        {{ $student->rejection_reason ?? 'N/A' }}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column gap-2">
                                             @if ($student->status !== 'approved')
                                                 <form method="POST" action="{{ route('admin.students.approve', $student->id) }}">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-primary btn-sm">
+                                                    <button type="submit" class="btn btn-primary btn-sm w-100">
                                                         Approve
                                                     </button>
                                                 </form>
                                             @endif
 
                                             @if ($student->status !== 'rejected')
-                                                <form method="POST" action="{{ route('admin.students.reject', $student->id) }}">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-danger btn-sm">
-                                                        Reject
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    class="btn btn-danger btn-sm w-100"
+                                                    type="button"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#rejectStudent{{ $student->id }}"
+                                                    aria-expanded="false"
+                                                    aria-controls="rejectStudent{{ $student->id }}"
+                                                >
+                                                    Reject
+                                                </button>
+
+                                                <div class="collapse mt-2" id="rejectStudent{{ $student->id }}">
+                                                    <form method="POST" action="{{ route('admin.students.reject', $student->id) }}">
+                                                        @csrf
+                                                        <div class="mb-2">
+                                                            <textarea
+                                                                name="rejection_reason"
+                                                                class="form-control form-control-sm"
+                                                                rows="2"
+                                                                placeholder="Enter rejection reason"
+                                                                required
+                                                            ></textarea>
+                                                        </div>
+                                                        <button type="submit" class="btn btn-danger btn-sm w-100">
+                                                            Confirm Reject
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             @endif
                                         </div>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="text-center">No students found.</td>
+                                    <td colspan="9" class="text-center">No students found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
