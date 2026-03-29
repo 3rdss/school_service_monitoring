@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Driver;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+class DriverManagementController extends Controller
+{
+    public function index(): View
+    {
+        $user = Auth::user();
+
+        $drivers = Driver::where('barangay_id', $user->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        $deletedDrivers = Driver::onlyTrashed()
+            ->where('barangay_id', $user->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        return view('admin.drivers.index', compact('drivers', 'deletedDrivers'));
+    }
+
+    public function create(): View
+    {
+        return view('admin.drivers.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $validated = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email|unique:drivers,email',
+            'password' => 'required|string|min:8|confirmed',
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'notes' => 'nullable|string|max:1000',
+            'is_active' => 'required|boolean',
+        ], [
+            'contact_number.required' => 'Contact number is required.',
+            'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
+            'license_number.required' => 'License number is required.',
+            'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'driver',
+            'barangay_id' => $admin->barangay_id,
+            'contact_number' => $validated['contact_number'],
+            'is_active' => $validated['is_active'],
+        ]);
+
+        Driver::create([
+            'user_id' => $user->id,
+            'barangay_id' => $admin->barangay_id,
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'],
+            'license_number' => strtoupper($validated['license_number']),
+            'notes' => $validated['notes'] ?? null,
+            'is_active' => $validated['is_active'],
+        ]);
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', 'Driver account created successfully.');
+    }
+
+    public function edit(Driver $driver): View
+    {
+        $admin = Auth::user();
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return view('admin.drivers.edit', compact('driver'));
+    }
+
+    public function update(Request $request, Driver $driver): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
+            'password' => 'nullable|string|min:8|confirmed',
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'notes' => 'nullable|string|max:1000',
+            'is_active' => 'required|boolean',
+        ], [
+            'contact_number.required' => 'Contact number is required.',
+            'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
+            'license_number.required' => 'License number is required.',
+            'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
+        ]);
+
+        $driver->user->update([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'],
+            'is_active' => $validated['is_active'],
+        ]);
+
+        if (!empty($validated['password'])) {
+            $driver->user->update([
+                'password' => Hash::make($validated['password']),
+            ]);
+        }
+
+        $driver->update([
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'],
+            'license_number' => strtoupper($validated['license_number']),
+            'notes' => $validated['notes'] ?? null,
+            'is_active' => $validated['is_active'],
+        ]);
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', 'Driver account updated successfully.');
+    }
+
+    public function destroy(Driver $driver): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver->delete();
+
+        if ($driver->user) {
+            $driver->user->update([
+                'is_active' => false,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', 'Driver deleted successfully.');
+    }
+
+    public function restore(int $driverId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $driver = Driver::onlyTrashed()->findOrFail($driverId);
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver->restore();
+
+        if ($driver->user) {
+            $driver->user->update([
+                'is_active' => $driver->is_active,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', 'Driver restored successfully.');
+    }
+
+    
+    public function forceDelete(int $driverId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $driver = Driver::onlyTrashed()->findOrFail($driverId);
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $user = $driver->user;
+
+        $driver->forceDelete();
+
+        if ($user) {
+            $user->forceDelete();
+        }
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', 'Driver permanently deleted successfully.');
+    }
+}

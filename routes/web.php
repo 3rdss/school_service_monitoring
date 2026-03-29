@@ -11,6 +11,8 @@ use App\Http\Controllers\StudentRegistrationController;
 use App\Http\Controllers\SuperAdmin\BarangayAdminManagementController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FileAccessController;
+use App\Http\Controllers\Admin\DriverManagementController;
+use App\Http\Controllers\DriverDashboardController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -80,7 +82,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/admins/{id}/force-delete', [BarangayAdminManagementController::class, 'forceDeleteAdmin'])
             ->name('superadmin.admins.forceDelete');
     });
-
+    
     Route::middleware(['role:admin'])->prefix('admin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'adminDashboard'])
             ->name('admin.dashboard');
@@ -102,6 +104,30 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('/parents/{parent}/reject', [ParentManagementController::class, 'reject'])
             ->name('admin.parents.reject');
+
+        Route::get('/drivers', [DriverManagementController::class, 'index'])
+            ->name('admin.drivers.index');
+
+        Route::get('/drivers/create', [DriverManagementController::class, 'create'])
+            ->name('admin.drivers.create');
+
+        Route::post('/drivers', [DriverManagementController::class, 'store'])
+            ->name('admin.drivers.store');
+
+        Route::get('/drivers/{driver}/edit', [DriverManagementController::class, 'edit'])
+            ->name('admin.drivers.edit');
+
+        Route::put('/drivers/{driver}', [DriverManagementController::class, 'update'])
+            ->name('admin.drivers.update');
+
+        Route::delete('/drivers/{driver}', [DriverManagementController::class, 'destroy'])
+            ->name('admin.drivers.destroy');
+
+        Route::post('/drivers/{driverId}/restore', [DriverManagementController::class, 'restore'])
+            ->name('admin.drivers.restore');
+
+        Route::delete('/drivers/{driverId}/force-delete', [DriverManagementController::class, 'forceDelete'])
+           ->name('admin.drivers.forceDelete');
     });
 
     Route::middleware(['role:student'])->group(function () {
@@ -124,6 +150,11 @@ Route::middleware(['auth'])->group(function () {
 
         Route::put('/parent/registration/update', [ParentRegistrationController::class, 'update'])
             ->name('parent.registration.update');
+    });
+
+    Route::middleware(['role:driver'])->group(function () {
+    Route::get('/driver/dashboard', [DriverDashboardController::class, 'index'])
+        ->name('driver.dashboard');
     });
 
     Route::get('/general/dashboard', [DashboardController::class, 'generalDashboard'])

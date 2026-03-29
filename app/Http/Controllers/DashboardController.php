@@ -33,6 +33,10 @@ class DashboardController extends Controller
             return redirect()->route('parent.dashboard');
         }
 
+        if ($user->role === 'driver') {
+            return redirect()->route('driver.dashboard');
+        }
+
         return redirect()->route('general.dashboard');
     }
 
