@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\StudentStatusMail;
 use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class StudentManagementController extends Controller
@@ -36,6 +38,10 @@ class StudentManagementController extends Controller
             'rejection_reason' => null,
         ]);
 
+        if ($student->email) {
+            Mail::to($student->email)->send(new StudentStatusMail($student, 'approved'));
+        }
+
         return redirect()
             ->route('admin.students.index')
             ->with('success', 'Student approved successfully.');
@@ -60,6 +66,10 @@ class StudentManagementController extends Controller
             'is_approved' => false,
             'rejection_reason' => $validated['rejection_reason'],
         ]);
+
+        if ($student->email) {
+            Mail::to($student->email)->send(new StudentStatusMail($student, 'rejected'));
+        }
 
         return redirect()
             ->route('admin.students.index')

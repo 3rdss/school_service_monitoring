@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ParentStatusMail;
 use App\Models\ParentModel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class ParentManagementController extends Controller
@@ -36,6 +38,10 @@ class ParentManagementController extends Controller
             'rejection_reason' => null,
         ]);
 
+        if ($parent->email) {
+            Mail::to($parent->email)->send(new ParentStatusMail($parent, 'approved'));
+        }
+
         return redirect()
             ->route('admin.parents.index')
             ->with('success', 'Parent approved successfully.');
@@ -60,6 +66,10 @@ class ParentManagementController extends Controller
             'is_approved' => false,
             'rejection_reason' => $validated['rejection_reason'],
         ]);
+
+        if ($parent->email) {
+            Mail::to($parent->email)->send(new ParentStatusMail($parent, 'rejected'));
+        }
 
         return redirect()
             ->route('admin.parents.index')
