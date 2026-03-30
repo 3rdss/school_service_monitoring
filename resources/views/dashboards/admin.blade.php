@@ -53,6 +53,62 @@
                 </div>
             </div>
         </div>
+    
+        <div class="col-lg-4 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h4 mb-3">Bus Management</h3>
+                    <p class="text-muted">
+                        Create, edit, delete, restore, and manage bus records for your barangay.
+                    </p>
+                    <a href="{{ route('admin.buses.index') }}" class="btn btn-success">
+                        Go to Bus Management
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h4 mb-3">Route Management</h3>
+                    <p class="text-muted">
+                        Create, edit, delete, restore, and manage route records for your barangay.
+                    </p>
+                    <a href="{{ route('admin.routes.index') }}" class="btn btn-success">
+                        Go to Route Management
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h4 mb-3">Schedule Management</h3>
+                    <p class="text-muted">
+                        Create, edit, delete, restore, and manage route schedules for your barangay.
+                    </p>
+                    <a href="{{ route('admin.schedules.index') }}" class="btn btn-success">
+                        Go to Schedule Management
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h4 mb-3">Pickup Point Management</h3>
+                    <p class="text-muted">
+                        Create, edit, delete, restore, and manage pickup points for your barangay routes.
+                    </p>
+                    <a href="{{ route('admin.pickup-points.index') }}" class="btn btn-success">
+                        Go to Pickup Point Management
+                    </a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="mt-4">

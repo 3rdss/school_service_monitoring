@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class RouteModel extends Model
+{
+    use SoftDeletes;
+
+    protected $table = 'route_models';
+
+    protected $fillable = [
+        'barangay_id',
+        'route_name',
+        'route_description',
+    ];
+
+    public function barangay(): BelongsTo
+    {
+        return $this->belongsTo(Barangay::class);
+    }
+}

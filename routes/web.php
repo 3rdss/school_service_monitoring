@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FileAccessController;
 use App\Http\Controllers\Admin\DriverManagementController;
 use App\Http\Controllers\DriverDashboardController;
+use App\Http\Controllers\Admin\BusManagementController;
+use App\Http\Controllers\Admin\RouteManagementController;
+use App\Http\Controllers\Admin\ScheduleManagementController;
+use App\Http\Controllers\Admin\PickupPointManagementController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -128,6 +132,102 @@ Route::middleware(['auth'])->group(function () {
 
         Route::delete('/drivers/{driverId}/force-delete', [DriverManagementController::class, 'forceDelete'])
            ->name('admin.drivers.forceDelete');
+        
+        Route::get('/buses', [BusManagementController::class, 'index'])
+            ->name('admin.buses.index');
+
+        Route::get('/buses/create', [BusManagementController::class, 'create'])
+            ->name('admin.buses.create');
+
+        Route::post('/buses', [BusManagementController::class, 'store'])
+            ->name('admin.buses.store');
+
+        Route::get('/buses/{bus}/edit', [BusManagementController::class, 'edit'])
+            ->name('admin.buses.edit');
+
+        Route::put('/buses/{bus}', [BusManagementController::class, 'update'])
+            ->name('admin.buses.update');
+
+        Route::delete('/buses/{bus}', [BusManagementController::class, 'destroy'])
+            ->name('admin.buses.destroy');
+
+        Route::post('/buses/{busId}/restore', [BusManagementController::class, 'restore'])
+            ->name('admin.buses.restore');
+
+        Route::delete('/buses/{busId}/force-delete', [BusManagementController::class, 'forceDelete'])
+            ->name('admin.buses.forceDelete');
+
+        Route::get('/routes', [RouteManagementController::class, 'index'])
+            ->name('admin.routes.index');
+
+        Route::get('/routes/create', [RouteManagementController::class, 'create'])
+            ->name('admin.routes.create');
+
+        Route::post('/routes', [RouteManagementController::class, 'store'])
+            ->name('admin.routes.store');
+
+        Route::get('/routes/{route}/edit', [RouteManagementController::class, 'edit'])
+            ->name('admin.routes.edit');
+
+        Route::put('/routes/{route}', [RouteManagementController::class, 'update'])
+            ->name('admin.routes.update');
+
+        Route::delete('/routes/{route}', [RouteManagementController::class, 'destroy'])
+            ->name('admin.routes.destroy');
+
+        Route::post('/routes/{routeId}/restore', [RouteManagementController::class, 'restore'])
+            ->name('admin.routes.restore');
+
+        Route::delete('/routes/{routeId}/force-delete', [RouteManagementController::class, 'forceDelete'])
+            ->name('admin.routes.forceDelete');
+
+        Route::get('/schedules', [ScheduleManagementController::class, 'index'])
+            ->name('admin.schedules.index');
+
+        Route::get('/schedules/create', [ScheduleManagementController::class, 'create'])
+            ->name('admin.schedules.create');
+
+        Route::post('/schedules', [ScheduleManagementController::class, 'store'])
+            ->name('admin.schedules.store');
+
+        Route::get('/schedules/{schedule}/edit', [ScheduleManagementController::class, 'edit'])
+            ->name('admin.schedules.edit');
+
+        Route::put('/schedules/{schedule}', [ScheduleManagementController::class, 'update'])
+            ->name('admin.schedules.update');
+
+        Route::delete('/schedules/{schedule}', [ScheduleManagementController::class, 'destroy'])
+            ->name('admin.schedules.destroy');
+
+        Route::post('/schedules/{scheduleId}/restore', [ScheduleManagementController::class, 'restore'])
+            ->name('admin.schedules.restore');
+
+        Route::delete('/schedules/{scheduleId}/force-delete', [ScheduleManagementController::class, 'forceDelete'])
+            ->name('admin.schedules.forceDelete');
+
+        Route::get('/pickup-points', [PickupPointManagementController::class, 'index'])
+            ->name('admin.pickup-points.index');
+
+        Route::get('/pickup-points/create', [PickupPointManagementController::class, 'create'])
+            ->name('admin.pickup-points.create');
+
+        Route::post('/pickup-points', [PickupPointManagementController::class, 'store'])
+            ->name('admin.pickup-points.store');
+
+        Route::get('/pickup-points/{pickupPoint}/edit', [PickupPointManagementController::class, 'edit'])
+            ->name('admin.pickup-points.edit');
+
+        Route::put('/pickup-points/{pickupPoint}', [PickupPointManagementController::class, 'update'])
+            ->name('admin.pickup-points.update');
+
+        Route::delete('/pickup-points/{pickupPoint}', [PickupPointManagementController::class, 'destroy'])
+            ->name('admin.pickup-points.destroy');
+
+        Route::post('/pickup-points/{pickupPointId}/restore', [PickupPointManagementController::class, 'restore'])
+            ->name('admin.pickup-points.restore');
+
+        Route::delete('/pickup-points/{pickupPointId}/force-delete', [PickupPointManagementController::class, 'forceDelete'])
+            ->name('admin.pickup-points.forceDelete');
     });
 
     Route::middleware(['role:student'])->group(function () {

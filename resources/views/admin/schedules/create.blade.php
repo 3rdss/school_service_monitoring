@@ -1,0 +1,139 @@
+@extends('layouts.app')
+
+@section('content')
+<div class="container py-5">
+    <div class="mb-3">
+        <h1 class="mb-1">Create Schedule</h1>
+        <p class="text-muted mb-0">Create a new schedule for your barangay.</p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form action="{{ route('admin.schedules.store') }}" method="POST">
+                @csrf
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="schedule_name" class="form-label">Schedule Name</label>
+                        <input
+                            type="text"
+                            name="schedule_name"
+                            id="schedule_name"
+                            class="form-control @error('schedule_name') is-invalid @enderror"
+                            value="{{ old('schedule_name') }}"
+                            required
+                        >
+                        @error('schedule_name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="route_model_id" class="form-label">Route</label>
+                        <select
+                            name="route_model_id"
+                            id="route_model_id"
+                            class="form-select @error('route_model_id') is-invalid @enderror"
+                            required
+                        >
+                            <option value="">Select Route</option>
+                            @foreach ($routes as $route)
+                                <option value="{{ $route->id }}" {{ old('route_model_id') == $route->id ? 'selected' : '' }}>
+                                    {{ $route->route_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('route_model_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label d-block">Active Days</label>
+
+                        @if ($errors->has('days'))
+                            <div class="text-danger small mb-2">{{ $errors->first('days') }}</div>
+                        @endif
+
+                        <div class="row">
+                            @foreach ([
+                                'monday' => 'Monday',
+                                'tuesday' => 'Tuesday',
+                                'wednesday' => 'Wednesday',
+                                'thursday' => 'Thursday',
+                                'friday' => 'Friday',
+                                'saturday' => 'Saturday',
+                                'sunday' => 'Sunday',
+                            ] as $field => $label)
+                                <div class="col-md-3 col-sm-4 col-6 mb-2">
+                                    <div class="form-check">
+                                        <input
+                                            class="form-check-input"
+                                            type="checkbox"
+                                            name="{{ $field }}"
+                                            id="{{ $field }}"
+                                            value="1"
+                                            {{ old($field) ? 'checked' : '' }}
+                                        >
+                                        <label class="form-check-label" for="{{ $field }}">
+                                            {{ $label }}
+                                        </label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="departure_time" class="form-label">Departure Time</label>
+                        <input
+                            type="time"
+                            name="departure_time"
+                            id="departure_time"
+                            class="form-control @error('departure_time') is-invalid @enderror"
+                            value="{{ old('departure_time') }}"
+                            required
+                        >
+                        @error('departure_time')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="arrival_time" class="form-label">Arrival Time</label>
+                        <input
+                            type="time"
+                            name="arrival_time"
+                            id="arrival_time"
+                            class="form-control @error('arrival_time') is-invalid @enderror"
+                            value="{{ old('arrival_time') }}"
+                            required
+                        >
+                        @error('arrival_time')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-12">
+                        <label for="notes" class="form-label">Notes</label>
+                        <textarea
+                            name="notes"
+                            id="notes"
+                            rows="4"
+                            class="form-control @error('notes') is-invalid @enderror"
+                        >{{ old('notes') }}</textarea>
+                        @error('notes')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Save Schedule</button>
+                    <a href="{{ route('admin.schedules.index') }}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection

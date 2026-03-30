@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\RouteModel;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class RouteManagementController extends Controller
+{
+    public function index(): View
+    {
+        $admin = Auth::user();
+
+        $routes = RouteModel::where('barangay_id', $admin->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        $deletedRoutes = RouteModel::onlyTrashed()
+            ->where('barangay_id', $admin->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        return view('admin.routes.index', compact('routes', 'deletedRoutes'));
+    }
+
+    public function create(): View
+    {
+        return view('admin.routes.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $validated = $request->validate([
+            'route_name' => 'required|string|max:255',
+            'route_description' => 'nullable|string|max:2000',
+        ]);
+
+        RouteModel::create([
+            'barangay_id' => $admin->barangay_id,
+            'route_name' => $validated['route_name'],
+            'route_description' => $validated['route_description'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('admin.routes.index')
+            ->with('success', 'Route created successfully.');
+    }
+
+    public function edit(RouteModel $route): View
+    {
+        $admin = Auth::user();
+
+        if ($route->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return view('admin.routes.edit', compact('route'));
+    }
+
+    public function update(Request $request, RouteModel $route): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($route->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'route_name' => 'required|string|max:255',
+            'route_description' => 'nullable|string|max:2000',
+        ]);
+
+        $route->update([
+            'route_name' => $validated['route_name'],
+            'route_description' => $validated['route_description'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('admin.routes.index')
+            ->with('success', 'Route updated successfully.');
+    }
+
+    public function destroy(RouteModel $route): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($route->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $route->delete();
+
+        return redirect()
+            ->route('admin.routes.index')
+            ->with('success', 'Route deleted successfully.');
+    }
+
+    public function restore(int $routeId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $route = RouteModel::onlyTrashed()->findOrFail($routeId);
+
+        if ($route->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $route->restore();
+
+        return redirect()
+            ->route('admin.routes.index')
+            ->with('success', 'Route restored successfully.');
+    }
+
+    public function forceDelete(int $routeId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $route = RouteModel::onlyTrashed()->findOrFail($routeId);
+
+        if ($route->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $route->forceDelete();
+
+        return redirect()
+            ->route('admin.routes.index')
+            ->with('success', 'Route permanently deleted successfully.');
+    }
+}
