@@ -7,7 +7,7 @@
             <h1 class="mb-1">Driver Management</h1>
             <p class="text-muted mb-0">Manage driver accounts for your barangay only.</p>
         </div>
-        <a href="{{ route('admin.drivers.create') }}" class="btn" style="background-color: #f59e0b; color: #ffffff;">
+        <a href="{{ route('admin.drivers.create') }}" class="btn btn-success">
             Create Driver
         </a>
     </div>
@@ -33,7 +33,8 @@
                                 <th>Email</th>
                                 <th>Contact Number</th>
                                 <th>License Number</th>
-                                <th>Status</th>
+                                <th>Assigned Bus</th>
+                                <th>Account Status</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
                         </thead>
@@ -45,8 +46,9 @@
                                     <td>{{ $driver->email }}</td>
                                     <td>{{ $driver->contact_number }}</td>
                                     <td>{{ $driver->license_number }}</td>
+                                    <td>{{ $driver->bus?->bus_name ?? 'Not Assigned Yet' }}</td>
                                     <td>
-                                        @if ($driver->is_active)
+                                        @if ($driver->user?->is_active)
                                             <span class="badge bg-success">Active</span>
                                         @else
                                             <span class="badge bg-secondary">Inactive</span>
@@ -54,7 +56,7 @@
                                     </td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
-                                            <a href="{{ route('admin.drivers.edit', $driver) }}" class="btn btn-sm" style="background-color: #facc15; color: #000;">
+                                            <a href="{{ route('admin.drivers.edit', $driver) }}" class="btn btn-sm btn-warning">
                                                 Edit
                                             </a>
 
@@ -68,15 +70,6 @@
                                         </div>
                                     </td>
                                 </tr>
-
-                                @if ($driver->notes)
-                                    <tr>
-                                        <td></td>
-                                        <td colspan="6">
-                                            <strong>Notes:</strong> {{ $driver->notes }}
-                                        </td>
-                                    </tr>
-                                @endif
                             @endforeach
                         </tbody>
                     </table>
@@ -100,7 +93,7 @@
                                 <th>ID</th>
                                 <th>Full Name</th>
                                 <th>Email</th>
-                                <th>Contact Number</th>
+                                <th>Assigned Bus</th>
                                 <th>Deleted At</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
@@ -111,7 +104,7 @@
                                     <td>{{ $driver->id }}</td>
                                     <td>{{ $driver->full_name }}</td>
                                     <td>{{ $driver->email }}</td>
-                                    <td>{{ $driver->contact_number }}</td>
+                                    <td>{{ $driver->bus?->bus_name ?? 'Not Assigned Yet' }}</td>
                                     <td>{{ $driver->deleted_at }}</td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
@@ -132,15 +125,6 @@
                                         </div>
                                     </td>
                                 </tr>
-
-                                @if ($driver->notes)
-                                    <tr>
-                                        <td></td>
-                                        <td colspan="5">
-                                            <strong>Notes:</strong> {{ $driver->notes }}
-                                        </td>
-                                    </tr>
-                                @endif
                             @endforeach
                         </tbody>
                     </table>

@@ -49,6 +49,56 @@
                         @enderror
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="latitude" class="form-label">Latitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="latitude"
+                            id="latitude"
+                            class="form-control @error('latitude') is-invalid @enderror"
+                            value="{{ old('latitude', $pickupPoint->latitude) }}"
+                            placeholder="Example: 15.1234567"
+                        >
+                        @error('latitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="longitude" class="form-label">Longitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="longitude"
+                            id="longitude"
+                            class="form-control @error('longitude') is-invalid @enderror"
+                            value="{{ old('longitude', $pickupPoint->longitude) }}"
+                            placeholder="Example: 120.1234567"
+                        >
+                        @error('longitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="radius_meters" class="form-label">Radius (Meters)</label>
+                        <input
+                            type="number"
+                            name="radius_meters"
+                            id="radius_meters"
+                            class="form-control @error('radius_meters') is-invalid @enderror"
+                            value="{{ old('radius_meters', $pickupPoint->radius_meters) }}"
+                            min="1"
+                            max="1000"
+                            required
+                        >
+                        @error('radius_meters')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">Example: 100</div>
+                    </div>
+
                     <div class="col-12">
                         <label for="pickup_point_description" class="form-label">Pickup Point Description</label>
                         <textarea

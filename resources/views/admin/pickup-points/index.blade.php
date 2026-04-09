@@ -31,6 +31,9 @@
                                 <th>ID</th>
                                 <th>Pickup Point Name</th>
                                 <th>Route</th>
+                                <th>Latitude</th>
+                                <th>Longitude</th>
+                                <th>Radius (m)</th>
                                 <th>Description</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
@@ -41,13 +44,15 @@
                                     <td>{{ $pickupPoint->id }}</td>
                                     <td>{{ $pickupPoint->pickup_point_name }}</td>
                                     <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->latitude ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->longitude ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->radius_meters ?? '—' }}</td>
                                     <td>{{ $pickupPoint->pickup_point_description ?: '—' }}</td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
                                             <a href="{{ route('admin.pickup-points.edit', $pickupPoint) }}" class="btn btn-sm btn-warning">
                                                 Edit
                                             </a>
-
                                             <form action="{{ route('admin.pickup-points.destroy', $pickupPoint) }}" method="POST" onsubmit="return confirm('Delete this pickup point?');">
                                                 @csrf
                                                 @method('DELETE')
@@ -81,7 +86,6 @@
                                 <th>ID</th>
                                 <th>Pickup Point Name</th>
                                 <th>Route</th>
-                                <th>Description</th>
                                 <th>Deleted At</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
@@ -92,7 +96,6 @@
                                     <td>{{ $pickupPoint->id }}</td>
                                     <td>{{ $pickupPoint->pickup_point_name }}</td>
                                     <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->pickup_point_description ?: '—' }}</td>
                                     <td>{{ $pickupPoint->deleted_at }}</td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
@@ -102,7 +105,6 @@
                                                     Restore
                                                 </button>
                                             </form>
-
                                             <form action="{{ route('admin.pickup-points.forceDelete', $pickupPoint->id) }}" method="POST" onsubmit="return confirm('Permanently delete this pickup point? This cannot be undone.');">
                                                 @csrf
                                                 @method('DELETE')

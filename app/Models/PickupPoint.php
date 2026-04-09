@@ -15,6 +15,9 @@ class PickupPoint extends Model
         'route_model_id',
         'pickup_point_name',
         'pickup_point_description',
+        'latitude',
+        'longitude',
+        'radius_meters',
     ];
 
     public function barangay(): BelongsTo

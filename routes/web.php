@@ -17,6 +17,15 @@ use App\Http\Controllers\Admin\BusManagementController;
 use App\Http\Controllers\Admin\RouteManagementController;
 use App\Http\Controllers\Admin\ScheduleManagementController;
 use App\Http\Controllers\Admin\PickupPointManagementController;
+use App\Http\Controllers\StudentWaitingStateController;
+use App\Http\Controllers\Driver\DriverWaitingStateController;
+use App\Http\Controllers\Driver\DriverBoardingController;
+use App\Http\Controllers\StudentQrController;
+use App\Http\Controllers\Driver\DriverQrValidationController;
+use App\Http\Controllers\Driver\DriverTripController;
+use App\Http\Controllers\Driver\DriverLocationController;
+use App\Http\Controllers\Firebase\FirebaseTokenController;
+use App\Http\Controllers\Admin\AnnouncementManagementController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -228,6 +237,15 @@ Route::middleware(['auth'])->group(function () {
 
         Route::delete('/pickup-points/{pickupPointId}/force-delete', [PickupPointManagementController::class, 'forceDelete'])
             ->name('admin.pickup-points.forceDelete');
+
+        Route::get('/announcements', [AnnouncementManagementController::class, 'index'])
+            ->name('admin.announcements.index');
+
+        Route::post('/announcements', [AnnouncementManagementController::class, 'store'])
+            ->name('admin.announcements.store');
+
+        Route::delete('/announcements/{announcement}', [AnnouncementManagementController::class, 'destroy'])
+            ->name('admin.announcements.destroy');
     });
 
     Route::middleware(['role:student'])->group(function () {
@@ -239,6 +257,18 @@ Route::middleware(['auth'])->group(function () {
 
         Route::put('/student/registration/update', [StudentRegistrationController::class, 'update'])
             ->name('student.registration.update');
+
+        Route::post('/student/waiting-states', [StudentWaitingStateController::class, 'store'])
+            ->name('student.waiting-states.store');
+
+        Route::post('/student/waiting-states/clear', [StudentWaitingStateController::class, 'clear'])
+            ->name('student.waiting-states.clear');
+
+        Route::get('/student/qr', [StudentQrController::class, 'index'])
+            ->name('student.qr.index');
+
+        Route::post('/student/qr/refresh', [StudentQrController::class, 'refresh'])
+            ->name('student.qr.refresh');
     });
 
     Route::middleware(['role:parent'])->group(function () {
@@ -253,17 +283,44 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['role:driver'])->group(function () {
-    Route::get('/driver/dashboard', [DriverDashboardController::class, 'index'])
-        ->name('driver.dashboard');
+        Route::get('/driver/dashboard', [DriverDashboardController::class, 'index'])
+            ->name('driver.dashboard');
+
+        Route::post('/driver/waiting-states/{studentWaitingState}/respond', [DriverWaitingStateController::class, 'respond'])
+            ->name('driver.waiting-states.respond');
+
+        Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
+            ->name('driver.waiting-states.done');
+
+        Route::post('/driver/boarding-logs', [DriverBoardingController::class, 'store'])
+            ->name('driver.boarding.store');
+
+        Route::post('/driver/qr-validation', [DriverQrValidationController::class, 'store'])
+            ->name('driver.qr.validate.store');
+
+        Route::post('/driver/trips/start', [DriverTripController::class, 'start'])
+            ->name('driver.trips.start');
+
+        Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
+            ->name('driver.trips.end');
+
+        Route::post('/driver/location/update', [DriverLocationController::class, 'update'])
+            ->name('driver.location.update');
     });
 
     Route::get('/general/dashboard', [DashboardController::class, 'generalDashboard'])
         ->name('general.dashboard');
 
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('/profile', [ProfileController::class, 'edit'])
+         ->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])
+         ->name('profile.update');
+    Route::put('/password', [ProfileController::class, 'updatePassword'])
+        ->name('password.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])
+        ->name('profile.destroy');
+    Route::post('/firebase/custom-token', [FirebaseTokenController::class, 'issue'])
+        ->name('firebase.custom-token');
 });
 
 require __DIR__.'/auth.php';

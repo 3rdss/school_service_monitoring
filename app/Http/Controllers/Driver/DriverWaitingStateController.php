@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Driver;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Driver;
+use App\Models\StudentWaitingState;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class DriverWaitingStateController extends Controller
+{
+    public function respond(Request $request, StudentWaitingState $studentWaitingState): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+
+        if (!$driver->bus_id) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No bus is assigned to your account.');
+        }
+
+        if ($studentWaitingState->bus_id !== $driver->bus_id || !$studentWaitingState->is_active) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if ($studentWaitingState->action_type !== 'wait_request') {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Driver responses are only allowed for wait requests.');
+        }
+
+        $validated = $request->validate([
+            'driver_response' => 'required|in:wait_5_minutes,wait_10_minutes,cannot_wait',
+        ]);
+
+        $updateData = [
+            'driver_response' => $validated['driver_response'],
+            'driver_responded_at' => now(),
+        ];
+
+        if ($validated['driver_response'] === 'cannot_wait') {
+            $updateData['is_active'] = false;
+            $updateData['completed_at'] = now();
+        }
+
+        $studentWaitingState->update($updateData);
+
+        AuditLog::create([
+            'barangay_id' => $studentWaitingState->barangay_id,
+            'student_id' => $studentWaitingState->student_id,
+            'driver_id' => $driver->id,
+            'bus_id' => $studentWaitingState->bus_id,
+            'route_model_id' => $studentWaitingState->route_model_id,
+            'pickup_point_id' => $studentWaitingState->pickup_point_id,
+            'action_type' => 'driver_wait_response',
+            'description' => 'Driver responded to a wait request with: ' . $validated['driver_response'],
+            'logged_at' => now(),
+        ]);
+
+        if ($validated['driver_response'] === 'cannot_wait') {
+            AuditLog::create([
+                'barangay_id' => $studentWaitingState->barangay_id,
+                'student_id' => $studentWaitingState->student_id,
+                'driver_id' => $driver->id,
+                'bus_id' => $studentWaitingState->bus_id,
+                'route_model_id' => $studentWaitingState->route_model_id,
+                'pickup_point_id' => $studentWaitingState->pickup_point_id,
+                'action_type' => 'waiting_state_auto_closed_cannot_wait',
+                'description' => 'Wait request was automatically closed after driver selected cannot_wait.',
+                'logged_at' => now(),
+            ]);
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('success', 'Driver response submitted. The wait request was automatically closed because you selected Cannot wait.');
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', 'Driver response submitted successfully.');
+    }
+
+    public function markDone(StudentWaitingState $studentWaitingState): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+
+        if (!$driver->bus_id) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No bus is assigned to your account.');
+        }
+
+        if ($studentWaitingState->bus_id !== $driver->bus_id || !$studentWaitingState->is_active) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $studentWaitingState->update([
+            'is_active' => false,
+            'completed_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'barangay_id' => $studentWaitingState->barangay_id,
+            'student_id' => $studentWaitingState->student_id,
+            'driver_id' => $driver->id,
+            'bus_id' => $studentWaitingState->bus_id,
+            'route_model_id' => $studentWaitingState->route_model_id,
+            'pickup_point_id' => $studentWaitingState->pickup_point_id,
+            'action_type' => 'waiting_state_done',
+            'description' => 'Driver marked the waiting state as done.',
+            'logged_at' => now(),
+        ]);
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', 'Waiting state marked as done successfully.');
+    }
+}

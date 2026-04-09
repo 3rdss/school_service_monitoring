@@ -13,6 +13,7 @@ class Driver extends Model
     protected $fillable = [
         'user_id',
         'barangay_id',
+        'bus_id',
         'full_name',
         'email',
         'contact_number',
@@ -33,5 +34,10 @@ class Driver extends Model
     public function barangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class);
+    }
+
+    public function bus(): BelongsTo
+    {
+        return $this->belongsTo(Bus::class);
     }
 }

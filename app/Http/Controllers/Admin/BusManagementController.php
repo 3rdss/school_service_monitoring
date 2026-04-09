@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
+use App\Models\RouteModel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,11 +16,13 @@ class BusManagementController extends Controller
     {
         $admin = Auth::user();
 
-        $buses = Bus::where('barangay_id', $admin->barangay_id)
+        $buses = Bus::with('route')
+            ->where('barangay_id', $admin->barangay_id)
             ->orderByDesc('id')
             ->get();
 
         $deletedBuses = Bus::onlyTrashed()
+            ->with('route')
             ->where('barangay_id', $admin->barangay_id)
             ->orderByDesc('id')
             ->get();
@@ -29,7 +32,13 @@ class BusManagementController extends Controller
 
     public function create(): View
     {
-        return view('admin.buses.create');
+        $admin = Auth::user();
+
+        $routes = RouteModel::where('barangay_id', $admin->barangay_id)
+            ->orderBy('route_name')
+            ->get();
+
+        return view('admin.buses.create', compact('routes'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -39,16 +48,27 @@ class BusManagementController extends Controller
         $validated = $request->validate([
             'bus_name' => 'required|string|max:255',
             'plate_number' => 'required|string|max:255|unique:buses,plate_number',
+            'route_id' => 'nullable|exists:route_models,id',
             'status' => 'required|in:available,maintenance,not_available',
-            'capacity' => 'nullable|integer|min:1|max:200',
-            'notes' => 'nullable|string|max:1000',
+            'capacity' => 'nullable|integer|min:1',
+            'notes' => 'nullable|string|max:2000',
         ]);
+
+        $routeId = null;
+
+        if (!empty($validated['route_id'])) {
+            $route = RouteModel::where('id', $validated['route_id'])
+                ->where('barangay_id', $admin->barangay_id)
+                ->firstOrFail();
+
+            $routeId = $route->id;
+        }
 
         Bus::create([
             'barangay_id' => $admin->barangay_id,
-            'route_id' => null,
+            'route_id' => $routeId,
             'bus_name' => $validated['bus_name'],
-            'plate_number' => strtoupper($validated['plate_number']),
+            'plate_number' => $validated['plate_number'],
             'status' => $validated['status'],
             'capacity' => $validated['capacity'] ?? null,
             'notes' => $validated['notes'] ?? null,
@@ -67,7 +87,11 @@ class BusManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        return view('admin.buses.edit', compact('bus'));
+        $routes = RouteModel::where('barangay_id', $admin->barangay_id)
+            ->orderBy('route_name')
+            ->get();
+
+        return view('admin.buses.edit', compact('bus', 'routes'));
     }
 
     public function update(Request $request, Bus $bus): RedirectResponse
@@ -81,14 +105,26 @@ class BusManagementController extends Controller
         $validated = $request->validate([
             'bus_name' => 'required|string|max:255',
             'plate_number' => 'required|string|max:255|unique:buses,plate_number,' . $bus->id,
+            'route_id' => 'nullable|exists:route_models,id',
             'status' => 'required|in:available,maintenance,not_available',
-            'capacity' => 'nullable|integer|min:1|max:200',
-            'notes' => 'nullable|string|max:1000',
+            'capacity' => 'nullable|integer|min:1',
+            'notes' => 'nullable|string|max:2000',
         ]);
 
+        $routeId = null;
+
+        if (!empty($validated['route_id'])) {
+            $route = RouteModel::where('id', $validated['route_id'])
+                ->where('barangay_id', $admin->barangay_id)
+                ->firstOrFail();
+
+            $routeId = $route->id;
+        }
+
         $bus->update([
+            'route_id' => $routeId,
             'bus_name' => $validated['bus_name'],
-            'plate_number' => strtoupper($validated['plate_number']),
+            'plate_number' => $validated['plate_number'],
             'status' => $validated['status'],
             'capacity' => $validated['capacity'] ?? null,
             'notes' => $validated['notes'] ?? null,

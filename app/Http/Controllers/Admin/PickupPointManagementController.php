@@ -49,6 +49,9 @@ class PickupPointManagementController extends Controller
             'route_model_id' => 'required|exists:route_models,id',
             'pickup_point_name' => 'required|string|max:255',
             'pickup_point_description' => 'nullable|string|max:2000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'radius_meters' => 'required|integer|min:1|max:1000',
         ]);
 
         $route = RouteModel::where('id', $validated['route_model_id'])
@@ -60,6 +63,9 @@ class PickupPointManagementController extends Controller
             'route_model_id' => $route->id,
             'pickup_point_name' => $validated['pickup_point_name'],
             'pickup_point_description' => $validated['pickup_point_description'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'radius_meters' => $validated['radius_meters'],
         ]);
 
         return redirect()
@@ -94,6 +100,9 @@ class PickupPointManagementController extends Controller
             'route_model_id' => 'required|exists:route_models,id',
             'pickup_point_name' => 'required|string|max:255',
             'pickup_point_description' => 'nullable|string|max:2000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'radius_meters' => 'required|integer|min:1|max:1000',
         ]);
 
         $route = RouteModel::where('id', $validated['route_model_id'])
@@ -104,6 +113,9 @@ class PickupPointManagementController extends Controller
             'route_model_id' => $route->id,
             'pickup_point_name' => $validated['pickup_point_name'],
             'pickup_point_description' => $validated['pickup_point_description'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'radius_meters' => $validated['radius_meters'],
         ]);
 
         return redirect()

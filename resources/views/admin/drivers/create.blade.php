@@ -4,7 +4,7 @@
 <div class="container py-5">
     <div class="mb-3">
         <h1 class="mb-1">Create Driver</h1>
-        <p class="text-muted mb-0">Create a new driver account for your barangay.</p>
+        <p class="text-muted mb-0">Create a driver account for your barangay.</p>
     </div>
 
     <div class="card shadow-sm">
@@ -21,6 +21,7 @@
                             id="full_name"
                             class="form-control @error('full_name') is-invalid @enderror"
                             value="{{ old('full_name') }}"
+                            placeholder="Example: Juan Dela Cruz"
                             required
                         >
                         @error('full_name')
@@ -36,6 +37,7 @@
                             id="email"
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email') }}"
+                            placeholder="Example: juan@example.com"
                             required
                         >
                         @error('email')
@@ -49,19 +51,18 @@
                             type="text"
                             name="contact_number"
                             id="contact_number"
-                            maxlength="11"
-                            inputmode="numeric"
-                            pattern="09[0-9]{9}"
                             class="form-control @error('contact_number') is-invalid @enderror"
                             value="{{ old('contact_number') }}"
-                            placeholder="09XXXXXXXXX"
+                            placeholder="Example: 09XXXXXXXXX"
+                            inputmode="numeric"
+                            maxlength="11"
                             required
-                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)"
                         >
                         @error('contact_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Must start with 09 and be exactly 11 digits.</div>
                         @enderror
-                        <small class="text-muted">Must start with 09 and be exactly 11 digits.</small>
                     </div>
 
                     <div class="col-md-6">
@@ -70,17 +71,17 @@
                             type="text"
                             name="license_number"
                             id="license_number"
-                            maxlength="13"
                             class="form-control @error('license_number') is-invalid @enderror"
                             value="{{ old('license_number') }}"
-                            placeholder="A01-00-XXXXXX"
+                            placeholder="Example: A01-00-XXXXXX"
+                            maxlength="13"
                             required
-                            oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13)"
                         >
                         @error('license_number')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Format: A01-00-XXXXXX</div>
                         @enderror
-                        <small class="text-muted">Format: A01-00-XXXXXX</small>
                     </div>
 
                     <div class="col-md-6">
@@ -109,6 +110,30 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="bus_id" class="form-label">Assigned Bus</label>
+                        <select
+                            name="bus_id"
+                            id="bus_id"
+                            class="form-select @error('bus_id') is-invalid @enderror"
+                        >
+                            <option value="">No Bus Assigned Yet</option>
+                            @foreach ($buses as $bus)
+                                <option value="{{ $bus->id }}" {{ old('bus_id') == $bus->id ? 'selected' : '' }}>
+                                    {{ $bus->bus_name }}
+                                    @if ($bus->route)
+                                        — Route: {{ $bus->route->route_name }}
+                                    @else
+                                        — No Route
+                                    @endif
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('bus_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="is_active" class="form-label">Account Status</label>
                         <select
                             name="is_active"
@@ -131,6 +156,7 @@
                             id="notes"
                             rows="4"
                             class="form-control @error('notes') is-invalid @enderror"
+                            placeholder="Optional notes"
                         >{{ old('notes') }}</textarea>
                         @error('notes')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -139,15 +165,44 @@
                 </div>
 
                 <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn" style="background-color: #f59e0b; color: #ffffff;">
-                        Save Driver
-                    </button>
-                    <a href="{{ route('admin.drivers.index') }}" class="btn btn-secondary">
-                        Cancel
-                    </a>
+                    <button type="submit" class="btn btn-success">Save Driver</button>
+                    <a href="{{ route('admin.drivers.index') }}" class="btn btn-secondary">Cancel</a>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const contactNumberInput = document.getElementById('contact_number');
+        const licenseNumberInput = document.getElementById('license_number');
+
+        if (contactNumberInput) {
+            contactNumberInput.addEventListener('input', function () {
+                this.value = this.value.replace(/\D/g, '').slice(0, 11);
+            });
+
+            contactNumberInput.addEventListener('paste', function (event) {
+                event.preventDefault();
+
+                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+                this.value = pastedText.replace(/\D/g, '').slice(0, 11);
+            });
+        }
+
+        if (licenseNumberInput) {
+            licenseNumberInput.addEventListener('input', function () {
+                this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);
+            });
+
+            licenseNumberInput.addEventListener('paste', function (event) {
+                event.preventDefault();
+
+                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+                this.value = pastedText.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);
+            });
+        }
+    });
+</script>
 @endsection

@@ -22,3 +22,6 @@ Thumbs.db
 
 /public/hot
 /public/mix-manifest.json
+
+/storage/app/private/firebase/
+/storage/logs/*.log

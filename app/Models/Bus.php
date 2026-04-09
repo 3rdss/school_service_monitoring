@@ -28,4 +28,9 @@ class Bus extends Model
     {
         return $this->belongsTo(Barangay::class);
     }
+
+    public function route(): BelongsTo
+    {
+        return $this->belongsTo(RouteModel::class, 'route_id');
+    }
 }

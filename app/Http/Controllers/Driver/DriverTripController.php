@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers\Driver;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\Trip;
+use App\Services\Firestore\LiveTrackingFirestoreService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class DriverTripController extends Controller
+{
+    public function __construct(
+        private LiveTrackingFirestoreService $liveTrackingFirestoreService
+    ) {
+    }
+
+    public function start(): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+
+        if (!$driver->bus_id) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'You do not have an assigned bus yet.');
+        }
+
+        $bus = Bus::where('id', $driver->bus_id)
+            ->where('barangay_id', $user->barangay_id)
+            ->firstOrFail();
+
+        if (!$bus->route_id) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Your assigned bus does not have an assigned route yet.');
+        }
+
+        if ($bus->status !== 'available') {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'You cannot start a trip because your assigned bus is not available.');
+        }
+
+        $existingDriverTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
+
+        if ($existingDriverTrip) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'You already have an active trip.');
+        }
+
+        $existingBusTrip = Trip::where('bus_id', $bus->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
+
+        if ($existingBusTrip) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'This bus already has an active trip.');
+        }
+
+        $trip = Trip::create([
+            'barangay_id' => $user->barangay_id,
+            'driver_id' => $driver->id,
+            'bus_id' => $bus->id,
+            'route_model_id' => $bus->route_id,
+            'trip_status' => 'active',
+            'started_at' => now(),
+            'ended_at' => null,
+            'notes' => null,
+        ]);
+
+        AuditLog::create([
+            'barangay_id' => $user->barangay_id,
+            'driver_id' => $driver->id,
+            'bus_id' => $bus->id,
+            'route_model_id' => $bus->route_id,
+            'action_type' => 'trip_started',
+            'description' => 'Driver started a trip.',
+            'logged_at' => now(),
+        ]);
+
+        $successMessage = 'Trip started successfully.';
+
+        try {
+            $this->liveTrackingFirestoreService->syncTripStarted($trip);
+            $successMessage .= ' Firestore live tracking groundwork synced successfully.';
+        } catch (Throwable $exception) {
+            Log::error('Firestore trip start sync failed.', [
+                'trip_id' => $trip->id,
+                'driver_id' => $driver->id,
+                'bus_id' => $bus->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            $successMessage .= ' Local trip start succeeded, but Firestore sync failed. Check Firebase configuration.';
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', $successMessage);
+    }
+
+    public function end(): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+
+        $trip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$trip) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No active trip was found.');
+        }
+
+        $trip->update([
+            'trip_status' => 'ended',
+            'ended_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'barangay_id' => $trip->barangay_id,
+            'driver_id' => $trip->driver_id,
+            'bus_id' => $trip->bus_id,
+            'route_model_id' => $trip->route_model_id,
+            'action_type' => 'trip_ended',
+            'description' => 'Driver ended the active trip.',
+            'logged_at' => now(),
+        ]);
+
+        $successMessage = 'Trip ended successfully.';
+
+        try {
+            $this->liveTrackingFirestoreService->syncTripEnded($trip->fresh());
+            $successMessage .= ' Firestore live tracking groundwork synced successfully.';
+        } catch (Throwable $exception) {
+            Log::error('Firestore trip end sync failed.', [
+                'trip_id' => $trip->id,
+                'driver_id' => $trip->driver_id,
+                'bus_id' => $trip->bus_id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            $successMessage .= ' Local trip end succeeded, but Firestore sync failed. Check Firebase configuration.';
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', $successMessage);
+    }
+}

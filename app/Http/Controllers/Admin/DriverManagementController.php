@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -15,14 +16,16 @@ class DriverManagementController extends Controller
 {
     public function index(): View
     {
-        $user = Auth::user();
+        $admin = Auth::user();
 
-        $drivers = Driver::where('barangay_id', $user->barangay_id)
+        $drivers = Driver::with(['user', 'bus'])
+            ->where('barangay_id', $admin->barangay_id)
             ->orderByDesc('id')
             ->get();
 
         $deletedDrivers = Driver::onlyTrashed()
-            ->where('barangay_id', $user->barangay_id)
+            ->with(['user', 'bus'])
+            ->where('barangay_id', $admin->barangay_id)
             ->orderByDesc('id')
             ->get();
 
@@ -31,7 +34,14 @@ class DriverManagementController extends Controller
 
     public function create(): View
     {
-        return view('admin.drivers.create');
+        $admin = Auth::user();
+
+        $buses = Bus::with('route')
+            ->where('barangay_id', $admin->barangay_id)
+            ->orderBy('bus_name')
+            ->get();
+
+        return view('admin.drivers.create', compact('buses'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -44,6 +54,7 @@ class DriverManagementController extends Controller
             'password' => 'required|string|min:8|confirmed',
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'bus_id' => 'nullable|exists:buses,id',
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
@@ -52,6 +63,28 @@ class DriverManagementController extends Controller
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
         ]);
+
+        $busId = null;
+
+        if (!empty($validated['bus_id'])) {
+            $bus = Bus::where('id', $validated['bus_id'])
+                ->where('barangay_id', $admin->barangay_id)
+                ->firstOrFail();
+
+            $existingAssignedDriver = Driver::where('bus_id', $bus->id)
+                ->whereNull('deleted_at')
+                ->exists();
+
+            if ($existingAssignedDriver) {
+                return back()
+                    ->withErrors([
+                        'bus_id' => 'That bus is already assigned to another driver.',
+                    ])
+                    ->withInput();
+            }
+
+            $busId = $bus->id;
+        }
 
         $user = User::create([
             'name' => $validated['full_name'],
@@ -66,6 +99,7 @@ class DriverManagementController extends Controller
         Driver::create([
             'user_id' => $user->id,
             'barangay_id' => $admin->barangay_id,
+            'bus_id' => $busId,
             'full_name' => $validated['full_name'],
             'email' => $validated['email'],
             'contact_number' => $validated['contact_number'],
@@ -87,7 +121,12 @@ class DriverManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        return view('admin.drivers.edit', compact('driver'));
+        $buses = Bus::with('route')
+            ->where('barangay_id', $admin->barangay_id)
+            ->orderBy('bus_name')
+            ->get();
+
+        return view('admin.drivers.edit', compact('driver', 'buses'));
     }
 
     public function update(Request $request, Driver $driver): RedirectResponse
@@ -104,6 +143,7 @@ class DriverManagementController extends Controller
             'password' => 'nullable|string|min:8|confirmed',
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'bus_id' => 'nullable|exists:buses,id',
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
@@ -113,11 +153,35 @@ class DriverManagementController extends Controller
             'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
         ]);
 
+        $busId = null;
+
+        if (!empty($validated['bus_id'])) {
+            $bus = Bus::where('id', $validated['bus_id'])
+                ->where('barangay_id', $admin->barangay_id)
+                ->firstOrFail();
+
+            $existingAssignedDriver = Driver::where('bus_id', $bus->id)
+                ->where('id', '!=', $driver->id)
+                ->whereNull('deleted_at')
+                ->exists();
+
+            if ($existingAssignedDriver) {
+                return back()
+                    ->withErrors([
+                        'bus_id' => 'That bus is already assigned to another driver.',
+                    ])
+                    ->withInput();
+            }
+
+            $busId = $bus->id;
+        }
+
         $driver->user->update([
             'name' => $validated['full_name'],
             'email' => $validated['email'],
             'contact_number' => $validated['contact_number'],
             'is_active' => $validated['is_active'],
+            'barangay_id' => $admin->barangay_id,
         ]);
 
         if (!empty($validated['password'])) {
@@ -127,6 +191,7 @@ class DriverManagementController extends Controller
         }
 
         $driver->update([
+            'bus_id' => $busId,
             'full_name' => $validated['full_name'],
             'email' => $validated['email'],
             'contact_number' => $validated['contact_number'],
@@ -184,7 +249,6 @@ class DriverManagementController extends Controller
             ->with('success', 'Driver restored successfully.');
     }
 
-    
     public function forceDelete(int $driverId): RedirectResponse
     {
         $admin = Auth::user();

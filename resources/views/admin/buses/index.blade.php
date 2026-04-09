@@ -53,7 +53,7 @@
                                         @endif
                                     </td>
                                     <td>{{ $bus->capacity ?? '—' }}</td>
-                                    <td>{{ $bus->route_id ? 'Assigned Later' : 'Not Assigned Yet' }}</td>
+                                    <td>{{ $bus->route?->route_name ?? 'Not Assigned Yet' }}</td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
                                             <a href="{{ route('admin.buses.edit', $bus) }}" class="btn btn-sm btn-warning">

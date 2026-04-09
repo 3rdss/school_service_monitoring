@@ -109,6 +109,20 @@
                 </div>
             </div>
         </div>
+
+         <div class="col-lg-4 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h4 mb-3">Manage Announcements</h3>
+                    <p class="text-muted">
+                        Create, edit, delete, restore, and manage announcements for your barangay.
+                    </p>
+                    <a href="{{ route('admin.announcements.index') }}" class="btn btn-success">
+                        Go to Announcement Management
+                    </a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="mt-4">

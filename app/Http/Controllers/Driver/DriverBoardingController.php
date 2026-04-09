@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Http\Controllers\Driver;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\BoardingLog;
+use App\Models\Driver;
+use App\Models\Student;
+use App\Models\StudentWaitingState;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class DriverBoardingController extends Controller
+{
+    public function store(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::with('bus')
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+
+        if (!$driver->bus_id || !$driver->bus) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No bus is assigned to your account.');
+        }
+
+        $validated = $request->validate([
+            'student_id_number' => ['required', 'digits:9'],
+        ], [
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+        ]);
+
+        $student = Student::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $driver->barangay_id)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->first();
+
+        if (!$student) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No approved student was found with that Student ID Number in your barangay.');
+        }
+
+        $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
+            ->where('bus_id', $driver->bus_id)
+            ->where('is_active', true)
+            ->first();
+
+        $pickupPointId = $existingWaitingState?->pickup_point_id;
+        $routeModelId = $driver->bus->route_id;
+
+        $boardingLog = BoardingLog::create([
+            'barangay_id' => $driver->barangay_id,
+            'student_id' => $student->id,
+            'driver_id' => $driver->id,
+            'bus_id' => $driver->bus_id,
+            'route_model_id' => $routeModelId,
+            'pickup_point_id' => $pickupPointId,
+            'boarded_at' => now(),
+            'boarding_status' => 'boarded',
+            'scan_source' => 'manual_groundwork',
+        ]);
+
+        AuditLog::create([
+            'barangay_id' => $driver->barangay_id,
+            'student_id' => $student->id,
+            'driver_id' => $driver->id,
+            'bus_id' => $driver->bus_id,
+            'route_model_id' => $routeModelId,
+            'pickup_point_id' => $pickupPointId,
+            'boarding_log_id' => $boardingLog->id,
+            'action_type' => 'manual_boarding_logged',
+            'description' => 'Driver logged manual boarding groundwork.',
+            'logged_at' => now(),
+        ]);
+
+        if ($existingWaitingState) {
+            $existingWaitingState->update([
+                'is_active' => false,
+                'completed_at' => now(),
+            ]);
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', 'Boarding logged successfully.');
+    }
+}

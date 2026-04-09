@@ -38,9 +38,27 @@
                             class="form-control @error('plate_number') is-invalid @enderror"
                             value="{{ old('plate_number', $bus->plate_number) }}"
                             required
-                            oninput="this.value = this.value.toUpperCase()"
                         >
                         @error('plate_number')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="route_id" class="form-label">Assigned Route</label>
+                        <select
+                            name="route_id"
+                            id="route_id"
+                            class="form-select @error('route_id') is-invalid @enderror"
+                        >
+                            <option value="">No Route Assigned Yet</option>
+                            @foreach ($routes as $route)
+                                <option value="{{ $route->id }}" {{ old('route_id', $bus->route_id) == $route->id ? 'selected' : '' }}>
+                                    {{ $route->route_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('route_id')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
@@ -68,10 +86,9 @@
                             type="number"
                             name="capacity"
                             id="capacity"
-                            min="1"
-                            max="200"
                             class="form-control @error('capacity') is-invalid @enderror"
                             value="{{ old('capacity', $bus->capacity) }}"
+                            min="1"
                         >
                         @error('capacity')
                             <div class="invalid-feedback">{{ $message }}</div>
