@@ -45,7 +45,7 @@ class StudentWaitingStateController extends Controller
 
         if (!$bus->route_id) {
             return redirect()
-                ->route('student.dashboard')
+                ->route('student.dashboard', ['bus_id' => $bus->id])
                 ->with('error', 'The selected bus does not yet have an assigned route.');
         }
 
@@ -64,7 +64,7 @@ class StudentWaitingStateController extends Controller
             $pickupPoint->radius_meters === null
         ) {
             return redirect()
-                ->route('student.dashboard')
+                ->route('student.dashboard', ['bus_id' => $bus->id])
                 ->with('error', 'This pickup point does not yet have complete location settings.');
         }
 
@@ -77,7 +77,7 @@ class StudentWaitingStateController extends Controller
 
         if ($distanceMeters > $pickupPoint->radius_meters) {
             return redirect()
-                ->route('student.dashboard')
+                ->route('student.dashboard', ['bus_id' => $bus->id])
                 ->with('error', 'You are outside the allowed pickup point radius for this action.');
         }
 
@@ -130,7 +130,7 @@ class StudentWaitingStateController extends Controller
             : 'Your “I’m here at a pickup point” status was submitted successfully.';
 
         return redirect()
-            ->route('student.dashboard')
+            ->route('student.dashboard', ['bus_id' => $bus->id])
             ->with('success', $successMessage);
     }
 
@@ -145,6 +145,7 @@ class StudentWaitingStateController extends Controller
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
         $waitingState = StudentWaitingState::where('student_id', $student->id)->first();
+        $busId = $waitingState?->bus_id;
 
         if ($waitingState) {
             $waitingState->update([
@@ -162,6 +163,12 @@ class StudentWaitingStateController extends Controller
                 'description' => 'Student cleared the active waiting state.',
                 'logged_at' => now(),
             ]);
+        }
+
+        if ($busId) {
+            return redirect()
+                ->route('student.dashboard', ['bus_id' => $busId])
+                ->with('success', 'Your active waiting state was cleared successfully.');
         }
 
         return redirect()

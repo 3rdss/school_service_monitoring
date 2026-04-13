@@ -9,6 +9,7 @@ use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -30,7 +31,6 @@ class DriverDashboardController extends Controller
         $announcements = collect();
         $visibleSchedules = collect();
         $pickupPointsForMap = [];
-        $pickupPointSummariesForMap = [];
 
         if ($driver) {
             $activeTrip = Trip::where('driver_id', $driver->id)
@@ -79,42 +79,7 @@ class DriverDashboardController extends Controller
                 ->orderBy('departure_time')
                 ->get();
 
-            if ($driver->bus && $driver->bus->route_id) {
-                $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
-                    ->where('route_model_id', $driver->bus->route_id)
-                    ->orderBy('pickup_point_name')
-                    ->get();
-
-                $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
-                    ->where('barangay_id', $user->barangay_id)
-                    ->where('is_active', true)
-                    ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
-                    ->get()
-                    ->groupBy('pickup_point_id');
-
-                $pickupPointsForMap = $pickupPoints->map(function ($pickupPoint) use ($activeStatesByPickupPointId) {
-                    $states = $activeStatesByPickupPointId->get($pickupPoint->id, collect());
-
-                    $waitRequestCount = $states->where('action_type', 'wait_request')->count();
-                    $imHereCount = $states->where('action_type', 'im_here')->count();
-                    $totalActiveCount = $states->count();
-
-                    return [
-                        'id' => $pickupPoint->id,
-                        'name' => $pickupPoint->pickup_point_name,
-                        'latitude' => $pickupPoint->latitude,
-                        'longitude' => $pickupPoint->longitude,
-                        'radius_meters' => $pickupPoint->radius_meters,
-                        'total_active_count' => $totalActiveCount,
-                        'wait_request_count' => $waitRequestCount,
-                        'im_here_count' => $imHereCount,
-                    ];
-                })->values()->toArray();
-
-                $pickupPointSummariesForMap = collect($pickupPointsForMap)
-                    ->keyBy('id')
-                    ->toArray();
-            }
+            $pickupPointsForMap = $this->buildPickupPointsForMap($driver, $user->barangay_id);
         }
 
         return view('driver.dashboard', compact(
@@ -126,8 +91,66 @@ class DriverDashboardController extends Controller
             'recentBoardingLogs',
             'announcements',
             'visibleSchedules',
-            'pickupPointsForMap',
-            'pickupPointSummariesForMap'
+            'pickupPointsForMap'
         ));
+    }
+
+    public function pickupPointSummaries(): JsonResponse
+    {
+        $user = Auth::user();
+
+        $driver = Driver::with(['bus.route'])
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$driver || !$driver->bus || !$driver->bus->route_id) {
+            return response()->json([
+                'success' => true,
+                'pickup_points' => [],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id),
+        ]);
+    }
+
+    private function buildPickupPointsForMap(Driver $driver, int $barangayId): array
+    {
+        if (!$driver->bus || !$driver->bus->route_id) {
+            return [];
+        }
+
+        $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
+            ->where('route_model_id', $driver->bus->route_id)
+            ->orderBy('pickup_point_name')
+            ->get();
+
+        $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
+            ->get()
+            ->groupBy('pickup_point_id');
+
+        return $pickupPoints->map(function ($pickupPoint) use ($activeStatesByPickupPointId) {
+            $states = $activeStatesByPickupPointId->get($pickupPoint->id, collect());
+
+            $waitRequestCount = $states->where('action_type', 'wait_request')->count();
+            $imHereCount = $states->where('action_type', 'im_here')->count();
+            $totalActiveCount = $states->count();
+
+            return [
+                'id' => $pickupPoint->id,
+                'name' => $pickupPoint->pickup_point_name,
+                'latitude' => $pickupPoint->latitude,
+                'longitude' => $pickupPoint->longitude,
+                'radius_meters' => $pickupPoint->radius_meters,
+                'total_active_count' => $totalActiveCount,
+                'wait_request_count' => $waitRequestCount,
+                'im_here_count' => $imHereCount,
+            ];
+        })->values()->toArray();
     }
 }

@@ -331,6 +331,9 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('/driver/location/update', [DriverLocationController::class, 'update'])
             ->name('driver.location.update');
+
+        Route::get('/driver/pickup-point-summaries', [DriverDashboardController::class, 'pickupPointSummaries'])
+            ->name('driver.pickup-point-summaries');
     });
 
     Route::get('/general/dashboard', [DashboardController::class, 'generalDashboard'])

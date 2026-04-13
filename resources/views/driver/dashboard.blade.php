@@ -510,6 +510,7 @@
         const qrImageFile = document.getElementById('qrImageFile');
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
         const driverMapContainer = document.getElementById('driverMap');
+        const pickupPointSummariesUrl = @json(route('driver.pickup-point-summaries'));
 
         let html5QrCode = null;
         let scannerRunning = false;
@@ -562,6 +563,18 @@
             qrTokenInput.value = decodedText;
             setScanStatus('QR token scanned successfully. Validating automatically...', 'success');
             submitQrValidationForm();
+        }
+
+        function buildPickupPointInfoWindowContent(pickupPoint) {
+            return `
+                <div style="min-width:220px;">
+                    <strong>${pickupPoint.name}</strong><br>
+                    Radius: ${pickupPoint.radius_meters ?? '—'} meters<br>
+                    Total Active Waiting Count: ${pickupPoint.total_active_count ?? 0}<br>
+                    Wait Request Count: ${pickupPoint.wait_request_count ?? 0}<br>
+                    I’m Here Count: ${pickupPoint.im_here_count ?? 0}
+                </div>
+            `;
         }
 
         function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -654,6 +667,62 @@
             }
 
             nearestMatchedEntry.infoWindow.open(window.driverMapInstance, nearestMatchedEntry.marker);
+        }
+
+        function refreshPickupPointSummariesFromBackend() {
+            if (!pickupPointSummariesUrl || !Array.isArray(window.driverPickupPointEntries)) {
+                return Promise.resolve();
+            }
+
+            return fetch(pickupPointSummariesUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(async function (response) {
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(payload.message || 'Failed to refresh pickup point summaries.');
+                }
+
+                return payload;
+            })
+            .then(function (payload) {
+                const refreshedPickupPoints = Array.isArray(payload.pickup_points)
+                    ? payload.pickup_points
+                    : [];
+
+                const refreshedById = new Map(
+                    refreshedPickupPoints.map(function (pickupPoint) {
+                        return [Number(pickupPoint.id), pickupPoint];
+                    })
+                );
+
+                window.driverPickupPointEntries.forEach(function (entry) {
+                    const refreshed = refreshedById.get(Number(entry.data.id));
+
+                    if (!refreshed) {
+                        return;
+                    }
+
+                    entry.data = refreshed;
+
+                    if (entry.circle) {
+                        entry.circle.setRadius(Number(refreshed.radius_meters ?? 0));
+                    }
+
+                    if (entry.infoWindow) {
+                        entry.infoWindow.setContent(
+                            buildPickupPointInfoWindowContent(refreshed)
+                        );
+                    }
+                });
+            })
+            .catch(function (error) {
+                console.error('Pickup point summary refresh error:', error);
+            });
         }
 
         function loadGoogleMapsApi(apiKey) {
@@ -756,8 +825,11 @@
                                 });
                             }
 
-                            refreshPickupPointInfoWindowsForDriver(latitude, longitude);
-                            setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
+                            return refreshPickupPointSummariesFromBackend()
+                                .finally(function () {
+                                    refreshPickupPointInfoWindowsForDriver(latitude, longitude);
+                                    setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
+                                });
                         })
                         .catch(function (error) {
                             console.error('Driver location update error:', error);
@@ -911,15 +983,7 @@
                         });
 
                         const pickupPointInfoWindow = new googleMaps.InfoWindow({
-                            content: `
-                                <div style="min-width:220px;">
-                                    <strong>${pickupPoint.name}</strong><br>
-                                    Radius: ${pickupPoint.radius_meters ?? '—'} meters<br>
-                                    Total Active Waiting Count: ${pickupPoint.total_active_count ?? 0}<br>
-                                    Wait Request Count: ${pickupPoint.wait_request_count ?? 0}<br>
-                                    I’m Here Count: ${pickupPoint.im_here_count ?? 0}
-                                </div>
-                            `
+                            content: buildPickupPointInfoWindowContent(pickupPoint)
                         });
 
                         pickupPointMarker.addListener('click', function () {
