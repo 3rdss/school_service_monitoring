@@ -42,7 +42,7 @@
 
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4">
-                        <h1 class="h3 fw-bold mb-3">Student QR Groundwork</h1>
+                        <h1 class="h3 fw-bold mb-3">Student QR Boarding</h1>
 
                         @if ($student->status !== 'approved' || !$student->is_approved)
                             <div class="alert alert-warning mb-0">
@@ -50,15 +50,29 @@
                             </div>
                         @else
                             <p class="text-muted">
-                                This is the groundwork for student QR boarding. The token below is temporary and expires in 2 minutes.
+                                Show this QR code to the driver for boarding validation. The active token expires in 2 minutes.
                             </p>
 
                             @if ($activeQrToken)
-                                <div class="alert alert-info">
-                                    <div><strong>Current Token:</strong></div>
-                                    <div class="mt-2" style="word-break: break-all;">{{ $activeQrToken->token }}</div>
-                                    <hr>
-                                    <div><strong>Expires At:</strong> {{ $activeQrToken->expires_at?->format('Y-m-d h:i:s A') }}</div>
+                                <div class="row g-4 align-items-center mb-4">
+                                    <div class="col-md-5">
+                                        <div class="border rounded bg-white p-3 text-center">
+                                            <div id="studentQrCode" class="d-flex justify-content-center"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-7">
+                                        <div class="alert alert-info mb-3">
+                                            <div><strong>Token Status:</strong> Active</div>
+                                            <div><strong>Expires At:</strong> {{ $activeQrToken->expires_at?->format('Y-m-d h:i:s A') }}</div>
+                                            <div><strong>Time Remaining:</strong> <span id="qrCountdown">Calculating...</span></div>
+                                        </div>
+
+                                        <div class="border rounded p-3 bg-light">
+                                            <div class="small text-muted mb-1">QR Token</div>
+                                            <div style="word-break: break-all;" class="fw-semibold">{{ $activeQrToken->token }}</div>
+                                        </div>
+                                    </div>
                                 </div>
                             @else
                                 <div class="alert alert-secondary">
@@ -79,6 +93,42 @@
             </div>
         </div>
     </div>
+
+    @if ($student->status === 'approved' && $student->is_approved && $activeQrToken)
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const qrToken = @json($activeQrToken->token);
+                const expiresAt = new Date(@json(optional($activeQrToken->expires_at)?->toIso8601String()));
+                const qrCountdown = document.getElementById('qrCountdown');
+
+                new QRCode(document.getElementById('studentQrCode'), {
+                    text: qrToken,
+                    width: 220,
+                    height: 220
+                });
+
+                function updateCountdown() {
+                    const now = new Date();
+                    const diffMs = expiresAt - now;
+
+                    if (diffMs <= 0) {
+                        qrCountdown.textContent = 'Expired';
+                        return;
+                    }
+
+                    const totalSeconds = Math.floor(diffMs / 1000);
+                    const minutes = Math.floor(totalSeconds / 60);
+                    const seconds = totalSeconds % 60;
+
+                    qrCountdown.textContent = `${minutes}:${String(seconds).padStart(2, '0')}`;
+                }
+
+                updateCountdown();
+                setInterval(updateCountdown, 1000);
+            });
+        </script>
+    @endif
 
 </body>
 </html>

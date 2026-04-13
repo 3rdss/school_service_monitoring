@@ -23,6 +23,7 @@ class StudentDashboardController extends Controller
         $availableBuses = collect();
         $selectedBus = null;
         $pickupPoints = collect();
+        $pickupPointsForMap = [];
         $activeWaitingState = null;
         $latestClosedCannotWaitState = null;
         $announcements = collect();
@@ -49,6 +50,16 @@ class StudentDashboardController extends Controller
                         ->where('route_model_id', $selectedBus->route_id)
                         ->orderBy('pickup_point_name')
                         ->get();
+
+                    $pickupPointsForMap = $pickupPoints->map(function ($pickupPoint) {
+                        return [
+                            'id' => $pickupPoint->id,
+                            'name' => $pickupPoint->pickup_point_name,
+                            'latitude' => $pickupPoint->latitude,
+                            'longitude' => $pickupPoint->longitude,
+                            'radius_meters' => $pickupPoint->radius_meters,
+                        ];
+                    })->values()->toArray();
                 }
             }
 
@@ -82,6 +93,7 @@ class StudentDashboardController extends Controller
             'availableBuses',
             'selectedBus',
             'pickupPoints',
+            'pickupPointsForMap',
             'activeWaitingState',
             'latestClosedCannotWaitState',
             'announcements',

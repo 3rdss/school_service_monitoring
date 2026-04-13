@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Services\Firestore\LiveTrackingFirestoreService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,7 @@ class DriverLocationController extends Controller
     ) {
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -42,6 +43,13 @@ class DriverLocationController extends Controller
             ->first();
 
         if (!$activeTrip) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No active trip was found for location update.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No active trip was found for location update.');
@@ -52,7 +60,9 @@ class DriverLocationController extends Controller
                 $activeTrip,
                 (float) $validated['latitude'],
                 (float) $validated['longitude'],
-                isset($validated['speed_kmh']) ? (float) $validated['speed_kmh'] : null
+                isset($validated['speed_kmh']) && $validated['speed_kmh'] !== null
+                    ? (float) $validated['speed_kmh']
+                    : null
             );
         } catch (Throwable $exception) {
             Log::error('Driver location Firestore sync failed.', [
@@ -61,9 +71,33 @@ class DriverLocationController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Location update failed during Firestore sync.',
+                ], 500);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'Location update failed during Firestore sync.');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Driver live location updated successfully.',
+                'data' => [
+                    'trip_id' => $activeTrip->id,
+                    'bus_id' => $activeTrip->bus_id,
+                    'barangay_id' => $activeTrip->barangay_id,
+                    'latitude' => (float) $validated['latitude'],
+                    'longitude' => (float) $validated['longitude'],
+                    'speed_kmh' => isset($validated['speed_kmh']) && $validated['speed_kmh'] !== null
+                        ? (float) $validated['speed_kmh']
+                        : null,
+                ],
+            ]);
         }
 
         return redirect()

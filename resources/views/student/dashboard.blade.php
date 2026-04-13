@@ -334,14 +334,9 @@
                                 </div>
                             </div>
 
-                            <div class="rounded overflow-hidden border mb-4 bg-white" style="min-height: 420px;">
-                                <div class="d-flex align-items-center justify-content-center h-100 text-center px-3" style="min-height: 420px;">
-                                    <div>
-                                        <h3 class="h6 fw-bold mb-2">Map area placeholder</h3>
-                                        <p class="text-muted mb-0">
-                                            Live map, route line, and bus marker will be connected in the next map step.
-                                        </p>
-                                    </div>
+                            <div class="card shadow-sm border-0 mb-4">
+                                <div class="card-body p-0">
+                                    <div id="studentLiveMap" style="height: 420px; width: 100%;"></div>
                                 </div>
                             </div>
 
@@ -447,6 +442,37 @@
             import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
             document.addEventListener('DOMContentLoaded', async function () {
+                function loadGoogleMapsApi(apiKey) {
+                    return new Promise(function (resolve, reject) {
+                        if (window.google && window.google.maps) {
+                            resolve(window.google.maps);
+                            return;
+                        }
+
+                        if (!apiKey) {
+                            reject(new Error('Google Maps API key is missing.'));
+                            return;
+                        }
+
+                        const script = document.createElement('script');
+                        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+                        script.async = true;
+                        script.defer = true;
+                        script.onload = function () {
+                            if (window.google && window.google.maps) {
+                                resolve(window.google.maps);
+                            } else {
+                                reject(new Error('Google Maps JavaScript API failed to initialize.'));
+                            }
+                        };
+                        script.onerror = function () {
+                            reject(new Error('Google Maps JavaScript API failed to load.'));
+                        };
+
+                        document.head.appendChild(script);
+                    });
+                }
+
                 const url = new URL(window.location.href);
                 const hasBusId = url.searchParams.has('bus_id');
 
@@ -511,18 +537,133 @@
 
                 const selectedBusId = @json($selectedBus?->id);
                 const studentBarangayId = @json($student?->barangay_id);
-
+                const googleMapsApiKey = @json(config('services.google_maps.api_key'));
+                const pickupPoints = @json($pickupPointsForMap);
                 const liveTripStatus = document.getElementById('liveTripStatus');
                 const liveLatitude = document.getElementById('liveLatitude');
                 const liveLongitude = document.getElementById('liveLongitude');
                 const liveSpeed = document.getElementById('liveSpeed');
                 const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
+                const mapContainer = document.getElementById('studentLiveMap');
 
-                if (!selectedBusId || !studentBarangayId || !liveReadStatusMessage) {
+                let map = null;
+                let busMarker = null;
+                let pickupPointMarkers = [];
+                let pickupPointCircles = [];
+
+                function buildMap(googleMaps) {
+                    if (!mapContainer) {
+                        return;
+                    }
+
+                    map = new googleMaps.Map(mapContainer, {
+                        center: { lat: 15.0, lng: 120.0 },
+                        zoom: 14,
+                        mapTypeControl: false,
+                        streetViewControl: false,
+                        fullscreenControl: true,
+                    });
+
+                    pickupPointMarkers = [];
+                    pickupPointCircles = [];
+
+                    pickupPoints.forEach(function (pickupPoint) {
+                        if (pickupPoint.latitude === null || pickupPoint.longitude === null) {
+                            return;
+                        }
+
+                        const position = {
+                            lat: Number(pickupPoint.latitude),
+                            lng: Number(pickupPoint.longitude),
+                        };
+
+                        const marker = new googleMaps.Marker({
+                            position: position,
+                            map: map,
+                            title: pickupPoint.name,
+                        });
+
+                        const circle = new googleMaps.Circle({
+                            strokeColor: '#198754',
+                            strokeOpacity: 0.8,
+                            strokeWeight: 1,
+                            fillColor: '#198754',
+                            fillOpacity: 0.10,
+                            map: map,
+                            center: position,
+                            radius: Number(pickupPoint.radius_meters ?? 0),
+                        });
+
+                        const infoWindow = new googleMaps.InfoWindow({
+                            content: `
+                                <div style="min-width:180px;">
+                                    <strong>${pickupPoint.name}</strong><br>
+                                    Radius: ${pickupPoint.radius_meters ?? '—'} meters
+                                </div>
+                            `,
+                        });
+
+                        marker.addListener('click', function () {
+                            infoWindow.open(map, marker);
+                        });
+
+                        pickupPointMarkers.push(marker);
+                        pickupPointCircles.push(circle);
+                    });
+
+                    if (pickupPointMarkers.length > 0) {
+                        const bounds = new googleMaps.LatLngBounds();
+
+                        pickupPointMarkers.forEach(function (marker) {
+                            bounds.extend(marker.getPosition());
+                        });
+
+                        map.fitBounds(bounds);
+
+                        if (pickupPointMarkers.length === 1) {
+                            map.setZoom(16);
+                        }
+                    }
+                }
+
+                function updateBusMarker(googleMaps, latitude, longitude) {
+                    if (!map) {
+                        return;
+                    }
+
+                    const position = {
+                        lat: Number(latitude),
+                        lng: Number(longitude),
+                    };
+
+                    if (!busMarker) {
+                        busMarker = new googleMaps.Marker({
+                            position: position,
+                            map: map,
+                            title: 'Live Bus',
+                            icon: {
+                                      url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
+                                      scaledSize: new googleMaps.Size(40, 40)
+                                   }
+                        });
+                    } else {
+                        busMarker.setPosition(position);
+                    }
+
+                    map.panTo(position);
+                }
+
+                if (!selectedBusId || !studentBarangayId || !liveReadStatusMessage || !mapContainer) {
                     return;
                 }
 
                 try {
+                    liveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
+                    liveReadStatusMessage.textContent = 'Loading Google Maps...';
+
+                    const googleMaps = await loadGoogleMapsApi(googleMapsApiKey);
+                    buildMap(googleMaps);
+
                     liveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
                     liveReadStatusMessage.textContent = 'Requesting Firebase custom token...';
 
@@ -594,6 +735,15 @@
                         liveLongitude.textContent = data.current_longitude ?? '—';
                         liveSpeed.textContent = data.current_speed_kmh ?? '—';
 
+                        if (
+                            data.current_latitude !== null &&
+                            data.current_latitude !== undefined &&
+                            data.current_longitude !== null &&
+                            data.current_longitude !== undefined
+                        ) {
+                            updateBusMarker(googleMaps, data.current_latitude, data.current_longitude);
+                        }
+
                         liveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
                         liveReadStatusMessage.textContent = 'Live bus document is updating from Firestore.';
                     }, function () {
@@ -607,6 +757,5 @@
             });
         </script>
     @endif
-
 </body>
 </html>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Announcement;
 use App\Models\BoardingLog;
 use App\Models\Driver;
+use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
@@ -28,6 +29,8 @@ class DriverDashboardController extends Controller
         $recentBoardingLogs = collect();
         $announcements = collect();
         $visibleSchedules = collect();
+        $pickupPointsForMap = [];
+        $pickupPointSummariesForMap = [];
 
         if ($driver) {
             $activeTrip = Trip::where('driver_id', $driver->id)
@@ -75,6 +78,43 @@ class DriverDashboardController extends Controller
                 ->where('barangay_id', $user->barangay_id)
                 ->orderBy('departure_time')
                 ->get();
+
+            if ($driver->bus && $driver->bus->route_id) {
+                $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
+                    ->where('route_model_id', $driver->bus->route_id)
+                    ->orderBy('pickup_point_name')
+                    ->get();
+
+                $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
+                    ->where('barangay_id', $user->barangay_id)
+                    ->where('is_active', true)
+                    ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
+                    ->get()
+                    ->groupBy('pickup_point_id');
+
+                $pickupPointsForMap = $pickupPoints->map(function ($pickupPoint) use ($activeStatesByPickupPointId) {
+                    $states = $activeStatesByPickupPointId->get($pickupPoint->id, collect());
+
+                    $waitRequestCount = $states->where('action_type', 'wait_request')->count();
+                    $imHereCount = $states->where('action_type', 'im_here')->count();
+                    $totalActiveCount = $states->count();
+
+                    return [
+                        'id' => $pickupPoint->id,
+                        'name' => $pickupPoint->pickup_point_name,
+                        'latitude' => $pickupPoint->latitude,
+                        'longitude' => $pickupPoint->longitude,
+                        'radius_meters' => $pickupPoint->radius_meters,
+                        'total_active_count' => $totalActiveCount,
+                        'wait_request_count' => $waitRequestCount,
+                        'im_here_count' => $imHereCount,
+                    ];
+                })->values()->toArray();
+
+                $pickupPointSummariesForMap = collect($pickupPointsForMap)
+                    ->keyBy('id')
+                    ->toArray();
+            }
         }
 
         return view('driver.dashboard', compact(
@@ -85,7 +125,9 @@ class DriverDashboardController extends Controller
             'waitingCountsByPickupPoint',
             'recentBoardingLogs',
             'announcements',
-            'visibleSchedules'
+            'visibleSchedules',
+            'pickupPointsForMap',
+            'pickupPointSummariesForMap'
         ));
     }
 }

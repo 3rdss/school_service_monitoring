@@ -38,14 +38,24 @@ class DriverQrValidationController extends Controller
 
         $qrToken = StudentQrToken::with('student')
             ->where('token', $validated['qr_token'])
-            ->where('is_active', true)
-            ->whereNull('used_at')
             ->first();
 
         if (!$qrToken) {
             return redirect()
                 ->route('driver.dashboard')
-                ->with('error', 'QR token is invalid or inactive.');
+                ->with('error', 'QR token is invalid.');
+        }
+
+        if ($qrToken->used_at !== null) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'QR token has already been used.');
+        }
+
+        if (!$qrToken->is_active) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'QR token is inactive.');
         }
 
         if ($qrToken->expires_at <= now()) {
@@ -55,7 +65,7 @@ class DriverQrValidationController extends Controller
 
             return redirect()
                 ->route('driver.dashboard')
-                ->with('error', 'QR token has already expired.');
+                ->with('error', 'QR token has expired.');
         }
 
         $student = $qrToken->student;

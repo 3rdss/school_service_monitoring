@@ -69,7 +69,7 @@
                 @else
                     <div class="d-grid gap-3">
                         @foreach ($announcements as $announcement)
-                            <div class="border rounded p-3">
+                            <div class="border rounded p-3 bg-white">
                                 <h3 class="h6 fw-bold mb-1">{{ $announcement->title }}</h3>
                                 <div class="text-muted small mb-2">
                                     {{ optional($announcement->published_at)->format('M d, Y h:i A') ?? '—' }}

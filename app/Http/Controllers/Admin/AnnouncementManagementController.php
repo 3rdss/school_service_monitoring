@@ -20,7 +20,13 @@ class AnnouncementManagementController extends Controller
             ->latest('id')
             ->get();
 
-        return view('admin.announcements.index', compact('announcements'));
+        $deletedAnnouncements = Announcement::onlyTrashed()
+            ->where('barangay_id', $admin->barangay_id)
+            ->latest('deleted_at')
+            ->latest('id')
+            ->get();
+
+        return view('admin.announcements.index', compact('announcements', 'deletedAnnouncements'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -46,6 +52,40 @@ class AnnouncementManagementController extends Controller
             ->with('success', 'Announcement posted successfully.');
     }
 
+    public function edit(Announcement $announcement): View
+    {
+        $admin = Auth::user();
+
+        if ($announcement->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        return view('admin.announcements.edit', compact('announcement'));
+    }
+
+    public function update(Request $request, Announcement $announcement): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($announcement->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'message' => 'required|string|max:5000',
+        ]);
+
+        $announcement->update([
+            'title' => $validated['title'],
+            'message' => $validated['message'],
+        ]);
+
+        return redirect()
+            ->route('admin.announcements.index')
+            ->with('success', 'Announcement updated successfully.');
+    }
+
     public function destroy(Announcement $announcement): RedirectResponse
     {
         $admin = Auth::user();
@@ -59,5 +99,39 @@ class AnnouncementManagementController extends Controller
         return redirect()
             ->route('admin.announcements.index')
             ->with('success', 'Announcement deleted successfully.');
+    }
+
+    public function restore(int $announcementId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $announcement = Announcement::onlyTrashed()->findOrFail($announcementId);
+
+        if ($announcement->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $announcement->restore();
+
+        return redirect()
+            ->route('admin.announcements.index')
+            ->with('success', 'Announcement restored successfully.');
+    }
+
+    public function forceDelete(int $announcementId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $announcement = Announcement::onlyTrashed()->findOrFail($announcementId);
+
+        if ($announcement->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $announcement->forceDelete();
+
+        return redirect()
+            ->route('admin.announcements.index')
+            ->with('success', 'Announcement permanently deleted successfully.');
     }
 }

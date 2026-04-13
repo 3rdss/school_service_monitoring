@@ -51,7 +51,7 @@ class PickupPointManagementController extends Controller
             'pickup_point_description' => 'nullable|string|max:2000',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
-            'radius_meters' => 'required|integer|min:1|max:1000',
+            'radius_meters' => 'required|integer|min:1|max:3000', 
         ]);
 
         $route = RouteModel::where('id', $validated['route_model_id'])
@@ -102,7 +102,7 @@ class PickupPointManagementController extends Controller
             'pickup_point_description' => 'nullable|string|max:2000',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
-            'radius_meters' => 'required|integer|min:1|max:1000',
+            'radius_meters' => 'required|integer|min:1|max:3000',
         ]);
 
         $route = RouteModel::where('id', $validated['route_model_id'])

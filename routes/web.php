@@ -26,6 +26,9 @@ use App\Http\Controllers\Driver\DriverTripController;
 use App\Http\Controllers\Driver\DriverLocationController;
 use App\Http\Controllers\Firebase\FirebaseTokenController;
 use App\Http\Controllers\Admin\AnnouncementManagementController;
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\AdminAnalyticsController;
+use App\Http\Controllers\Admin\AdminLiveMonitoringController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -244,8 +247,30 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/announcements', [AnnouncementManagementController::class, 'store'])
             ->name('admin.announcements.store');
 
+        Route::get('/announcements/{announcement}/edit', [AnnouncementManagementController::class, 'edit'])
+            ->name('admin.announcements.edit');
+
+        Route::put('/announcements/{announcement}', [AnnouncementManagementController::class, 'update'])
+            ->name('admin.announcements.update');
+
         Route::delete('/announcements/{announcement}', [AnnouncementManagementController::class, 'destroy'])
             ->name('admin.announcements.destroy');
+
+        Route::post('/announcements/{announcementId}/restore', [AnnouncementManagementController::class, 'restore'])
+            ->name('admin.announcements.restore');
+
+        Route::delete('/announcements/{announcementId}/force-delete', [AnnouncementManagementController::class, 'forceDelete'])
+            ->name('admin.announcements.forceDelete');
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->name('admin.audit-logs.index');
+
+        Route::get('/analytics', [AdminAnalyticsController::class, 'index'])
+            ->name('admin.analytics.index');
+
+        Route::get('/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
+            ->name('admin.live-monitoring.index');
+            
     });
 
     Route::middleware(['role:student'])->group(function () {

@@ -90,13 +90,13 @@
                             class="form-control @error('radius_meters') is-invalid @enderror"
                             value="{{ old('radius_meters', $pickupPoint->radius_meters) }}"
                             min="1"
-                            max="1000"
+                            max="3000"
                             required
                         >
                         @error('radius_meters')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
-                        <div class="form-text">Example: 100</div>
+                        <div class="form-text">Example: 1000</div>
                     </div>
 
                     <div class="col-12">
@@ -121,4 +121,4 @@
         </div>
     </div>
 </div>
-@endsection
+@endsection 
