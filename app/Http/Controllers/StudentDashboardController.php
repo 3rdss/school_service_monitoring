@@ -8,6 +8,7 @@ use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -99,5 +100,54 @@ class StudentDashboardController extends Controller
             'announcements',
             'visibleSchedules'
         ));
+    }
+
+    public function waitingStateStatus(): JsonResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'student') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->latest('requested_at')
+            ->first();
+
+        $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
+            ->where('student_id', $student->id)
+            ->where('driver_response', 'cannot_wait')
+            ->where('is_active', false)
+            ->latest('driver_responded_at')
+            ->first();
+
+        return response()->json([
+            'active_waiting_state' => $activeWaitingState ? [
+                'id' => $activeWaitingState->id,
+                'action_type' => $activeWaitingState->action_type,
+                'action_label' => $activeWaitingState->action_type === 'wait_request'
+                    ? 'Wait Request'
+                    : 'I’m at the Pick-up Point',
+                'bus_name' => $activeWaitingState->bus?->bus_name ?? '—',
+                'pickup_point_name' => $activeWaitingState->pickupPoint?->pickup_point_name ?? '—',
+                'driver_response' => $activeWaitingState->driver_response,
+                'driver_response_label' => match ($activeWaitingState->driver_response) {
+                    'wait_5_minutes' => 'Wait 5 minutes',
+                    'wait_10_minutes' => 'Wait 10 minutes',
+                    'cannot_wait' => 'Cannot wait',
+                    default => 'No response yet',
+                },
+            ] : null,
+            'latest_closed_cannot_wait_state' => $latestClosedCannotWaitState ? [
+                'id' => $latestClosedCannotWaitState->id,
+                'bus_name' => $latestClosedCannotWaitState->bus?->bus_name ?? '—',
+                'pickup_point_name' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—',
+                'driver_responded_at_timestamp' => optional($latestClosedCannotWaitState->driver_responded_at)?->timestamp,
+            ] : null,
+        ]);
     }
 }

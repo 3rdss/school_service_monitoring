@@ -45,22 +45,9 @@ class DriverDashboardController extends Controller
                 ->take(10)
                 ->get();
 
-            $activeWaitingStates = StudentWaitingState::with(['student', 'bus', 'pickupPoint'])
-                ->where('barangay_id', $user->barangay_id)
-                ->where('is_active', true)
-                ->latest('requested_at')
-                ->get();
+            $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id);
 
-            $waitingCountsByPickupPoint = StudentWaitingState::with('pickupPoint')
-                ->where('barangay_id', $user->barangay_id)
-                ->where('is_active', true)
-                ->get()
-                ->groupBy(function ($state) {
-                    return $state->pickupPoint?->pickup_point_name ?? 'Unknown Pickup Point';
-                })
-                ->map(function ($group) {
-                    return $group->count();
-                });
+            $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id);
 
             $recentBoardingLogs = BoardingLog::with(['student', 'bus', 'pickupPoint'])
                 ->where('barangay_id', $user->barangay_id)
@@ -114,6 +101,66 @@ class DriverDashboardController extends Controller
             'success' => true,
             'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id),
         ]);
+    }
+
+    public function waitingStateSnapshot(): JsonResponse
+    {
+        $user = Auth::user();
+
+        $driver = Driver::with('bus')
+            ->where('user_id', $user->id)
+            ->first();
+
+        $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id);
+        $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'driver_bus_id' => $driver?->bus_id,
+                'waiting_counts' => $waitingCountsByPickupPoint->map(function ($count, $pickupPointName) {
+                    return [
+                        'pickup_point_name' => $pickupPointName,
+                        'count' => $count,
+                    ];
+                })->values()->toArray(),
+                'active_waiting_states' => $activeWaitingStates->map(function ($waitingState) {
+                    return [
+                        'id' => $waitingState->id,
+                        'student_name' => $waitingState->student?->full_name ?? '—',
+                        'action_type' => $waitingState->action_type,
+                        'pickup_point_name' => $waitingState->pickupPoint?->pickup_point_name ?? '—',
+                        'requested_at' => $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—',
+                        'driver_response' => $waitingState->driver_response,
+                        'is_active' => (bool) $waitingState->is_active,
+                        'bus_id' => $waitingState->bus_id,
+                    ];
+                })->values()->toArray(),
+            ],
+        ]);
+    }
+
+    private function buildActiveWaitingStates(int $barangayId)
+    {
+        return StudentWaitingState::with(['student', 'bus', 'pickupPoint'])
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->latest('requested_at')
+            ->get();
+    }
+
+    private function buildWaitingCountsByPickupPoint(int $barangayId)
+    {
+        return StudentWaitingState::with('pickupPoint')
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->get()
+            ->groupBy(function ($state) {
+                return $state->pickupPoint?->pickup_point_name ?? 'Unknown Pickup Point';
+            })
+            ->map(function ($group) {
+                return $group->count();
+            });
     }
 
     private function buildPickupPointsForMap(Driver $driver, int $barangayId): array

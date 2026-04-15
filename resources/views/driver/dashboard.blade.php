@@ -72,14 +72,14 @@
                                 <div><strong>Bus:</strong> {{ $activeTrip->bus?->bus_name ?? '—' }}</div>
                             </div>
 
-                            <form action="{{ route('driver.trips.end') }}" method="POST">
+                            <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
                                 @csrf
                                 <button type="submit" class="btn btn-danger">
                                     End Trip
                                 </button>
                             </form>
                         @else
-                            <form action="{{ route('driver.trips.start') }}" method="POST" class="row g-3 align-items-start">
+                            <form action="{{ route('driver.trips.start') }}" method="POST" class="row g-3 align-items-start" id="driverStartTripForm">
                                 @csrf
 
                                 <div class="col-12">
@@ -94,9 +94,15 @@
                                 </div>
 
                                 <div class="col-12">
-                                    <button type="submit" class="btn btn-primary">
+                                    <button type="submit" class="btn btn-primary" id="driverStartTripButton" disabled>
                                         Start Trip
                                     </button>
+                                </div>
+
+                                <div class="col-12">
+                                    <div id="driverStartTripPermissionStatus" class="form-text text-muted">
+                                        Location permission is required before starting a trip.
+                                    </div>
                                 </div>
                             </form>
                         @endif
@@ -188,9 +194,8 @@
 
                 <input type="hidden" name="latitude" id="driverLatitude">
                 <input type="hidden" name="longitude" id="driverLongitude">
-
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-6 col-lg-4">
+                <div class="row g-3">
+                    <div class="col-lg-6">
                         <label for="speed_kmh" class="form-label">Speed (km/h) - Optional</label>
                         <input
                             type="number"
@@ -203,25 +208,84 @@
                             placeholder="Example: 25.50"
                         >
                         <div class="form-text">
-                            Temporary groundwork only. Real automatic driver GPS updates will come later.
+                            Final direction: tracking should follow Start Trip and End Trip. The controls below are temporary fallback/testing tools only.
                         </div>
                     </div>
 
-                    <div class="col-md-6 col-lg-3">
-                        <button type="submit" class="btn btn-primary w-100">
-                            Send Current Location
-                        </button>
+                    <div class="col-12">
+                        <div class="accordion" id="driverTrackingFallbackAccordion">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="driverTrackingFallbackHeading">
+                                    <button
+                                        class="accordion-button collapsed"
+                                        type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#driverTrackingFallbackCollapse"
+                                        aria-expanded="false"
+                                        aria-controls="driverTrackingFallbackCollapse"
+                                    >
+                                        Temporary Fallback Tracking Controls
+                                    </button>
+                                </h2>
+                                <div
+                                    id="driverTrackingFallbackCollapse"
+                                    class="accordion-collapse collapse"
+                                    aria-labelledby="driverTrackingFallbackHeading"
+                                    data-bs-parent="#driverTrackingFallbackAccordion"
+                                >
+                                    <div class="accordion-body">
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-md-6 col-lg-4">
+                                                <button type="submit" class="btn btn-primary w-100" id="sendCurrentLocationButton">
+                                                    Send Current Location
+                                                </button>
+                                            </div>
+
+                                            <div class="col-md-6 col-lg-4">
+                                                <button type="button" class="btn btn-outline-success w-100" id="startAutoSendButton">
+                                                    Start Auto Send
+                                                </button>
+                                            </div>
+
+                                            <div class="col-md-6 col-lg-4">
+                                                <button type="button" class="btn btn-outline-danger w-100" id="stopAutoSendButton" disabled>
+                                                    Stop Auto Send
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="form-text mt-3">
+                                            These are temporary fallback/testing controls only. Final behavior should rely on Start Trip to begin tracking and End Trip to stop tracking.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </form>
 
-            <div
+           <div
                 id="driverLocationStatus"
                 class="alert alert-secondary mt-3 mb-0 d-none"
                 role="alert"
             >
                 Driver live location status will appear here.
             </div>
+
+            <div class="form-text mt-2">
+                Current auto-send uses a controlled 60-second interval for temporary groundwork only. Final tracking should start with Start Trip and stop with End Trip.
+            </div>
+
+            <div id="driverLocationPermissionStatus" class="form-text mt-1 text-muted">
+                Location permission status: not checked yet.
+            </div>
+
+            <div id="driverMovementReminderStatus" class="form-text mt-1 text-muted">
+                Movement reminder status: waiting for active trip tracking.
+            </div>
+
+            <div id="driverMovementReminderCardContainer" class="mt-3"></div>
         </div>
     </div>
 
@@ -318,28 +382,28 @@
             <strong>Waiting Counts by Pickup Point</strong>
         </div>
         <div class="card-body">
-            @if ($waitingCountsByPickupPoint->isEmpty())
-                <p class="mb-0 text-muted">No active waiting states found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Pickup Point</th>
+                            <th>Active Count</th>
+                        </tr>
+                    </thead>
+                    <tbody id="waitingCountsByPickupPointTableBody">
+                        @forelse ($waitingCountsByPickupPoint as $pickupPointName => $count)
                             <tr>
-                                <th>Pickup Point</th>
-                                <th>Active Count</th>
+                                <td>{{ $pickupPointName }}</td>
+                                <td>{{ $count }}</td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($waitingCountsByPickupPoint as $pickupPointName => $count)
-                                <tr>
-                                    <td>{{ $pickupPointName }}</td>
-                                    <td>{{ $count }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+                        @empty
+                            <tr>
+                                <td colspan="2" class="text-muted">No active waiting states found.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -348,78 +412,78 @@
             <strong>Active Waiting States</strong>
         </div>
         <div class="card-body">
-            @if ($activeWaitingStates->isEmpty())
-                <p class="mb-0 text-muted">No active waiting states for your barangay right now.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Student</th>
-                                <th>Action Type</th>
-                                <th>Pickup Point</th>
-                                <th>Requested At</th>
-                                <th>Driver Response</th>
-                                <th style="width: 280px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($activeWaitingStates as $waitingState)
-                                <tr>
-                                    <td>{{ $waitingState->id }}</td>
-                                    <td>{{ $waitingState->student?->full_name ?? '—' }}</td>
-                                    <td>
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Student</th>
+                            <th>Action Type</th>
+                            <th>Pickup Point</th>
+                            <th>Requested At</th>
+                            <th>Driver Response</th>
+                            <th style="width: 280px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activeWaitingStatesTableBody">
+                        @forelse ($activeWaitingStates as $waitingState)
+                            <tr id="waitingStateRow{{ $waitingState->id }}">
+                                <td>{{ $waitingState->id }}</td>
+                                <td>{{ $waitingState->student?->full_name ?? '—' }}</td>
+                                <td>
+                                    @if ($waitingState->action_type === 'wait_request')
+                                        <span class="badge bg-warning">Wait Request</span>
+                                    @else
+                                        <span class="badge bg-success">I’m Here</span>
+                                    @endif
+                                </td>
+                                <td>{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
+                                <td>{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                <td id="waitingStateResponseCell{{ $waitingState->id }}">
+                                    @if ($waitingState->driver_response === 'wait_5_minutes')
+                                        Wait 5 minutes
+                                    @elseif ($waitingState->driver_response === 'wait_10_minutes')
+                                        Wait 10 minutes
+                                    @elseif ($waitingState->driver_response === 'cannot_wait')
+                                        Cannot wait
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2" id="waitingStateActionsCell{{ $waitingState->id }}">
                                         @if ($waitingState->action_type === 'wait_request')
-                                            <span class="badge bg-warning" >Wait Request</span>
-                                        @else
-                                            <span class="badge bg-success">I’m Here</span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
-                                    <td>{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                    <td>
-                                        @if ($waitingState->driver_response === 'wait_5_minutes')
-                                            Wait 5 minutes
-                                        @elseif ($waitingState->driver_response === 'wait_10_minutes')
-                                            Wait 10 minutes
-                                        @elseif ($waitingState->driver_response === 'cannot_wait')
-                                            Cannot wait
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-column gap-2">
-                                            @if ($waitingState->action_type === 'wait_request')
-                                                <form action="{{ route('driver.waiting-states.respond', $waitingState) }}" method="POST" class="d-flex gap-2 flex-wrap">
-                                                    @csrf
-                                                    <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
-                                                        <option value="">Select Response</option>
-                                                        <option value="wait_5_minutes">Wait 5 minutes</option>
-                                                        <option value="wait_10_minutes">Wait 10 minutes</option>
-                                                        <option value="cannot_wait">Cannot wait</option>
-                                                    </select>
-                                                    <button type="submit" class="btn btn-sm btn-primary">
-                                                        Submit Response
-                                                    </button>
-                                                </form>
-                                            @endif
-
-                                            <form action="{{ route('driver.waiting-states.done', $waitingState) }}" method="POST">
+                                            <form action="{{ route('driver.waiting-states.respond', $waitingState) }}" method="POST" class="d-flex gap-2 flex-wrap driverWaitingRespondForm" data-waiting-state-id="{{ $waitingState->id }}">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    Mark as Done
+                                                <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
+                                                    <option value="">Select Response</option>
+                                                    <option value="wait_5_minutes">Wait 5 minutes</option>
+                                                    <option value="wait_10_minutes">Wait 10 minutes</option>
+                                                    <option value="cannot_wait">Cannot wait</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    Submit Response
                                                 </button>
                                             </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+                                        @endif
+
+                                        <form action="{{ route('driver.waiting-states.done', $waitingState) }}" method="POST" class="driverWaitingDoneForm" data-waiting-state-id="{{ $waitingState->id }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                Mark as Done
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -443,7 +507,7 @@
                                 <th>Source</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="recentBoardingLogsTableBody">
                             @foreach ($recentBoardingLogs as $log)
                                 <tr>
                                     <td>{{ $log->id }}</td>
@@ -503,6 +567,16 @@
     document.addEventListener('DOMContentLoaded', function () {
         const driverLocationForm = document.getElementById('driverLocationForm');
         const driverLocationStatus = document.getElementById('driverLocationStatus');
+        const driverLocationPermissionStatus = document.getElementById('driverLocationPermissionStatus');
+        const driverMovementReminderStatus = document.getElementById('driverMovementReminderStatus');
+        const driverMovementReminderCardContainer = document.getElementById('driverMovementReminderCardContainer');
+        const driverStartTripForm = document.getElementById('driverStartTripForm');
+        const driverEndTripForm = document.getElementById('driverEndTripForm');
+        const driverStartTripButton = document.getElementById('driverStartTripButton');
+        const driverStartTripPermissionStatus = document.getElementById('driverStartTripPermissionStatus');
+        const sendCurrentLocationButton = document.getElementById('sendCurrentLocationButton');
+        const startAutoSendButton = document.getElementById('startAutoSendButton');
+        const stopAutoSendButton = document.getElementById('stopAutoSendButton');
         const qrTokenInput = document.getElementById('qr_token');
         const qrScanStatus = document.getElementById('qrScanStatus');
         const startQrScanner = document.getElementById('startQrScanner');
@@ -511,11 +585,79 @@
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
         const driverMapContainer = document.getElementById('driverMap');
         const pickupPointSummariesUrl = @json(route('driver.pickup-point-summaries'));
+        const waitingStateSnapshotUrl = @json(route('driver.waiting-state-snapshot'));
+        const hasActiveTrip = @json((bool) $activeTrip);
 
         let html5QrCode = null;
         let scannerRunning = false;
         let submittingQrValidation = false;
+        let driverAutoSendIntervalId = null;
+        let driverLocationPermissionGranted = false;
+        let lastMovementPosition = null;
+        let lastMovementDetectedAt = null;
+        let noMovementWarningShown = false;
+        let passiveMovementWatchId = null;
+        let passiveLastPosition = null;
+        let noActiveTripMovementReminderShown = false;
 
+        const DRIVER_AUTO_SEND_INTERVAL_MS = 60000;
+        const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
+        const NO_MOVEMENT_WARNING_MS = 2 * 60 * 1000;
+
+        function startDriverAutoSend() {
+            if (driverAutoSendIntervalId !== null) {
+                return;
+            }
+
+            sendDriverLocationUpdate();
+
+            driverAutoSendIntervalId = window.setInterval(function () {
+                sendDriverLocationUpdate();
+            }, DRIVER_AUTO_SEND_INTERVAL_MS);
+
+            if (startAutoSendButton) {
+                startAutoSendButton.disabled = true;
+            }
+
+            if (stopAutoSendButton) {
+                stopAutoSendButton.disabled = false;
+            }
+
+            stopPassiveMovementWatcher();
+            clearDriverReminderCard();
+            driverReminderCardDismissedKey = null;
+
+            setDriverLocationStatus('Active trip detected. Auto-send is running every 60 seconds.', 'success');
+        }
+
+        function stopDriverAutoSend() {
+            if (driverAutoSendIntervalId !== null) {
+                window.clearInterval(driverAutoSendIntervalId);
+                driverAutoSendIntervalId = null;
+            }
+
+            if (startAutoSendButton) {
+                startAutoSendButton.disabled = false;
+            }
+
+            if (stopAutoSendButton) {
+                stopAutoSendButton.disabled = true;
+            }
+
+            lastMovementPosition = null;
+            lastMovementDetectedAt = null;
+            noMovementWarningShown = false;
+            driverReminderCardDismissedKey = null;
+            clearDriverReminderCard();
+
+            setDriverMovementReminderStatus(
+                'Movement reminder status: waiting for active trip tracking.',
+                'text-muted'
+            );
+
+            setDriverLocationStatus('Auto-send is stopped.', 'secondary');
+        }
+        
         window.driverMapInstance = null;
         window.driverBusMarker = null;
         window.driverPickupPointEntries = [];
@@ -541,6 +683,289 @@
             driverLocationStatus.classList.remove('d-none');
         }
 
+        function setDriverLocationPermissionStatus(message, typeClass = 'text-muted') {
+            if (!driverLocationPermissionStatus) {
+                return;
+            }
+
+            driverLocationPermissionStatus.className = `form-text mt-1 ${typeClass}`;
+            driverLocationPermissionStatus.textContent = message;
+        }
+
+        function setDriverStartTripPermissionStatus(message, typeClass = 'text-muted') {
+            if (!driverStartTripPermissionStatus) {
+                return;
+            }
+
+            driverStartTripPermissionStatus.className = `form-text ${typeClass}`;
+            driverStartTripPermissionStatus.textContent = message;
+        }
+
+        function updateDriverStartTripButtonState() {
+            if (!driverStartTripButton) {
+                return;
+            }
+
+            if (driverLocationPermissionGranted) {
+                driverStartTripButton.disabled = false;
+                setDriverStartTripPermissionStatus(
+                    'Location permission granted. You can start the trip.',
+                    'text-success'
+                );
+            } else {
+                driverStartTripButton.disabled = true;
+                setDriverStartTripPermissionStatus(
+                    'Location permission is required before starting a trip.',
+                    'text-danger'
+                );
+            }
+        }
+
+        function setDriverMovementReminderStatus(message, typeClass = 'text-muted') {
+            if (!driverMovementReminderStatus) {
+                return;
+            }
+
+            driverMovementReminderStatus.className = `form-text mt-1 ${typeClass}`;
+            driverMovementReminderStatus.textContent = message;
+        }
+
+        let driverReminderCardDismissedKey = null;
+
+        function clearDriverReminderCard() {
+            if (!driverMovementReminderCardContainer) {
+                return;
+            }
+
+            driverMovementReminderCardContainer.innerHTML = '';
+        }
+
+        function showDriverReminderCard(config) {
+            if (!driverMovementReminderCardContainer || !config || !config.key) {
+                return;
+            }
+
+            if (driverReminderCardDismissedKey === config.key) {
+                return;
+            }
+
+            const alertClass = config.alertClass ?? 'warning';
+            const title = config.title ?? 'Reminder';
+            const message = config.message ?? '';
+            const primaryButtonText = config.primaryButtonText ?? '';
+            const primaryButtonId = config.primaryButtonId ?? '';
+            const secondaryButtonText = config.secondaryButtonText ?? 'Dismiss';
+
+            driverMovementReminderCardContainer.innerHTML = `
+                <div class="alert alert-${alertClass} alert-dismissible fade show mb-0" role="alert" data-reminder-key="${config.key}">
+                    <div class="fw-semibold mb-1">${title}</div>
+                    <div class="mb-3">${message}</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${
+                            primaryButtonText && primaryButtonId
+                                ? `<button type="button" class="btn btn-sm btn-outline-dark" id="${primaryButtonId}">${primaryButtonText}</button>`
+                                : ''
+                        }
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="dismissDriverReminderCardButton">${secondaryButtonText}</button>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" id="closeDriverReminderCardButton"></button>
+                </div>
+            `;
+
+            const dismissButton = document.getElementById('dismissDriverReminderCardButton');
+            const closeButton = document.getElementById('closeDriverReminderCardButton');
+
+            if (dismissButton) {
+                dismissButton.addEventListener('click', function () {
+                    driverReminderCardDismissedKey = config.key;
+                    clearDriverReminderCard();
+                });
+            }
+
+            if (closeButton) {
+                closeButton.addEventListener('click', function () {
+                    driverReminderCardDismissedKey = config.key;
+                });
+            }
+
+            if (primaryButtonId === 'driverReminderStartTripButton') {
+                const startTripButton = document.getElementById(primaryButtonId);
+
+                if (startTripButton && driverStartTripForm) {
+                    startTripButton.addEventListener('click', function () {
+                        if (driverLocationPermissionGranted) {
+                            driverStartTripForm.requestSubmit();
+                        } else {
+                            setDriverStartTripPermissionStatus(
+                                'Location permission is required before starting a trip.',
+                                'text-danger'
+                            );
+                        }
+                    });
+                }
+            }
+
+            if (primaryButtonId === 'driverReminderEndTripButton') {
+                const endTripButton = document.getElementById(primaryButtonId);
+
+                if (endTripButton && driverEndTripForm) {
+                    endTripButton.addEventListener('click', function () {
+                        driverEndTripForm.requestSubmit();
+                    });
+                }
+            }
+        }
+
+        function startPassiveMovementWatcher() {
+            if (!navigator.geolocation || passiveMovementWatchId !== null || hasActiveTrip) {
+                return;
+            }
+
+            passiveMovementWatchId = navigator.geolocation.watchPosition(
+                function (position) {
+                    const currentPosition = {
+                        lat: Number(position.coords.latitude),
+                        lng: Number(position.coords.longitude)
+                    };
+
+                    if (!passiveLastPosition) {
+                        passiveLastPosition = currentPosition;
+                        return;
+                    }
+
+                    const distanceMoved = calculateDistanceMeters(
+                        passiveLastPosition.lat,
+                        passiveLastPosition.lng,
+                        currentPosition.lat,
+                        currentPosition.lng
+                    );
+
+                    if (distanceMoved >= MOVEMENT_DISTANCE_THRESHOLD_METERS) {
+                        passiveLastPosition = currentPosition;
+
+                        if (!noActiveTripMovementReminderShown) {
+                            showDriverReminderCard({
+                                key: 'movement_no_active_trip',
+                                alertClass: 'info',
+                                title: 'Movement detected while no active trip is running',
+                                message: 'Tracking has permission and movement was detected, but no active trip is currently started.',
+                                primaryButtonText: 'Start Trip',
+                                primaryButtonId: 'driverReminderStartTripButton',
+                                secondaryButtonText: 'Dismiss',
+                            });
+
+                            noActiveTripMovementReminderShown = true;
+                        }
+                    }
+                },
+                function () {
+                },
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 0,
+                    timeout: 10000
+                }
+            );
+        }
+
+        function stopPassiveMovementWatcher() {
+            if (passiveMovementWatchId !== null) {
+                navigator.geolocation.clearWatch(passiveMovementWatchId);
+                passiveMovementWatchId = null;
+            }
+
+            passiveLastPosition = null;
+            noActiveTripMovementReminderShown = false;
+        }
+
+        function handleDriverMovementReminder(latitude, longitude) {
+            if (!hasActiveTrip) {
+                clearDriverReminderCard();
+                driverReminderCardDismissedKey = null;
+
+                setDriverMovementReminderStatus(
+                    'Movement reminder status: waiting for active trip tracking.',
+                    'text-muted'
+                );
+                return;
+            }
+
+            const currentPosition = {
+                lat: Number(latitude),
+                lng: Number(longitude)
+            };
+
+            const now = Date.now();
+
+            if (!lastMovementPosition) {
+                lastMovementPosition = currentPosition;
+                lastMovementDetectedAt = now;
+                noMovementWarningShown = false;
+
+                setDriverMovementReminderStatus(
+                    'Movement reminder status: active trip tracking has started.',
+                    'text-success'
+                );
+                return;
+            }
+
+            const distanceMoved = calculateDistanceMeters(
+                lastMovementPosition.lat,
+                lastMovementPosition.lng,
+                currentPosition.lat,
+                currentPosition.lng
+            );
+
+            if (distanceMoved >= MOVEMENT_DISTANCE_THRESHOLD_METERS) {
+                lastMovementPosition = currentPosition;
+                lastMovementDetectedAt = now;
+
+                if (noMovementWarningShown) {
+                    setDriverMovementReminderStatus(
+                        'Movement detected again. Active trip tracking continues.',
+                        'text-success'
+                    );
+                    clearDriverReminderCard();
+                    driverReminderCardDismissedKey = null;
+                    noMovementWarningShown = false;
+                } else {
+                    setDriverMovementReminderStatus(
+                        'Movement reminder status: vehicle movement detected normally.',
+                        'text-muted'
+                    );
+                }
+
+                return;
+            }
+
+            if (
+                lastMovementDetectedAt !== null &&
+                now - lastMovementDetectedAt >= NO_MOVEMENT_WARNING_MS
+            ) {
+                setDriverMovementReminderStatus(
+                    'No movement detected for 5 minutes. Reminder only: check whether the trip should still remain active.',
+                    'text-warning'
+                );
+
+                showDriverReminderCard({
+                    key: 'no_movement_active_trip',
+                    alertClass: 'warning',
+                    title: 'No movement detected for 2 minutes',
+                    message: 'Reminder only: check whether the trip should still remain active.',
+                    primaryButtonText: 'End Trip',
+                    primaryButtonId: 'driverReminderEndTripButton',
+                    secondaryButtonText: 'Dismiss',
+                });
+
+                noMovementWarningShown = true;
+            } else {
+                setDriverMovementReminderStatus(
+                    'Movement reminder status: monitoring active trip movement.',
+                    'text-muted'
+                );
+            }
+        }
+
         async function stopScannerIfRunning() {
             if (html5QrCode && scannerRunning) {
                 await html5QrCode.stop();
@@ -554,9 +979,20 @@
                 return;
             }
 
+            if (!driverQrValidationForm) {
+                return;
+            }
+
             submittingQrValidation = true;
             setScanStatus('QR token scanned. Validating now...', 'info');
-            driverQrValidationForm.submit();
+
+            if (typeof driverQrValidationForm.requestSubmit === 'function') {
+                driverQrValidationForm.requestSubmit();
+            } else {
+                driverQrValidationForm.dispatchEvent(
+                    new Event('submit', { bubbles: true, cancelable: true })
+                );
+            }
         }
 
         function handleScannedToken(decodedText) {
@@ -725,6 +1161,467 @@
             });
         }
 
+        function removeWaitingStateRow(waitingStateId) {
+            const row = document.getElementById(`waitingStateRow${waitingStateId}`);
+
+            if (row) {
+                row.remove();
+            }
+        }
+
+        function formatDriverResponseText(driverResponse) {
+            switch (driverResponse) {
+                case 'wait_5_minutes':
+                    return 'Wait 5 minutes';
+                case 'wait_10_minutes':
+                    return 'Wait 10 minutes';
+                case 'cannot_wait':
+                    return 'Cannot wait';
+                default:
+                    return '—';
+            }
+        }
+
+        function updateWaitingStateResponseUI(waitingStateId, driverResponse, isActive, actionType) {
+            const responseCell = document.getElementById(`waitingStateResponseCell${waitingStateId}`);
+            const actionsContainer = document.getElementById(`waitingStateActionsCell${waitingStateId}`);
+
+            if (responseCell) {
+                responseCell.textContent = formatDriverResponseText(driverResponse);
+            }
+
+            if (!actionsContainer) {
+                return;
+            }
+
+            if (actionType === 'wait_request' && driverResponse) {
+                const respondForm = actionsContainer.querySelector('.driverWaitingRespondForm');
+                if (respondForm) {
+                    respondForm.remove();
+                }
+            }
+
+            if (isActive === false) {
+                const doneForm = actionsContainer.querySelector('.driverWaitingDoneForm');
+                if (doneForm) {
+                    doneForm.remove();
+                }
+            }
+        }
+
+        function prependRecentBoardingLogRow(boardingLog) {
+            const tableBody = document.getElementById('recentBoardingLogsTableBody');
+
+            if (!tableBody || !boardingLog) {
+                return;
+            }
+
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td>${boardingLog.id ?? '—'}</td>
+                <td>${boardingLog.student_name ?? '—'}</td>
+                <td>${boardingLog.pickup_point_name ?? '—'}</td>
+                <td>${boardingLog.boarded_at ?? '—'}</td>
+                <td>${boardingLog.boarding_status ?? '—'}</td>
+                <td>${boardingLog.scan_source ?? '—'}</td>
+            `;
+
+            tableBody.prepend(newRow);
+
+            while (tableBody.rows.length > 10) {
+                tableBody.deleteRow(tableBody.rows.length - 1);
+            }
+        }
+
+        function buildWaitingCountsTableRows(waitingCounts) {
+            const tableBody = document.getElementById('waitingCountsByPickupPointTableBody');
+
+            if (!tableBody) {
+                return;
+            }
+
+            if (!Array.isArray(waitingCounts) || waitingCounts.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="text-muted">No active waiting states found.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tableBody.innerHTML = waitingCounts.map(function (item) {
+                return `
+                    <tr>
+                        <td>${item.pickup_point_name ?? '—'}</td>
+                        <td>${item.count ?? 0}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderWaitingStateActionBadge(actionType) {
+            if (actionType === 'wait_request') {
+                return '<span class="badge bg-warning">Wait Request</span>';
+            }
+
+            return '<span class="badge bg-success">I’m Here</span>';
+        }
+
+        function buildActiveWaitingStateRow(waitingState, driverBusId) {
+            const hasExistingDriverResponse =
+                waitingState.driver_response !== null &&
+                waitingState.driver_response !== undefined &&
+                waitingState.driver_response !== '';
+
+            const canRespond =
+                waitingState.action_type === 'wait_request' &&
+                Number(waitingState.bus_id) === Number(driverBusId) &&
+                !hasExistingDriverResponse;
+
+            return `
+                <tr id="waitingStateRow${waitingState.id}">
+                    <td>${waitingState.id}</td>
+                    <td>${waitingState.student_name ?? '—'}</td>
+                    <td>${renderWaitingStateActionBadge(waitingState.action_type)}</td>
+                    <td>${waitingState.pickup_point_name ?? '—'}</td>
+                    <td>${waitingState.requested_at ?? '—'}</td>
+                    <td id="waitingStateResponseCell${waitingState.id}">
+                        ${formatDriverResponseText(waitingState.driver_response)}
+                    </td>
+                    <td>
+                        <div class="d-flex flex-column gap-2" id="waitingStateActionsCell${waitingState.id}">
+                            ${
+                                canRespond
+                                    ? `
+                                        <form action="/driver/waiting-states/${waitingState.id}/respond" method="POST" class="d-flex gap-2 flex-wrap driverWaitingRespondForm" data-waiting-state-id="${waitingState.id}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                                            <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
+                                                <option value="">Select Response</option>
+                                                <option value="wait_5_minutes">Wait 5 minutes</option>
+                                                <option value="wait_10_minutes">Wait 10 minutes</option>
+                                                <option value="cannot_wait">Cannot wait</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-primary">
+                                                Submit Response
+                                            </button>
+                                        </form>
+                                    `
+                                    : ''
+                            }
+
+                            <form action="/driver/waiting-states/${waitingState.id}/done" method="POST" class="driverWaitingDoneForm" data-waiting-state-id="${waitingState.id}">
+                                <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    Mark as Done
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        function buildActiveWaitingStatesTableRows(waitingStates, driverBusId) {
+            const tableBody = document.getElementById('activeWaitingStatesTableBody');
+
+            if (!tableBody) {
+                return;
+            }
+
+            if (!Array.isArray(waitingStates) || waitingStates.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tableBody.innerHTML = waitingStates.map(function (waitingState) {
+                return buildActiveWaitingStateRow(waitingState, driverBusId);
+            }).join('');
+
+            bindDriverWaitingStateAjaxForms();
+        }
+
+        function refreshWaitingStateSnapshotFromBackend() {
+            if (!waitingStateSnapshotUrl) {
+                return Promise.resolve();
+            }
+
+            return fetch(waitingStateSnapshotUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(async function (response) {
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(payload.message || 'Failed to refresh waiting state snapshot.');
+                }
+
+                return payload;
+            })
+            .then(function (payload) {
+                const snapshot = payload.data ?? {};
+                buildWaitingCountsTableRows(snapshot.waiting_counts ?? []);
+                buildActiveWaitingStatesTableRows(
+                    snapshot.active_waiting_states ?? [],
+                    snapshot.driver_bus_id ?? null
+                );
+            })
+            .catch(function (error) {
+                console.error('Waiting state snapshot refresh error:', error);
+            });
+        }
+
+        function bindDriverWaitingStateAjaxForms() {
+            document.querySelectorAll('.driverWaitingRespondForm').forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+
+                    const waitingStateId = form.dataset.waitingStateId;
+                    const submitButton = form.querySelector('button[type="submit"]');
+                    const selectInput = form.querySelector('select[name="driver_response"]');
+
+                    if (!selectInput || !selectInput.value) {
+                        setDriverLocationStatus('Please select a driver response first.', 'warning');
+                        return;
+                    }
+
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                    }
+
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            driver_response: selectInput.value
+                        })
+                    })
+                    .then(async function (response) {
+                        const payload = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(payload.message || 'Driver response submission failed.');
+                        }
+
+                        return payload;
+                    })
+                    .then(function (payload) {
+                        setDriverLocationStatus(payload.message || 'Driver response submitted successfully.', 'success');
+
+                        if (payload.data && payload.data.waiting_state_id) {
+                            if (payload.data.is_active === false) {
+                                removeWaitingStateRow(payload.data.waiting_state_id);
+                            } else {
+                                updateWaitingStateResponseUI(
+                                    payload.data.waiting_state_id,
+                                    payload.data.driver_response,
+                                    payload.data.is_active,
+                                    payload.data.action_type
+                                );
+                            }
+                        }
+
+                        return Promise.all([
+                            refreshPickupPointSummariesFromBackend(),
+                            refreshWaitingStateSnapshotFromBackend()
+                        ]).finally(function () {
+                            if (window.driverBusMarker) {
+                                const currentPosition = window.driverBusMarker.getPosition();
+
+                                if (currentPosition) {
+                                    refreshPickupPointInfoWindowsForDriver(
+                                        currentPosition.lat(),
+                                        currentPosition.lng()
+                                    );
+                                }
+                            }
+                        });
+                    })
+                    .catch(function (error) {
+                        console.error('Driver waiting response AJAX error:', error);
+                        setDriverLocationStatus(error.message || 'Driver response submission failed.', 'danger');
+                    })
+                    .finally(function () {
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                        }
+                    });
+                });
+            });
+
+            document.querySelectorAll('.driverWaitingDoneForm').forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+
+                    const submitButton = form.querySelector('button[type="submit"]');
+
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                    }
+
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                            'Accept': 'application/json'
+                        }
+                    })
+                    .then(async function (response) {
+                        const payload = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(payload.message || 'Mark as done failed.');
+                        }
+
+                        return payload;
+                    })
+                    .then(function (payload) {
+                        setDriverLocationStatus(payload.message || 'Waiting state marked as done successfully.', 'success');
+
+                        if (payload.data && payload.data.waiting_state_id) {
+                            if (payload.data.is_active === false) {
+                                removeWaitingStateRow(payload.data.waiting_state_id);
+                            } else {
+                                updateWaitingStateResponseUI(
+                                    payload.data.waiting_state_id,
+                                    payload.data.driver_response,
+                                    payload.data.is_active,
+                                    payload.data.action_type
+                                );
+                            }
+                        }
+
+                        return Promise.all([
+                            refreshPickupPointSummariesFromBackend(),
+                            refreshWaitingStateSnapshotFromBackend()
+                        ]).finally(function () {
+                            if (window.driverBusMarker) {
+                                const currentPosition = window.driverBusMarker.getPosition();
+
+                                if (currentPosition) {
+                                    refreshPickupPointInfoWindowsForDriver(
+                                        currentPosition.lat(),
+                                        currentPosition.lng()
+                                    );
+                                }
+                            }
+                        });
+                    })
+                    .catch(function (error) {
+                        console.error('Driver waiting done AJAX error:', error);
+                        setDriverLocationStatus(error.message || 'Mark as done failed.', 'danger');
+                    })
+                    .finally(function () {
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                        }
+                    });
+                });
+            });
+        }
+
+        function bindDriverQrValidationAjaxForm() {
+            if (!driverQrValidationForm) {
+                return;
+            }
+
+            driverQrValidationForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                if (!qrTokenInput.value.trim()) {
+                    setScanStatus('QR token is empty. Scan or paste a token first.', 'warning');
+                    submittingQrValidation = false;
+                    return false;
+                }
+
+                setScanStatus('Submitting QR token validation...', 'info');
+
+                const submitButton = driverQrValidationForm.querySelector('button[type="submit"]');
+
+                if (submitButton) {
+                    submitButton.disabled = true;
+                }
+
+                fetch(driverQrValidationForm.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': driverQrValidationForm.querySelector('input[name="_token"]').value,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        qr_token: qrTokenInput.value.trim()
+                    })
+                })
+                .then(async function (response) {
+                    const payload = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(payload.message || 'QR validation failed.');
+                    }
+
+                    return payload;
+                })
+                .then(function (payload) {
+                    setScanStatus(payload.message || 'QR token validated successfully.', 'success');
+                    setDriverLocationStatus(payload.message || 'QR token validated successfully.', 'success');
+
+                    if (payload.data && payload.data.boarding_log) {
+                        prependRecentBoardingLogRow(payload.data.boarding_log);
+                    }
+
+                    if (payload.data && payload.data.closed_waiting_state_id) {
+                        removeWaitingStateRow(payload.data.closed_waiting_state_id);
+                    }
+
+                    qrTokenInput.value = '';
+                    submittingQrValidation = false;
+
+                    if (html5QrCode && scannerRunning) {
+                        stopScannerIfRunning().catch(function () {
+                        });
+                    }
+
+                   return Promise.all([
+                        refreshPickupPointSummariesFromBackend(),
+                        refreshWaitingStateSnapshotFromBackend()
+                    ]).finally(function () {
+                        if (window.driverBusMarker) {
+                            const currentPosition = window.driverBusMarker.getPosition();
+
+                            if (currentPosition) {
+                                refreshPickupPointInfoWindowsForDriver(
+                                    currentPosition.lat(),
+                                    currentPosition.lng()
+                                );
+                            }
+                        }
+                    });
+                })
+                .catch(function (error) {
+                    console.error('Driver QR validation AJAX error:', error);
+                    setScanStatus(error.message || 'QR validation failed.', 'danger');
+                    setDriverLocationStatus(error.message || 'QR validation failed.', 'danger');
+                    submittingQrValidation = false;
+                })
+                .finally(function () {
+                    if (submitButton) {
+                        submitButton.disabled = false;
+                    }
+                });
+            });
+        }
+
         function loadGoogleMapsApi(apiKey) {
             return new Promise(function (resolve, reject) {
                 if (window.google && window.google.maps) {
@@ -758,92 +1655,146 @@
             });
         }
 
+        function sendDriverLocationUpdate() {
+            if (!driverLocationForm) {
+                return;
+            }
+
+            if (!navigator.geolocation) {
+                setDriverLocationStatus('Geolocation is not supported by your browser.', 'danger');
+                return;
+            }
+
+            const submitButton = sendCurrentLocationButton;
+            const speedInput = document.getElementById('speed_kmh');
+
+            navigator.geolocation.getCurrentPosition(
+                function (position) {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+                    const speedKmh = speedInput ? speedInput.value : '';
+
+                    document.getElementById('driverLatitude').value = latitude;
+                    document.getElementById('driverLongitude').value = longitude;
+
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                        submitButton.textContent = 'Sending...';
+                    }
+
+                    setDriverLocationStatus('Sending driver live location update...', 'info');
+
+                    fetch(driverLocationForm.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': driverLocationForm.querySelector('input[name="_token"]').value,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            latitude: latitude,
+                            longitude: longitude,
+                            speed_kmh: speedKmh !== '' ? speedKmh : null
+                        })
+                    })
+                    .then(async function (response) {
+                        const payload = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(payload.message || 'Location update failed.');
+                        }
+
+                        return payload;
+                    })
+                    .then(function (payload) {
+                        console.log('Driver location updated:', payload);
+
+                        if (window.driverBusMarker) {
+                            window.driverBusMarker.setPosition({
+                                lat: latitude,
+                                lng: longitude
+                            });
+                        }
+
+                        if (window.driverMapInstance) {
+                            window.driverMapInstance.panTo({
+                                lat: latitude,
+                                lng: longitude
+                            });
+                        }
+
+                        return refreshPickupPointSummariesFromBackend()
+                            .finally(function () {
+                                refreshPickupPointInfoWindowsForDriver(latitude, longitude);
+                                handleDriverMovementReminder(latitude, longitude);
+                                setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
+                            });
+                    })
+                    .catch(function (error) {
+                        console.error('Driver location update error:', error);
+                        setDriverLocationStatus(error.message || 'Location update failed.', 'danger');
+                    })
+                    .finally(function () {
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                            submitButton.textContent = 'Send Current Location';
+                        }
+                    });
+                },
+                function () {
+                    setDriverLocationStatus('Location access is required for this action.', 'danger');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        }
+
         if (driverLocationForm) {
             driverLocationForm.addEventListener('submit', function (event) {
                 event.preventDefault();
+                sendDriverLocationUpdate();
+            });
+        }
 
-                if (!navigator.geolocation) {
-                    setDriverLocationStatus('Geolocation is not supported by your browser.', 'danger');
+        if (driverStartTripForm) {
+            updateDriverStartTripButtonState();
+
+            driverStartTripForm.addEventListener('submit', function (event) {
+                if (driverLocationPermissionGranted) {
                     return;
                 }
 
-                const submitButton = driverLocationForm.querySelector('button[type="submit"]');
-                const speedInput = document.getElementById('speed_kmh');
+                event.preventDefault();
+
+                if (!navigator.geolocation) {
+                    setDriverStartTripPermissionStatus(
+                        'Geolocation is not supported by this browser. You cannot start a trip without location access.',
+                        'text-danger'
+                    );
+                    return;
+                }
 
                 navigator.geolocation.getCurrentPosition(
-                    function (position) {
-                        const latitude = position.coords.latitude;
-                        const longitude = position.coords.longitude;
-                        const speedKmh = speedInput ? speedInput.value : '';
+                    function () {
+                        driverLocationPermissionGranted = true;
+                        updateDriverStartTripButtonState();
+                        setDriverLocationPermissionStatus(
+                            'Location permission granted. Tracking is ready but will only send when trip flow requires it.',
+                            'text-success'
+                        );
 
-                        document.getElementById('driverLatitude').value = latitude;
-                        document.getElementById('driverLongitude').value = longitude;
-
-                        if (submitButton) {
-                            submitButton.disabled = true;
-                            submitButton.textContent = 'Sending...';
-                        }
-
-                        setDriverLocationStatus('Sending driver live location update...', 'info');
-
-                        fetch(driverLocationForm.action, {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRF-TOKEN': driverLocationForm.querySelector('input[name="_token"]').value,
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json'
-                            },
-                            body: JSON.stringify({
-                                latitude: latitude,
-                                longitude: longitude,
-                                speed_kmh: speedKmh !== '' ? speedKmh : null
-                            })
-                        })
-                        .then(async function (response) {
-                            const payload = await response.json();
-
-                            if (!response.ok) {
-                                throw new Error(payload.message || 'Location update failed.');
-                            }
-
-                            return payload;
-                        })
-                        .then(function (payload) {
-                            console.log('Driver location updated:', payload);
-
-                            if (window.driverBusMarker) {
-                                window.driverBusMarker.setPosition({
-                                    lat: latitude,
-                                    lng: longitude
-                                });
-                            }
-
-                            if (window.driverMapInstance) {
-                                window.driverMapInstance.panTo({
-                                    lat: latitude,
-                                    lng: longitude
-                                });
-                            }
-
-                            return refreshPickupPointSummariesFromBackend()
-                                .finally(function () {
-                                    refreshPickupPointInfoWindowsForDriver(latitude, longitude);
-                                    setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
-                                });
-                        })
-                        .catch(function (error) {
-                            console.error('Driver location update error:', error);
-                            setDriverLocationStatus(error.message || 'Location update failed.', 'danger');
-                        })
-                        .finally(function () {
-                            if (submitButton) {
-                                submitButton.disabled = false;
-                                submitButton.textContent = 'Send Current Location';
-                            }
-                        });
+                        driverStartTripForm.submit();
                     },
                     function () {
-                        setDriverLocationStatus('Location access is required for this action.', 'danger');
+                        driverLocationPermissionGranted = false;
+                        updateDriverStartTripButtonState();
+                        setDriverStartTripPermissionStatus(
+                            'Location permission is still blocked. Please allow location access before starting a trip.',
+                            'text-danger'
+                        );
                     },
                     {
                         enableHighAccuracy: true,
@@ -851,6 +1802,21 @@
                         maximumAge: 0
                     }
                 );
+            });
+        }
+
+        if (startAutoSendButton && stopAutoSendButton) {
+            startAutoSendButton.addEventListener('click', function () {
+                if (driverAutoSendIntervalId !== null) {
+                    setDriverLocationStatus('Auto-send is already running.', 'info');
+                    return;
+                }
+
+                startDriverAutoSend();
+            });
+
+            stopAutoSendButton.addEventListener('click', function () {
+                stopDriverAutoSend();
             });
         }
 
@@ -919,16 +1885,60 @@
                     setScanStatus('Unable to read QR from the selected image file.', 'danger');
                 }
             });
+        }
 
-            driverQrValidationForm.addEventListener('submit', function () {
-                if (!qrTokenInput.value.trim()) {
-                    setScanStatus('QR token is empty. Scan or paste a token first.', 'warning');
-                    submittingQrValidation = false;
-                    return false;
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function () {
+                    driverLocationPermissionGranted = true;
+                    setDriverLocationPermissionStatus(
+                        'Location permission granted. Tracking is ready but will only send when trip flow requires it.',
+                        'text-success'
+                    );
+                    updateDriverStartTripButtonState();
+
+                    if (!hasActiveTrip) {
+                        startPassiveMovementWatcher();
+                    }
+                },
+                function () {
+                    driverLocationPermissionGranted = false;
+                    setDriverLocationPermissionStatus(
+                        'Location permission not granted yet. Tracking cannot run until location access is allowed.',
+                        'text-danger'
+                    );
+                    updateDriverStartTripButtonState();
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
                 }
+            );
+        } else {
+            driverLocationPermissionGranted = false;
+            setDriverLocationPermissionStatus(
+                'Geolocation is not supported by this browser.',
+                'text-danger'
+            );
+            updateDriverStartTripButtonState();
+        }
 
-                setScanStatus('Submitting QR token validation...', 'info');
-            });
+        bindDriverWaitingStateAjaxForms();
+        bindDriverQrValidationAjaxForm();
+
+        refreshWaitingStateSnapshotFromBackend();
+
+        window.setInterval(function () {
+            refreshWaitingStateSnapshotFromBackend();
+        }, 10000);
+
+        if (hasActiveTrip) {
+            stopPassiveMovementWatcher();
+
+            window.setTimeout(function () {
+                startDriverAutoSend();
+            }, 1000);
         }
 
         if (driverMapContainer) {

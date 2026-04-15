@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Driver;
 use App\Models\StudentWaitingState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class DriverWaitingStateController extends Controller
 {
-    public function respond(Request $request, StudentWaitingState $studentWaitingState): RedirectResponse
+    public function respond(Request $request, StudentWaitingState $studentWaitingState): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -23,6 +24,13 @@ class DriverWaitingStateController extends Controller
         $driver = Driver::where('user_id', $user->id)->firstOrFail();
 
         if (!$driver->bus_id) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No bus is assigned to your account.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No bus is assigned to your account.');
@@ -33,6 +41,13 @@ class DriverWaitingStateController extends Controller
         }
 
         if ($studentWaitingState->action_type !== 'wait_request') {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Driver responses are only allowed for wait requests.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'Driver responses are only allowed for wait requests.');
@@ -78,7 +93,24 @@ class DriverWaitingStateController extends Controller
                 'description' => 'Wait request was automatically closed after driver selected cannot_wait.',
                 'logged_at' => now(),
             ]);
+        }
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $validated['driver_response'] === 'cannot_wait'
+                    ? 'Driver response submitted. The wait request was automatically closed because you selected Cannot wait.'
+                    : 'Driver response submitted successfully.',
+                'data' => [
+                    'waiting_state_id' => $studentWaitingState->id,
+                    'driver_response' => $studentWaitingState->driver_response,
+                    'is_active' => (bool) $studentWaitingState->is_active,
+                    'action_type' => $studentWaitingState->action_type,
+                ],
+            ]);
+        }
+
+        if ($validated['driver_response'] === 'cannot_wait') {
             return redirect()
                 ->route('driver.dashboard')
                 ->with('success', 'Driver response submitted. The wait request was automatically closed because you selected Cannot wait.');
@@ -89,7 +121,7 @@ class DriverWaitingStateController extends Controller
             ->with('success', 'Driver response submitted successfully.');
     }
 
-    public function markDone(StudentWaitingState $studentWaitingState): RedirectResponse
+    public function markDone(Request $request, StudentWaitingState $studentWaitingState): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -100,6 +132,13 @@ class DriverWaitingStateController extends Controller
         $driver = Driver::where('user_id', $user->id)->firstOrFail();
 
         if (!$driver->bus_id) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No bus is assigned to your account.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No bus is assigned to your account.');
@@ -125,6 +164,17 @@ class DriverWaitingStateController extends Controller
             'description' => 'Driver marked the waiting state as done.',
             'logged_at' => now(),
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Waiting state marked as done successfully.',
+                'data' => [
+                    'waiting_state_id' => $studentWaitingState->id,
+                    'is_active' => false,
+                ],
+            ]);
+        }
 
         return redirect()
             ->route('driver.dashboard')

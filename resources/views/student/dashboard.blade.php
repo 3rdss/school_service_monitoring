@@ -204,66 +204,80 @@
                             </div>
                         </div>
 
-                        @if ($activeWaitingState)
-                            <div class="card shadow-sm border-0 mb-4">
-                                <div class="card-body p-4">
-                                    <h2 class="h5 fw-bold mb-3">Current Active Request</h2>
+                        <div class="card shadow-sm border-0 mb-4" id="studentRequestStatusCardWrapper">
+                            <div class="card-body p-4">
+                                <h2 class="h5 fw-bold mb-3">Request Status</h2>
 
-                                    <div class="alert alert-info mb-3">
-                                        <div><strong>Action:</strong>
-                                            {{ $activeWaitingState->action_type === 'wait_request' ? 'Wait Request' : 'I’m at the Pick-up Point' }}
-                                        </div>
-                                        <div><strong>Bus:</strong> {{ $activeWaitingState->bus?->bus_name ?? '—' }}</div>
-                                        <div><strong>Pickup Point:</strong> {{ $activeWaitingState->pickupPoint?->pickup_point_name ?? '—' }}</div>
-                                        <div>
-                                            <strong>Driver Response:</strong>
-                                            @if ($activeWaitingState->driver_response === 'wait_5_minutes')
-                                                Wait 5 minutes
-                                            @elseif ($activeWaitingState->driver_response === 'wait_10_minutes')
-                                                Wait 10 minutes
-                                            @elseif ($activeWaitingState->driver_response === 'cannot_wait')
-                                                Cannot wait
-                                            @else
-                                                No response yet
-                                            @endif
-                                        </div>
-                                    </div>
+                                @php
+                                    $initialAlertClass = 'alert alert-secondary mb-3 position-relative pe-5';
+                                    $initialMainText = '<strong>Live Update:</strong> No recent driver response yet.';
+                                    $initialBusText = '<strong>Bus:</strong> —';
+                                    $initialPickupPointText = '<strong>Pickup Point:</strong> —';
+                                    $initialExtraText = '<strong>Status:</strong> Waiting for updates.';
+                                    $initialDismissVisible = false;
+                                    $initialNoticeKey = '';
 
-                                    <form action="{{ route('student.waiting-states.clear') }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="btn btn-outline-danger">
-                                            Clear Current Request
-                                        </button>
-                                    </form>
+                                    if ($activeWaitingState) {
+                                        $initialAlertClass = 'alert alert-info mb-3 position-relative pe-5';
+
+                                        $initialMainText = '<strong>Action:</strong> ' .
+                                            ($activeWaitingState->action_type === 'wait_request'
+                                                ? 'Wait Request'
+                                                : 'I’m at the Pick-up Point');
+
+                                        $initialBusText = '<strong>Bus:</strong> ' . ($activeWaitingState->bus?->bus_name ?? '—');
+                                        $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($activeWaitingState->pickupPoint?->pickup_point_name ?? '—');
+
+                                        $initialExtraText = '<strong>Driver Response:</strong> ' .
+                                            match ($activeWaitingState->driver_response) {
+                                                'wait_5_minutes' => 'Wait 5 minutes',
+                                                'wait_10_minutes' => 'Wait 10 minutes',
+                                                'cannot_wait' => 'Cannot wait',
+                                                default => 'No response yet',
+                                            };
+                                    } elseif ($latestClosedCannotWaitState) {
+                                        $initialAlertClass = 'alert alert-warning mb-3 position-relative pe-5';
+                                        $initialMainText = '<strong>Live Update:</strong> Cannot wait';
+                                        $initialBusText = '<strong>Bus:</strong> ' . ($latestClosedCannotWaitState->bus?->bus_name ?? '—');
+                                        $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—');
+                                        $initialExtraText = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
+                                        $initialDismissVisible = true;
+                                        $initialNoticeKey = 'cannot_wait_' . $latestClosedCannotWaitState->id . '_' . optional($latestClosedCannotWaitState->driver_responded_at)?->timestamp;
+                                    }
+                                @endphp
+
+                                <div
+                                    id="studentRequestStatusAlert"
+                                    class="{{ $initialAlertClass }}"
+                                    data-notice-key="{{ $initialNoticeKey }}"
+                                >
+                                    <button
+                                        type="button"
+                                        class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                                        aria-label="Close"
+                                        id="dismissUnifiedCannotWaitNotice"
+                                        style="{{ $initialDismissVisible ? '' : 'display: none;' }}"
+                                    ></button>
+
+                                    <div id="studentRequestStatusMain">{!! $initialMainText !!}</div>
+                                    <div class="mt-2" id="studentRequestStatusBus">{!! $initialBusText !!}</div>
+                                    <div id="studentRequestStatusPickupPoint">{!! $initialPickupPointText !!}</div>
+                                    <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
                                 </div>
-                            </div>
-                        @elseif ($latestClosedCannotWaitState)
-                            <div class="card shadow-sm border-0 mb-4" id="cannotWaitNoticeWrapper">
-                                <div class="card-body p-4">
-                                    <h2 class="h5 fw-bold mb-3">Latest Driver Response</h2>
 
-                                    <div
-                                        class="alert alert-warning mb-0 position-relative pe-5"
-                                        id="cannotWaitNotice"
-                                        data-notice-key="cannot_wait_{{ $latestClosedCannotWaitState->id }}_{{ optional($latestClosedCannotWaitState->driver_responded_at)->timestamp }}"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="btn-close position-absolute top-0 end-0 mt-3 me-3"
-                                            aria-label="Close"
-                                            id="dismissCannotWaitNotice"
-                                        ></button>
-
-                                        <div><strong>Response:</strong> Cannot wait</div>
-                                        <div><strong>Bus:</strong> {{ $latestClosedCannotWaitState->bus?->bus_name ?? '—' }}</div>
-                                        <div><strong>Pickup Point:</strong> {{ $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—' }}</div>
-                                        <div class="mb-0">
-                                            Your wait request was closed automatically because the driver selected <strong>Cannot wait</strong>.
-                                        </div>
-                                    </div>
-                                </div>
+                                <form
+                                    action="{{ route('student.waiting-states.clear') }}"
+                                    method="POST"
+                                    id="clearCurrentRequestForm"
+                                    style="{{ $activeWaitingState ? '' : 'display: none;' }}"
+                                >
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-danger">
+                                        Clear Current Request
+                                    </button>
+                                </form>
                             </div>
-                        @endif
+                        </div>
 
                         <div class="card shadow-sm border-0 mb-4">
                             <div class="card-body p-4">
@@ -481,26 +495,132 @@
                     window.history.replaceState({}, document.title, url.pathname);
                 }
 
-                const cannotWaitNotice = document.getElementById('cannotWaitNotice');
-                const dismissCannotWaitNotice = document.getElementById('dismissCannotWaitNotice');
-                const cannotWaitNoticeWrapper = document.getElementById('cannotWaitNoticeWrapper');
                 const studentId = @json($student?->id);
+                const selectedBusId = @json($selectedBus?->id);
+                const studentBarangayId = @json($student?->barangay_id);
+                const googleMapsApiKey = @json(config('services.google_maps.api_key'));
+                const pickupPoints = @json($pickupPointsForMap ?? []);
 
-                if (cannotWaitNotice && cannotWaitNoticeWrapper && studentId) {
-                    const noticeKey = cannotWaitNotice.dataset.noticeKey;
-                    const storageKey = `dismissed_student_notice_key_${studentId}`;
-                    const dismissedKey = localStorage.getItem(storageKey);
+                const studentRequestStatusAlert = document.getElementById('studentRequestStatusAlert');
+                const studentRequestStatusMain = document.getElementById('studentRequestStatusMain');
+                const studentRequestStatusBus = document.getElementById('studentRequestStatusBus');
+                const studentRequestStatusPickupPoint = document.getElementById('studentRequestStatusPickupPoint');
+                const studentRequestStatusExtra = document.getElementById('studentRequestStatusExtra');
+                const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
+                const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
+
+                const liveTripStatus = document.getElementById('liveTripStatus');
+                const liveLatitude = document.getElementById('liveLatitude');
+                const liveLongitude = document.getElementById('liveLongitude');
+                const liveSpeed = document.getElementById('liveSpeed');
+                const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
+                const mapContainer = document.getElementById('studentLiveMap');
+                const waitingStateStatusUrl = @json(route('student.waiting-states.status'));
+
+                let map = null;
+                let busMarker = null;
+                let pickupPointMarkers = [];
+                let pickupPointCircles = [];
+                let waitingStatePollInFlight = false;
+
+                function getDismissStorageKey() {
+                    return studentId ? `dismissed_student_notice_key_${studentId}` : null;
+                }
+
+                function hideDismissButton() {
+                    if (dismissUnifiedCannotWaitNotice) {
+                        dismissUnifiedCannotWaitNotice.style.display = 'none';
+                    }
+
+                    if (studentRequestStatusAlert) {
+                        studentRequestStatusAlert.dataset.noticeKey = '';
+                    }
+                }
+
+                function showDismissButton(noticeKey) {
+                    if (dismissUnifiedCannotWaitNotice) {
+                        dismissUnifiedCannotWaitNotice.style.display = '';
+                    }
+
+                    if (studentRequestStatusAlert) {
+                        studentRequestStatusAlert.dataset.noticeKey = noticeKey ?? '';
+                    }
+                }
+
+                function setUnifiedCardNeutral() {
+                    if (!studentRequestStatusAlert) {
+                        return;
+                    }
+
+                    studentRequestStatusAlert.className = 'alert alert-secondary mb-3 position-relative pe-5';
+                    studentRequestStatusMain.innerHTML = '<strong>Live Update:</strong> No recent driver response yet.';
+                    studentRequestStatusBus.innerHTML = '<strong>Bus:</strong> —';
+                    studentRequestStatusPickupPoint.innerHTML = '<strong>Pickup Point:</strong> —';
+                    studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Waiting for updates.';
+
+                    hideDismissButton();
+
+                    if (clearCurrentRequestForm) {
+                        clearCurrentRequestForm.style.display = 'none';
+                    }
+                }
+
+                function setUnifiedCardActive(activeState) {
+                    if (!studentRequestStatusAlert) {
+                        return;
+                    }
+
+                    studentRequestStatusAlert.className = 'alert alert-info mb-3 position-relative pe-5';
+                    studentRequestStatusMain.innerHTML = `<strong>Action:</strong> ${activeState.action_label ?? '—'}`;
+                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${activeState.bus_name ?? '—'}`;
+                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${activeState.pickup_point_name ?? '—'}`;
+                    studentRequestStatusExtra.innerHTML = `<strong>Driver Response:</strong> ${activeState.driver_response_label ?? 'No response yet'}`;
+
+                    hideDismissButton();
+
+                    if (clearCurrentRequestForm) {
+                        clearCurrentRequestForm.style.display = '';
+                    }
+                }
+
+                function setUnifiedCardCannotWait(closedState) {
+                    if (!studentRequestStatusAlert) {
+                        return;
+                    }
+
+                    const noticeKey = `cannot_wait_${closedState.id}_${closedState.driver_responded_at_timestamp ?? ''}`;
+                    const storageKey = getDismissStorageKey();
+                    const dismissedKey = storageKey ? localStorage.getItem(storageKey) : null;
 
                     if (dismissedKey === noticeKey) {
-                        cannotWaitNoticeWrapper.style.display = 'none';
+                        setUnifiedCardNeutral();
+                        return;
                     }
 
-                    if (dismissCannotWaitNotice) {
-                        dismissCannotWaitNotice.addEventListener('click', function () {
-                            localStorage.setItem(storageKey, noticeKey);
-                            cannotWaitNoticeWrapper.style.display = 'none';
-                        });
+                    studentRequestStatusAlert.className = 'alert alert-warning mb-3 position-relative pe-5';
+                    studentRequestStatusMain.innerHTML = '<strong>Live Update:</strong> Cannot wait';
+                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '—'}`;
+                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '—'}`;
+                    studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
+
+                    showDismissButton(noticeKey);
+
+                    if (clearCurrentRequestForm) {
+                        clearCurrentRequestForm.style.display = 'none';
                     }
+                }
+
+                if (dismissUnifiedCannotWaitNotice) {
+                    dismissUnifiedCannotWaitNotice.addEventListener('click', function () {
+                        const storageKey = getDismissStorageKey();
+                        const noticeKey = studentRequestStatusAlert?.dataset.noticeKey ?? '';
+
+                        if (storageKey && noticeKey) {
+                            localStorage.setItem(storageKey, noticeKey);
+                        }
+
+                        setUnifiedCardNeutral();
+                    });
                 }
 
                 const studentActionForms = document.querySelectorAll('.student-action-form');
@@ -535,21 +655,40 @@
                     });
                 });
 
-                const selectedBusId = @json($selectedBus?->id);
-                const studentBarangayId = @json($student?->barangay_id);
-                const googleMapsApiKey = @json(config('services.google_maps.api_key'));
-                const pickupPoints = @json($pickupPointsForMap);
-                const liveTripStatus = document.getElementById('liveTripStatus');
-                const liveLatitude = document.getElementById('liveLatitude');
-                const liveLongitude = document.getElementById('liveLongitude');
-                const liveSpeed = document.getElementById('liveSpeed');
-                const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
-                const mapContainer = document.getElementById('studentLiveMap');
+                async function pollWaitingStateStatus() {
+                    if (!waitingStateStatusUrl || waitingStatePollInFlight) {
+                        return;
+                    }
 
-                let map = null;
-                let busMarker = null;
-                let pickupPointMarkers = [];
-                let pickupPointCircles = [];
+                    waitingStatePollInFlight = true;
+
+                    try {
+                        const response = await fetch(waitingStateStatusUrl, {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'application/json',
+                            },
+                            cache: 'no-store',
+                        });
+
+                        if (!response.ok) {
+                            throw new Error('Unable to fetch waiting state status.');
+                        }
+
+                        const payload = await response.json();
+
+                        if (payload.active_waiting_state) {
+                            setUnifiedCardActive(payload.active_waiting_state);
+                        } else if (payload.latest_closed_cannot_wait_state) {
+                            setUnifiedCardCannotWait(payload.latest_closed_cannot_wait_state);
+                        } else {
+                            setUnifiedCardNeutral();
+                        }
+                    } catch (error) {
+                    } finally {
+                        waitingStatePollInFlight = false;
+                    }
+                }
 
                 function buildMap(googleMaps) {
                     if (!mapContainer) {
@@ -642,9 +781,9 @@
                             map: map,
                             title: 'Live Bus',
                             icon: {
-                                      url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
-                                      scaledSize: new googleMaps.Size(40, 40)
-                                   }
+                                url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
+                                scaledSize: new googleMaps.Size(40, 40)
+                            }
                         });
                     } else {
                         busMarker.setPosition(position);
@@ -652,6 +791,9 @@
 
                     map.panTo(position);
                 }
+
+                pollWaitingStateStatus();
+                setInterval(pollWaitingStateStatus, 8000);
 
                 if (!selectedBusId || !studentBarangayId || !liveReadStatusMessage || !mapContainer) {
                     return;

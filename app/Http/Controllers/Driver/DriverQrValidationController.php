@@ -8,13 +8,14 @@ use App\Models\BoardingLog;
 use App\Models\Driver;
 use App\Models\StudentQrToken;
 use App\Models\StudentWaitingState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class DriverQrValidationController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -27,6 +28,13 @@ class DriverQrValidationController extends Controller
             ->firstOrFail();
 
         if (!$driver->bus_id || !$driver->bus) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No bus is assigned to your account.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No bus is assigned to your account.');
@@ -41,18 +49,39 @@ class DriverQrValidationController extends Controller
             ->first();
 
         if (!$qrToken) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QR token is invalid.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'QR token is invalid.');
         }
 
         if ($qrToken->used_at !== null) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QR token has already been used.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'QR token has already been used.');
         }
 
         if (!$qrToken->is_active) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QR token is inactive.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'QR token is inactive.');
@@ -63,6 +92,13 @@ class DriverQrValidationController extends Controller
                 'is_active' => false,
             ]);
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QR token has expired.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'QR token has expired.');
@@ -71,12 +107,26 @@ class DriverQrValidationController extends Controller
         $student = $qrToken->student;
 
         if (!$student || $student->barangay_id !== $driver->barangay_id) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QR token does not belong to a valid student in your barangay.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'QR token does not belong to a valid student in your barangay.');
         }
 
         if ($student->status !== 'approved' || !$student->is_approved) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Student is not approved for boarding.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'Student is not approved for boarding.');
@@ -121,6 +171,24 @@ class DriverQrValidationController extends Controller
             $existingWaitingState->update([
                 'is_active' => false,
                 'completed_at' => now(),
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'QR token validated and boarding logged successfully.',
+                'data' => [
+                    'boarding_log' => [
+                        'id' => $boardingLog->id,
+                        'student_name' => $student->full_name ?? '—',
+                        'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? '—',
+                        'boarded_at' => optional($boardingLog->boarded_at)->format('Y-m-d h:i A') ?? '—',
+                        'boarding_status' => ucfirst($boardingLog->boarding_status),
+                        'scan_source' => $boardingLog->scan_source,
+                    ],
+                    'closed_waiting_state_id' => $existingWaitingState?->id,
+                ],
             ]);
         }
 

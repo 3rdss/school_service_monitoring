@@ -289,6 +289,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/student/waiting-states/clear', [StudentWaitingStateController::class, 'clear'])
             ->name('student.waiting-states.clear');
 
+        Route::get('/student/waiting-states/status', [StudentDashboardController::class, 'waitingStateStatus'])
+            ->name('student.waiting-states.status');
+
         Route::get('/student/qr', [StudentQrController::class, 'index'])
             ->name('student.qr.index');
 
@@ -334,10 +337,13 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/driver/pickup-point-summaries', [DriverDashboardController::class, 'pickupPointSummaries'])
             ->name('driver.pickup-point-summaries');
+
+        Route::get('/driver/waiting-state-snapshot', [DriverDashboardController::class, 'waitingStateSnapshot'])
+           ->name('driver.waiting-state-snapshot');
     });
 
     Route::get('/general/dashboard', [DashboardController::class, 'generalDashboard'])
-        ->name('general.dashboard');
+         ->name('general.dashboard');
 
     Route::get('/profile', [ProfileController::class, 'edit'])
          ->name('profile.edit');
