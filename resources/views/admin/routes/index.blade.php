@@ -31,6 +31,7 @@
                                 <th>ID</th>
                                 <th>Route Name</th>
                                 <th>Description</th>
+                                <th>Start / End Coordinates</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
                         </thead>
@@ -40,6 +41,26 @@
                                     <td>{{ $route->id }}</td>
                                     <td>{{ $route->route_name }}</td>
                                     <td>{{ $route->route_description ?: '—' }}</td>
+                                    <td>
+                                        <div class="small">
+                                            <div>
+                                                <strong>Start:</strong>
+                                                @if (!is_null($route->start_latitude) && !is_null($route->start_longitude))
+                                                    {{ $route->start_latitude }}, {{ $route->start_longitude }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </div>
+                                            <div>
+                                                <strong>End:</strong>
+                                                @if (!is_null($route->end_latitude) && !is_null($route->end_longitude))
+                                                    {{ $route->end_latitude }}, {{ $route->end_longitude }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">
                                             <a href="{{ route('admin.routes.edit', $route) }}" class="btn btn-sm btn-warning">

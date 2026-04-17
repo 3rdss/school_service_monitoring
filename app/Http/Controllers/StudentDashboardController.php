@@ -25,7 +25,8 @@ class StudentDashboardController extends Controller
         $selectedBus = null;
         $pickupPoints = collect();
         $pickupPointsForMap = [];
-        $activeWaitingState = null;
+        $selectedBusHasRoute = false;
+        $activeWaitingState = null;;
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
@@ -47,6 +48,8 @@ class StudentDashboardController extends Controller
                     ->first();
 
                 if ($selectedBus && $selectedBus->route_id) {
+                    $selectedBusHasRoute = true;
+
                     $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
                         ->where('route_model_id', $selectedBus->route_id)
                         ->orderBy('pickup_point_name')
@@ -63,7 +66,6 @@ class StudentDashboardController extends Controller
                     })->values()->toArray();
                 }
             }
-
             $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
                 ->where('student_id', $student->id)
                 ->where('is_active', true)
@@ -93,6 +95,7 @@ class StudentDashboardController extends Controller
             'student',
             'availableBuses',
             'selectedBus',
+            'selectedBusHasRoute',
             'pickupPoints',
             'pickupPointsForMap',
             'activeWaitingState',

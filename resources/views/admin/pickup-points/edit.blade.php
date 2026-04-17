@@ -4,7 +4,7 @@
 <div class="container py-5">
     <div class="mb-3">
         <h1 class="mb-1">Edit Pickup Point</h1>
-        <p class="text-muted mb-0">Update pickup point details for your barangay.</p>
+        <p class="text-muted mb-0">Update pickup point location and radius using route context.</p>
     </div>
 
     <div class="card shadow-sm">
@@ -39,7 +39,15 @@
                         >
                             <option value="">Select Route</option>
                             @foreach ($routes as $route)
-                                <option value="{{ $route->id }}" {{ old('route_model_id', $pickupPoint->route_model_id) == $route->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $route->id }}"
+                                    data-route-name="{{ $route->route_name }}"
+                                    data-start-lat="{{ $route->start_latitude }}"
+                                    data-start-lng="{{ $route->start_longitude }}"
+                                    data-end-lat="{{ $route->end_latitude }}"
+                                    data-end-lng="{{ $route->end_longitude }}"
+                                    {{ old('route_model_id', $pickupPoint->route_model_id) == $route->id ? 'selected' : '' }}
+                                >
                                     {{ $route->route_name }}
                                 </option>
                             @endforeach
@@ -49,7 +57,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="latitude" class="form-label">Latitude</label>
                         <input
                             type="number"
@@ -65,7 +73,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="longitude" class="form-label">Longitude</label>
                         <input
                             type="number"
@@ -81,7 +89,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="radius_meters" class="form-label">Radius (Meters)</label>
                         <input
                             type="number"
@@ -90,13 +98,13 @@
                             class="form-control @error('radius_meters') is-invalid @enderror"
                             value="{{ old('radius_meters', $pickupPoint->radius_meters) }}"
                             min="1"
-                            max="3000"
+                            max="1000"
                             required
                         >
                         @error('radius_meters')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
-                        <div class="form-text">Example: 1000</div>
+                        <div class="form-text">Example: 100</div>
                     </div>
 
                     <div class="col-12">
@@ -111,6 +119,14 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+
+                    <div class="col-12">
+                        <div class="alert alert-secondary small mb-3" id="pickupPointMapStatus">
+                            Select a route first. Then click on the map or inside the pickup radius to update the pickup point.
+                        </div>
+
+                        <div id="pickupPointMapPicker" class="border rounded" style="height: 460px; width: 100%;"></div>
+                    </div>
                 </div>
 
                 <div class="mt-4 d-flex gap-2">
@@ -121,4 +137,262 @@
         </div>
     </div>
 </div>
-@endsection 
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const googleMapsApiKey = @json(config('services.google_maps.api_key'));
+
+    const mapContainer = document.getElementById('pickupPointMapPicker');
+    const statusBox = document.getElementById('pickupPointMapStatus');
+
+    const routeSelect = document.getElementById('route_model_id');
+    const latitudeInput = document.getElementById('latitude');
+    const longitudeInput = document.getElementById('longitude');
+    const radiusInput = document.getElementById('radius_meters');
+
+    let map = null;
+    let routeStartMarker = null;
+    let routeEndMarker = null;
+    let pickupPointMarker = null;
+    let pickupRadiusCircle = null;
+
+    function setStatus(message, type = 'secondary') {
+        statusBox.className = `alert alert-${type} small mb-3`;
+        statusBox.textContent = message;
+    }
+
+    function loadGoogleMapsApi(apiKey) {
+        return new Promise(function (resolve, reject) {
+            if (window.google && window.google.maps) {
+                resolve(window.google.maps);
+                return;
+            }
+
+            if (!apiKey) {
+                reject(new Error('Google Maps API key is missing.'));
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+            script.async = true;
+            script.defer = true;
+
+            script.onload = function () {
+                if (window.google && window.google.maps) {
+                    resolve(window.google.maps);
+                } else {
+                    reject(new Error('Google Maps failed to initialize.'));
+                }
+            };
+
+            script.onerror = function () {
+                reject(new Error('Google Maps failed to load.'));
+            };
+
+            document.head.appendChild(script);
+        });
+    }
+
+    function createLabeledMarker(googleMaps, position, title, letter, fillColor) {
+        return new googleMaps.Marker({
+            position: position,
+            map: map,
+            title: title,
+            icon: {
+                path: googleMaps.SymbolPath.CIRCLE,
+                scale: 12,
+                fillColor: fillColor,
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2,
+            },
+            label: {
+                text: letter,
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: '700',
+            },
+            zIndex: 20,
+        });
+    }
+
+    function clearRouteMarkers() {
+        if (routeStartMarker) {
+            routeStartMarker.setMap(null);
+            routeStartMarker = null;
+        }
+
+        if (routeEndMarker) {
+            routeEndMarker.setMap(null);
+            routeEndMarker = null;
+        }
+    }
+
+    function movePickupPointTo(googleMaps, latitude, longitude) {
+        const numericLatitude = Number(latitude);
+        const numericLongitude = Number(longitude);
+
+        latitudeInput.value = numericLatitude.toFixed(7);
+        longitudeInput.value = numericLongitude.toFixed(7);
+
+        const position = {
+            lat: numericLatitude,
+            lng: numericLongitude,
+        };
+
+        if (!pickupPointMarker) {
+            pickupPointMarker = createLabeledMarker(
+                googleMaps,
+                position,
+                'Pickup Point',
+                'P',
+                '#dc3545'
+            );
+        } else {
+            pickupPointMarker.setPosition(position);
+        }
+
+        updatePickupRadiusCircle(googleMaps);
+    }
+
+    function updatePickupRadiusCircle(googleMaps) {
+        if (!pickupPointMarker) {
+            return;
+        }
+
+        const radiusMeters = Number(radiusInput.value || 0);
+        const position = pickupPointMarker.getPosition();
+
+        if (!pickupRadiusCircle) {
+            pickupRadiusCircle = new googleMaps.Circle({
+                strokeColor: '#dc3545',
+                strokeOpacity: 0.8,
+                strokeWeight: 1,
+                fillColor: '#dc3545',
+                fillOpacity: 0.12,
+                map: map,
+                center: position,
+                radius: radiusMeters,
+                clickable: true,
+            });
+
+            pickupRadiusCircle.addListener('click', function (event) {
+                movePickupPointTo(googleMaps, event.latLng.lat(), event.latLng.lng());
+                setStatus('Pickup point location updated inside the radius successfully.', 'success');
+            });
+        } else {
+            pickupRadiusCircle.setCenter(position);
+            pickupRadiusCircle.setRadius(radiusMeters);
+        }
+    }
+
+    function updateMapForSelectedRoute(googleMaps) {
+        clearRouteMarkers();
+
+        const selectedOption = routeSelect.options[routeSelect.selectedIndex];
+
+        if (!selectedOption || !selectedOption.value) {
+            setStatus('Select a route first. Then click on the map or inside the pickup radius to update the pickup point.', 'secondary');
+            return;
+        }
+
+        const startLat = selectedOption.dataset.startLat;
+        const startLng = selectedOption.dataset.startLng;
+        const endLat = selectedOption.dataset.endLat;
+        const endLng = selectedOption.dataset.endLng;
+
+        const bounds = new googleMaps.LatLngBounds();
+        let hasRoutePoint = false;
+
+        if (startLat && startLng) {
+            const startPosition = {
+                lat: Number(startLat),
+                lng: Number(startLng),
+            };
+
+            routeStartMarker = createLabeledMarker(
+                googleMaps,
+                startPosition,
+                'Route Start',
+                'S',
+                '#0d6efd'
+            );
+
+            bounds.extend(startPosition);
+            hasRoutePoint = true;
+        }
+
+        if (endLat && endLng) {
+            const endPosition = {
+                lat: Number(endLat),
+                lng: Number(endLng),
+            };
+
+            routeEndMarker = createLabeledMarker(
+                googleMaps,
+                endPosition,
+                'Route End',
+                'E',
+                '#198754'
+            );
+
+            bounds.extend(endPosition);
+            hasRoutePoint = true;
+        }
+
+        if (pickupPointMarker) {
+            bounds.extend(pickupPointMarker.getPosition());
+            hasRoutePoint = true;
+        }
+
+        if (hasRoutePoint) {
+            map.fitBounds(bounds);
+            setStatus('Route context loaded. Click on the map or inside the radius to update the pickup point.', 'info');
+        } else {
+            setStatus('This route does not yet have complete start/end map coordinates. You can still place a pickup point manually.', 'warning');
+        }
+    }
+
+    loadGoogleMapsApi(googleMapsApiKey)
+        .then(function (googleMaps) {
+            map = new googleMaps.Map(mapContainer, {
+                center: { lat: 15.0, lng: 120.0 },
+                zoom: 13,
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: true,
+            });
+
+            routeSelect.addEventListener('change', function () {
+                updateMapForSelectedRoute(googleMaps);
+            });
+
+            radiusInput.addEventListener('input', function () {
+                updatePickupRadiusCircle(googleMaps);
+            });
+
+            map.addListener('click', function (event) {
+                const selectedRouteId = routeSelect.value;
+
+                if (!selectedRouteId) {
+                    setStatus('Select a route first before placing a pickup point on the map.', 'warning');
+                    return;
+                }
+
+                movePickupPointTo(googleMaps, event.latLng.lat(), event.latLng.lng());
+                setStatus('Pickup point location updated successfully.', 'success');
+            });
+
+            if (latitudeInput.value && longitudeInput.value) {
+                movePickupPointTo(googleMaps, latitudeInput.value, longitudeInput.value);
+            }
+
+            updateMapForSelectedRoute(googleMaps);
+        })
+        .catch(function (error) {
+            setStatus(error.message, 'danger');
+        });
+});
+</script>
+@endsection

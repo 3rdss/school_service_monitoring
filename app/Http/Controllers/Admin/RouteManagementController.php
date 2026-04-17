@@ -39,12 +39,20 @@ class RouteManagementController extends Controller
         $validated = $request->validate([
             'route_name' => 'required|string|max:255',
             'route_description' => 'nullable|string|max:2000',
+            'start_latitude' => 'nullable|numeric|between:-90,90',
+            'start_longitude' => 'nullable|numeric|between:-180,180',
+            'end_latitude' => 'nullable|numeric|between:-90,90',
+            'end_longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         RouteModel::create([
             'barangay_id' => $admin->barangay_id,
             'route_name' => $validated['route_name'],
             'route_description' => $validated['route_description'] ?? null,
+            'start_latitude' => $validated['start_latitude'] ?? null,
+            'start_longitude' => $validated['start_longitude'] ?? null,
+            'end_latitude' => $validated['end_latitude'] ?? null,
+            'end_longitude' => $validated['end_longitude'] ?? null,
         ]);
 
         return redirect()
@@ -74,11 +82,19 @@ class RouteManagementController extends Controller
         $validated = $request->validate([
             'route_name' => 'required|string|max:255',
             'route_description' => 'nullable|string|max:2000',
+            'start_latitude' => 'nullable|numeric|between:-90,90',
+            'start_longitude' => 'nullable|numeric|between:-180,180',
+            'end_latitude' => 'nullable|numeric|between:-90,90',
+            'end_longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
         $route->update([
             'route_name' => $validated['route_name'],
             'route_description' => $validated['route_description'] ?? null,
+            'start_latitude' => $validated['start_latitude'] ?? null,
+            'start_longitude' => $validated['start_longitude'] ?? null,
+            'end_latitude' => $validated['end_latitude'] ?? null,
+            'end_longitude' => $validated['end_longitude'] ?? null,
         ]);
 
         return redirect()

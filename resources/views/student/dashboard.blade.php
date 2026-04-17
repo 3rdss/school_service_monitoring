@@ -307,7 +307,7 @@
                             </div>
                         </div>
 
-                        @if ($selectedBus)
+                        @if ($selectedBus && $selectedBusHasRoute)
                             <div class="card border-0 bg-light mb-4">
                                 <div class="card-body">
                                     <h3 class="h6 fw-bold mb-3">Live Bus Read Groundwork</h3>
@@ -441,9 +441,13 @@
                                     </div>
                                 </div>
                             @endif
+
+                        @elseif ($selectedBus && !$selectedBusHasRoute)
+                            <div class="alert alert-warning shadow-sm mb-4">
+                                The selected bus is available, but it does not yet have an assigned route. Live tracking, map view, and pickup point actions are not available yet for this bus.
+                            </div>
                         @endif
                     @endif
-
                 @endif
             </div>
         </div>

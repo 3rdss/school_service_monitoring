@@ -16,6 +16,10 @@ class RouteModel extends Model
         'barangay_id',
         'route_name',
         'route_description',
+        'start_latitude',
+        'start_longitude',
+        'end_latitude',
+        'end_longitude',
     ];
 
     public function barangay(): BelongsTo
