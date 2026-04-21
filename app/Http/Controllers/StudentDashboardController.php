@@ -26,7 +26,11 @@ class StudentDashboardController extends Controller
         $pickupPoints = collect();
         $pickupPointsForMap = [];
         $selectedBusHasRoute = false;
-        $activeWaitingState = null;;
+        $routeStartLat = null;
+        $routeStartLng = null;
+        $routeEndLat = null;
+        $routeEndLng = null;
+        $activeWaitingState = null;
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
@@ -49,6 +53,10 @@ class StudentDashboardController extends Controller
 
                 if ($selectedBus && $selectedBus->route_id) {
                     $selectedBusHasRoute = true;
+                    $routeStartLat = $selectedBus->route->start_latitude;
+                    $routeStartLng = $selectedBus->route->start_longitude;
+                    $routeEndLat = $selectedBus->route->end_latitude;
+                    $routeEndLng = $selectedBus->route->end_longitude;
 
                     $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
                         ->where('route_model_id', $selectedBus->route_id)
@@ -96,6 +104,10 @@ class StudentDashboardController extends Controller
             'availableBuses',
             'selectedBus',
             'selectedBusHasRoute',
+            'routeStartLat',
+            'routeStartLng',
+            'routeEndLat',
+            'routeEndLng',
             'pickupPoints',
             'pickupPointsForMap',
             'activeWaitingState',

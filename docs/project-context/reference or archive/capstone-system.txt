@@ -1,0 +1,1730 @@
+Final decision ko para sa project ko
+YES sa direct Firestore read/listener, pero READ-ONLY lang sa clients.
+NO sa direct Firestore write mula sa clients.
+Ibig sabihin:
+•	Web at mobile puwedeng diretsong makinig/read sa Firestore para sa live bus tracking data lang.
+•	Lahat ng write/update tulad ng GPS submit, wait request, I’m here, QR validation, approvals, logs, at permanent records ay dadaan muna sa Laravel backend.
+•	MySQL pa rin ang main source of truth ng permanent records.
+•	Firestore ay para lang sa live operational data.
+Ito ang pinaka-swak sa gusto mo na:
+•	realtime ang tracking
+•	hindi sobrang daming polling sa Laravel
+•	mas scalable kapag sabay-sabay tumitingin ang parent/student/admin
+•	kontrolado pa rin ang security at validation sa backend
+Ang reason kung bakit hindi sapat ang “Firebase config lang” ay malinaw sa official Firestore docs: para sa mobile/web client libraries, Firebase Authentication + Firestore Security Rules ang kailangan para sa user-based at role-based access. Sinasabi rin ng docs na ang server client libraries bypass Security Rules, kaya magkaiba talaga ang security model ng server at client. (firebase.google.com)
+So alin talaga ang gagamitin mo sa Firebase side?
+Ito na ang diretso:
+Gagamitin mo
+•	Cloud Firestore → realtime live bus data
+•	Firebase Authentication → para ma-authenticate ang web/mobile client sa Firestore
+•	Custom token flow → Laravel ang magbibigay ng custom Firebase token after valid login
+•	Firebase Cloud Messaging (FCM) → push notifications
+•	App Check → yes, pero phase 2 / hardening, hindi blocker sa first MVP
+Hindi mo gagamitin ngayon
+•	Firebase Phone Auth / SMS OTP
+•	Firebase Storage
+•	Realtime Database
+•	Distance Matrix API (Legacy)
+•	Directions API (Legacy)
+Firebase’s pricing page shows App Check as no-cost, Cloud Messaging (FCM) as no-cost, while phone authentication is billed per SMS sent. Firestore has no-cost Spark usage up to 1 GiB stored data, 50K reads/day, 20K writes/day, 20K deletes/day, and 10 GiB/month network egress before pay-as-you-go pricing applies. (firebase.google.com)
+Ano ibig sabihin ng bawat package mo?
+cloud_firestore
+Ito ang Flutter plugin na gagamitin mo para sa mobile app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa Flutter. (pub.dev)
+firebase_auth
+Ito ang Flutter plugin para makapag-sign in ang app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa Flutter. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
+firebase_messaging
+Ito ang para sa push notifications. Since gusto mo ng:
+•	bus on the way
+•	bus arrived
+•	bus delayed
+•	approval/rejection
+•	wait request response
+YES, gagamitin mo ito. (pub.dev)
+App Check
+Ito ay dagdag proteksyon laban sa fake/unauthorized app traffic. Hindi ito kapalit ng auth. Protection layer siya. Kasama siya sa final architecture, pero hindi ko siya gagawing blocker sa first coding milestone. Kapag stable na ang core system, saka mo siya i-on bago public testing or pilot. Firebase’s pricing page lists App Check as no-cost, and Firebase’s App Check docs say it helps ensure only your app can access your project’s Firebase resources. (firebase.google.com) (firebase.google.com)
+Direct ba sa web din?
+Yes, pero hindi gamit ang Flutter package.
+Sa Flutter mobile, gagamit ka ng:
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+Sa Laravel Blade web, ang gagamitin mo ay:
+•	Firebase Web SDK / Firestore JS SDK
+•	Firebase Auth JS for custom-token sign-in sa browser
+•	then live listener sa selected bus/trip docs
+So isang direction pa rin ito:
+•	direct read sa Firestore
+•	pero ibang SDK sa mobile at web, kasi magkaibang platform sila
+Pinakaimportanteng line para hindi ka na malito
+Direct read = YES
+Direct write = NO
+Laravel pa rin ang sentro ng writes, business rules, validation, approvals, logs, at MySQL records.
+________________________________________
+
+Proposed System Summary
+Ang system ay isang multi-role, multi-bus, multi-barangay school service monitoring system para sa students, parents, drivers, barangay admins, at super admin. Ang main goals nito ay:
+•	real-time bus tracking
+•	safer and verifiable boarding
+•	organized route, pickup point, at schedule management
+•	malinaw na communication sa pagitan ng users
+•	per-barangay at per-bus isolation
+•	low-cost but scalable architecture
+Fixed-route ang design nito, may pickup points sa ruta, may interactive maps, dynamic QR boarding, wait request workflow, driver safety monitoring, analytics, at audit logs.
+Final architecture decision:
+•	MySQL = permanent records / source of truth
+•	Laravel = business logic, validation, auth, API, approvals, logs
+•	Firestore = live operational data only
+•	Web clients and mobile clients = direct read/listen sa Firestore for live tracking only
+•	All writes = dadaan sa Laravel backend first
+•	Push notifications = FCM
+•	Maps/ETA = Routes API + Maps JS / Flutter map SDKs
+This setup matches Firebase’s Firestore security model, where client-side access should be protected by Firebase Authentication plus Security Rules, while server-side access uses server credentials and bypasses Security Rules. (firebase.google.com)
+________________________________________
+1) ROLES NG SYSTEM
+Super Admin
+Ikaw ito. Ikaw ang may full control sa buong system.
+Kaya ng Super Admin:
+•	gumawa ng admin account per barangay
+•	makita lahat ng barangay at ginawang niyang brgy admin
+in the future not now:
+o	i-monitor lahat ng buses, drivers, students, parents
+o	pang-test at pang-overall control ng system
+o	puwedeng mag-manage ng whole platform
+Ito ay tugma sa gusto mong may super admin ka para kontrolado mo lahat.
+________________________________________
+Barangay Admin
+Bawat barangay may sariling admin, at data lang ng barangay niya ang dapat makita niya.
+Kayang gawin ng Admin:
+•	approve / reject student registration
+•	approve / reject parent registration
+•	gumawa, edit, delete ng buses
+•	gumawa, edit, delete ng drivers
+•	i-assign ang driver sa specific bus
+•	gumawa, edit, delete ng routes 
+•	gumawa, edit, delete ng schedules
+•	maglagay ng pickup points gamit ang map picker
+•	mag-post ng announcements
+•	makita ang bus map at route map ng sarili niyang barangay
+•	makita analytics dashboard
+•	makita audit logs / boarding history
+•	soft delete ng student, driver, at linked records kung kailangan
+•	restore ng na-soft delete kung nagkamali
+•	magpalit ng assigned driver sa ibang bus kung kailangan 
+•	makita ang feedback or reports na pinadala ng students
+Administrative Announcements and Schedule Updates
+Administrators will be able to post announcements regarding schedule changes, delays, special trips, or cancellations. These announcements will be visible to all registered users in the system.
+	Schedule adjustments
+	Bus delays
+	Service suspension
+Ang admin ay dapat may management pages para sa:
+•	All Students acc sa sarili niyang barangay nya 
+•	All Parent Requests/ accounts sa sarili niyang barangay nya 
+•	All Driver Accounts sa sarili niyang barangay nya 
+•	Bus Management
+•	Route Management
+•	Schedule Management
+•	Pickup Point Management
+•	Reports
+•	Analytics
+•	Audit Logs
+•	Announcements
+Example buttons:
+•	Create Driver
+•	Create Bus
+•	Create Route
+•	Create Schedule
+•	Assign Driver
+•	Reassign Bus
+•	Edit
+•	Delete
+•	Restore
+Mahalaga: kapag naka-login ang admin ng Sta. Lucia, Sta. Lucia lang ang makikita niyang students, parents, pickup points, routes, schedules, buses, drivers, audit logs, at analytics. Hindi dapat visible ang data ng San Isidro. Ang isolation na ito ay gamit ang barangay_id filtering sa database queries.
+________________________________________
+Driver
+Ang driver ay may sariling dashboard at bus lang na naka-assign sa kanya ang makikita niya.
+Kayang gawin ng Driver:
+•	makita ang assigned bus niya
+•	makita ang assigned route at schedule ng bus niya
+•	mag Start Trip / End Trip
+•	mag-send ng live GPS location
+•	makita ang live interactive map ng sariling bus 
+•	makita ang interactive map
+•	makita ang route line at pickup points ng assigned bus
+•	mag-scan ng dynamic QR ng student
+•	makita basic student info after scan, at puwede ring isama ang student photo para extra verification
+•	makita ang waiting list
+•	tumugon sa wait request gamit ang:
+o	Wait 5 minutes
+o	Wait 10 minutes
+o	Cannot wait
+•	i-mark as Done ang request kapag naisakay na ang student
+•	puwede ring maging automatic na Done pagkatapos ma-scan ang QR ng student
+•	makita kung ilan ang nasa bawat pickup point base sa “I’m here at pickup point”
+Yung response na Wait 5, Wait 10, at Cannot wait ay para lang sa WAIT REQUEST.
+Hindi ito kasama sa “I’m here at a pickup point.”
+Sa “I’m here at a pickup point,” ang purpose ay ipakita sa driver kung sino, saan  at ilan ang nasa pickup point.
+Important restriction:
+Ang driver ay hindi dapat makakita ng ibang bus, ibang route, o data na hindi assigned sa kanya.
+________________________________________
+Student
+Student ang may pinakamadaming interactive features sa tracking side.
+Kayang gawin ng Student:
+•	mag-register ng account
+•	pumili ng barangay sa dropdown
+•	magsubmit ng personal info
+•	ilagay ang student ID number
+•	mag-upload ng student ID picture
+•	maghintay ng approval ng admin
+•	makita ang assigned route at schedule
+•	makita ang bus status at live location
+•	pumili kung anong bus ang ita-track
+•	makita ang interactive map kapag available ang napiling bus
+•	makita ang dynamic QR code na nagbabago every 1–2 minutes
+•	mag-send ng:
+o	Wait Request
+o	I’m here at a pickup point
+•	makatanggap ng notifications if the bus is on the way or arrived 
+Importanteng logic:
+•	Hangga’t walang pinipiling bus, walang map para iwas map load.
+•	Kapag napili ang bus at Not Available, dapat walang live map.
+•	Kapag napili ang bus at Available, saka lang lilitaw ang live map at buttons.
+Ito ay tugma sa lazy-loading at cost-saving strategy mo.
+Students may submit structured reports regarding:
+•	Bus delays
+•	Driver behavior
+•	Technical issues
+•	Safety concerns
+•	Service suggestions
+
+Admin Capabilities:
+•	View reports
+________________________________________
+Parent
+Mas limited ang parent para secure at simple.
+Kayang gawin ng Parent:
+•	mag-register
+•	ilagay ang student ID number ng anak para ma-link ang account
+•	mag-upload ng proof of relationship or verification documents
+•	maghintay ng approval
+•	makita lang ang bus na sinasakyan ng anak niya
+•	makita ang route line, pickup points, at live bus location ng bus na sinsakyan ng anak nya
+•	makita ang oras at pickup point kung saan sumakay ang anak
+•	read only lang, walang modify features
+Tama rin ang gusto mo na kung saan nakasakay ang anak, doon naka-link ang parent tracking. Kahit may more than one child, puwedeng i-design na isang parent account ay may maraming linked students basta approved at may proof.
+________________________________________
+2) Authentication at Access Control
+Final auth structure
+•	Web login = Laravel built-in session authentication
+•	API/mobile auth = Laravel Sanctum
+•	Firestore live access = Firebase Authentication via custom token flow
+•	Authorization = role checks + barangay filtering + ownership checks
+Laravel’s docs say Sanctum is the preferred auth package when the app offers a first-party web UI plus an API or a mobile client, and it is recommended for API, SPA, and mobile authentication. (laravel.com)
+Final Firestore decision
+Since pinili natin ang direct Firestore read, kailangan ito:
+•	Firebase Authentication
+•	Firestore Security Rules
+•	custom token endpoint from Laravel
+Firebase’s docs state that user-based and role-based access in Cloud Firestore should use Firebase Authentication with Security Rules, and that server libraries bypass those rules. Firebase’s custom-auth docs also show the flow where your own auth server creates a custom token and the app signs in with it using signInWithCustomToken(). (firebase.google.com) (firebase.google.com) (firebase.google.com)
+Important security correction
+Ang tamang statement mo na ngayon ay:
+•	No direct MySQL access from clients
+•	Clients may read approved live-tracking data from Firestore
+•	pero under Firebase Auth + Security Rules
+•	all permanent writes and sensitive actions go through Laravel
+________________________________________
+3) REGISTRATION AT APPROVAL FLOW
+Student registration flow
+1.	Student registers
+2.	Pumipili ng barangay sa dropdown
+3.	Naglalagay ng required info like:
+•	  full name
+•	  username or email
+•	  password
+•	  contact number kung meron
+•	 barangay
+•	 student ID number
+•	 student ID picture
+4.	Status = Pending (yng dashboard nya pending lng nkalagay tas edit registration habang pending pa yng status, cannot view or use featured and function till not approved by admin)
+5.	Can edit the registration na ginwa nya kung pending pa yng status o hindi pa na approved ni admin 
+6.	If reject student receive email ano kulang o mali isa pinasa nyan na registration form 
+7.	If approved makaka receive sya sa email acc nya na approved yng registration nya at pag nag log in sya makikita nya na dashboard nya maggamit nya na featured at function 
+8.	Admin ng napiling barangay ang mag-aapprove o reject
+Parent registration flow
+1.	Parent registers
+2.	Pumipili ng barangay
+3.	Dapat hingin na info :
+o	full name
+o	username or email
+o	password
+o	contact number
+o	student ID number ng anak
+o	proof of relationship or verification documents
+                 Puwedeng ipasang proof:
+•	student ID picture
+•	birth certificate
+4.	Nag-uupload ng proof (student ID / birth certificate / other proof)
+5.	Status = Pending (yng dashboard nya pending lng nkalagay tas edit registration habang pending pa yng status, cannot view or use featured and function till not approved by admin)
+6.	Can edit the registration na ginwa nya kung pending pa yng status o hindi pa na approved ni admin 
+7.	If reject student receive email ano kulang o mali isa pinasa nyan na registration form 
+8.	If approved makaka receive sya sa email acc nya na approved yng registration nya at pag nag log in sya makikita nya na dashboard nya maggamit nya na featured at function 
+9.	Admin ng barangay ang mag-aapprove o reject
+Linking logic
+•	Student must exist first
+•	Parent uses student ID number para ma-link
+•	System checks kung existing ang student ID number 
+•	System checks kung tama ang barangay
+•	System checks kung may parent nang naka-link
+•	Admin verifies uploaded proof bago i-approve/ approved ng admin ang request bago maging active ang parent access 
+Ito ang tinatawag sa file mo na Two-Way Handshake at Pre-emptive Validation.
+________________________________________
+4) KAILANGAN BA NAKA-OPEN ANG LOCATION NG STUDENT kapag pipindot ng Wait Request o I’m here at pickup point ?
+Sagot:
+Oo, mas tama na required ang student location kapag pipindot ng Wait Request o I’m here at pickup point.
+Bakit?
+Para malaman ng system:
+•	Ma-detect pickup point na pinakamalapit sa student
+•	kung totoong nasa pickup point siya
+•	alin ang ipapakitang location/count sa driver dashboard
+•	para ma-check kung nasa valid pickup point radius siya
+•	para ma-log kung saan siya naghihintay
+•	para ma-log kung saan siya sumakay
+•	para makita ng driver ang tamang pickup point counts
+________________________________________
+5) WAIT REQUEST VS I’M HERE AT A PICKUP POINT
+Ito ang isa sa pinakamahalagang parts na gusto mong malinaw.
+A. Wait Request
+Ito ay request ng student sa driver na parang:
+“Sir, pa-wait po.”
+Flow:
+1.	pinindot ng student ang Wait Request
+2.	kukunin ng system ang current GPS ng student
+3.	iche-check kung within valid pickup point radius siya
+4.	kung valid, ire-record ang:
+o	student_id
+o	bus_id
+o	pickup_point_id
+o	action_type = wait_request
+o	timestamp
+5.	lalabas ito sa dashboard ng driver
+Driver response options para sa Wait Request lamang:
+•	Wait 5 minutes
+•	Wait 10 minutes
+•	Cannot wait
+Important rule:
+Ang tatlong response na ito ay para lang sa Wait Request
+Student side:
+Makikita agad ng student ang sagot ng driver.
+Completion:
+Kapag nakasakay na ang student:
+•	puwedeng manual Done ng driver
+•	o automatic Done kapag na-scan na ang QR ng student
+Important note:
+Ang 5 mins / 10 mins / cannot wait ay para lang dito.
+Hindi ito para sa “I’m here at a pickup point.”
+________________________________________
+B. I’m here at a pickup point
+Ito ay hindi request for waiting time. Ito ay presence signal lang. 
+Ito ay ginagamit ng student para sabihin na nasa pickup point na siya. 
+Flow:
+1.	pinindot ng student ang I’m here at a pickup point
+2.	kukunin ng system ang current GPS ng student
+3.	iche-check kung within valid pickup point radius siya
+4.	kung valid, ire-record ang:
+o	student_id
+o	bus_id
+o	pickup_point_id
+o	action_type = im_here
+o	timestamp
+5.	lalabas ito sa dashboard ng driver
+Purpose:
+•	ipaalam sa driver kung sino ang naghihintay sa pickup point
+•	ipaalam kung ilan ang nasa pickup point
+•	makatulong sa boarding coordination
+•	ipakita sa driver na may tao nang naghihintay sa specific pickup point
+•	ma-count kung ilan ang nasa bawat pickup point
+Driver side:
+Makikita niya halimbawa:
+•	McDo Pickup Point: 3 students waiting
+•	Plaza Pickup Point: 2 students waiting
+Completion:
+•	puwedeng manual Done ng driver kapag naisakay na
+•	o automatic Done kapag na-scan na ang QR ng student
+Wala dapat ditong:
+•	Wait 5 minutes
+•	Wait 10 minutes
+•	Cannot wait
+________________________________________
+C. Isang status lang ang active per student
+Maganda ang gusto mong logic:
+Kapag pinindot ng student ang Wait Request, iyon ang current visible status niya sa driver.
+Kapag pinindot ulit ng same student ang I’m here at a pickup point, mapapalitan ang status at iyon na ang latest na makikita ng driver.
+Ibig sabihin:
+•	last action wins
+•	isang active waiting state lang per student para hindi magulo sa dashboard
+Ito ay mas malinis kaysa sabay-sabay na dalawang active states.
+________________________________________
+6) ANO ANG MAKIKITA SA MAP NG BAWAT ROLE
+Ito ang isa sa pinakaimportanteng part mo, at tama na dapat malinaw ito.
+Student map
+Makikita ng student:
+•	selected bus only ( select from dropdown)
+•	live bus marker ng napiling bus
+•	pickup points ng selected bus only
+•	visible route line ng selected bus only
+•	ETA
+•	bus status
+Hindi dapat visible:
+•	pickup points ng ibang bus
+•	routes ng ibang bus
+•	schedules ng ibang bus
+•	data ng ibang barangay
+Rule:
+Kung Bus #1 ang tinatrack niya:
+•	Bus #1 route lang
+•	Bus #1 pickup points lang
+•	Bus #1 schedule lang
+Kapag lumipat sa Bus #2:
+•	Bus #2 data naman ang visible
+•	hindi na dapat kita ang pickup points ng Bus #1
+________________________________________
+Parent map
+Makikita ng parent:
+•	mata track ang  bus na sinakyan ng anak
+•	live bus marker ng napiling bus
+•	pickup points ng bus na sinasakyan ng anak nya 
+•	route line ng bus na sinasakyan ng anak nya 
+•	ETA
+Hindi dapat visible:
+•	ibang bus
+•	ibang barangay
+•	buttons para sa wait request o I’m here
+Read only lang dapat.
+________________________________________
+Driver map
+Makikita ng driver:
+•	sariling bus marker
+•	sariling route line
+•	sariling pickup points
+•	own live location/ live bus location
+•	waiting indicators
+o	orange circle = I’m here at pickup point
+o	blue circle = wait request
+•	nearest waiting students / pickup point counts
+Pwede ito, basta malinaw sa legend.
+Important:
+mas practical na may map ang driver dashboard dahil:
+•	siya ang may route awareness
+•	siya ang source ng trip start
+•	siya ang may live navigation context
+________________________________________
+Admin map
+Makikita ng admin:
+•	buses ng sariling barangay lang
+•	dropdown para pumili ng bus
+•	route lines ng bus na pinili nya I track sa sariling barangay
+•	pickup points na siya ang gumawa sa bus ng sarili Nyang brgy 
+•	live tracking ng selected bus / live bus marker location
+Hindi dapat visible:
+•	ibang barangay na students
+•	ibang barangay na routes
+•	ibang barangay na schedules
+•	ibang barangay na buses
+kapag Not Available ang bus na Napili nya sa dropdown, puwedeng huwag mag-load ng live map o static view lang muna.
+________________________________________
+7) PER BARANGAY AT PER BUS ISOLATION
+Ito ang isa sa pinakaimportanteng corrections at dapat mo talaga i-emphasize.
+Per Barangay
+•	Ang admin ng Sta. Lucia ay Sta. Lucia data lang
+•	Ang admin ng San Isidro ay San Isidro data lang
+•	Students, parents, routes, schedules, buses, pickup points, analytics, at logs ay dapat filtered by barangay
+Per Bus
+•	Ang pickup points ng Bus #1 ay para lang sa Bus #1
+•	Kapag track mo ang Bus #2, hindi mo dapat makita ang pickup points ng Bus #1
+•	Ganoon din sa route at schedule
+Kaya ang tamang data design:
+•	barangays
+•	buses
+•	routes
+•	schedules
+•	pickup_points
+•	users
+•	students
+•	drivers
+•	parents
+At dapat may relations na:
+•	bus belongs to barangay
+•	route belongs to bus
+•	schedule belongs to route
+•	pickup points belong to route
+•	driver assigned to one bus
+•	student may select/board one bus at a time
+Ito ang pinakaimportanteng sagot sa concern mo na:
+“Bus 1 lang dapat ang makakita ng route/pickup points ng Bus 1.”
+Oo, tama iyon. Ganyan dapat ang final logic.
+________________________________________
+8) BUS MANAGEMENT LOGIC
+Bus creation
+Ang bus ay gagawin ng admin.
+Sa pag-create ng bus, pwedeng hingin ang:
+•	bus name
+•	plate number
+•	assigned route
+•	optional additional notes ( optional pwedeng lagyan at pwedeng hindi pero still ma crecreate ang bus kahit wala laman or lagyan to )
+•	optional capacity kung gusto mo idagdag ( optional pwedeng lagyan at pwedeng hindi pero still ma crecreate ang bus kahit wala laman or lagyan to )
+       Tungkol sa status ng bus
+pagkatapos mag-create ng bus, puwedeng pumili ang admin ng bus status gaya ng:
+•	Available
+•	Maintenance
+•	Not Available
+Mas maganda kung may status field ang bus para madaling ma-control ang usage at visibility nito sa tracking side.
+Example final bus fields:
+•	bus_name
+•	plate_number
+•	route_id
+•	status
+•	barangay_id
+________________________________________
+Assigned route sa bus
+•	gagawa muna ang admin ng routes
+•	pagkatapos, kapag gagawa na siya ng bus, may dropdown ng routes
+•	kung dalawa o higit pa ang routes, pipili siya kung anong route ang ia-assign sa bus
+Example:
+Kung may:
+•	Route A
+•	Route B
+Kapag gumawa ng bus:
+•	Bus 1 → Route A
+•	Bus 2 → Route B
+Tama ito at mas malinaw ang structure.
+________________________________________
+Bus management actions
+Sa created bus records, puwedeng may buttons gaya ng:
+•	Edit Bus
+•	Delete Bus
+•	Restore Bus
+•	Assign Driver
+•	Change Driver
+•	Change Status
+
+9) BUS STATUS LOGIC
+Maganda na may bus status ang bawat bus.
+Bus status split
+Mas malinis kung dalawang klase ng status:
+Operational availability
+•	Available
+•	Maintenance
+•	Not Available
+Gamit ng status:
+•	control kung puwedeng i-track ang bus
+•	control kung puwedeng i-assign sa driver
+•	control kung ano makikita  sa student selection
+•	control sa operations kapag may sira o unavailable ang bus
+Example:
+Kung ang bus ay naka-Maintenance o Not Available:
+•	lalabas  sa dropdown pero naksulat parang ganto ex. Bus #1 ( Not Available ) tas pag pinindot ng student yun wala lalabas na map at button kasi nga not available yun 
+•	hindi ito ma-assign sa active trip
+•	i-reassign ng admin ang driver sa ibang bus kung meron
+
+Live trip status
+•	On the Way
+•	Arrived
+•	Departed
+Status updates are triggered either manually by the driver or automatically through GPS movement detection. These updates are reflected in real time on the student dashboard, allowing students to make informed decisions and reduce unnecessary waiting time.
+Notifications may be delivered through in-system alerts or push notifications
+
+10) DRIVER ACCOUNT MANAGEMENT LOGIC
+Driver account creation
+Ang driver account ay gagawin ng admin.
+Sa pag-create ng driver account, pwedeng hingin ang:
+•	full name
+•	email
+•	password
+•	contact number
+•	driver license number (optional)
+•	assigned bus dropdown (if 2 busses pra makapili admin san sya I aassign)
+•	additional notes (optional)
+Assigned bus
+Kapag/habang  gumagawa ng driver account:
+•	kung may 2 buses, lalabas sa dropdown ang available buses
+•	pipili ang admin kung saang bus niya ia-assign ang driver
+Example:
+•	Driver 1 → Bus 1
+•	Driver 2 → Bus 2
+Ito ay maayos at practical.
+________________________________________
+Switch bus logic
+Switch Bus o Reassign Bus feature.
+Purpose:
+Kapag may problem sa bus o driver, puwedeng pansamantalang ilipat ng admin ang driver sa ibang available bus.
+Example scenario:
+•	Driver 1 assigned to Bus 1
+•	Driver 2 assigned to Bus 2
+•	nasira si Bus 1
+•	unavailable si Driver 2
+•	puwedeng i-switch ng admin si Driver 1 papunta sa Bus 2 pansamantala
+Mas magandang tawag:
+Mas malinaw kung ang button ay:
+•	Reassign Bus
+o
+•	Switch Assigned Bus
+Dahil admin-side management action ito.
+Important logic:
+Kapag na-reassign ang driver:
+•	dashboard ng driver ay dapat awtomatikong mag-reflect sa bagong assigned bus
+•	bagong route at bagong pickup points ng bagong assigned bus lang ang makikita niya
+•	hindi na dapat niya makita ang dating bus data
+Ito ay tama at magandang system behavior.
+Driver Behavior Monitoring and Safety Analytics 
+The system will monitor real-time speed data using GPS integration. If the driver exceeds this limit, the system will automatically log a speed violation incident. All recorded incidents will be stored in the analytics dashboard for performance review and safety compliance evaluation.
+Data Collected:
+• GPS speed and location
+• Acceleration patterns
+Functionality:
+• Administrator sets a predefined maximum speed limit
+• System automatically detects overspeed events
+• Logs speed violations with time and location
+• Generates safety event records per trip
+All incidents are stored and processed for performance evaluation.
+
+11) ROUTE MANAGEMENT LOGIC
+Route creation
+Ang routes ay gagawin ng admin.
+Route fields na puwedeng ilagay:
+•	route name
+•	route description(optional)
+•	sa baba ng route name at route description my map dun example pag pinindot ni admin sa map yng brgy hall ng bgry nya tas pinindot nya yng psau mag kakaroon line nun route line/polyline na expected daadaaanan ng bus from brgy hall  to  psau 
+Route workflow:
+1.	gagawa muna si admin ng route
+2.	ise-save ang route
+3.	kapag gagawa na ng bus, puwede niyang piliin sa dropdown kung aling route ang ia-assign sa bus
+Ito ang tamang order ng process.
+IMPORTANT:
+Yng pag lalagay ng pickup points sa routes sa map picker yun pwede magawa yng routes kahit wla pa pickup points , tas sa map picker gagawa or mag aassign ng pickup points.
+
+PICKUP POINT LOGIC
+Ang pickup points ay bahagi ng route at dapat naka-associate sa route o sa assigned bus.
+Important rule:
+Ang pickup points ay dapat bus-specific or route-specific based sa bus assignment, hindi shared blindly sa lahat ng buses.
+Ibig sabihin:
+Kung ang student ay nagta-track ng Bus 1:
+•	pickup points ng Bus 1 lang ang makikita niya
+•	route ng Bus 1 lang ang makikita niya
+Kung lilipat siya sa Bus 2:
+•	pickup points ng Bus 2 lang ang makikita niya
+•	route ng Bus 2 lang ang makikita niya
+Ito ang tamang logic para hindi magulo ang tracking.
+
+12) ANALYTICS VS AUDIT LOG
+Tama rin ang napansin mo: magkaiba sila.
+Analytics Dashboard
+Ito ang summary / pattern / trends.
+Dapat kasama rito:
+•	speed violation count
+•	driver safety compliance
+•	wait request fulfillment statistics
+•	missed boarding statistics
+•	trip usage reports
+•	count ng sumasakay per pickup point
+•	most active schedule / time slot
+•	number of “I’m here” clicks per pickup point
+Ito ang tunay na “analytics” dahil may analysis at trend.
+________________________________________
+Audit Log / Boarding Log
+Ito ang raw records o history.
+Dapat kasama rito:
+•	sino sumakay
+•	anong oras sumakay
+•	anong date sumakay
+•	saang pickup point sumakay
+•	saang bus sumakay
+•	sino nag-send ng wait request
+•	sino nag-send ng I’m here
+•	ano ang response ng driver
+•	kailan na-scan ang QR
+•	kailan naging done
+________________________________________
+13) SOFT DELETE AT LINKED PARENT-STUDENT RESTORE
+Kapag dinelete ni admin ang student:
+•	dapat soft delete lang
+•	dapat ma-soft delete rin ang linked relationship
+•	i-soft delete rin ang parent link or parent access 
+final rule:
+Kapag dinelete ang student:
+•	student = soft deleted
+•	linked parent-student access = disabled / soft deleted
+•	linked parent account access to that child is also removed temporarily
+Kapag ni-restore ang student:
+•	maibabalik din ang linked parent relationship
+Mas safe ito kaysa hard delete.
+________________________________________
+14) SECURITY DEFENSE NA PUWEDE MONG SABIHIN SA PANEL
+Ito ang magandang concise but strong answer.
+Dynamic QR defense
+•	QR changes every 1–2 minutes
+•	timestamp-based
+•	signed/encrypted token
+•	server validation/server validates kung valid pa
+•	single-use or already-boarded check/ server checks kung hindi pa boarded
+•	route and bus validation/ server checks kung assigned sa route / active bus
+•	server checks kung registered ang student
+•	kung expired, invalid
+So kahit picturan ang QR, mabilis itong mawawalan ng bisa.
+Extra anti-identity theft
+•	after scan, makikita ng driver ang student name at optional photo
+•	puwedeng i-compare sa actual student
+•	may route validation
+•	may bus validation
+•	may single-use boarding validation
+Account/data security
+•	HTTPS/SSL
+•	hashed passwords
+•	RBAC
+•	Laravel session auth for web
+•	Sanctum for API/mobile
+•	Firebase Auth + Security Rules for Firestore live reads
+•	admin approval before tracking access
+•	private storage for ID/proof uploads
+Firebase’s Security Rules docs say user-based and role-based Firestore access should use Firebase Authentication plus Security Rules, and Laravel’s auth docs recommend Sanctum for applications that combine web UI with API/mobile clients. (firebase.google.com) (laravel.com)
+File security
+Student IDs and parent proof documents must be stored in Laravel private/local storage, not public disk. Laravel docs say the public disk is for publicly accessible files and stores them in storage/app/public; Laravel 12’s local disk defaults to storage/app/private unless configured otherwise. (laravel.com) (laravel.com)
+________________________________________
+________________________________________
+15) PAANO IDE-DEFEND ANG SPEED, OVERSPEEDING
+Ito ang simplest explanation para sa panel:
+Speed computation
+Kinukuha ang dalawang GPS points at timestamps/ get two GPS points
+Then:
+•	compute time difference
+•	compute distance between points gamit ang Haversine Formula
+•	speed = distance / time
+Overspeeding
+Kapag ang computed speed ay lampas sa admin-defined speed limit / If speed > admin-defined threshold:
+•	magla-log ng overspeed incident
+•	save time and location
+Importante:
+•	pure mathematical computation ito
+•	no external API needed
+•	practical ito dahil GPS + time data lang ang kailangan
+________________________________________
+16) Maps, Routing, and ETA — FINAL CORRECTION
+Ito ang papalitan sa lumang write-up mo.
+Gagamitin
+•	Maps JavaScript API for web map rendering
+•	Routes API – Compute Routes
+•	Routes API – Compute Route Matrix only if kailangan talaga
+•	google_maps_flutter for mobile maps
+Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
+Final ETA strategy
+•	On trip start, backend computes route using Compute Routes
+•	Save route polyline + route legs
+•	Use intermediate pickup points as stops
+•	Each stop creates a new leg
+•	ETA per pickup point comes from those legs
+Google’s Routes docs say intermediate waypoints can be used as stops, the response includes legs, and each leg represents a segment between waypoints. Up to 25 intermediate waypoints are supported, but 11 or more are billed at a higher rate. (developers.google.com)
+Cost decision
+Para tipid:
+•	Use Compute Routes only on trip start, route change, or major recalc
+•	Do not call Route Matrix every few seconds
+•	Target 10 or fewer pickup points per route when possible, because Routes billing treats basic requests with up to 10 intermediate waypoints more cheaply than higher-waypoint requests. Routes API usage/billing docs say billing is required, Compute Routes is billed per request, Compute Route Matrix per returned element, and higher-feature requests move into higher SKU categories. (developers.google.com) (developers.google.com)
+Important billing truth
+To use Routes on web, Google requires a Cloud project with a billing account, plus the Maps JavaScript API and Routes API enabled. (developers.google.com)
+________________________________________
+17) TECH STACK CHECK
+Yung nasa paper mo ay pwede na:
+•	Laravel
+•	MySQL
+•	Flutter
+•	Firebase / Firestore / FCM
+•	Google Maps Platform
+•	REST API
+•	RBAC
+•	Bootstrap for frontend UI
+Web
+•	Laravel 12
+•	Blade
+•	Bootstrap
+•	Laravel session authentication
+•	Firebase Web SDK for Firestore/Auth on live map pages only
+•	Google Maps JavaScript API
+•	Routes Library / Routes API
+Laravel recommends built-in authentication for monolithic web apps and Sanctum when the app also has API/mobile clients. Google’s Routes docs require billing plus Maps JavaScript API and Routes API enabled for the Routes library. (laravel.com) (developers.google.com)
+Backend
+•	Laravel 12
+•	MySQL
+•	Laravel Sanctum
+•	REST API
+•	role middleware + barangay filtering
+•	server-side validation
+•	Laravel private/local file storage
+Laravel’s docs describe the public disk as publicly accessible and the local disk as private by default in Laravel 12. (laravel.com) (laravel.com)
+Mobile (Flutter)
+•	Flutter
+•	google_maps_flutter
+•	geolocator
+•	mobile_scanner
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+•	flutter_secure_storage
+•	http or dio
+cloud_firestore is the Flutter plugin for Firestore realtime access, firebase_auth is for Firebase Authentication, and firebase_messaging is for FCM. (pub.dev) (pub.dev) (pub.dev)
+Firebase services
+•	Firestore
+•	Firebase Authentication
+•	Firebase Cloud Messaging
+•	App Check later
+•	custom token flow from Laravel to Firebase
+Firebase’s docs show custom auth where your server produces custom signed tokens and the app signs in with them, while App Check helps ensure only your app can access Firebase resources. (firebase.google.com) (firebase.google.com)
+________________________________________
+18) Firestore Usage — FINAL DECISION
+Firestore will store only live data
+Recommended collections/documents:
+•	current bus lat/lng
+•	current bus status
+•	active trip ID
+•	lightweight ETA cache
+•	waiting summary per pickup point
+•	minimal active-trip data
+MySQL will store permanent records
+•	users
+•	students
+•	parents
+•	drivers
+•	buses
+•	routes
+•	schedules
+•	pickup points
+•	approvals
+•	QR boarding logs
+•	wait/im_here history
+•	analytics source records
+•	audit logs
+Final direct-read rule
+•	clients read only the selected bus doc
+•	optionally one active trip doc
+•	not whole big collections
+•	not raw historical logs
+•	not permanent records from Firestore
+This is how you stay closer to Firestore’s no-cost limits of 50K reads/day and 20K writes/day on Spark. (firebase.google.com
+________________________________________
+19) Cost and Billing Strategy
+Gusto mong manatili sa low-cost / free hangga’t kaya
+Ito ang final practical approach:
+•	Firestore for small live docs only
+•	no full-history realtime listeners
+•	one selected bus listener per active tracking screen
+•	Routes API called only on trip start or major recalc
+•	keep pickup points per route ideally 10 or less
+•	maps lazy-load only when needed
+•	no SMS OTP
+•	no cloud storage yet
+•	use Laravel private storage locally first
+Current billing facts
+•	Firestore Spark includes no-cost limits for storage, reads, writes, deletes, and egress before pay-as-you-go applies. (firebase.google.com)
+•	FCM is no-cost. (firebase.google.com)
+•	App Check is no-cost, subject to quotas. (firebase.google.com)
+•	Phone auth is billed per SMS sent. (firebase.google.com)
+•	Routes API requires billing enabled and is billed by request or by returned elements depending on method used. (developers.google.com)
+
+Mobile Application
+• Flutter
+• 1 app and 1 web only for students, drivers, parents, and admin they all access app and web but they log in different role and they have control based on their role 
+🗺 Mapping & Tracking
+•	Google Maps Platform
+•	Maps JavaScript API
+•	Routes API – Compute Routes
+•	Routes API – Compute Route Matrix only if kailangan talaga
+•	google_maps_flutter for mobile maps
+Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
+Final ETA strategy
+•	On trip start, backend computes route using Compute Routes
+•	Save route polyline + route legs
+•	Use intermediate pickup points as stops
+•	Each stop creates a new leg
+•	ETA per pickup point comes from those legs
+Google’s Routes docs say intermediate waypoints can be used as stops, the response includes legs, and each leg represents a segment between waypoints. Up to 25 intermediate waypoints are supported, but 11 or more are billed at a higher rate. (developers.google.com)
+Cost decision
+Para tipid:
+•	Use Compute Routes only on trip start, route change, or major recalc
+•	Do not call Route Matrix every few seconds
+•	Target 10 or fewer pickup points per route when possible, because Routes billing treats basic requests with up to 10 intermediate waypoints more cheaply than higher-waypoint requests. Routes API usage/billing docs say billing is required, Compute Routes is billed per request, Compute Route Matrix per returned element, and higher-feature requests move into higher SKU categories. (developers.google.com) (developers.google.com)
+Important billing truth
+To use Routes on web, Google requires a Cloud project with a billing account, plus the Maps JavaScript API and Routes API enabled. (developers.google.com)
+________________________________________
+⚠ IDENTIFIED PROBLEMS
+1. Real-time location updates may increase API usage.
+2. Repeated map loading may exceed usage limits.
+3. Multiple users accessing tracking simultaneously.
+4. Overspeeding detection may require accurate speed computation.
+5. System scalability for multiple buses.
+6. Budget concerns due to API pricing.
+________________________________________
+💡 PROPOSED SOLUTIONS (TECHNICAL STRATEGY)
+Map Optimization
+• Load map only once per session.
+• Update marker position instead of reloading map.
+• Avoid automatic page refresh.
+• Use controlled refresh intervals.
+________________________________________
+ Overspeeding
+• Use GPS coordinates and timestamps.
+• Compute speed using:
+speed = distance ÷ time
+• Detect:
+o Speed exceeding predefined threshold ( overspeeding)
+• No additional external API required.
+________________________________________
+Geolocation Usage
+• Driver device sends GPS coordinates every 60 -120 SECS
+________________________________________
+Cost Sustainability Strategy
+• Utilize Google’s monthly free credit model.
+• Centralize API calls at backend.
+• Implement caching mechanisms.
+• Use fixed coordinates for system locations.
+• Avoid unnecessary real-time recalculations.
+
+Final one-line architecture
+Laravel + MySQL ang utak at source of truth. Firestore ang live tracking layer. Clients direct-read Firestore, but all writes go through Laravel. Sanctum secures the API, Firebase Auth secures Firestore reads, FCM handles push notifications, and Routes API handles route/ETA logic.
+Ito na ang one-path na susundan mo.
+Ang pinakaimportanteng tandaan:
+•	YES Firestore
+•	YES direct read
+•	NO direct write
+•	YES cloud_firestore
+•	YES firebase_auth
+•	YES firebase_messaging
+•	LATER YES App Check
+•	NO SMS OTP
+•	NO Firebase Storage for now
+NO Distance Matrix/Directions legacy
+
+Mas marerecommend ko ang Bootstrap kung:
+•	gusto mo ng mas mabilis na setup
+•	gusto mo ng ready-made components
+•	mas gusto mo ng mas simple at diretso
+•	ayaw mo masyadong mag-custom ng design
+Final recommendation ko:
+Para sa case mo, Bootstrap ang mas practical kung gusto mo mapabilis ang Laravel admin frontend.
+Mas beginner-friendly siya para sa admin dashboards, forms, tables, buttons, modals, at management pages gaya ng:
+•	manage students
+•	manage drivers
+•	manage buses
+•	manage routes
+•	manage schedules
+
+FINAL SYSTEM LOGIC SUMMARY
+Ang final system logic ay:
+•	bawat barangay ay may sariling admin at sariling data visibility
+•	bawat bus ay may sariling assigned route, pickup points, at status
+•	ang admin ang gagawa ng routes, buses, schedules, at drivers
+•	ang bus creation ay may bus name, plate number, assigned route, at status
+•	ang driver creation ay may login credentials, contact info, optional license number, at assigned bus
+•	may reassign or switch bus feature para sa emergency or temporary changes
+•	ang student at parent registration ay naka-base sa student ID number at uploaded proof
+•	ang student ay puwedeng mag-send ng wait request at I’m here at a pickup point
+•	ang dalawang actions na ito ay location-validated base sa valid pickup point radius
+•	ang Wait Request lang ang may driver responses na Wait 5 minutes, Wait 10 minutes, at Cannot wait
+•	ang I’m here at a pickup point ay walang ganoong responses at ginagamit lang para ipakita sa driver kung sino ang nasa pickup point
+•	ang active waiting state ng student ay dapat isa lang sa isang time
+•	ang waiting state ay puwedeng maging Done manually o automatically after QR scan
+•	ang student, parent, driver, at admin ay may kanya-kanyang visible map elements base sa role
+•	soft delete ang gagamitin para recoverable ang important records
+•	ang Laravel admin panel ay puwedeng gumamit ng Bootstrap para mas mabilis ang frontend styling at mas organized ang UI development
+________________________________________
+Para sa case mo, ibig sabihin nito:
+puwede kang maglagay ng project instruction gaya ng:
+•	Bootstrap only 
+•	Laravel 12 
+•	MySQL source of truth 
+•	Firestore live-read only later 
+•	no Tailwind 
+•	follow phase order strictly 
+•	avoid rework 
+•	give exact copy-paste code 
+Magandang-maganda ito para hindi ulit maligaw ang bagong chat.
+________________________________________
+Best setup for your next new chat
+Ito ang pinaka-safe para hindi maulit yung “naloko-loko” na new chat:
+Inside the same Project:
+Add these as project sources:
+1.	Project summary / handoff 
+2.	Final architecture decisions 
+3.	Current phase + next step 
+4.	optional: key Laravel files list 
+Then create a new chat inside that same project
+At sa first message mo, i-paste mo pa rin ang summary + sabihin:
+•	current completed step 
+•	exact next step 
+•	Bootstrap only 
+•	follow existing project structure 
+•	give exact copy-paste code only 
+________________________________________
+DETAILED HANDOFF SUMMARY FOR NEW CHAT
+Ito ang pwede mong i-paste sa new chat.
+Ito na ang pinaka-importanteng part.
+________________________________________
+PROJECT TITLE
+School Service Monitoring System
+CURRENT STACK AND RULES
+Use only this stack and direction:
+Web / Backend
+•	Laravel 12 
+•	Blade 
+•	Bootstrap only 
+•	MySQL via XAMPP/phpMyAdmin 
+•	Laravel session auth for web 
+•	Laravel private/local storage for sensitive files 
+•	REST API later 
+•	Laravel Sanctum later for API/mobile 
+Mobile later
+•	Flutter 
+•	google_maps_flutter 
+•	geolocator 
+•	mobile_scanner 
+•	cloud_firestore 
+•	firebase_auth 
+•	firebase_messaging 
+•	flutter_secure_storage 
+•	http or dio 
+Firebase later
+•	Firestore = live operational data only 
+•	Firebase Authentication = for client Firestore access 
+•	custom token flow from Laravel later 
+•	Firebase Cloud Messaging later 
+•	App Check later 
+•	NO direct Firestore write from clients 
+•	NO Firebase Storage for sensitive docs 
+•	NO SMS OTP for now 
+Maps later
+•	Google Maps JavaScript API 
+•	Routes API / Routes library 
+•	NO legacy Directions API / Distance Matrix API usage in final design 
+Security / architecture rules
+•	MySQL = permanent records / source of truth 
+•	Laravel = all business logic, writes, validation, approvals, logs 
+•	Firestore = live read/listen only later 
+•	Clients may direct-read Firestore live docs later, but all writes go through Laravel 
+•	Bootstrap only, no Tailwind 
+•	Breeze already removed 
+•	private/local file storage for student IDs and parent proof docs 
+________________________________________
+IMPORTANT STYLE RULES
+•	Follow the project flow strictly 
+•	Do not jump randomly 
+•	Avoid rework 
+•	Prefer stable forward progress 
+•	Use exact final copy-paste code when possible 
+•	Keep same project structure and naming style 
+•	No Tailwind, no Breeze UI 
+•	Use Bootstrap Blade pages only 
+•	Role-based route groups 
+•	Simple controllers, explicit validation 
+•	Do not redesign unrelated parts during a step 
+________________________________________
+FINAL ARCHITECTURE DECISION
+This is locked:
+•	MySQL = source of truth 
+•	Laravel = all writes/validation/auth/approvals/logs 
+•	Firestore = live bus data only later 
+•	Web/mobile clients = direct Firestore read/listen only later 
+•	All writes = Laravel backend first 
+•	Push = FCM later 
+•	Firestore access later must use Firebase Auth + Security Rules 
+•	API/mobile later uses Sanctum 
+•	Sensitive uploads stay in Laravel private/local storage 
+________________________________________
+ORIGINAL PHASE FLOW TO FOLLOW
+Phase 1 — Foundation
+done
+Phase 2 — Core database design
+partially done
+Phase 3 — Authentication and RBAC
+mostly done
+Phase 4 — Admin management modules
+partially done
+Phase 5 — Student and parent approval flow
+mostly done
+Phase 6 — Driver module
+not started yet
+Phase 7 — Tracking and maps
+not started yet
+Phase 8 — Wait request / I’m here logic
+not started yet
+Phase 9 — QR boarding
+not started yet
+Phase 10 — Analytics / audit logs / safety logic
+not started yet
+Phase 11 — Flutter mobile app
+not started yet
+________________________________________
+WHAT IS ALREADY DONE
+Foundation
+•	Laravel project setup done 
+•	database connected 
+•	migrations working 
+•	git already in use 
+Auth / RBAC
+•	login works 
+•	logout works 
+•	forgot password works 
+•	reset password works 
+•	profile page works 
+•	role-based dashboard redirect works 
+•	roles used in users table: 
+o	super_admin 
+o	admin 
+o	student 
+o	parent 
+Bootstrap migration
+•	Bootstrap is now the web UI direction 
+•	Breeze package removed 
+•	Tailwind removed 
+•	do not reintroduce Tailwind/Breeze 
+Super Admin
+Done:
+•	create barangay 
+•	list barangays 
+•	edit barangay 
+•	soft delete barangay 
+•	restore barangay 
+•	permanent delete barangay 
+•	create barangay admin 
+•	list barangay admins 
+•	edit barangay admin 
+•	soft delete barangay admin 
+•	restore barangay admin 
+•	permanent delete barangay admin 
+Important final rule:
+•	barangay admin does NOT use approval_status 
+•	barangay admin uses active/inactive only 
+Barangay Admin
+Done:
+•	admin dashboard 
+•	student management page 
+•	parent management page 
+•	approve student 
+•	reject student 
+•	approve parent 
+•	reject parent 
+Student registration
+Done:
+•	public student registration form 
+•	fields: 
+o	barangay 
+o	full name 
+o	email 
+o	password 
+o	contact number 
+o	student ID number 
+o	student ID file upload 
+•	creates user with role=student 
+•	creates student record linked by user_id 
+•	pending by default 
+•	can login after register 
+•	student dashboard exists 
+•	pending/rejected/approved status logic exists 
+•	student can edit registration while pending/rejected 
+•	edit resubmission sets status back to pending 
+•	rejection reason now exists 
+•	student dashboard shows rejection reason 
+•	student edit page shows previous rejection reason 
+Student validation
+Done:
+•	contact number must be PH format: 
+o	starts with 09 
+o	exactly 11 digits 
+•	student ID must be exactly 9 digits 
+•	file validation: 
+o	jpg/jpeg/png/pdf 
+o	max 2MB 
+Parent registration
+Done:
+•	public parent registration form 
+•	fields: 
+o	barangay 
+o	full name 
+o	email 
+o	password 
+o	contact number 
+o	student ID number 
+o	relationship 
+o	proof document upload 
+•	creates user with role=parent 
+•	creates parent record linked by user_id 
+•	pending by default 
+•	can login after register 
+•	parent dashboard exists 
+•	pending/rejected/approved status logic exists 
+•	parent can edit registration while pending/rejected 
+•	edit resubmission sets status back to pending 
+•	rejection reason now exists 
+•	parent dashboard shows rejection reason 
+•	parent edit page shows previous rejection reason 
+Parent validation
+Done:
+•	student must exist first 
+•	student ID must match selected barangay 
+•	duplicate parent registration for same student in same barangay is blocked 
+•	same checks apply on parent edit 
+•	contact number PH format validation 
+•	student ID exactly 9 digits 
+•	proof document validation: 
+o	jpg/jpeg/png/pdf 
+o	max 4MB 
+File uploads
+Done:
+•	student ID upload 
+•	parent proof upload 
+•	sensitive files moved to Laravel local/private storage 
+•	no public storage for sensitive files 
+•	secure file access controller exists 
+•	file viewing routes are protected 
+•	access allowed only for: 
+o	super admin 
+o	same-barangay admin 
+o	owner student for own ID file 
+o	owner parent for own proof file 
+Admin review pages
+Done:
+•	admin students page shows uploaded student file with secure view route 
+•	admin parents page shows uploaded proof file with secure view route 
+•	admin pages are Bootstrap-based 
+•	some UI columns were rearranged for readability and that is okay 
+Rejection reason
+Done:
+•	rejection_reason added to students table 
+•	rejection_reason added to parents table 
+•	admin reject saves typed reason 
+•	approve clears rejection reason 
+•	resubmit/edit clears rejection reason and sets status back to pending 
+•	rejection reason shown on dashboard/edit pages 
+Mail notifications
+Done in LOG mode only:
+•	student approved mail logged 
+•	student rejected mail logged 
+•	parent approved mail logged 
+•	parent rejected mail logged 
+Current mail setup:
+•	use MAIL_MAILER=log 
+•	logs appear in: 
+o	storage/logs/laravel.log 
+This is intentional and low-cost for development.
+Real email provider is not needed yet.
+________________________________________
+IMPORTANT CURRENT ISSUES / LATEST STATE
+Latest small UI issue just handled
+•	reject button UI should stay clean: 
+o	approve and reject same size 
+o	rejection textarea hidden until reject clicked 
+•	this was being adjusted with Bootstrap collapse 
+File replace issue
+There was an issue where replacing uploaded file seemed to still show old file.
+Likely cache-related.
+Latest fix direction includes:
+•	no-cache headers in FileAccessController 
+•	cache-busting query param using updated_at in file links 
+•	delete old local file when replacing with new one 
+•	keep current file visible in dashboard/edit page 
+This needs to remain in the project state and should not be accidentally reverted.
+________________________________________
+IMPORTANT PERMISSION RULES
+•	super admin can manage barangays and barangay admins 
+•	barangay admin only sees own barangay data 
+•	student only sees own student dashboard and own file 
+•	parent only sees own parent dashboard and own file 
+•	same-barangay isolation is critical 
+•	no cross-barangay visibility 
+________________________________________
+IMPORTANT FILES CURRENTLY CENTRAL
+Controllers:
+•	DashboardController 
+•	StudentRegistrationController 
+•	ParentRegistrationController 
+•	StudentDashboardController 
+•	ParentDashboardController 
+•	FileAccessController 
+•	Admin\StudentManagementController 
+•	Admin\ParentManagementController 
+•	SuperAdmin\BarangayAdminManagementController 
+•	Auth\AuthenticatedSessionController 
+•	ProfileController 
+Views:
+•	welcome.blade.php 
+•	auth/login.blade.php 
+•	auth/forgot-password.blade.php 
+•	auth/reset-password.blade.php 
+•	profile/edit.blade.php 
+•	student-registration/create.blade.php 
+•	student-registration/edit.blade.php 
+•	parent-registration/create.blade.php 
+•	parent-registration/edit.blade.php 
+•	student/dashboard.blade.php 
+•	parent/dashboard.blade.php 
+•	admin/students/index.blade.php 
+•	admin/parents/index.blade.php 
+•	dashboards/admin.blade.php 
+•	superadmin/management.blade.php 
+•	superadmin/edit-barangay.blade.php 
+•	superadmin/edit-admin.blade.php 
+•	dashboards/super-admin.blade.php 
+Routes:
+•	routes/web.php 
+Models:
+•	User 
+•	Barangay 
+•	Student 
+•	ParentModel 
+Mail:
+•	StudentStatusMail 
+•	ParentStatusMail 
+•	emails/student-status.blade.php 
+•	emails/parent-status.blade.php 
+________________________________________
+WHAT IS NOT DONE YET
+Phase 5 remaining polish
+Optional / can be done later:
+•	registration submitted email log 
+•	filters/search/tabs in admin tables 
+•	richer rejection workflow 
+•	UI polish 
+These are not blockers now.
+Core modules not started yet
+•	driver management 
+•	bus management 
+•	route management 
+•	schedule management 
+•	pickup point management 
+•	announcements 
+•	reports 
+•	analytics 
+•	audit logs 
+•	QR boarding 
+•	wait request / I’m here 
+•	trip logic 
+•	live maps 
+•	Firestore live tracking integration 
+•	Firebase custom token auth flow 
+•	FCM push notifications 
+•	Flutter app integration 
+________________________________________
+EXACT CURRENT STOP POINT
+We are stopping after:
+•	Phase 5 mostly completed 
+•	rejection reason added 
+•	mail log notifications added 
+•	secure private file access in place 
+•	approval flow mostly stable 
+•	Step 31 is intentionally deferred as future improvement 
+________________________________________
+STEP 31 STATUS
+Step 31 is NOT removed.
+It is moved into:
+future improvements / polish
+Possible later items:
+•	registration submitted mail 
+•	search/filter/tabs for student and parent admin tables 
+•	better status summaries 
+•	richer rejection workflow 
+•	UI polish 
+This should stay in the plan as optional improvements, not as the immediate next step.
+________________________________________
+CORRECT NEXT STEP
+STEP 32 — Driver Management Module
+This is the next actual build step.
+Goal of Step 32
+Start the operational/transport side of the system with:
+•	Driver model/table if not yet complete 
+•	Driver account creation by barangay admin 
+•	Driver listing for same barangay only 
+•	Driver edit 
+•	Driver delete/restore if needed 
+•	assign driver to bus later 
+•	role = driver 
+•	driver dashboard later shows assigned bus only 
+Important constraints for Step 32
+•	use Bootstrap only 
+•	follow existing Blade/controller style 
+•	exact copy-paste code preferred 
+•	keep barangay filtering strict 
+•	do not jump yet to maps or Firestore 
+•	do not skip directly to buses/routes before driver structure is stable unless a migration dependency requires coordinated setup 
+________________________________________
+IMPORTANT INSTRUCTION FOR THE NEW CHAT
+Continue from:
+Step 32 — Driver Management Module
+Use:
+•	Bootstrap only 
+•	existing project structure 
+•	same coding style 
+•	exact final copy-paste code 
+•	do not rework completed approval flow 
+•	keep Step 31 as future optional polish 
+•	follow revised architecture decisions already locked 
+
+
+sample code:
+file:StudentRegistrationController.php
+code:
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Barangay;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class StudentRegistrationController extends Controller
+{
+    public function create(): View
+    {
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('student-registration.create', compact('barangays'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email|unique:students,email',
+            'password' => 'required|string|min:8|confirmed',
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number'],
+            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+        ]);
+
+        $studentIdPhotoPath = null;
+
+        if ($request->hasFile('student_id_photo')) {
+            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+        }
+
+        $user = User::create([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'student',
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'is_active' => true,
+        ]);
+
+        Student::create([
+            'user_id' => $user->id,
+            'barangay_id' => $validated['barangay_id'],
+            'student_id_number' => $validated['student_id_number'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_photo' => $studentIdPhotoPath,
+            'status' => 'pending',
+            'is_approved' => false,
+            'rejection_reason' => null,
+        ]);
+
+        return redirect()
+            ->route('login')
+            ->with('status', 'Student registration submitted successfully. You may now log in and wait for admin approval.');
+    }
+
+    public function edit(): View
+    {
+        $user = Auth::user();
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($student->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('student-registration.edit', compact('student', 'barangays'));
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($student->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number,' . $student->id],
+            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+        ]);
+
+        $studentIdPhotoPath = $student->student_id_photo;
+
+        if ($request->hasFile('student_id_photo')) {
+            if ($student->student_id_photo && Storage::disk('local')->exists($student->student_id_photo)) {
+                Storage::disk('local')->delete($student->student_id_photo);
+            }
+
+            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+        }
+
+        $user->update([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+        ]);
+
+        $student->update([
+            'barangay_id' => $validated['barangay_id'],
+            'student_id_number' => $validated['student_id_number'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_photo' => $studentIdPhotoPath,
+            'status' => 'pending',
+            'is_approved' => false,
+            'rejection_reason' => null,
+        ]);
+
+        return redirect()
+            ->route('student.dashboard')
+            ->with('success', 'Student registration updated successfully. Your status is now pending review.');
+    }
+}
+
+file:ParentRegistrationController.php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Barangay;
+use App\Models\ParentModel;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class ParentRegistrationController extends Controller
+{
+    public function create(): View
+    {
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('parent-registration.create', compact('barangays'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email|unique:parents,email',
+            'password' => 'required|string|min:8|confirmed',
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9'],
+            'relationship' => 'nullable|string|max:255',
+            'proof_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
+            'proof_document.max' => 'Proof document must not exceed 4MB.',
+        ]);
+
+        $student = Student::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $validated['barangay_id'])
+            ->first();
+
+        if (!$student) {
+            return back()
+                ->withErrors([
+                    'student_id_number' => 'No student record was found with that Student ID Number in the selected barangay.',
+                ])
+                ->withInput();
+        }
+
+        $existingParent = ParentModel::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $validated['barangay_id'])
+            ->whereNull('deleted_at')
+            ->exists();
+
+        if ($existingParent) {
+            return back()
+                ->withErrors([
+                    'student_id_number' => 'A parent registration already exists for this student in the selected barangay.',
+                ])
+                ->withInput();
+        }
+
+        $proofDocumentPath = null;
+
+        if ($request->hasFile('proof_document')) {
+            $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
+        }
+
+        $user = User::create([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'parent',
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'is_active' => true,
+        ]);
+
+        ParentModel::create([
+            'user_id' => $user->id,
+            'barangay_id' => $validated['barangay_id'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_number' => $validated['student_id_number'],
+            'relationship' => $validated['relationship'] ?? null,
+            'proof_document' => $proofDocumentPath,
+            'status' => 'pending',
+            'is_approved' => false,
+            'rejection_reason' => null,
+        ]);
+
+        return redirect()
+            ->route('login')
+            ->with('status', 'Parent registration submitted successfully. You may now log in and wait for admin approval.');
+    }
+
+    public function edit(): View
+    {
+        $user = Auth::user();
+
+        $parent = ParentModel::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($parent->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $barangays = Barangay::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('parent-registration.edit', compact('parent', 'barangays'));
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        $parent = ParentModel::where('user_id', $user->id)->firstOrFail();
+
+        if (!in_array($parent->status, ['pending', 'rejected'])) {
+            abort(403, 'You can only edit your registration while pending or rejected.');
+        }
+
+        $validated = $request->validate([
+            'barangay_id' => 'required|exists:barangays,id',
+            'full_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:parents,email,' . $parent->id,
+            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'digits:9'],
+            'relationship' => 'nullable|string|max:255',
+            'proof_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
+        ], [
+            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
+            'proof_document.max' => 'Proof document must not exceed 4MB.',
+        ]);
+
+        $student = Student::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $validated['barangay_id'])
+            ->first();
+
+        if (!$student) {
+            return back()
+                ->withErrors([
+                    'student_id_number' => 'No student record was found with that Student ID Number in the selected barangay.',
+                ])
+                ->withInput();
+        }
+
+        $existingParent = ParentModel::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $validated['barangay_id'])
+            ->where('id', '!=', $parent->id)
+            ->whereNull('deleted_at')
+            ->exists();
+
+        if ($existingParent) {
+            return back()
+                ->withErrors([
+                    'student_id_number' => 'A parent registration already exists for this student in the selected barangay.',
+                ])
+                ->withInput();
+        }
+
+        $proofDocumentPath = $parent->proof_document;
+
+        if ($request->hasFile('proof_document')) {
+            if ($parent->proof_document && Storage::disk('local')->exists($parent->proof_document)) {
+                Storage::disk('local')->delete($parent->proof_document);
+            }
+
+            $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
+        }
+
+        $user->update([
+            'name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'barangay_id' => $validated['barangay_id'],
+            'contact_number' => $validated['contact_number'] ?? null,
+        ]);
+
+        $parent->update([
+            'barangay_id' => $validated['barangay_id'],
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'contact_number' => $validated['contact_number'] ?? null,
+            'student_id_number' => $validated['student_id_number'],
+            'relationship' => $validated['relationship'] ?? null,
+            'proof_document' => $proofDocumentPath,
+            'status' => 'pending',
+            'is_approved' => false,
+            'rejection_reason' => null,
+        ]);
+
+        return redirect()
+            ->route('parent.dashboard')
+            ->with('success', 'Parent registration updated successfully. Your status is now pending review.');
+    }
+}
+
+

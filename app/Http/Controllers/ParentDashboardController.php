@@ -27,6 +27,10 @@ class ParentDashboardController extends Controller
         $pickupPointsForMap = [];
         $canUseParentTracking = false;
         $parentTrackingMessage = null;
+        $routeStartLat = null;
+        $routeStartLng = null;
+        $routeEndLat = null;
+        $routeEndLng = null;
 
         if ($parent && $parent->status === 'approved') {
             $announcements = Announcement::where('barangay_id', $user->barangay_id)
@@ -53,10 +57,15 @@ class ParentDashboardController extends Controller
                     $parentTrackingMessage = 'No readable bus context is available yet for this linked student.';
                 } elseif ($assignedBus->status !== 'available') {
                     $parentTrackingMessage = 'Live tracking is unavailable because the tracked bus is currently not available for service.';
-                } elseif (!$assignedBus->route_id) {
+                } elseif (!$assignedBus->route_id || !$assignedBus->route) {
                     $parentTrackingMessage = 'Live tracking is unavailable because no route is assigned to the tracked bus yet.';
                 } else {
                     $canUseParentTracking = true;
+
+                    $routeStartLat = $assignedBus->route->start_latitude;
+                    $routeStartLng = $assignedBus->route->start_longitude;
+                    $routeEndLat = $assignedBus->route->end_latitude;
+                    $routeEndLng = $assignedBus->route->end_longitude;
 
                     $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
                         ->where('route_model_id', $assignedBus->route_id)
@@ -84,6 +93,10 @@ class ParentDashboardController extends Controller
             'pickupPoints',
             'pickupPointsForMap',
             'canUseParentTracking',
+            'routeStartLat',
+            'routeStartLng',
+            'routeEndLat',
+            'routeEndLng',
             'parentTrackingMessage'
         ));
     }

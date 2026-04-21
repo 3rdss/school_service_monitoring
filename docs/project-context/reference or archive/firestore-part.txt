@@ -1,0 +1,2013 @@
+PROJECT TITLE
+School Service Monitoring System
+
+CURRENT PHASE BOUNDARY
+We are stopping after Step 41.
+Next step is:
+Step 42 — Firestore Live Tracking Groundwork
+
+LOCKED STACK / ARCHITECTURE
+Use only this direction:
+- Laravel 12
+- Blade
+- Bootstrap only
+- MySQL via XAMPP/phpMyAdmin
+- Laravel session auth for web
+- Laravel private/local storage for sensitive files
+- Laravel Sanctum later for API/mobile
+- Firestore later for live operational data only
+- Firebase Auth later for Firestore client access
+- FCM later
+- App Check later
+- NO direct Firestore write from clients
+- NO Firebase Storage for sensitive docs
+- NO SMS OTP for now
+- Google Maps JavaScript API later
+- Routes API / Routes library later
+- NO legacy Directions API / Distance Matrix API in final design
+
+FINAL ARCHITECTURE DECISION
+This is locked:
+- MySQL = permanent records / source of truth
+- Laravel = all writes, validation, auth, approvals, logs, business logic
+- Firestore = live bus data only later
+- Web/mobile clients = direct Firestore read/listen only later
+- All writes = Laravel backend first
+- Push notifications = FCM later
+- Firestore access later must use Firebase Auth + Security Rules
+- API/mobile later uses Sanctum
+- Sensitive uploads stay in Laravel private/local storage
+- Bootstrap only
+- Breeze removed
+- Tailwind removed
+
+IMPORTANT STYLE RULES
+- Follow project flow strictly
+- Do not jump randomly
+- Avoid rework
+- Prefer steady forward progress
+- Use exact final copy-paste code when possible
+- Keep same project structure and naming style
+- No Tailwind
+- No Breeze UI
+- Use Bootstrap Blade pages only
+- Use role-based route groups
+- Use simple controllers and explicit validation
+- Do not redesign unrelated parts during a step
+- Always say clearly:
+  - which file to open
+  - replace whole file or only part
+  - exact code to paste
+  - terminal commands to run
+
+COMPLETED BEFORE TRANSPORT / LOGIC PHASE
+Already completed and should not be reworked:
+- Laravel project setup
+- database connected
+- migrations working
+- login/logout/forgot/reset/profile
+- role-based dashboard redirect
+- student registration
+- parent registration
+- approval/rejection flow
+- rejection reason flow
+- secure private file access for uploaded docs
+- same-barangay isolation for approval modules
+- mail notifications in LOG mode
+- Bootstrap-only direction locked
+
+COMPLETED OPERATIONAL / ADMIN STRUCTURE MODULES
+Step 32 — Driver Management
+Done:
+- driver model/table
+- driver CRUD
+- same-barangay filtering
+- driver login works
+- driver dashboard exists
+- driver strict validation
+- driver-bus assignment support added
+- drivers.bus_id exists now
+
+Step 33 — Bus Management
+Done:
+- bus model/table
+- bus CRUD
+- same-barangay filtering
+- bus status:
+  - available
+  - maintenance
+  - not_available
+- soft delete / restore / permanent delete
+- route assignment support added
+- bus route relation fixed
+
+Step 34 — Route Management
+Done:
+- route CRUD
+- same-barangay filtering
+- route name + description
+- no map picker yet
+
+Step 35 — Schedule Management
+Done:
+- schedule CRUD
+- route-linked schedules
+- same-barangay filtering
+- one schedule can apply to multiple days
+- weekday booleans
+- departure_time / arrival_time
+- at least one active day required
+
+Step 36 — Pickup Point Management
+Done:
+- pickup point CRUD
+- linked to route
+- same-barangay filtering
+- soft delete / restore / permanent delete
+
+STEP 37 — WAIT REQUEST / I’M HERE GROUNDWORK
+Done:
+- student can submit:
+  - wait_request
+  - im_here
+- one active waiting state per student
+- latest action wins
+- driver sees active waiting states
+- driver can respond to wait requests:
+  - wait_5_minutes
+  - wait_10_minutes
+  - cannot_wait
+- driver can mark done
+- waiting counts by pickup point visible on driver side
+
+Important implemented behavior:
+- wait_5_minutes stays active
+- wait_10_minutes stays active
+- cannot_wait auto-closes the request immediately
+- student dashboard shows latest driver response notice for cannot_wait
+- yellow cannot_wait notice has X dismiss button
+- dismiss is remembered in same browser session/tab
+- a new cannot_wait event should show again later
+
+Temporary / not final:
+- student still manually selects pickup point
+- this is temporary only
+- later remove manual pickup point dropdown and use location-based auto-detect + radius validation
+- student tracking screen currently resets to Select Bus on normal reload
+- this is intentional for now to reduce unnecessary map loads
+
+Important remembered future behavior:
+- later, when real maps/live tracking are added, action-triggered flows may keep or restore selected bus/map context after actions like Wait Request or I’m Here
+- but normal reload with no action context should still reset to Select Bus
+
+STEP 38 — BOARDING + QR GROUNDWORK
+Done:
+- boarding_logs table/model created
+- driver can log boarding manually by student ID number
+- boarding linked to student, driver, bus, route, pickup point
+- boarding can close active waiting state for same bus
+
+Driver input hardening already applied:
+- student ID number input:
+  - digits only
+  - max 9
+  - helper text
+  - error alignment improved
+- contact number input:
+  - placeholder example
+  - digits only
+  - max 11
+  - helper text
+- license number input:
+  - helper text
+  - placeholder example
+  - input restrictions
+
+Reminder:
+- same input UX standard should later be applied gradually to other forms/modules when revisited
+- no need to mass-redesign all forms now
+
+QR groundwork done:
+- student_qr_tokens table/model created
+- approved student can generate/refresh temporary QR token
+- driver can validate token manually
+- token has expiry, used_at, active/inactive state
+- successful QR validation creates boarding log
+- token becomes used/inactive after success
+
+Temporary / not final:
+- QR is groundwork only
+- not yet final rotating production QR scanner flow
+- not yet real camera-based scanner integration
+- not yet full production anti-sharing flow
+- still Laravel-first manual validation groundwork
+
+STEP 39 — TRIP LOGIC / ACTIVE TRIP STATE
+Done:
+- trips table/model created
+- driver can start trip
+- driver can end trip
+- one active trip per driver
+- one active trip per bus
+- trip tied to barangay, driver, bus, route
+- recent trips shown on driver dashboard
+
+Guardrails already added:
+- driver cannot start trip if assigned bus has no assigned route
+- driver cannot start trip if assigned bus status is not available
+
+Temporary / not final:
+- no GPS movement logic yet
+- no Firestore sync yet
+- no live trip doc yet
+- no map-aware trip UI yet
+
+STEP 40 — AUDIT LOG SOURCE RECORDS
+Done:
+- audit_logs table/model created
+- source records now logged for:
+  - student wait request
+  - student im_here
+  - student clear waiting state
+  - driver wait response
+  - driver mark done
+  - manual boarding
+  - QR boarding validation
+  - trip start
+  - trip end
+  - cannot_wait auto-close event
+
+Meaning:
+- raw source records now exist for future audit pages, analytics, reports, boarding history, trip summaries
+
+Temporary / not final:
+- not yet full admin audit log UI page
+- not yet analytics charts/dashboard
+- groundwork only
+
+STEP 41 — LOCATION / RADIUS VALIDATION GROUNDWORK
+Done:
+- pickup_points now include:
+  - latitude
+  - longitude
+  - radius_meters
+- barangay admin can manually enter latitude / longitude / radius in pickup point create/edit
+- browser geolocation is captured when student submits Wait Request or I’m Here
+- backend validates that student is inside pickup point radius
+- distance is computed using Haversine formula
+
+Temporary / not final:
+- this whole step is groundwork / bridge implementation only
+- admin manually typing latitude/longitude/radius is temporary
+- later a better admin-side map-assisted coordinate workflow or map picker should replace manual typing
+- student still manually selects pickup point in UI
+- later manual pickup point selection should be removed and replaced by nearest valid pickup point auto-detect + radius validation
+- student map area is still placeholder only
+- no real live map / route line / bus marker yet
+
+CURRENT DASHBOARD / UI STATUS
+Student dashboard:
+- functional enough for current logic
+- bus auto-shows on selection
+- reset to Select Bus on normal reload
+- cannot_wait notice exists with dismiss X
+- QR groundwork link exists
+- not final polished tracking UI yet
+
+Driver dashboard:
+- functional operational dashboard
+- shows assigned bus
+- trip controls
+- QR groundwork
+- waiting counts
+- active waiting states
+- boarding logs
+- recent trips
+- acceptable for current phase but not final polished dashboard
+
+Parent / Admin / Super Admin dashboards:
+- do not mass-redesign now
+- polish later when each relevant module is revisited
+- this is locked preference to avoid rework
+
+IMPORTANT REMEMBERED UX / REWORK DECISIONS
+These must be preserved in new chat:
+- normal student tracking reload resets to Select Bus
+- later maps/live tracking step may preserve or restore selected bus/map context for action-triggered flows only
+- manual pickup point selection is temporary only and must later be removed
+- dashboard polish is deferred until relevant modules are revisited
+- improved placeholders/helper texts/input restrictions should later be applied gradually to other forms/modules
+- future summaries must clearly distinguish:
+  - done groundwork
+  - temporary bridge implementation
+  - deferred/final future behavior
+
+PENDING FEATURES TO REMEMBER
+Not implemented yet:
+- barangay admin announcements
+- students and drivers should see announcements from same barangay only
+- schedules created/managed by barangay admin should be visible to students and drivers within same barangay
+- same-barangay visibility rules must continue to apply
+
+Important recommendation:
+- do not implement announcements + role-based schedule visibility now
+- best place is after Step 44
+- suggested future step:
+  Step 45 — Announcements and Role-Based Schedule Visibility
+
+Why later:
+- this avoids mixing communication/content layer with current tracking foundation work
+- dashboards are not yet final consumption layouts
+- less rework later after Firestore/custom-token/push groundwork is more stable
+
+NEXT RECOMMENDED STEP
+Step 42 — Firestore Live Tracking Groundwork
+
+IMPORTANT PHP / LARAVEL FILES TO MENTION IN NEW CHAT
+These are central and should be mentioned in the handoff.
+
+Core existing/important files:
+- routes/web.php
+
+Models:
+- app/Models/User.php
+- app/Models/Barangay.php
+- app/Models/Student.php
+- app/Models/ParentModel.php
+- app/Models/Driver.php
+- app/Models/Bus.php
+- app/Models/RouteModel.php
+- app/Models/Schedule.php
+- app/Models/PickupPoint.php
+- app/Models/StudentWaitingState.php
+- app/Models/BoardingLog.php
+- app/Models/StudentQrToken.php
+- app/Models/Trip.php
+- app/Models/AuditLog.php
+
+Controllers already important:
+- app/Http/Controllers/StudentRegistrationController.php
+- app/Http/Controllers/ParentRegistrationController.php
+- app/Http/Controllers/StudentDashboardController.php
+- app/Http/Controllers/ParentDashboardController.php
+- app/Http/Controllers/DriverDashboardController.php
+- app/Http/Controllers/StudentWaitingStateController.php
+- app/Http/Controllers/FileAccessController.php
+- app/Http/Controllers/Admin/DriverManagementController.php
+- app/Http/Controllers/Admin/BusManagementController.php
+- app/Http/Controllers/Admin/RouteManagementController.php
+- app/Http/Controllers/Admin/ScheduleManagementController.php
+- app/Http/Controllers/Admin/PickupPointManagementController.php
+- app/Http/Controllers/Driver/DriverWaitingStateController.php
+- app/Http/Controllers/Driver/DriverBoardingController.php
+- app/Http/Controllers/Driver/DriverQrValidationController.php
+- app/Http/Controllers/Driver/DriverTripController.php
+
+Important views:
+- resources/views/student/dashboard.blade.php
+- resources/views/parent/dashboard.blade.php
+- resources/views/driver/dashboard.blade.php
+- resources/views/dashboards/admin.blade.php
+- resources/views/admin/drivers/*
+- resources/views/admin/buses/*
+- resources/views/admin/routes/*
+- resources/views/admin/schedules/*
+- resources/views/admin/pickup-points/*
+
+Important migration/result files created in recent steps:
+- create_student_waiting_states_table migration
+- create_boarding_logs_table migration
+- create_student_qr_tokens_table migration
+- create_trips_table migration
+- create_audit_logs_table migration
+- add_location_fields_to_pickup_points_table migration
+- add_bus_id_to_drivers_table migration if applicable
+- route assignment support migrations for buses if applicable
+
+IMPORTANT RESPONSE STYLE FOR THE NEW CHAT
+The new chat should continue using this same response style:
+- explain what the step is
+- say what is included and what is not included
+- say exactly which file to open
+- say whether to replace whole file or only part
+- paste exact code
+- then give terminal commands
+- then give test checklist
+- then say what the step achieves
+- then say what the next logical step is
+
+The user prefers this style because it is easier to follow and reduces confusion and rework.
+
+UPLOADED SOURCE FILES TO TREAT AS PROJECT SOURCES
+Also treat these uploaded project texts as important sources:
+- capstone-system.txt
+- logic-part.txt
+- firestore-part.txt
+
+These contain:
+- locked architecture decisions
+- Firestore read-only client rule
+- operational logic rules
+- current/new chat handoff direction
+- why announcements should be deferred
+- remembered UX/rework decisions
+
+
+
+Continue from Step 42 — Firestore Live Tracking Groundwork.
+
+Use Bootstrap only.
+Keep the same project structure and coding style.
+Give exact final copy-paste code only.
+Do not rework completed approval flow.
+Do not rework completed admin CRUD modules unless explicitly required by the current step.
+Stay Laravel-first for writes and business logic.
+Remember that some current implementations are groundwork/temporary only and must not be treated as final production behavior.
+
+Locked architecture:
+- MySQL = permanent records / source of truth
+- Laravel = all writes, validation, approvals, logs, business logic
+- Firestore = live operational data only
+- Clients may direct-read Firestore later, but all writes go through Laravel
+- Bootstrap only
+- No Tailwind
+- No Breeze UI
+
+Important remembered behavior:
+- For now, on a normal full page reload with no action context, the student tracking screen should reset back to Select Bus to reduce unnecessary map loads.
+- Later, when maps/live tracking are added, action-triggered flows may keep or restore the selected bus/map context after actions like “I’m Here at Pickup Point” or “Wait Request”, but a normal reload should still reset to Select Bus.
+- Temporary manual pickup point selection in student actions should later be removed and replaced by location-based auto-detection + radius validation.
+- Role dashboard polish is deferred until each relevant module is revisited.
+- Parent and other dashboards should be polished later when their modules are worked on, not all at once now.
+- Future summaries/handoffs must clearly distinguish temporary groundwork from final implementation.
+
+Also treat the uploaded project source documents as important guidance:
+- capstone-system.txt
+- logic-part.txt
+- firestore-part.txt
+
+example response from my old chat : 
+Pinaka-recommend ko dito:
+
+## Recommended behavior
+
+Yung yellow `Cannot wait` notice:
+
+* may **small X dismiss button** sa upper-right inside the yellow box
+* kapag pinindot ng student ang X, mawawala siya
+* **mananatiling dismissed kahit mag-refresh**, pero **same browser session/tab lang**
+* kapag may **bagong `Cannot wait` event**, lalabas ulit siya automatically
+
+### Bakit ito ang best
+
+Mas balanced ito:
+
+* hindi siya biglang nawawala sa refresh bago mabasa
+* hindi rin siya permanent habang buhay
+* may control ang student na alisin siya
+* kapag may bagong `Cannot wait`, bumabalik ulit ang message
+
+So ito ang gagawin natin ngayon.
+
+Pagkatapos nito, tuloy tayo agad sa **Step 41 — Location / Radius Validation Groundwork**.
+
+---
+
+# PART A — PATCH THE `Cannot wait` NOTICE WITH DISMISS X
+
+## OPEN FILE
+
+```php
+resources/views/student/dashboard.blade.php
+```
+
+## REPLACE WHOLE FILE
+
+Paste mo ito:
+
+```php
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ route('student.dashboard') }}">School Service Monitoring</a>
+
+            <div class="ms-auto d-flex gap-2">
+                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
+
+                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+
+                @if (session('success'))
+                    <div class="alert alert-success shadow-sm">
+                        {{ session('success') }}
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="alert alert-danger shadow-sm">
+                        {{ session('error') }}
+                    </div>
+                @endif
+
+                @if (!$student)
+                    <div class="card shadow-sm border-0">
+                        <div class="card-body p-4">
+                            <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
+                            <div class="alert alert-warning mb-0">
+                                No student registration record was found for this account.
+                            </div>
+                        </div>
+                    </div>
+                @else
+
+                    @if ($student->status === 'pending')
+                        <div class="card shadow-sm border-0">
+                            <div class="card-body p-4">
+                                <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
+
+                                <p><strong>Full Name:</strong> {{ $student->full_name }}</p>
+                                <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
+                                <p><strong>Email:</strong> {{ $student->email }}</p>
+                                <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
+                                <p><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></p>
+
+                                <p class="mb-4"><strong>Student ID File:</strong>
+                                    @if ($student->student_id_photo)
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm ms-2">
+                                            View Current File
+                                        </a>
+                                    @else
+                                        <span class="text-muted">No file uploaded</span>
+                                    @endif
+                                </p>
+
+                                <div class="alert alert-warning">
+                                    Your registration is currently pending approval. You cannot use student features yet.
+                                </div>
+
+                                <a href="{{ route('student.registration.edit') }}" class="btn btn-primary">
+                                    Edit Registration
+                                </a>
+                            </div>
+                        </div>
+                    @elseif ($student->status === 'rejected')
+                        <div class="card shadow-sm border-0">
+                            <div class="card-body p-4">
+                                <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
+
+                                <p><strong>Full Name:</strong> {{ $student->full_name }}</p>
+                                <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
+                                <p><strong>Email:</strong> {{ $student->email }}</p>
+                                <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
+                                <p><strong>Status:</strong> <span class="badge bg-danger">Rejected</span></p>
+
+                                <p class="mb-4"><strong>Student ID File:</strong>
+                                    @if ($student->student_id_photo)
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm ms-2">
+                                            View Current File
+                                        </a>
+                                    @else
+                                        <span class="text-muted">No file uploaded</span>
+                                    @endif
+                                </p>
+
+                                <div class="alert alert-danger">
+                                    <strong>Your registration was rejected.</strong><br>
+                                    Reason: {{ $student->rejection_reason ?? 'No reason provided.' }}
+                                </div>
+
+                                <a href="{{ route('student.registration.edit') }}" class="btn btn-primary">
+                                    Edit Registration
+                                </a>
+                            </div>
+                        </div>
+                    @elseif ($student->status === 'approved')
+
+                        <div class="card shadow-sm border-0 mb-4">
+                            <div class="card-body p-4">
+                                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                                    <div>
+                                        <h1 class="h3 fw-bold mb-1">Welcome, {{ $student->full_name }}</h1>
+                                        <p class="text-muted mb-0">
+                                            Student ID: <strong>{{ $student->student_id_number }}</strong>
+                                        </p>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <a href="{{ route('student.qr.index') }}" class="btn btn-outline-primary btn-sm">
+                                            Open QR Groundwork
+                                        </a>
+                                        <span class="badge bg-success fs-6 px-3 py-2">Approved</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if ($activeWaitingState)
+                            <div class="card shadow-sm border-0 mb-4">
+                                <div class="card-body p-4">
+                                    <h2 class="h5 fw-bold mb-3">Current Active Request</h2>
+
+                                    <div class="alert alert-info mb-3">
+                                        <div><strong>Action:</strong>
+                                            {{ $activeWaitingState->action_type === 'wait_request' ? 'Wait Request' : 'I’m at the Pick-up Point' }}
+                                        </div>
+                                        <div><strong>Bus:</strong> {{ $activeWaitingState->bus?->bus_name ?? '—' }}</div>
+                                        <div><strong>Pickup Point:</strong> {{ $activeWaitingState->pickupPoint?->pickup_point_name ?? '—' }}</div>
+                                        <div>
+                                            <strong>Driver Response:</strong>
+                                            @if ($activeWaitingState->driver_response === 'wait_5_minutes')
+                                                Wait 5 minutes
+                                            @elseif ($activeWaitingState->driver_response === 'wait_10_minutes')
+                                                Wait 10 minutes
+                                            @elseif ($activeWaitingState->driver_response === 'cannot_wait')
+                                                Cannot wait
+                                            @else
+                                                No response yet
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    <form action="{{ route('student.waiting-states.clear') }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-danger">
+                                            Clear Current Request
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @elseif ($latestClosedCannotWaitState)
+                            <div class="card shadow-sm border-0 mb-4" id="cannotWaitNoticeWrapper">
+                                <div class="card-body p-4">
+                                    <h2 class="h5 fw-bold mb-3">Latest Driver Response</h2>
+
+                                    <div
+                                        class="alert alert-warning mb-0 position-relative pe-5"
+                                        id="cannotWaitNotice"
+                                        data-notice-key="cannot_wait_{{ $latestClosedCannotWaitState->id }}_{{ optional($latestClosedCannotWaitState->driver_responded_at)->timestamp }}"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                                            aria-label="Close"
+                                            id="dismissCannotWaitNotice"
+                                        ></button>
+
+                                        <div><strong>Response:</strong> Cannot wait</div>
+                                        <div><strong>Bus:</strong> {{ $latestClosedCannotWaitState->bus?->bus_name ?? '—' }}</div>
+                                        <div><strong>Pickup Point:</strong> {{ $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—' }}</div>
+                                        <div class="mb-0">
+                                            Your wait request was closed automatically because the driver selected <strong>Cannot wait</strong>.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="card shadow-sm border-0 mb-4">
+                            <div class="card-body p-4">
+                                <h2 class="h5 fw-bold mb-3">Choose a Bus</h2>
+
+                                <form method="GET" action="{{ route('student.dashboard') }}" id="busSelectionForm">
+                                    <div class="mb-0">
+                                        <label for="bus_id" class="form-label">Available Buses</label>
+                                        <select
+                                            name="bus_id"
+                                            id="bus_id"
+                                            class="form-select"
+                                            onchange="document.getElementById('busSelectionForm').submit();"
+                                        >
+                                            <option value="">Select Bus</option>
+                                            @foreach ($availableBuses as $bus)
+                                                <option value="{{ $bus->id }}" {{ request('bus_id') == $bus->id ? 'selected' : '' }}>
+                                                    {{ $bus->bus_name }}
+                                                    @if($bus->route)
+                                                        — Route: {{ $bus->route->route_name }}
+                                                    @endif
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        @if ($selectedBus)
+                            <div class="card shadow-sm border-0" id="selectedBusSection">
+                                <div class="card-body p-4">
+                                    <div class="mb-4">
+                                        <h2 class="h4 fw-bold mb-1">{{ $selectedBus->bus_name }}</h2>
+                                        <p class="text-muted mb-0">
+                                            @if ($selectedBus->route)
+                                                Route: {{ $selectedBus->route->route_name }}
+                                            @else
+                                                No route assigned yet.
+                                            @endif
+                                        </p>
+                                    </div>
+
+                                    <div class="alert alert-primary border-start border-primary border-4 rounded-0 mb-4">
+                                        <strong>Live Tracking Ready</strong><br>
+                                        You have connected to the bus. Sending wait requests is now active.
+                                    </div>
+
+                                    <div class="rounded overflow-hidden border mb-4 bg-white" style="min-height: 420px;">
+                                        <div class="d-flex align-items-center justify-content-center h-100 text-center px-3" style="min-height: 420px;">
+                                            <div>
+                                                <h3 class="h6 fw-bold mb-2">Map area placeholder</h3>
+                                                <p class="text-muted mb-0">
+                                                    Live map, route line, and bus marker will be connected in the next map step.
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @if ($pickupPoints->isEmpty())
+                                        <div class="alert alert-warning mb-0">
+                                            No pickup points are available yet for this bus route.
+                                        </div>
+                                    @else
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <div class="card border-success h-100">
+                                                    <div class="card-body">
+                                                        <h3 class="h5 fw-bold mb-3">I’m at the Pick-up Point</h3>
+
+                                                        <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
+                                                            @csrf
+                                                            <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
+                                                            <input type="hidden" name="action_type" value="im_here">
+                                                            <input type="hidden" name="current_latitude" class="current-latitude">
+                                                            <input type="hidden" name="current_longitude" class="current-longitude">
+
+                                                            <div class="mb-3">
+                                                                <label for="im_here_pickup_point_id" class="form-label">Pickup Point</label>
+                                                                <select
+                                                                    name="pickup_point_id"
+                                                                    id="im_here_pickup_point_id"
+                                                                    class="form-select @error('pickup_point_id') is-invalid @enderror"
+                                                                    required
+                                                                >
+                                                                    <option value="">Select Pickup Point</option>
+                                                                    @foreach ($pickupPoints as $pickupPoint)
+                                                                        <option value="{{ $pickupPoint->id }}">
+                                                                            {{ $pickupPoint->pickup_point_name }}
+                                                                        </option>
+                                                                    @endforeach
+                                                                </select>
+                                                                @error('pickup_point_id')
+                                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                                @enderror
+                                                            </div>
+
+                                                            <button type="submit" class="btn btn-success w-100 fw-semibold">
+                                                                I’m at the Pick-up Point
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <div class="card border-warning h-100">
+                                                    <div class="card-body">
+                                                        <h3 class="h5 fw-bold mb-3">Wait for Me</h3>
+
+                                                        <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
+                                                            @csrf
+                                                            <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
+                                                            <input type="hidden" name="action_type" value="wait_request">
+                                                            <input type="hidden" name="current_latitude" class="current-latitude">
+                                                            <input type="hidden" name="current_longitude" class="current-longitude">
+
+                                                            <div class="mb-3">
+                                                                <label for="wait_pickup_point_id" class="form-label">Pickup Point</label>
+                                                                <select
+                                                                    name="pickup_point_id"
+                                                                    id="wait_pickup_point_id"
+                                                                    class="form-select @error('pickup_point_id') is-invalid @enderror"
+                                                                    required
+                                                                >
+                                                                    <option value="">Select Pickup Point</option>
+                                                                    @foreach ($pickupPoints as $pickupPoint)
+                                                                        <option value="{{ $pickupPoint->id }}">
+                                                                            {{ $pickupPoint->pickup_point_name }}
+                                                                        </option>
+                                                                    @endforeach
+                                                                </select>
+                                                                @error('pickup_point_id')
+                                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                                @enderror
+                                                            </div>
+
+                                                            <button type="submit" class="btn btn-warning w-100 text-white fw-semibold">
+                                                                Wait for Me (5–10 mins)
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
+                    @endif
+
+                @endif
+            </div>
+        </div>
+    </div>
+
+    @if ($student && $student->status === 'approved')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const url = new URL(window.location.href);
+                const hasBusId = url.searchParams.has('bus_id');
+
+                if (hasBusId) {
+                    url.searchParams.delete('bus_id');
+                    window.history.replaceState({}, document.title, url.pathname);
+                }
+
+                const cannotWaitNotice = document.getElementById('cannotWaitNotice');
+                const dismissCannotWaitNotice = document.getElementById('dismissCannotWaitNotice');
+                const cannotWaitNoticeWrapper = document.getElementById('cannotWaitNoticeWrapper');
+
+                if (cannotWaitNotice && cannotWaitNoticeWrapper) {
+                    const noticeKey = cannotWaitNotice.dataset.noticeKey;
+                    const dismissedKey = sessionStorage.getItem('dismissed_student_notice_key');
+
+                    if (dismissedKey === noticeKey) {
+                        cannotWaitNoticeWrapper.style.display = 'none';
+                    }
+
+                    if (dismissCannotWaitNotice) {
+                        dismissCannotWaitNotice.addEventListener('click', function () {
+                            sessionStorage.setItem('dismissed_student_notice_key', noticeKey);
+                            cannotWaitNoticeWrapper.style.display = 'none';
+                        });
+                    }
+                }
+            });
+        </script>
+    @endif
+
+</body>
+</html>
+```
+
+---
+
+# RUN THIS
+
+Sa terminal:
+
+```bash
+php artisan optimize:clear
+```
+
+---
+
+# RESULT NITO
+
+* may `X` sa yellow notice
+* kapag pinindot ng student:
+
+  * mawawala agad
+  * mananatiling hidden kahit refresh
+* pero **same notice lang**
+* kapag may bagong `Cannot wait`, lalabas ulit dahil iba na ang notice key
+
+So ito ang pinaka-balanced na setup.
+
+---
+
+# PART B — STEP 41: LOCATION / RADIUS VALIDATION GROUNDWORK
+
+Ngayon tuloy tayo agad sa next step.
+
+## Goal ng Step 41
+
+Gagawa tayo ng groundwork para sa:
+
+* pickup point coordinates
+* radius meters
+* browser geolocation capture
+* backend radius validation for:
+
+  * `Wait Request`
+  * `I’m Here`
+* still Laravel-first
+* still temporary manual pickup point dropdown for now
+* later pwede na nating alisin ang manual selection when auto-detect is ready
+
+---
+
+## PART 1 — ADD COORDINATE FIELDS TO PICKUP POINTS
+
+### 1.1 Run this command
+
+Sa terminal:
+
+```bash
+php artisan make:migration add_location_fields_to_pickup_points_table --table=pickup_points
+```
+
+---
+
+### 1.2 Open the new migration file
+
+Buksan mo yung bagong file sa:
+
+```php
+database/migrations
+```
+
+---
+
+### 1.3 Replace the whole migration file
+
+Paste mo ito:
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('pickup_points', function (Blueprint $table) {
+            $table->decimal('latitude', 10, 7)->nullable()->after('pickup_point_description');
+            $table->decimal('longitude', 10, 7)->nullable()->after('latitude');
+            $table->unsignedInteger('radius_meters')->default(100)->after('longitude');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('pickup_points', function (Blueprint $table) {
+            $table->dropColumn(['latitude', 'longitude', 'radius_meters']);
+        });
+    }
+};
+```
+
+---
+
+## PART 2 — UPDATE PICKUP POINT MODEL
+
+### 2.1 Open file
+
+```php
+app/Models/PickupPoint.php
+```
+
+### 2.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class PickupPoint extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'barangay_id',
+        'route_model_id',
+        'pickup_point_name',
+        'pickup_point_description',
+        'latitude',
+        'longitude',
+        'radius_meters',
+    ];
+
+    public function barangay(): BelongsTo
+    {
+        return $this->belongsTo(Barangay::class);
+    }
+
+    public function route(): BelongsTo
+    {
+        return $this->belongsTo(RouteModel::class, 'route_model_id');
+    }
+}
+```
+
+---
+
+## PART 3 — UPDATE PICKUP POINT MANAGEMENT CONTROLLER
+
+### 3.1 Open file
+
+```php
+app/Http/Controllers/Admin/PickupPointManagementController.php
+```
+
+### 3.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\PickupPoint;
+use App\Models\RouteModel;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class PickupPointManagementController extends Controller
+{
+    public function index(): View
+    {
+        $admin = Auth::user();
+
+        $pickupPoints = PickupPoint::with('route')
+            ->where('barangay_id', $admin->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        $deletedPickupPoints = PickupPoint::onlyTrashed()
+            ->with('route')
+            ->where('barangay_id', $admin->barangay_id)
+            ->orderByDesc('id')
+            ->get();
+
+        return view('admin.pickup-points.index', compact('pickupPoints', 'deletedPickupPoints'));
+    }
+
+    public function create(): View
+    {
+        $admin = Auth::user();
+
+        $routes = RouteModel::where('barangay_id', $admin->barangay_id)
+            ->orderBy('route_name')
+            ->get();
+
+        return view('admin.pickup-points.create', compact('routes'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $validated = $request->validate([
+            'route_model_id' => 'required|exists:route_models,id',
+            'pickup_point_name' => 'required|string|max:255',
+            'pickup_point_description' => 'nullable|string|max:2000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'radius_meters' => 'required|integer|min:1|max:1000',
+        ]);
+
+        $route = RouteModel::where('id', $validated['route_model_id'])
+            ->where('barangay_id', $admin->barangay_id)
+            ->firstOrFail();
+
+        PickupPoint::create([
+            'barangay_id' => $admin->barangay_id,
+            'route_model_id' => $route->id,
+            'pickup_point_name' => $validated['pickup_point_name'],
+            'pickup_point_description' => $validated['pickup_point_description'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'radius_meters' => $validated['radius_meters'],
+        ]);
+
+        return redirect()
+            ->route('admin.pickup-points.index')
+            ->with('success', 'Pickup point created successfully.');
+    }
+
+    public function edit(PickupPoint $pickupPoint): View
+    {
+        $admin = Auth::user();
+
+        if ($pickupPoint->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $routes = RouteModel::where('barangay_id', $admin->barangay_id)
+            ->orderBy('route_name')
+            ->get();
+
+        return view('admin.pickup-points.edit', compact('pickupPoint', 'routes'));
+    }
+
+    public function update(Request $request, PickupPoint $pickupPoint): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($pickupPoint->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'route_model_id' => 'required|exists:route_models,id',
+            'pickup_point_name' => 'required|string|max:255',
+            'pickup_point_description' => 'nullable|string|max:2000',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'radius_meters' => 'required|integer|min:1|max:1000',
+        ]);
+
+        $route = RouteModel::where('id', $validated['route_model_id'])
+            ->where('barangay_id', $admin->barangay_id)
+            ->firstOrFail();
+
+        $pickupPoint->update([
+            'route_model_id' => $route->id,
+            'pickup_point_name' => $validated['pickup_point_name'],
+            'pickup_point_description' => $validated['pickup_point_description'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'radius_meters' => $validated['radius_meters'],
+        ]);
+
+        return redirect()
+            ->route('admin.pickup-points.index')
+            ->with('success', 'Pickup point updated successfully.');
+    }
+
+    public function destroy(PickupPoint $pickupPoint): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($pickupPoint->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $pickupPoint->delete();
+
+        return redirect()
+            ->route('admin.pickup-points.index')
+            ->with('success', 'Pickup point deleted successfully.');
+    }
+
+    public function restore(int $pickupPointId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $pickupPoint = PickupPoint::onlyTrashed()->findOrFail($pickupPointId);
+
+        if ($pickupPoint->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $pickupPoint->restore();
+
+        return redirect()
+            ->route('admin.pickup-points.index')
+            ->with('success', 'Pickup point restored successfully.');
+    }
+
+    public function forceDelete(int $pickupPointId): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        $pickupPoint = PickupPoint::onlyTrashed()->findOrFail($pickupPointId);
+
+        if ($pickupPoint->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $pickupPoint->forceDelete();
+
+        return redirect()
+            ->route('admin.pickup-points.index')
+            ->with('success', 'Pickup point permanently deleted successfully.');
+    }
+}
+```
+
+---
+
+## PART 4 — UPDATE PICKUP POINT CREATE VIEW
+
+### 4.1 Open file
+
+```php
+resources/views/admin/pickup-points/create.blade.php
+```
+
+### 4.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+@extends('layouts.app')
+
+@section('content')
+<div class="container py-5">
+    <div class="mb-3">
+        <h1 class="mb-1">Create Pickup Point</h1>
+        <p class="text-muted mb-0">Create a new pickup point for your barangay.</p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form action="{{ route('admin.pickup-points.store') }}" method="POST">
+                @csrf
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="pickup_point_name" class="form-label">Pickup Point Name</label>
+                        <input
+                            type="text"
+                            name="pickup_point_name"
+                            id="pickup_point_name"
+                            class="form-control @error('pickup_point_name') is-invalid @enderror"
+                            value="{{ old('pickup_point_name') }}"
+                            required
+                        >
+                        @error('pickup_point_name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="route_model_id" class="form-label">Route</label>
+                        <select
+                            name="route_model_id"
+                            id="route_model_id"
+                            class="form-select @error('route_model_id') is-invalid @enderror"
+                            required
+                        >
+                            <option value="">Select Route</option>
+                            @foreach ($routes as $route)
+                                <option value="{{ $route->id }}" {{ old('route_model_id') == $route->id ? 'selected' : '' }}>
+                                    {{ $route->route_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('route_model_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="latitude" class="form-label">Latitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="latitude"
+                            id="latitude"
+                            class="form-control @error('latitude') is-invalid @enderror"
+                            value="{{ old('latitude') }}"
+                            placeholder="Example: 15.1234567"
+                        >
+                        @error('latitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="longitude" class="form-label">Longitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="longitude"
+                            id="longitude"
+                            class="form-control @error('longitude') is-invalid @enderror"
+                            value="{{ old('longitude') }}"
+                            placeholder="Example: 120.1234567"
+                        >
+                        @error('longitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="radius_meters" class="form-label">Radius (Meters)</label>
+                        <input
+                            type="number"
+                            name="radius_meters"
+                            id="radius_meters"
+                            class="form-control @error('radius_meters') is-invalid @enderror"
+                            value="{{ old('radius_meters', 100) }}"
+                            min="1"
+                            max="1000"
+                            required
+                        >
+                        @error('radius_meters')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">Example: 100</div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="pickup_point_description" class="form-label">Pickup Point Description</label>
+                        <textarea
+                            name="pickup_point_description"
+                            id="pickup_point_description"
+                            rows="4"
+                            class="form-control @error('pickup_point_description') is-invalid @enderror"
+                        >{{ old('pickup_point_description') }}</textarea>
+                        @error('pickup_point_description')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Save Pickup Point</button>
+                    <a href="{{ route('admin.pickup-points.index') }}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
+```
+
+---
+
+## PART 5 — UPDATE PICKUP POINT EDIT VIEW
+
+### 5.1 Open file
+
+```php
+resources/views/admin/pickup-points/edit.blade.php
+```
+
+### 5.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+@extends('layouts.app')
+
+@section('content')
+<div class="container py-5">
+    <div class="mb-3">
+        <h1 class="mb-1">Edit Pickup Point</h1>
+        <p class="text-muted mb-0">Update pickup point details for your barangay.</p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form action="{{ route('admin.pickup-points.update', $pickupPoint) }}" method="POST">
+                @csrf
+                @method('PUT')
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="pickup_point_name" class="form-label">Pickup Point Name</label>
+                        <input
+                            type="text"
+                            name="pickup_point_name"
+                            id="pickup_point_name"
+                            class="form-control @error('pickup_point_name') is-invalid @enderror"
+                            value="{{ old('pickup_point_name', $pickupPoint->pickup_point_name) }}"
+                            required
+                        >
+                        @error('pickup_point_name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="route_model_id" class="form-label">Route</label>
+                        <select
+                            name="route_model_id"
+                            id="route_model_id"
+                            class="form-select @error('route_model_id') is-invalid @enderror"
+                            required
+                        >
+                            <option value="">Select Route</option>
+                            @foreach ($routes as $route)
+                                <option value="{{ $route->id }}" {{ old('route_model_id', $pickupPoint->route_model_id) == $route->id ? 'selected' : '' }}>
+                                    {{ $route->route_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('route_model_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="latitude" class="form-label">Latitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="latitude"
+                            id="latitude"
+                            class="form-control @error('latitude') is-invalid @enderror"
+                            value="{{ old('latitude', $pickupPoint->latitude) }}"
+                            placeholder="Example: 15.1234567"
+                        >
+                        @error('latitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="longitude" class="form-label">Longitude</label>
+                        <input
+                            type="number"
+                            step="0.0000001"
+                            name="longitude"
+                            id="longitude"
+                            class="form-control @error('longitude') is-invalid @enderror"
+                            value="{{ old('longitude', $pickupPoint->longitude) }}"
+                            placeholder="Example: 120.1234567"
+                        >
+                        @error('longitude')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="radius_meters" class="form-label">Radius (Meters)</label>
+                        <input
+                            type="number"
+                            name="radius_meters"
+                            id="radius_meters"
+                            class="form-control @error('radius_meters') is-invalid @enderror"
+                            value="{{ old('radius_meters', $pickupPoint->radius_meters) }}"
+                            min="1"
+                            max="1000"
+                            required
+                        >
+                        @error('radius_meters')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">Example: 100</div>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="pickup_point_description" class="form-label">Pickup Point Description</label>
+                        <textarea
+                            name="pickup_point_description"
+                            id="pickup_point_description"
+                            rows="4"
+                            class="form-control @error('pickup_point_description') is-invalid @enderror"
+                        >{{ old('pickup_point_description', $pickupPoint->pickup_point_description) }}</textarea>
+                        @error('pickup_point_description')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Update Pickup Point</button>
+                    <a href="{{ route('admin.pickup-points.index') }}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
+```
+
+---
+
+## PART 6 — UPDATE STUDENT WAITING STATE CONTROLLER
+
+### 6.1 Open file
+
+```php
+app/Http/Controllers/StudentWaitingStateController.php
+```
+
+### 6.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditLog;
+use App\Models\Bus;
+use App\Models\PickupPoint;
+use App\Models\RouteModel;
+use App\Models\Student;
+use App\Models\StudentWaitingState;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class StudentWaitingStateController extends Controller
+{
+    public function store(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'student') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if (!$student->is_approved || $student->status !== 'approved') {
+            return redirect()
+                ->route('student.dashboard')
+                ->with('error', 'Only approved students can use wait request and I’m here actions.');
+        }
+
+        $validated = $request->validate([
+            'bus_id' => 'required|exists:buses,id',
+            'pickup_point_id' => 'required|exists:pickup_points,id',
+            'action_type' => 'required|in:wait_request,im_here',
+            'current_latitude' => 'required|numeric|between:-90,90',
+            'current_longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $bus = Bus::where('id', $validated['bus_id'])
+            ->where('barangay_id', $user->barangay_id)
+            ->where('status', 'available')
+            ->firstOrFail();
+
+        if (!$bus->route_id) {
+            return redirect()
+                ->route('student.dashboard')
+                ->with('error', 'The selected bus does not yet have an assigned route.');
+        }
+
+        $route = RouteModel::where('id', $bus->route_id)
+            ->where('barangay_id', $user->barangay_id)
+            ->firstOrFail();
+
+        $pickupPoint = PickupPoint::where('id', $validated['pickup_point_id'])
+            ->where('barangay_id', $user->barangay_id)
+            ->where('route_model_id', $route->id)
+            ->firstOrFail();
+
+        if (
+            $pickupPoint->latitude === null ||
+            $pickupPoint->longitude === null ||
+            $pickupPoint->radius_meters === null
+        ) {
+            return redirect()
+                ->route('student.dashboard')
+                ->with('error', 'This pickup point does not yet have complete location settings.');
+        }
+
+        $distanceMeters = $this->calculateDistanceMeters(
+            (float) $validated['current_latitude'],
+            (float) $validated['current_longitude'],
+            (float) $pickupPoint->latitude,
+            (float) $pickupPoint->longitude
+        );
+
+        if ($distanceMeters > $pickupPoint->radius_meters) {
+            return redirect()
+                ->route('student.dashboard')
+                ->with('error', 'You are outside the allowed pickup point radius for this action.');
+        }
+
+        $existingState = StudentWaitingState::where('student_id', $student->id)->first();
+
+        if ($existingState) {
+            $existingState->update([
+                'barangay_id' => $user->barangay_id,
+                'bus_id' => $bus->id,
+                'route_model_id' => $route->id,
+                'pickup_point_id' => $pickupPoint->id,
+                'action_type' => $validated['action_type'],
+                'driver_response' => null,
+                'requested_at' => now(),
+                'driver_responded_at' => null,
+                'completed_at' => null,
+                'is_active' => true,
+            ]);
+        } else {
+            $existingState = StudentWaitingState::create([
+                'barangay_id' => $user->barangay_id,
+                'student_id' => $student->id,
+                'bus_id' => $bus->id,
+                'route_model_id' => $route->id,
+                'pickup_point_id' => $pickupPoint->id,
+                'action_type' => $validated['action_type'],
+                'driver_response' => null,
+                'requested_at' => now(),
+                'driver_responded_at' => null,
+                'completed_at' => null,
+                'is_active' => true,
+            ]);
+        }
+
+        AuditLog::create([
+            'barangay_id' => $user->barangay_id,
+            'student_id' => $student->id,
+            'bus_id' => $bus->id,
+            'route_model_id' => $route->id,
+            'pickup_point_id' => $pickupPoint->id,
+            'action_type' => $validated['action_type'],
+            'description' => $validated['action_type'] === 'wait_request'
+                ? 'Student submitted a wait request within pickup radius.'
+                : 'Student marked presence at pickup point within pickup radius.',
+            'logged_at' => now(),
+        ]);
+
+        $successMessage = $validated['action_type'] === 'wait_request'
+            ? 'Wait request submitted successfully.'
+            : 'Your “I’m here at a pickup point” status was submitted successfully.';
+
+        return redirect()
+            ->route('student.dashboard')
+            ->with('success', $successMessage);
+    }
+
+    public function clear(): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'student') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        $waitingState = StudentWaitingState::where('student_id', $student->id)->first();
+
+        if ($waitingState) {
+            $waitingState->update([
+                'is_active' => false,
+                'completed_at' => now(),
+            ]);
+
+            AuditLog::create([
+                'barangay_id' => $waitingState->barangay_id,
+                'student_id' => $student->id,
+                'bus_id' => $waitingState->bus_id,
+                'route_model_id' => $waitingState->route_model_id,
+                'pickup_point_id' => $waitingState->pickup_point_id,
+                'action_type' => 'waiting_state_cleared',
+                'description' => 'Student cleared the active waiting state.',
+                'logged_at' => now(),
+            ]);
+        }
+
+        return redirect()
+            ->route('student.dashboard')
+            ->with('success', 'Your active waiting state was cleared successfully.');
+    }
+
+    private function calculateDistanceMeters(
+        float $lat1,
+        float $lon1,
+        float $lat2,
+        float $lon2
+    ): float {
+        $earthRadius = 6371000;
+
+        $latFrom = deg2rad($lat1);
+        $lonFrom = deg2rad($lon1);
+        $latTo = deg2rad($lat2);
+        $lonTo = deg2rad($lon2);
+
+        $latDelta = $latTo - $latFrom;
+        $lonDelta = $lonTo - $lonFrom;
+
+        $angle = 2 * asin(sqrt(
+            pow(sin($latDelta / 2), 2) +
+            cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)
+        ));
+
+        return $earthRadius * $angle;
+    }
+}
+```
+
+---
+
+## PART 7 — UPDATE PICKUP POINT INDEX VIEW
+
+### 7.1 Open file
+
+```php
+resources/views/admin/pickup-points/index.blade.php
+```
+
+### 7.2 Replace the whole file
+
+Paste mo ito:
+
+```php
+@extends('layouts.app')
+
+@section('content')
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-1">Pickup Point Management</h1>
+            <p class="text-muted mb-0">Manage pickup points for your barangay only.</p>
+        </div>
+        <a href="{{ route('admin.pickup-points.create') }}" class="btn btn-success">
+            Create Pickup Point
+        </a>
+    </div>
+
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Active Pickup Points</strong>
+        </div>
+        <div class="card-body">
+            @if ($pickupPoints->isEmpty())
+                <p class="mb-0 text-muted">No pickup points found.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Pickup Point Name</th>
+                                <th>Route</th>
+                                <th>Latitude</th>
+                                <th>Longitude</th>
+                                <th>Radius (m)</th>
+                                <th>Description</th>
+                                <th style="width: 220px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pickupPoints as $pickupPoint)
+                                <tr>
+                                    <td>{{ $pickupPoint->id }}</td>
+                                    <td>{{ $pickupPoint->pickup_point_name }}</td>
+                                    <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->latitude ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->longitude ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->radius_meters ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->pickup_point_description ?: '—' }}</td>
+                                    <td>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <a href="{{ route('admin.pickup-points.edit', $pickupPoint) }}" class="btn btn-sm btn-warning">
+                                                Edit
+                                            </a>
+                                            <form action="{{ route('admin.pickup-points.destroy', $pickupPoint) }}" method="POST" onsubmit="return confirm('Delete this pickup point?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Deleted Pickup Points</strong>
+        </div>
+        <div class="card-body">
+            @if ($deletedPickupPoints->isEmpty())
+                <p class="mb-0 text-muted">No deleted pickup points found.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Pickup Point Name</th>
+                                <th>Route</th>
+                                <th>Deleted At</th>
+                                <th style="width: 220px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($deletedPickupPoints as $pickupPoint)
+                                <tr>
+                                    <td>{{ $pickupPoint->id }}</td>
+                                    <td>{{ $pickupPoint->pickup_point_name }}</td>
+                                    <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->deleted_at }}</td>
+                                    <td>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <form action="{{ route('admin.pickup-points.restore', $pickupPoint->id) }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-success">
+                                                    Restore
+                                                </button>
+                                            </form>
+                                            <form action="{{ route('admin.pickup-points.forceDelete', $pickupPoint->id) }}" method="POST" onsubmit="return confirm('Permanently delete this pickup point? This cannot be undone.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-dark">
+                                                    Permanent Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <div>
+        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
+</div>
+@endsection
+```
+
+---
+
+## PART 8 — ADD GEOLOCATION JS TO STUDENT DASHBOARD
+
+### Already included above?
+
+Yes — hidden location fields were already added in the student dashboard file above.
+Now we need the script that fills them before submit.
+
+### 8.1 Open file again
+
+```php
+resources/views/student/dashboard.blade.php
+```
+
+### 8.2 Replace only the `<script>` block near the bottom
+
+Hanapin mo yung script block sa pinakababa under approved student condition, then palitan mo buong script block ng ito:
+
+```php
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const url = new URL(window.location.href);
+        const hasBusId = url.searchParams.has('bus_id');
+
+        if (hasBusId) {
+            url.searchParams.delete('bus_id');
+            window.history.replaceState({}, document.title, url.pathname);
+        }
+
+        const cannotWaitNotice = document.getElementById('cannotWaitNotice');
+        const dismissCannotWaitNotice = document.getElementById('dismissCannotWaitNotice');
+        const cannotWaitNoticeWrapper = document.getElementById('cannotWaitNoticeWrapper');
+
+        if (cannotWaitNotice && cannotWaitNoticeWrapper) {
+            const noticeKey = cannotWaitNotice.dataset.noticeKey;
+            const dismissedKey = sessionStorage.getItem('dismissed_student_notice_key');
+
+            if (dismissedKey === noticeKey) {
+                cannotWaitNoticeWrapper.style.display = 'none';
+            }
+
+            if (dismissCannotWaitNotice) {
+                dismissCannotWaitNotice.addEventListener('click', function () {
+                    sessionStorage.setItem('dismissed_student_notice_key', noticeKey);
+                    cannotWaitNoticeWrapper.style.display = 'none';
+                });
+            }
+        }
+
+        const studentActionForms = document.querySelectorAll('.student-action-form');
+
+        studentActionForms.forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                if (!navigator.geolocation) {
+                    alert('Geolocation is not supported by your browser.');
+                    return;
+                }
+
+                const latitudeInput = form.querySelector('.current-latitude');
+                const longitudeInput = form.querySelector('.current-longitude');
+
+                navigator.geolocation.getCurrentPosition(
+                    function (position) {
+                        latitudeInput.value = position.coords.latitude;
+                        longitudeInput.value = position.coords.longitude;
+                        form.submit();
+                    },
+                    function () {
+                        alert('Location access is required for this action.');
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    }
+                );
+            });
+        });
+    });
+</script>
+```
+
+---
+
+## PART 9 — RUN MIGRATION
+
+Sa terminal:
+
+```bash
+php artisan migrate
+```
+
+Then:
+
+```bash
+php artisan optimize:clear
+```
+
+---
+
+# TEST CHECKLIST
+
+## Admin side
+
+1. open pickup point create/edit
+2. fill:
+
+   * latitude
+   * longitude
+   * radius meters
+3. save successfully
+
+## Student side
+
+1. choose available bus
+2. choose pickup point
+3. click wait request or i’m here
+4. browser should ask for location permission
+5. if location is inside radius → success
+6. if location is outside radius → error
+
+## Cannot wait notice
+
+1. driver responds cannot wait
+2. yellow notice appears
+3. click X
+4. notice disappears
+5. refresh page in same session/tab
+6. notice stays hidden
+7. new cannot wait event later → notice appears again
+
+---
+
+# WHAT THIS STEP ACHIEVES
+
+Step 41 now gives you:
+
+* pickup point coordinates
+* pickup radius
+* location capture from browser
+* backend radius validation
+* groundwork for later removal of manual pickup point selection
+
+Hindi pa ito full live maps, but this is the correct bridge toward that.
+
+After this, the next logical step is:
+
+## **Step 42 — Firestore Live Tracking Groundwork**
+
+
+sa example respose yan makikita mo na din paanoi magbigay ng code based sa response n yan gusto koi ganyan ka din ganyan na ganyan behavior ng response mo detaiuled at tama code gets?

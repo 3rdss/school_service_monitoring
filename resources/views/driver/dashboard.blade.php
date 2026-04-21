@@ -663,6 +663,9 @@
         window.driverPickupPointEntries = [];
         window.driverActivePickupPointId = null;
         window.driverSuppressedPickupPointId = null;
+        window.driverRouteStartMarker = null;
+        window.driverRouteEndMarker = null;
+        window.driverRoutePolyline = null;
 
         function setScanStatus(message, type = 'secondary') {
             if (!qrScanStatus) {
@@ -1944,6 +1947,10 @@
         if (driverMapContainer) {
             const googleMapsApiKey = @json(config('services.google_maps.api_key'));
             const pickupPointsForMap = @json($pickupPointsForMap);
+            const routeStartLat = @json($routeStartLat);
+            const routeStartLng = @json($routeStartLng);
+            const routeEndLat = @json($routeEndLat);
+            const routeEndLng = @json($routeEndLng);
             const assignedBusName = @json($driver?->bus?->bus_name ?? 'Assigned Bus');
 
             loadGoogleMapsApi(googleMapsApiKey)
@@ -1963,6 +1970,61 @@
                     window.driverPickupPointEntries = [];
                     window.driverActivePickupPointId = null;
                     window.driverSuppressedPickupPointId = null;
+
+                    if (
+                        routeStartLat !== null &&
+                        routeStartLng !== null &&
+                        routeEndLat !== null &&
+                        routeEndLng !== null
+                    ) {
+                        const startPos = { lat: Number(routeStartLat), lng: Number(routeStartLng) };
+                        const endPos = { lat: Number(routeEndLat), lng: Number(routeEndLng) };
+
+                        window.driverRouteStartMarker = new googleMaps.Marker({
+                            position: startPos,
+                            map: map,
+                            title: 'Route Start',
+                            label: { text: 'S', color: 'white', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#0d6efd',
+                                fillOpacity: 1,
+                                strokeWeight: 1,
+                                strokeColor: '#ffffff',
+                                scale: 14
+                            },
+                            zIndex: 1
+                        });
+
+                        window.driverRouteEndMarker = new googleMaps.Marker({
+                            position: endPos,
+                            map: map,
+                            title: 'Route End',
+                            label: { text: 'E', color: 'white', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#dc3545',
+                                fillOpacity: 1,
+                                strokeWeight: 1,
+                                strokeColor: '#ffffff',
+                                scale: 14
+                            },
+                            zIndex: 1
+                        });
+
+                        window.driverRoutePolyline = new googleMaps.Polyline({
+                            path: [startPos, endPos],
+                            geodesic: true,
+                            strokeColor: '#0d6efd',
+                            strokeOpacity: 0.8,
+                            strokeWeight: 4,
+                            map: map
+                        });
+
+                        bounds.extend(startPos);
+                        bounds.extend(endPos);
+                        hasAnyMapPoint = true;
+                    }
 
                     pickupPointsForMap.forEach(function (pickupPoint) {
                         if (pickupPoint.latitude === null || pickupPoint.longitude === null) {

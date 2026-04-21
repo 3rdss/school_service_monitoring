@@ -1,0 +1,640 @@
+PROJECT HANDOFF SUMMARY — LATEST STATE AFTER STEP 58.2
+1. LOCKED PROJECT STACK / ARCHITECTURE
+This system is a:
+•	Laravel 12 + Blade
+•	Bootstrap-only UI
+•	MySQL as the permanent database
+•	Firestore as the live operational layer only
+•	Firebase Auth custom token flow for client-side Firestore access
+•	Google Maps JavaScript API
+•	Routes API later
+•	Laravel = all writes / business logic / validation
+•	MySQL = source of truth
+•	Firestore = read/listen layer for live bus tracking only
+Final architecture direction is locked:
+Laravel (write / validate / log / business logic)
+↓
+MySQL (source of truth / permanent records)
+↓
+Firestore (live operational layer only)
+↓
+Frontend maps / live dashboards
+Never change these:
+•	Do not redesign architecture
+•	Do not move source of truth to Firestore
+•	Do not let clients write directly to Firestore
+•	Do not replace Bootstrap with Tailwind
+•	Do not create duplicate systems
+•	Do not rewrite already working logic just because a cleaner version exists
+•	Always extend existing working code
+________________________________________
+2. IMPORTANT WORKING RULES FOR THE NEW CHAT
+The new chat should respond like this:
+•	Be detailed
+•	Be accurate
+•	Be fast and direct
+•	Always say:
+o	which file to open
+o	whether to replace whole file or only a block
+o	exact code to paste
+o	terminal command if needed
+o	what the step achieves
+o	what remains
+o	the next recommended step
+•	Do not guess when unsure
+•	Ask for files if a needed file is missing
+•	Prefer final/permanent implementations
+•	Avoid creating junk temp files
+•	Avoid duplicate files / duplicate systems
+•	If a temp/testing control is only fallback, it should later be hidden or removed cleanly
+•	Dashboard/UI polish should happen module by module, not broad redesign all at once
+•	Preserve stable working logic and only layer improvements on top
+________________________________________
+3. IMPORTANT PROJECT DECISIONS THAT MUST BE PRESERVED
+3.1 UI framework
+•	Bootstrap is final
+•	No Tailwind in final system
+3.2 File hygiene rule
+•	avoid throwaway files when possible
+•	prefer modifying existing files into final versions
+•	if a true temp file cannot become final and is no longer needed, delete it
+3.3 Dashboard polish rule
+•	no broad redesign now
+•	polish later per module:
+o	driver polish later
+o	parent wording/privacy cleanup later
+o	route/pickup route map polish later
+•	keep forward progress and avoid rework
+3.4 Firestore / polling rule
+•	Firestore realtime = selected live bus tracking only
+•	Light polling = preferred permanent direction for:
+o	student request/response UI
+o	driver waiting-state/request-response UI
+•	Do not force full Firestore realtime listeners for request/status cards unless later truly needed
+3.5 Parent privacy direction
+Preferred final parent dashboard direction:
+•	show:
+o	child full name
+o	student ID number
+o	bus name
+o	route
+o	live bus tracking
+•	avoid unnecessary child details like:
+o	child email
+•	Bus name should be primary
+•	Plate number only secondary/optional
+•	announcements should stay lower on the page
+3.6 Driver final tracking direction
+Final stable direction:
+1.	ask for location permission early
+2.	do not track on login alone
+3.	Start Trip starts automatic live sending
+4.	End Trip stops automatic live sending
+5.	movement while no active trip = reminder/warning only
+6.	no movement during active trip = reminder only
+7.	no automatic hard trip start/end from movement logic
+8.	final driver UI should mainly rely on:
+o	Start Trip
+o	End Trip
+________________________________________
+4. STABLE / COMPLETED MAJOR AREAS
+These are already working enough and should not be rewritten.
+4.1 Core system
+Working:
+•	authentication
+•	role-based access
+•	student/admin/driver/parent role flows
+•	barangay-based filtering and isolation
+•	core CRUDs
+4.2 Bus / Route / Schedule / Pickup Point CRUD
+Already exists and is working enough:
+•	bus CRUD
+•	route CRUD
+•	schedule CRUD
+•	pickup point CRUD
+4.3 Waiting system
+Already working and should be preserved:
+•	Wait Request
+•	I’m Here
+•	active waiting state logic
+•	driver response:
+o	wait 5 minutes
+o	wait 10 minutes
+o	cannot wait
+•	cannot_wait auto-closes request
+•	driver can mark request as done
+•	counts by pickup point
+•	radius validation already implemented
+4.4 QR system
+Already working enough / core finalized:
+•	QR generation
+•	QR validation
+•	invalid / expired / already used handling
+•	duplicate-use protection
+•	QR boarding log creation
+•	driver QR scanner groundwork
+4.5 Firestore live system
+Already working:
+•	Firebase custom token flow
+•	Firestore read/listen for live bus tracking
+•	Firestore write through Laravel-side logic
+•	live bus doc structure in Firestore already established
+4.6 Map groundwork already completed
+Already in place:
+•	student map groundwork
+•	driver map groundwork
+•	admin live map groundwork
+•	parent read-only map groundwork
+•	pickup point markers / circles groundwork
+________________________________________
+5. CURRENT ROLE STATUS
+5.1 STUDENT — current latest stable state
+Student side currently has:
+•	bus selection flow
+•	selected bus tracking context
+•	student live bus map groundwork
+•	wait request / I’m Here actions
+•	request/response polling direction
+•	QR groundwork
+•	manual pickup point selection still exists as temporary flow
+•	radius validation already exists
+•	normal full page reload should still reset to Select Bus to reduce map loads
+Important temporary student direction
+•	manual pickup point dropdown is temporary only
+•	later should become:
+o	location-aware
+o	nearest valid pickup point
+o	better automatic detection
+________________________________________
+5.2 DRIVER — current latest stable state
+Driver side is now considered good enough for now.
+Already working enough:
+•	trip controls
+•	bus assignment display
+•	start trip / end trip flow
+•	Firestore sync groundwork
+•	driver live map groundwork
+•	QR scan/validate groundwork
+•	waiting-state action handling
+•	light polling for waiting/request-response UI
+•	live reminder card groundwork
+•	current tracking architecture direction is stable
+Very important:
+Driver core is good enough for now and should not be heavily revisited right now.
+Remaining driver work is later polish only
+These should be grouped later when route/polyline / Routes API is revisited:
+•	hide/remove temporary fallback tracking controls
+•	final speed handling polish
+•	final reminder wording/UI polish
+•	final route rendering/polylines on driver map
+•	final map styling consistency
+________________________________________
+5.3 PARENT — current latest stable state
+Parent module already reached:
+Parent read-only live map groundwork
+Working direction established:
+•	linked student context
+•	read-only bus context
+•	parent live bus listener groundwork
+•	parent map read-only
+•	privacy direction improved
+•	announcements lower on page
+•	parent should not behave like admin or driver
+Important parent behavior
+If tracked bus is:
+•	maintenance
+•	not_available
+then parent should:
+•	not show active live tracking map/cards
+•	show a text/empty-state message only
+Parent privacy direction currently locked
+Keep:
+•	child name
+•	student ID
+•	bus name
+•	route
+•	optional secondary plate number only
+Avoid:
+•	child email
+•	unnecessary detailed child profile info
+________________________________________
+5.4 ADMIN — current latest stable state
+Admin currently has:
+Route map groundwork
+Done/currently working:
+•	route create/edit pages
+•	route start/end coordinate fields in DB/model/controller
+•	route map picker
+•	set start point
+•	set end point
+•	route preview line on admin route create/edit
+•	route coordinate summary shown in route index
+Pickup point map groundwork
+Done/currently working enough:
+•	pickup point create/edit pages use map context
+•	pickup point uses route context
+•	pickup point marker preview
+•	pickup point radius circle preview
+•	route start/end context shown in pickup point map picker
+Important note
+Admin route line is currently straight line only.
+This is intentional groundwork, not the final road-following path.
+________________________________________
+6. ROUTE MODULE — CURRENT LATEST STATE AFTER STEP 58.2
+This is the most important latest checkpoint.
+6.1 Database / model direction
+Permanent route fields were added/used for the route map groundwork:
+•	start_latitude
+•	start_longitude
+•	end_latitude
+•	end_longitude
+Your RouteModel already includes these in $fillable
+6.2 Controller direction
+RouteManagementController already validates and saves:
+•	route name
+•	route description
+•	start/end lat/lng
+This is already aligned with the route map picker groundwork.
+6.3 Admin route views
+Admin route create/edit now support:
+•	setting start point
+•	setting end point
+•	visible map preview
+•	visible route line preview
+•	route edit also reflects saved coords
+Your current edit route page shows:
+•	start/end fields
+•	set start / set end buttons
+•	visible S / E
+•	visible blue line between them
+This matches the working Step 58.2 checkpoint.
+6.4 Route index page
+Current route index now shows:
+•	route name
+•	description
+•	start/end coordinates summary
+Your current route index file reflects this coordinate summary direction.
+________________________________________
+7. IMPORTANT LIMITATION OF CURRENT ROUTE LINE
+Current line is intentionally straight
+The route line now is:
+•	just a simple straight polyline
+•	from start to end
+This is not yet the final road-following route.
+This is intentional
+Yes, it was done on purpose as groundwork.
+Final later route line
+The later step should use:
+•	road-aware routing
+•	likely Routes API
+•	curved / road-following path
+•	more realistic path like Google Maps directions
+So the correct understanding is:
+Current:
+•	straight preview only
+•	admin groundwork
+Later:
+•	route/path following the road
+•	likely Routes API
+•	student/driver/parent dashboard rendering
+•	ETA later
+________________________________________
+8. PICKUP POINT MAP PICKER — CURRENT LATEST STATE
+8.1 What it already does
+Pickup point create/edit now uses:
+•	route context
+•	pickup point marker
+•	radius circle
+•	route start and end context on the map
+8.2 Current visual marker decision
+For admin picker clarity, the design direction became:
+•	S = start
+•	E = end
+•	P = pickup point
+This is correct and should stay for admin picker UI.
+Recommended marker style
+For admin create/edit maps, labeled circles are better than teardrops because:
+•	more readable
+•	clearer meaning
+•	better for editor UI
+•	less confusing
+Dashboard maps later can use different styling
+It is okay if later:
+•	dashboard pickup points use red marker/teardrop
+•	route line uses polyline
+•	bus uses bus icon
+•	admin picker keeps labeled circles
+That is safe and good UX.
+8.3 Important unresolved-but-then-done issue
+There was an issue:
+•	S and E not very visible
+•	P visible
+•	clicking inside the radius circle should move pickup point
+The recommended fix was:
+Step 58.1.1 — Pickup Point Map Picker Visibility + Circle-Click Fix
+And the user later said:
+•	they already did Step 58.1.1
+•	so treat that fix as done
+That means current checkpoint after Step 58.2 assumes:
+•	S, E, P visible enough
+•	circle-click adjustment applied
+________________________________________
+9. WHAT IS NOT YET DONE
+This is very important for the new chat.
+9.1 Route rendering on dashboards
+Even though route start/end and admin polyline preview exist now:
+Still NOT yet done:
+•	student dashboard route rendering
+•	driver dashboard route rendering
+•	parent dashboard route rendering
+So right now:
+student / driver / parent do NOT yet visibly render the saved route line
+The route data is stored and admin preview exists, but dashboard route rendering is still a future step.
+9.2 Road-following polyline
+Not yet done:
+•	Routes API-based route path
+•	road-following curved polyline
+•	flexible polyline from actual route service
+•	ETA
+9.3 Pickup point dashboard styling harmonization
+User mentioned:
+•	on student/driver/parent maps, pickup point marker is red and radius is green
+This is okay to adjust later.
+Changing map colors/icons later should be safe and is not a logic issue.
+________________________________________
+10. IMPORTANT TEMPORARY VS PERMANENT THINGS
+10.1 Permanent / final direction
+These are permanent or intended-final groundwork:
+•	route start/end DB fields
+•	route map picker
+•	pickup point lat/lng/radius fields
+•	pickup point map picker direction
+•	parent read-only map direction
+•	driver Start Trip / End Trip tracking direction
+•	light polling for student/driver waiting-state UI
+•	Firestore realtime for selected live bus only
+10.2 Temporary / fallback / later cleanup
+These should still be remembered as temporary or later polish:
+•	some driver fallback tracking controls
+•	manual pickup point student selection
+•	broad dashboard polish
+•	some verbose live status messages
+•	some admin coordinate display may later be visually reduced
+•	straight polyline preview is temporary groundwork before real road-following route
+________________________________________
+11. IMPORTANT USER PREFERENCES TO PRESERVE
+11.1 Avoid DB clutter
+The user does not want random temporary DB columns.
+This rule is important:
+•	only add DB fields if they clearly belong to the final direction
+•	do not add junk fields that later become risky to delete
+Current good example
+Route DB fields:
+•	start_latitude
+•	start_longitude
+•	end_latitude
+•	end_longitude
+These are considered valid permanent additions.
+Pickup point later
+Pickup point map picker should continue to reuse existing permanent fields:
+•	latitude
+•	longitude
+•	radius_meters
+No extra DB junk for that.
+11.2 Avoid duplicate files / temp file clutter
+•	reuse existing files
+•	do not create parallel versions unnecessarily
+•	if a temporary file truly cannot become final, remove it later
+11.3 User wants detailed, accurate handoff summaries
+The new chat should preserve:
+•	remembered rules
+•	what is stable
+•	what is temporary
+•	what remains
+•	exact next logical step
+•	file awareness
+________________________________________
+12. FILES MOST IMPORTANT RIGHT NOW
+These are the most important files around the current latest checkpoint.
+Route module
+•	app/Http/Controllers/Admin/RouteManagementController.php
+•	app/Models/RouteModel.php
+•	resources/views/admin/routes/create.blade.php
+•	resources/views/admin/routes/edit.blade.php
+•	resources/views/admin/routes/index.blade.php
+Pickup point module
+•	app/Http/Controllers/Admin/PickupPointManagementController.php
+•	resources/views/admin/pickup-points/create.blade.php
+•	resources/views/admin/pickup-points/edit.blade.php
+Dashboards / live maps
+•	resources/views/student/dashboard.blade.php
+•	resources/views/driver/dashboard.blade.php
+•	resources/views/parent/dashboard.blade.php
+•	app/Http/Controllers/StudentDashboardController.php
+•	app/Http/Controllers/DriverDashboardController.php
+•	app/Http/Controllers/ParentDashboardController.php
+Core model files often relevant
+•	app/Models/Student.php
+•	app/Models/ParentModel.php
+•	app/Models/Driver.php
+•	app/Models/Bus.php
+•	app/Models/RouteModel.php
+•	app/Models/PickupPoint.php
+•	app/Models/StudentWaitingState.php
+•	app/Models/BoardingLog.php
+•	app/Models/Trip.php
+•	app/Models/AuditLog.php
+Routes file
+•	routes/web.php
+________________________________________
+13. IMPORTANT SOURCE / PROJECT DOCUMENTS TO KEEP ALIGNED WITH
+These project docs remain important:
+•	capstone-system.txt
+•	logic-part.txt
+•	firestore-part.txt
+•	maps-and-others.txt
+They contain the broader rules around:
+•	architecture
+•	Firestore usage
+•	live tracking
+•	route/pickup point/map plans
+•	system boundaries
+________________________________________
+14. CURRENT BEST STOPPING CHECKPOINT
+This is the checkpoint the assistant recommended the user stop at before moving to a new account/chat:
+Stop after Step 58.2
+Because after Step 58.2, the project has a clean checkpoint:
+•	student/driver waiting-state polling direction locked
+•	driver core live tracking good enough for now
+•	parent read-only map groundwork added
+•	route start/end coordinates stored
+•	admin route start/end picker working
+•	admin route preview line working
+•	pickup point map picker groundwork working enough
+•	no half-finished dashboard route rendering yet
+This is a good handoff point.
+________________________________________
+15. RECOMMENDED NEXT STEP FOR THE NEW CHAT
+Do NOT jump straight to ETA yet
+Not yet recommended:
+•	full Routes API ETA
+•	full road-following flexible polyline everywhere
+•	broad multi-dashboard route rollout in one big step
+Best next major step
+Step 58.3 — Student dashboard route line rendering first
+Why student first:
+•	student is the main route consumer
+•	student already has selected bus context
+•	easier and safer to validate there first
+•	then later copy the route rendering idea to:
+o	parent
+o	driver
+What Step 58.3 should do
+On the student dashboard:
+•	read selected bus route start/end
+•	render start marker
+•	render end marker
+•	render route line on map
+•	do not add ETA yet
+•	do not add Routes API yet
+•	do not redesign current student map logic
+•	simply extend current selected-bus map flow
+Files likely needed for Step 58.3
+•	resources/views/student/dashboard.blade.php
+•	app/Http/Controllers/StudentDashboardController.php
+And then later:
+•	parent dashboard route rendering
+•	driver dashboard route rendering
+•	road-following path
+•	ETA
+________________________________________
+16. IMPORTANT HOW-TO-RESPOND IN THE NEW CHAT
+The new chat should behave like this:
+•	Continue from latest stable checkpoint after Step 58.2
+•	Do not re-open old architecture debates
+•	Do not suggest replacing Firestore/polling design
+•	Do not suggest broad redesign
+•	Prefer small, exact, low-risk next steps
+•	Give:
+o	file to open
+o	replace whole file vs partial
+o	exact code
+o	command
+o	test checklist
+o	what the step achieves
+o	next step after that
+•	Keep remembering:
+o	driver polish later with route/polyline revisit
+o	parent privacy direction
+o	light polling permanent for student/driver request-response UI
+o	Firestore realtime only for selected live bus
+o	Bootstrap only
+________________________________________
+17. COPY-PASTE MESSAGE FOR NEW CHAT
+You can paste this directly into the new chat:
+PROJECT CONTEXT — CONTINUE FROM LATEST CHECKPOINT AFTER STEP 58.2
+
+This is a Laravel 12 + Blade + Bootstrap + MySQL + Firestore school service monitoring system.
+
+LOCKED ARCHITECTURE:
+- Laravel = all writes / business logic / validation
+- MySQL = source of truth
+- Firestore = live operational layer only
+- Firebase Auth custom token flow is used for Firestore client access
+- Clients may direct-read Firestore for selected live bus tracking only
+- NO direct Firestore writes from clients
+- Bootstrap only
+- NO Tailwind
+
+IMPORTANT RULES:
+- Do not redesign architecture
+- Do not replace working logic
+- Do not create duplicate systems
+- Build on top of existing code
+- Ask for files if unsure
+- Avoid rework
+- Prefer final/permanent implementations
+- Avoid DB clutter and junk temp fields
+- Give exact copy-paste code
+- State which file to open, whether to replace whole file or part, terminal commands, test checklist, what the step achieves, and next recommended step
+
+IMPORTANT DECISIONS TO PRESERVE:
+- Driver final tracking direction:
+  - request location permission early
+  - Start Trip starts automatic live sending
+  - End Trip stops automatic live sending
+  - no tracking on login alone
+  - movement without active trip = reminder only
+  - no movement during active trip = reminder only
+- Driver core is good enough for now; remaining driver polish should be grouped later with route/polyline / Routes API revisit
+- Parent privacy direction:
+  - child full name + student ID okay
+  - no child email
+  - bus name is primary
+  - plate number optional secondary only
+  - announcements lower on page
+- Light polling is now the preferred permanent direction for student/driver waiting-state request-response UI
+- Firestore realtime is for selected live bus tracking only
+- Bootstrap is final UI framework
+
+CURRENT STABLE STATUS:
+- Core dashboards/auth/CRUD/barangay filtering working
+- Waiting system working
+- QR groundwork working
+- Firestore live bus groundwork working
+- Student map groundwork working
+- Driver map groundwork working
+- Parent read-only live map groundwork working
+- Route create/edit start-end coordinate groundwork working
+- Admin route polyline preview groundwork working
+- Pickup point map picker groundwork working enough
+
+IMPORTANT CURRENT ROUTE STATUS:
+- route_models now uses:
+  - start_latitude
+  - start_longitude
+  - end_latitude
+  - end_longitude
+- RouteModel fillable already includes those fields
+- RouteManagementController already validates and saves them
+- Admin route create/edit pages already show start/end markers and a blue preview line
+- Route index already shows coordinate summary
+
+IMPORTANT LIMITATION:
+- Current route preview line is only a straight line groundwork
+- It is NOT yet road-following
+- Road-following path / curved line should come later with Routes API or later route-path step
+
+IMPORTANT PICKUP POINT STATUS:
+- Pickup point create/edit uses map picker with route context
+- Existing permanent pickup point fields remain:
+  - latitude
+  - longitude
+  - radius_meters
+- No extra DB junk should be added for pickup point map picker
+- Admin map picker uses S / E / P marker meanings
+- Step 58.1.1 was already done enough to improve pickup point picker clarity
+
+CURRENT BEST NEXT STEP:
+Step 58.3 — Student dashboard route line rendering first
+
+Goal:
+- extend current student selected-bus map
+- render route start marker
+- render route end marker
+- render route line
+- no ETA yet
+- no Routes API yet
+- no redesign
+
+Likely needed files:
+- resources/views/student/dashboard.blade.php
+- app/Http/Controllers/StudentDashboardController.php
+
+After student route rendering, later continue to:
+- parent route rendering
+- driver route rendering
+- road-following route path
+- ETA / Routes API
+________________________________________
+

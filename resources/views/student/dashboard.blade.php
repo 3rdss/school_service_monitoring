@@ -504,6 +504,10 @@
                 const studentBarangayId = @json($student?->barangay_id);
                 const googleMapsApiKey = @json(config('services.google_maps.api_key'));
                 const pickupPoints = @json($pickupPointsForMap ?? []);
+                const routeStartLat = @json($routeStartLat);
+                const routeStartLng = @json($routeStartLng);
+                const routeEndLat = @json($routeEndLat);
+                const routeEndLng = @json($routeEndLng);
 
                 const studentRequestStatusAlert = document.getElementById('studentRequestStatusAlert');
                 const studentRequestStatusMain = document.getElementById('studentRequestStatusMain');
@@ -525,6 +529,9 @@
                 let busMarker = null;
                 let pickupPointMarkers = [];
                 let pickupPointCircles = [];
+                let routeStartMarker = null;
+                let routeEndMarker = null;
+                let routePolyline = null;
                 let waitingStatePollInFlight = false;
 
                 function getDismissStorageKey() {
@@ -594,8 +601,8 @@
 
                     const noticeKey = `cannot_wait_${closedState.id}_${closedState.driver_responded_at_timestamp ?? ''}`;
                     const storageKey = getDismissStorageKey();
-                    const dismissedKey = storageKey ? localStorage.getItem(storageKey) : null;
-
+                    const dismissedKey = storageKey ? sessionStorage.getItem(storageKey) : null;
+                    
                     if (dismissedKey === noticeKey) {
                         setUnifiedCardNeutral();
                         return;
@@ -620,7 +627,7 @@
                         const noticeKey = studentRequestStatusAlert?.dataset.noticeKey ?? '';
 
                         if (storageKey && noticeKey) {
-                            localStorage.setItem(storageKey, noticeKey);
+                            sessionStorage.setItem(storageKey, noticeKey);
                         }
 
                         setUnifiedCardNeutral();
@@ -709,7 +716,64 @@
 
                     pickupPointMarkers = [];
                     pickupPointCircles = [];
+                    const bounds = new googleMaps.LatLngBounds();
+                    let hasBounds = false;
 
+                    // 1. Render Route Line and Start/End Markers
+                    if (
+                        routeStartLat !== null &&
+                        routeStartLng !== null &&
+                        routeEndLat !== null &&
+                        routeEndLng !== null
+                    ) {
+                        const startPos = { lat: Number(routeStartLat), lng: Number(routeStartLng) };
+                        const endPos = { lat: Number(routeEndLat), lng: Number(routeEndLng) };
+
+                        routeStartMarker = new googleMaps.Marker({
+                            position: startPos,
+                            map: map,
+                            title: 'Route Start',
+                            label: { text: 'S', color: 'white', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#0d6efd',
+                                fillOpacity: 1,
+                                strokeWeight: 1,
+                                strokeColor: '#ffffff',
+                                scale: 14
+                            }
+                        });
+
+                        routeEndMarker = new googleMaps.Marker({
+                            position: endPos,
+                            map: map,
+                            title: 'Route End',
+                            label: { text: 'E', color: 'white', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#dc3545',
+                                fillOpacity: 1,
+                                strokeWeight: 1,
+                                strokeColor: '#ffffff',
+                                scale: 14
+                            }
+                        });
+
+                        routePolyline = new googleMaps.Polyline({
+                            path: [startPos, endPos],
+                            geodesic: true,
+                            strokeColor: '#0d6efd',
+                            strokeOpacity: 0.8,
+                            strokeWeight: 4,
+                            map: map
+                        });
+
+                        bounds.extend(startPos);
+                        bounds.extend(endPos);
+                        hasBounds = true;
+                    }
+
+                    // 2. Render Pickup Points
                     pickupPoints.forEach(function (pickupPoint) {
                         if (pickupPoint.latitude === null || pickupPoint.longitude === null) {
                             return;
@@ -752,18 +816,17 @@
 
                         pickupPointMarkers.push(marker);
                         pickupPointCircles.push(circle);
+
+                        bounds.extend(position);
+                        hasBounds = true;
                     });
 
-                    if (pickupPointMarkers.length > 0) {
-                        const bounds = new googleMaps.LatLngBounds();
-
-                        pickupPointMarkers.forEach(function (marker) {
-                            bounds.extend(marker.getPosition());
-                        });
-
+                    // 3. Finalize Map Bounds
+                    if (hasBounds) {
                         map.fitBounds(bounds);
 
-                        if (pickupPointMarkers.length === 1) {
+                        // If there is no route polyline and only 1 pickup point, clamp the zoom
+                      if (routePolyline === null && pickupPointMarkers.length === 1) {
                             map.setZoom(16);
                         }
                     }

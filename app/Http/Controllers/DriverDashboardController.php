@@ -31,8 +31,19 @@ class DriverDashboardController extends Controller
         $announcements = collect();
         $visibleSchedules = collect();
         $pickupPointsForMap = [];
+        $routeStartLat = null;
+        $routeStartLng = null;
+        $routeEndLat = null;
+        $routeEndLng = null;
 
         if ($driver) {
+            if ($driver->bus && $driver->bus->route) {
+                $routeStartLat = $driver->bus->route->start_latitude;
+                $routeStartLng = $driver->bus->route->start_longitude;
+                $routeEndLat = $driver->bus->route->end_latitude;
+                $routeEndLng = $driver->bus->route->end_longitude;
+            }
+
             $activeTrip = Trip::where('driver_id', $driver->id)
                 ->where('trip_status', 'active')
                 ->whereNull('ended_at')
@@ -78,7 +89,11 @@ class DriverDashboardController extends Controller
             'recentBoardingLogs',
             'announcements',
             'visibleSchedules',
-            'pickupPointsForMap'
+            'pickupPointsForMap',
+            'routeStartLat',
+            'routeStartLng',
+            'routeEndLat',
+            'routeEndLng'
         ));
     }
 
