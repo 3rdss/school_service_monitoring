@@ -7,6 +7,7 @@ use App\Models\Bus;
 use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\Student;
+use App\Models\StudentFeedback;
 use App\Models\StudentWaitingState;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class StudentDashboardController extends Controller
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
+        $recentFeedbackItems = collect();
 
         if ($student && $student->status === 'approved') {
             $availableBuses = Bus::with('route')
@@ -74,6 +76,7 @@ class StudentDashboardController extends Controller
                     })->values()->toArray();
                 }
             }
+
             $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
                 ->where('student_id', $student->id)
                 ->where('is_active', true)
@@ -97,6 +100,12 @@ class StudentDashboardController extends Controller
                 ->where('barangay_id', $user->barangay_id)
                 ->orderBy('departure_time')
                 ->get();
+
+            $recentFeedbackItems = StudentFeedback::where('student_id', $student->id)
+                ->latest('submitted_at')
+                ->latest('id')
+                ->limit(2)
+                ->get();
         }
 
         return view('student.dashboard', compact(
@@ -113,7 +122,8 @@ class StudentDashboardController extends Controller
             'activeWaitingState',
             'latestClosedCannotWaitState',
             'announcements',
-            'visibleSchedules'
+            'visibleSchedules',
+            'recentFeedbackItems'
         ));
     }
 

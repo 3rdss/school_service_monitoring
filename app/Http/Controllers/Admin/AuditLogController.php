@@ -33,6 +33,31 @@ class AuditLogController extends Controller
             $query->whereDate('logged_at', $request->string('logged_date')->toString());
         }
 
+        if ($request->filled('search')) {
+            $search = trim($request->string('search')->toString());
+
+            $query->where(function ($innerQuery) use ($search) {
+                $innerQuery->where('description', 'like', '%' . $search . '%')
+                    ->orWhereHas('student', function ($studentQuery) use ($search) {
+                        $studentQuery->where('full_name', 'like', '%' . $search . '%')
+                            ->orWhere('student_id_number', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('driver', function ($driverQuery) use ($search) {
+                        $driverQuery->where('full_name', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('bus', function ($busQuery) use ($search) {
+                        $busQuery->where('bus_name', 'like', '%' . $search . '%')
+                            ->orWhere('plate_number', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('route', function ($routeQuery) use ($search) {
+                        $routeQuery->where('route_name', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('pickupPoint', function ($pickupPointQuery) use ($search) {
+                        $pickupPointQuery->where('pickup_point_name', 'like', '%' . $search . '%');
+                    });
+            });
+        }
+
         $auditLogs = $query->paginate(20)->withQueryString();
 
         $availableActionTypes = AuditLog::where('barangay_id', $admin->barangay_id)

@@ -29,6 +29,9 @@ use App\Http\Controllers\Admin\AnnouncementManagementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminLiveMonitoringController;
+use App\Http\Controllers\StudentFeedbackController;
+use App\Http\Controllers\Admin\StudentFeedbackManagementController;
+
 
 Route::get('/', function () {
     return view('welcome');
@@ -270,7 +273,22 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
             ->name('admin.live-monitoring.index');
-            
+
+        Route::get('/student-feedback', [StudentFeedbackManagementController::class, 'index'])
+            ->name('admin.feedback.index');
+
+        Route::put('/student-feedback/{id}/status', [StudentFeedbackManagementController::class, 'updateStatus'])
+            ->name('admin.feedback.updateStatus');
+
+        Route::delete('/student-feedback/{id}', [StudentFeedbackManagementController::class, 'destroy'])
+            ->name('admin.feedback.delete');
+
+        Route::post('/student-feedback/{id}/restore', [StudentFeedbackManagementController::class, 'restore'])
+            ->name('admin.feedback.restore');
+
+        Route::delete('/student-feedback/{id}/force-delete', [StudentFeedbackManagementController::class, 'forceDelete'])
+            ->name('admin.feedback.forceDelete');
+                
     });
 
     Route::middleware(['role:student'])->group(function () {
@@ -297,6 +315,9 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('/student/qr/refresh', [StudentQrController::class, 'refresh'])
             ->name('student.qr.refresh');
+
+        Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
+            ->name('student.feedback.store');
     });
 
     Route::middleware(['role:parent'])->group(function () {

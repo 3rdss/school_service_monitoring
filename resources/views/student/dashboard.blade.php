@@ -204,6 +204,7 @@
                             </div>
                         </div>
 
+
                         <div class="card shadow-sm border-0 mb-4" id="studentRequestStatusCardWrapper">
                             <div class="card-body p-4">
                                 <h2 class="h5 fw-bold mb-3">Request Status</h2>
@@ -447,6 +448,130 @@
                                 The selected bus is available, but it does not yet have an assigned route. Live tracking, map view, and pickup point actions are not available yet for this bus.
                             </div>
                         @endif
+
+                        <div class="row mt-4 g-3 align-items-start">
+                            <div class="col-12 col-lg-7">
+                                <div class="card shadow-sm border-0 mb-4">
+                                    <div class="card-body p-4">
+                                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+                                            <h2 class="h5 fw-bold mb-0">Submit Feedback / Report</h2>
+                                            <span class="badge bg-light text-dark border">
+                                                Max 2 per day
+                                            </span>
+                                        </div>
+
+                                        <form action="{{ route('student.feedback.store') }}" method="POST">
+                                            @csrf
+
+                                            <div class="mb-3">
+                                                <label for="feedback_category" class="form-label">Category</label>
+                                                <select
+                                                    name="category"
+                                                    id="feedback_category"
+                                                    class="form-select form-select-sm @error('category') is-invalid @enderror"
+                                                    required
+                                                >
+                                                    <option value="">Select Category</option>
+                                                    <option value="bus_delay" {{ old('category') === 'bus_delay' ? 'selected' : '' }}>Bus Delay</option>
+                                                    <option value="driver_behavior" {{ old('category') === 'driver_behavior' ? 'selected' : '' }}>Driver Behavior</option>
+                                                    <option value="safety_concern" {{ old('category') === 'safety_concern' ? 'selected' : '' }}>Safety Concern</option>
+                                                    <option value="service_suggestion" {{ old('category') === 'service_suggestion' ? 'selected' : '' }}>Service Suggestion</option>
+                                                    <option value="other" {{ old('category') === 'other' ? 'selected' : '' }}>Other</option>
+                                                </select>
+                                                @error('category')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label for="feedback_subject" class="form-label">Subject</label>
+                                                <input
+                                                    type="text"
+                                                    name="subject"
+                                                    id="feedback_subject"
+                                                    class="form-control form-control-sm @error('subject') is-invalid @enderror"
+                                                    value="{{ old('subject') }}"
+                                                    maxlength="255"
+                                                    placeholder="Short title"
+                                                    required
+                                                >
+                                                @error('subject')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label for="feedback_message" class="form-label">Details</label>
+                                                <textarea
+                                                    name="message"
+                                                    id="feedback_message"
+                                                    rows="4"
+                                                    class="form-control form-control-sm @error('message') is-invalid @enderror"
+                                                    maxlength="3000"
+                                                    placeholder="Write your feedback or report details here..."
+                                                    required
+                                                >{{ old('message') }}</textarea>
+                                                @error('message')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                Submit Feedback
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-lg-5">
+                                <div class="card shadow-sm border-0 mb-4">
+                                    <div class="card-body p-4">
+                                        <h3 class="h6 fw-bold mb-3">Latest 2 Submissions</h3>
+
+                                        @if ($recentFeedbackItems->isEmpty())
+                                            <div class="text-muted small mb-0">
+                                                You have not submitted any feedback yet.
+                                            </div>
+                                        @else
+                                            <div class="d-grid gap-3">
+                                                @foreach ($recentFeedbackItems as $feedbackItem)
+                                                    <div class="border rounded p-3 bg-white">
+                                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                            <div class="fw-semibold small">
+                                                                {{ \Illuminate\Support\Str::limit($feedbackItem->subject, 45) }}
+                                                            </div>
+                                                            @php
+                                                                $studentFeedbackStatusBadgeClass = match ($feedbackItem->status) {
+                                                                    'in_progress' => 'bg-primary',
+                                                                    'resolved' => 'bg-success',
+                                                                    'dismissed' => 'bg-danger',
+                                                                    default => 'bg-secondary',
+                                                                };
+                                                            @endphp
+
+                                                            <span class="badge {{ $studentFeedbackStatusBadgeClass }}">
+                                                                {{ ucwords(str_replace('_', ' ', $feedbackItem->status)) }}
+                                                            </span>
+                                                        </div>
+
+                                                        <div class="text-muted small mb-2">
+                                                            {{ ucwords(str_replace('_', ' ', $feedbackItem->category)) }}
+                                                            <br>
+                                                            {{ optional($feedbackItem->submitted_at)->format('M d, Y h:i A') ?? '—' }}
+                                                        </div>
+
+                                                        <div class="small">
+                                                            {{ \Illuminate\Support\Str::limit($feedbackItem->message, 90) }}
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     @endif
                 @endif
             </div>
@@ -601,7 +726,7 @@
 
                     const noticeKey = `cannot_wait_${closedState.id}_${closedState.driver_responded_at_timestamp ?? ''}`;
                     const storageKey = getDismissStorageKey();
-                    const dismissedKey = storageKey ? sessionStorage.getItem(storageKey) : null;
+                    const dismissedKey = storageKey ? localStorage.getItem(storageKey) : null;
                     
                     if (dismissedKey === noticeKey) {
                         setUnifiedCardNeutral();
@@ -627,7 +752,7 @@
                         const noticeKey = studentRequestStatusAlert?.dataset.noticeKey ?? '';
 
                         if (storageKey && noticeKey) {
-                            sessionStorage.setItem(storageKey, noticeKey);
+                            localStorage.setItem(storageKey, noticeKey);
                         }
 
                         setUnifiedCardNeutral();

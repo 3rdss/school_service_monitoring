@@ -194,6 +194,20 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4 d-flex flex-column">
+                    <h3 class="h5 fw-bold mb-3">Student Feedback</h3>
+                    <p class="text-muted flex-grow-1">
+                        Review submitted student feedback and reports for your barangay.
+                    </p>
+                    <a href="{{ route('admin.feedback.index') }}" class="btn btn-dark">
+                        Open Student Feedback
+                    </a>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 @endsection

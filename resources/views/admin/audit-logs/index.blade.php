@@ -20,7 +20,7 @@
         <div class="card-body">
             <form method="GET" action="{{ route('admin.audit-logs.index') }}">
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="action_type" class="form-label">Action Type</label>
                         <select name="action_type" id="action_type" class="form-select">
                             <option value="">All Action Types</option>
@@ -32,7 +32,7 @@
                         </select>
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="logged_date" class="form-label">Logged Date</label>
                         <input
                             type="date"
@@ -43,7 +43,19 @@
                         >
                     </div>
 
-                    <div class="col-md-4 d-flex gap-2">
+                    <div class="col-md-4">
+                        <label for="search" class="form-label">Search</label>
+                        <input
+                            type="text"
+                            name="search"
+                            id="search"
+                            class="form-control"
+                            value="{{ request('search') }}"
+                            placeholder="Search student, driver, bus, route, pickup point, or description"
+                        >
+                    </div>
+
+                    <div class="col-md-2 d-flex gap-2">
                         <button type="submit" class="btn btn-primary">
                             Apply Filters
                         </button>
