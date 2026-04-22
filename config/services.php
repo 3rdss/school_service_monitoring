@@ -32,4 +32,8 @@ return [
         'api_key' => env('GOOGLE_MAPS_API_KEY'),
     ],
 
+    'google_routes' => [
+        'api_key' => env('GOOGLE_ROUTES_API_KEY'),
+    ],
+
 ];

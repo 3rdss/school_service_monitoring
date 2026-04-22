@@ -16,6 +16,12 @@ class Barangay extends Model
         'contact_number',
         'address',
         'is_active',
+        'overspeed_limit_kmh',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+        'overspeed_limit_kmh' => 'decimal:2',
     ];
 
     public function users(): HasMany

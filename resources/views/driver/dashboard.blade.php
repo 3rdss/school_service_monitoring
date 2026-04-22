@@ -196,7 +196,7 @@
                 <input type="hidden" name="longitude" id="driverLongitude">
                 <div class="row g-3">
                     <div class="col-lg-6">
-                        <label for="speed_kmh" class="form-label">Speed (km/h) - Optional</label>
+                        <label for="speed_kmh" class="form-label">Speed (km/h) - Testing Override Only</label>
                         <input
                             type="number"
                             step="0.01"
@@ -205,10 +205,16 @@
                             name="speed_kmh"
                             id="speed_kmh"
                             class="form-control"
-                            placeholder="Example: 25.50"
+                            placeholder="Leave blank to use automatic speed"
                         >
                         <div class="form-text">
-                            Final direction: tracking should follow Start Trip and End Trip. The controls below are temporary fallback/testing tools only.
+                            Leave this blank for normal automatic speed detection. Use it only when you need a manual speed value for testing.
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="form-text">
+                            Final direction: tracking should follow Start Trip and End Trip. Automatic speed detection remains the normal behavior. The controls below remain temporary fallback/testing tools only.
                         </div>
                     </div>
 
@@ -274,7 +280,7 @@
             </div>
 
             <div class="form-text mt-2">
-                Current auto-send uses a controlled 60-second interval for temporary groundwork only. Final tracking should start with Start Trip and stop with End Trip.
+                Current auto-send uses a controlled 30-second interval. Final tracking should start with Start Trip and stop with End Trip.
             </div>
 
             <div id="driverLocationPermissionStatus" class="form-text mt-1 text-muted">
@@ -599,8 +605,9 @@
         let passiveMovementWatchId = null;
         let passiveLastPosition = null;
         let noActiveTripMovementReminderShown = false;
+        let lastSentLocationSample = null;
 
-        const DRIVER_AUTO_SEND_INTERVAL_MS = 60000;
+        const DRIVER_AUTO_SEND_INTERVAL_MS = 30000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
         const NO_MOVEMENT_WARNING_MS = 2 * 60 * 1000;
 
@@ -627,7 +634,7 @@
             clearDriverReminderCard();
             driverReminderCardDismissedKey = null;
 
-            setDriverLocationStatus('Active trip detected. Auto-send is running every 60 seconds.', 'success');
+            setDriverLocationStatus('Active trip detected. Auto-send is running every 30 seconds.', 'success');
         }
 
         function stopDriverAutoSend() {
@@ -1675,7 +1682,15 @@
                 function (position) {
                     const latitude = position.coords.latitude;
                     const longitude = position.coords.longitude;
-                    const speedKmh = speedInput ? speedInput.value : '';
+                    const currentSample = {
+                        latitude: latitude,
+                        longitude: longitude,
+                        timestamp: position.timestamp ?? Date.now(),
+                    };
+
+                    const manualSpeedValue = speedInput ? speedInput.value.trim() : '';
+                    const automaticSpeedKmh = getAutomaticSpeedKmh(position, currentSample);
+                    const speedKmh = manualSpeedValue !== '' ? Number(manualSpeedValue) : automaticSpeedKmh;
 
                     document.getElementById('driverLatitude').value = latitude;
                     document.getElementById('driverLongitude').value = longitude;
@@ -1697,7 +1712,7 @@
                         body: JSON.stringify({
                             latitude: latitude,
                             longitude: longitude,
-                            speed_kmh: speedKmh !== '' ? speedKmh : null
+                            speed_kmh: speedKmh
                         })
                     })
                     .then(async function (response) {
@@ -1711,6 +1726,8 @@
                     })
                     .then(function (payload) {
                         console.log('Driver location updated:', payload);
+
+                        lastSentLocationSample = currentSample;
 
                         if (window.driverBusMarker) {
                             window.driverBusMarker.setPosition({
@@ -1753,6 +1770,62 @@
                     maximumAge: 0
                 }
             );
+        }
+
+        function getAutomaticSpeedKmh(position, currentSample) {
+            if (position.coords && position.coords.speed !== null && position.coords.speed !== undefined) {
+                const convertedSpeed = Number((position.coords.speed * 3.6).toFixed(2));
+
+                return Number.isFinite(convertedSpeed) && convertedSpeed >= 0
+                    ? convertedSpeed
+                    : null;
+            }
+
+            if (!lastSentLocationSample) {
+                return null;
+            }
+
+            const elapsedMs = currentSample.timestamp - lastSentLocationSample.timestamp;
+
+            if (elapsedMs <= 0) {
+                return null;
+            }
+
+            const distanceMeters = calculateDistanceMeters(
+                lastSentLocationSample.latitude,
+                lastSentLocationSample.longitude,
+                currentSample.latitude,
+                currentSample.longitude
+            );
+
+            const speedKmh = (distanceMeters / elapsedMs) * 3600;
+
+            if (!Number.isFinite(speedKmh) || speedKmh < 0) {
+                return null;
+            }
+
+            return Number(speedKmh.toFixed(2));
+        }
+
+        function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+            const earthRadius = 6371000;
+            const latFrom = toRadians(lat1);
+            const lonFrom = toRadians(lon1);
+            const latTo = toRadians(lat2);
+            const lonTo = toRadians(lon2);
+            const latDelta = latTo - latFrom;
+            const lonDelta = lonTo - lonFrom;
+
+            const angle = 2 * Math.asin(Math.sqrt(
+                Math.pow(Math.sin(latDelta / 2), 2) +
+                Math.cos(latFrom) * Math.cos(latTo) * Math.pow(Math.sin(lonDelta / 2), 2)
+            ));
+
+            return earthRadius * angle;
+        }
+
+        function toRadians(value) {
+            return value * (Math.PI / 180);
         }
 
         if (driverLocationForm) {

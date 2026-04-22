@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\OverspeedEvent;
 use App\Models\ParentModel;
 use App\Models\Schedule;
 use App\Models\Student;
@@ -58,6 +59,27 @@ class AdminAnalyticsController extends Controller
             ->count();
 
         $auditLogCount = AuditLog::where('barangay_id', $barangayId)->count();
+
+        $overspeedEventCount = OverspeedEvent::where('barangay_id', $barangayId)->count();
+
+        $overspeedEventTodayCount = OverspeedEvent::where('barangay_id', $barangayId)
+            ->whereDate('detected_at', now()->toDateString())
+            ->count();
+
+        $overspeedDriverCount = OverspeedEvent::where('barangay_id', $barangayId)
+            ->distinct('driver_id')
+            ->count('driver_id');
+
+        $overspeedBusCount = OverspeedEvent::where('barangay_id', $barangayId)
+            ->distinct('bus_id')
+            ->count('bus_id');
+
+        $latestOverspeedEvents = OverspeedEvent::with(['driver', 'bus'])
+            ->where('barangay_id', $barangayId)
+            ->latest('detected_at')
+            ->latest('id')
+            ->take(5)
+            ->get();
 
         $feedbackBaseQuery = StudentFeedback::where('barangay_id', $barangayId);
 
@@ -134,6 +156,11 @@ class AdminAnalyticsController extends Controller
             'tripCount',
             'activeTripCount',
             'auditLogCount',
+            'overspeedEventCount',
+            'overspeedEventTodayCount',
+            'overspeedDriverCount',
+            'overspeedBusCount',
+            'latestOverspeedEvents',
             'feedbackRange',
             'feedbackRangeLabel',
             'feedbackSubmittedCount',

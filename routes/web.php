@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\AnnouncementManagementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\AdminAnalyticsController;
 use App\Http\Controllers\Admin\AdminLiveMonitoringController;
+use App\Http\Controllers\Admin\AdminOverspeedController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Admin\StudentFeedbackManagementController;
 
@@ -270,6 +271,12 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/analytics', [AdminAnalyticsController::class, 'index'])
             ->name('admin.analytics.index');
+
+        Route::get('/overspeed', [AdminOverspeedController::class, 'index'])
+            ->name('admin.overspeed.index');
+
+        Route::put('/overspeed/speed-limit', [AdminOverspeedController::class, 'updateSpeedLimit'])
+            ->name('admin.overspeed.speed-limit.update');
 
         Route::get('/live-monitoring', [AdminLiveMonitoringController::class, 'index'])
             ->name('admin.live-monitoring.index');

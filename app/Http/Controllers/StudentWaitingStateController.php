@@ -8,13 +8,14 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class StudentWaitingStateController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -25,14 +26,17 @@ class StudentWaitingStateController extends Controller
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
         if (!$student->is_approved || $student->status !== 'approved') {
-            return redirect()
-                ->route('student.dashboard')
-                ->with('error', 'Only approved students can use wait request and I’m here actions.');
+            return $this->errorResponse(
+                $request,
+                null,
+                'Only approved students can use wait request and I’m here actions.',
+                403
+            );
         }
 
         $validated = $request->validate([
             'bus_id' => 'required|exists:buses,id',
-            'pickup_point_id' => 'required|exists:pickup_points,id',
+            'pickup_point_id' => 'nullable|exists:pickup_points,id',
             'action_type' => 'required|in:wait_request,im_here',
             'current_latitude' => 'required|numeric|between:-90,90',
             'current_longitude' => 'required|numeric|between:-180,180',
@@ -44,41 +48,114 @@ class StudentWaitingStateController extends Controller
             ->firstOrFail();
 
         if (!$bus->route_id) {
-            return redirect()
-                ->route('student.dashboard', ['bus_id' => $bus->id])
-                ->with('error', 'The selected bus does not yet have an assigned route.');
+            return $this->errorResponse(
+                $request,
+                $bus->id,
+                'The selected bus does not yet have an assigned route.'
+            );
         }
 
         $route = RouteModel::where('id', $bus->route_id)
             ->where('barangay_id', $user->barangay_id)
             ->firstOrFail();
 
-        $pickupPoint = PickupPoint::where('id', $validated['pickup_point_id'])
-            ->where('barangay_id', $user->barangay_id)
+        $routePickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
             ->where('route_model_id', $route->id)
-            ->firstOrFail();
+            ->orderBy('pickup_point_name')
+            ->get();
 
-        if (
-            $pickupPoint->latitude === null ||
-            $pickupPoint->longitude === null ||
-            $pickupPoint->radius_meters === null
-        ) {
-            return redirect()
-                ->route('student.dashboard', ['bus_id' => $bus->id])
-                ->with('error', 'This pickup point does not yet have complete location settings.');
+        if ($routePickupPoints->isEmpty()) {
+            return $this->errorResponse(
+                $request,
+                $bus->id,
+                'No pickup points are available yet for this bus route.'
+            );
         }
 
-        $distanceMeters = $this->calculateDistanceMeters(
-            (float) $validated['current_latitude'],
-            (float) $validated['current_longitude'],
-            (float) $pickupPoint->latitude,
-            (float) $pickupPoint->longitude
-        );
+        $resolvedPickupPoint = null;
+        $detectionMode = 'auto_detected';
 
-        if ($distanceMeters > $pickupPoint->radius_meters) {
-            return redirect()
-                ->route('student.dashboard', ['bus_id' => $bus->id])
-                ->with('error', 'You are outside the allowed pickup point radius for this action.');
+        if (!empty($validated['pickup_point_id'])) {
+            $resolvedPickupPoint = $routePickupPoints->firstWhere('id', (int) $validated['pickup_point_id']);
+
+            if (!$resolvedPickupPoint) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'The selected pickup point is not valid for this bus route.'
+                );
+            }
+
+            if (
+                $resolvedPickupPoint->latitude === null ||
+                $resolvedPickupPoint->longitude === null ||
+                $resolvedPickupPoint->radius_meters === null
+            ) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'This pickup point does not yet have complete location settings.'
+                );
+            }
+
+            $distanceMeters = $this->calculateDistanceMeters(
+                (float) $validated['current_latitude'],
+                (float) $validated['current_longitude'],
+                (float) $resolvedPickupPoint->latitude,
+                (float) $resolvedPickupPoint->longitude
+            );
+
+            if ($distanceMeters > $resolvedPickupPoint->radius_meters) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'You are outside the allowed pickup point radius for the selected fallback pickup point.'
+                );
+            }
+
+            $detectionMode = 'manual_fallback';
+        } else {
+            $nearestMatchedPickupPoint = null;
+            $nearestDistanceMeters = null;
+
+            foreach ($routePickupPoints as $pickupPoint) {
+                if (
+                    $pickupPoint->latitude === null ||
+                    $pickupPoint->longitude === null ||
+                    $pickupPoint->radius_meters === null
+                ) {
+                    continue;
+                }
+
+                $distanceMeters = $this->calculateDistanceMeters(
+                    (float) $validated['current_latitude'],
+                    (float) $validated['current_longitude'],
+                    (float) $pickupPoint->latitude,
+                    (float) $pickupPoint->longitude
+                );
+
+                if ($distanceMeters <= $pickupPoint->radius_meters) {
+                    if ($nearestMatchedPickupPoint === null || $distanceMeters < $nearestDistanceMeters) {
+                        $nearestMatchedPickupPoint = $pickupPoint;
+                        $nearestDistanceMeters = $distanceMeters;
+                    }
+                }
+            }
+
+            if (!$nearestMatchedPickupPoint) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'We could not detect a valid pickup point from your current location. You may use the manual fallback selection below.',
+                    422,
+                    [
+                        'error_code' => 'pickup_point_detection_failed',
+                        'manual_fallback_available' => true,
+                    ]
+                );
+            }
+
+            $resolvedPickupPoint = $nearestMatchedPickupPoint;
         }
 
         $existingState = StudentWaitingState::where('student_id', $student->id)->first();
@@ -88,7 +165,7 @@ class StudentWaitingStateController extends Controller
                 'barangay_id' => $user->barangay_id,
                 'bus_id' => $bus->id,
                 'route_model_id' => $route->id,
-                'pickup_point_id' => $pickupPoint->id,
+                'pickup_point_id' => $resolvedPickupPoint->id,
                 'action_type' => $validated['action_type'],
                 'driver_response' => null,
                 'requested_at' => now(),
@@ -102,7 +179,7 @@ class StudentWaitingStateController extends Controller
                 'student_id' => $student->id,
                 'bus_id' => $bus->id,
                 'route_model_id' => $route->id,
-                'pickup_point_id' => $pickupPoint->id,
+                'pickup_point_id' => $resolvedPickupPoint->id,
                 'action_type' => $validated['action_type'],
                 'driver_response' => null,
                 'requested_at' => now(),
@@ -117,7 +194,7 @@ class StudentWaitingStateController extends Controller
             'student_id' => $student->id,
             'bus_id' => $bus->id,
             'route_model_id' => $route->id,
-            'pickup_point_id' => $pickupPoint->id,
+            'pickup_point_id' => $resolvedPickupPoint->id,
             'action_type' => $validated['action_type'],
             'description' => $validated['action_type'] === 'wait_request'
                 ? 'Student submitted a wait request within pickup radius.'
@@ -127,14 +204,44 @@ class StudentWaitingStateController extends Controller
 
         $successMessage = $validated['action_type'] === 'wait_request'
             ? 'Wait request submitted successfully.'
-            : 'Your “I’m here at a pickup point” status was submitted successfully.';
+            : 'Your "I’m here at a pickup point" status was submitted successfully.';
+
+        if ($request->expectsJson()) {
+            $existingState->loadMissing(['bus', 'pickupPoint']);
+
+            return response()->json([
+                'success' => true,
+                'message' => $successMessage,
+                'detection_mode' => $detectionMode,
+                'detected_pickup_point' => [
+                    'id' => $resolvedPickupPoint->id,
+                    'name' => $resolvedPickupPoint->pickup_point_name,
+                ],
+                'active_waiting_state' => [
+                    'id' => $existingState->id,
+                    'action_type' => $existingState->action_type,
+                    'action_label' => $existingState->action_type === 'wait_request'
+                        ? 'Wait Request'
+                        : 'I’m at the Pick-up Point',
+                    'bus_name' => $existingState->bus?->bus_name ?? '—',
+                    'pickup_point_name' => $existingState->pickupPoint?->pickup_point_name ?? '—',
+                    'driver_response' => $existingState->driver_response,
+                    'driver_response_label' => match ($existingState->driver_response) {
+                        'wait_5_minutes' => 'Wait 5 minutes',
+                        'wait_10_minutes' => 'Wait 10 minutes',
+                        'cannot_wait' => 'Cannot wait',
+                        default => 'No response yet',
+                    },
+                ],
+            ]);
+        }
 
         return redirect()
             ->route('student.dashboard', ['bus_id' => $bus->id])
             ->with('success', $successMessage);
     }
 
-    public function clear(): RedirectResponse
+    public function clear(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
 
@@ -162,6 +269,14 @@ class StudentWaitingStateController extends Controller
                 'action_type' => 'waiting_state_cleared',
                 'description' => 'Student cleared the active waiting state.',
                 'logged_at' => now(),
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Your active waiting state was cleared successfully.',
+                'cleared_bus_id' => $busId,
             ]);
         }
 
@@ -198,5 +313,30 @@ class StudentWaitingStateController extends Controller
         ));
 
         return $earthRadius * $angle;
+    }
+
+    private function errorResponse(
+        Request $request,
+        ?int $busId,
+        string $message,
+        int $status = 422,
+        array $extra = []
+    ): JsonResponse|RedirectResponse {
+        if ($request->expectsJson()) {
+            return response()->json(array_merge([
+                'success' => false,
+                'message' => $message,
+            ], $extra), $status);
+        }
+
+        if ($busId) {
+            return redirect()
+                ->route('student.dashboard', ['bus_id' => $busId])
+                ->with('error', $message);
+        }
+
+        return redirect()
+            ->route('student.dashboard')
+            ->with('error', $message);
     }
 }

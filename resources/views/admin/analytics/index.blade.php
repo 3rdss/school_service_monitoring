@@ -118,6 +118,86 @@
         </div>
     </div>
 
+    <div class="row g-4 mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Overspeed Events</div>
+                    <div class="display-6 fw-bold">{{ $overspeedEventCount }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Overspeed Events Today</div>
+                    <div class="display-6 fw-bold">{{ $overspeedEventTodayCount }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Drivers With Overspeed</div>
+                    <div class="display-6 fw-bold">{{ $overspeedDriverCount }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Buses With Overspeed</div>
+                    <div class="display-6 fw-bold">{{ $overspeedBusCount }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+            <div>
+                <strong>Latest Overspeed Incidents</strong>
+                <div class="text-muted small">Most recent overspeed detections for your barangay.</div>
+            </div>
+            <a href="{{ route('admin.overspeed.index') }}" class="btn btn-outline-primary btn-sm">
+                Open Overspeed Monitoring
+            </a>
+        </div>
+        <div class="card-body">
+            @if ($latestOverspeedEvents->isEmpty())
+                <p class="mb-0 text-muted">No overspeed incidents found yet.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Detected At</th>
+                                <th>Driver</th>
+                                <th>Bus</th>
+                                <th>Detected Speed</th>
+                                <th>Speed Limit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($latestOverspeedEvents as $event)
+                                <tr>
+                                    <td>{{ $event->detected_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                    <td>{{ $event->driver?->full_name ?? '—' }}</td>
+                                    <td>{{ $event->bus?->bus_name ?? '—' }}</td>
+                                    <td>{{ number_format((float) $event->detected_speed_kmh, 2) }} km/h</td>
+                                    <td>{{ number_format((float) $event->speed_limit_kmh, 2) }} km/h</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-white d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
             <div>

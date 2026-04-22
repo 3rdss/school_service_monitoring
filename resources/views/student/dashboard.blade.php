@@ -360,6 +360,16 @@
                                     No pickup points are available yet for this bus route.
                                 </div>
                             @else
+                                <div id="studentActionFeedbackAlert" class="alert alert-info d-none mb-3 position-relative pe-5" role="alert">
+                                    <button
+                                        type="button"
+                                        class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                                        aria-label="Close"
+                                        id="dismissStudentActionFeedbackAlert"
+                                    ></button>
+                                    <div id="studentActionFeedbackMessage"></div>
+                                </div>
+
                                 <div class="row g-3">
                                     <div class="col-md-6">
                                         <div class="card border-success h-100">
@@ -372,14 +382,17 @@
                                                     <input type="hidden" name="action_type" value="im_here">
                                                     <input type="hidden" name="current_latitude" class="current-latitude">
                                                     <input type="hidden" name="current_longitude" class="current-longitude">
+                                                    <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
 
-                                                    <div class="mb-3">
+                                                    <div class="alert alert-light border mb-3">
+                                                        Automatic nearest valid pickup point detection will be used first.
+                                                    </div>
+
+                                                    <div class="mb-3 d-none manual-fallback-wrapper">
                                                         <label for="im_here_pickup_point_id" class="form-label">Pickup Point</label>
                                                         <select
-                                                            name="pickup_point_id"
                                                             id="im_here_pickup_point_id"
-                                                            class="form-select @error('pickup_point_id') is-invalid @enderror"
-                                                            required
+                                                            class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
                                                         >
                                                             <option value="">Select Pickup Point</option>
                                                             @foreach ($pickupPoints as $pickupPoint)
@@ -391,9 +404,12 @@
                                                         @error('pickup_point_id')
                                                             <div class="invalid-feedback">{{ $message }}</div>
                                                         @enderror
+                                                        <div class="form-text">
+                                                            Manual fallback appears only if automatic detection fails.
+                                                        </div>
                                                     </div>
 
-                                                    <button type="submit" class="btn btn-success w-100 fw-semibold">
+                                                    <button type="submit" class="btn btn-success w-100 fw-semibold action-submit-button">
                                                         I’m at the Pick-up Point
                                                     </button>
                                                 </form>
@@ -412,14 +428,17 @@
                                                     <input type="hidden" name="action_type" value="wait_request">
                                                     <input type="hidden" name="current_latitude" class="current-latitude">
                                                     <input type="hidden" name="current_longitude" class="current-longitude">
+                                                    <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
 
-                                                    <div class="mb-3">
+                                                    <div class="alert alert-light border mb-3">
+                                                        Automatic nearest valid pickup point detection will be used first.
+                                                    </div>
+
+                                                    <div class="mb-3 d-none manual-fallback-wrapper">
                                                         <label for="wait_pickup_point_id" class="form-label">Pickup Point</label>
                                                         <select
-                                                            name="pickup_point_id"
                                                             id="wait_pickup_point_id"
-                                                            class="form-select @error('pickup_point_id') is-invalid @enderror"
-                                                            required
+                                                            class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
                                                         >
                                                             <option value="">Select Pickup Point</option>
                                                             @foreach ($pickupPoints as $pickupPoint)
@@ -431,9 +450,12 @@
                                                         @error('pickup_point_id')
                                                             <div class="invalid-feedback">{{ $message }}</div>
                                                         @enderror
+                                                        <div class="form-text">
+                                                            Manual fallback appears only if automatic detection fails.
+                                                        </div>
                                                     </div>
 
-                                                    <button type="submit" class="btn btn-warning w-100 text-white fw-semibold">
+                                                    <button type="submit" class="btn btn-warning w-100 text-white fw-semibold action-submit-button">
                                                         Wait for Me (5–10 mins)
                                                     </button>
                                                 </form>
@@ -641,6 +663,9 @@
                 const studentRequestStatusExtra = document.getElementById('studentRequestStatusExtra');
                 const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
                 const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
+                const studentActionFeedbackAlert = document.getElementById('studentActionFeedbackAlert');
+                const studentActionFeedbackMessage = document.getElementById('studentActionFeedbackMessage');
+                const dismissStudentActionFeedbackAlert = document.getElementById('dismissStudentActionFeedbackAlert');
 
                 const liveTripStatus = document.getElementById('liveTripStatus');
                 const liveLatitude = document.getElementById('liveLatitude');
@@ -658,6 +683,7 @@
                 let routeEndMarker = null;
                 let routePolyline = null;
                 let waitingStatePollInFlight = false;
+                let studentActionFeedbackTimeoutId = null;
 
                 function getDismissStorageKey() {
                     return studentId ? `dismissed_student_notice_key_${studentId}` : null;
@@ -759,14 +785,165 @@
                     });
                 }
 
+                if (dismissStudentActionFeedbackAlert) {
+                    dismissStudentActionFeedbackAlert.addEventListener('click', function () {
+                        hideStudentActionFeedback();
+                    });
+                }
+
+                function hideStudentActionFeedback() {
+                    if (!studentActionFeedbackAlert) {
+                        return;
+                    }
+
+                    studentActionFeedbackAlert.className = 'alert alert-info d-none mb-3 position-relative pe-5';
+
+                    if (studentActionFeedbackMessage) {
+                        studentActionFeedbackMessage.textContent = '';
+                    }
+
+                    if (studentActionFeedbackTimeoutId) {
+                        clearTimeout(studentActionFeedbackTimeoutId);
+                        studentActionFeedbackTimeoutId = null;
+                    }
+                }
+
+                function showStudentActionFeedback(message, type = 'info', autoHideMs = null) {
+                    if (!studentActionFeedbackAlert) {
+                        return;
+                    }
+
+                    if (studentActionFeedbackTimeoutId) {
+                        clearTimeout(studentActionFeedbackTimeoutId);
+                        studentActionFeedbackTimeoutId = null;
+                    }
+
+                    studentActionFeedbackAlert.className = `alert alert-${type} mb-3 position-relative pe-5`;
+
+                    if (studentActionFeedbackMessage) {
+                        studentActionFeedbackMessage.textContent = message;
+                    }
+
+                    if (autoHideMs) {
+                        studentActionFeedbackTimeoutId = window.setTimeout(function () {
+                            hideStudentActionFeedback();
+                        }, autoHideMs);
+                    }
+                }
+
+                function resetManualFallback(form) {
+                    const wrapper = form.querySelector('.manual-fallback-wrapper');
+                    const select = form.querySelector('.manual-pickup-point-select');
+                    const hiddenInput = form.querySelector('.manual-pickup-point-hidden-input');
+
+                    if (wrapper) {
+                        wrapper.classList.add('d-none');
+                    }
+
+                    if (select) {
+                        select.required = false;
+                        select.value = '';
+                    }
+
+                    if (hiddenInput) {
+                        hiddenInput.value = '';
+                    }
+                }
+
+                function showManualFallback(form) {
+                    const wrapper = form.querySelector('.manual-fallback-wrapper');
+                    const select = form.querySelector('.manual-pickup-point-select');
+
+                    if (wrapper) {
+                        wrapper.classList.remove('d-none');
+                    }
+
+                    if (select) {
+                        select.required = true;
+                        select.focus();
+                    }
+                }
+
+                async function submitStudentActionForm(form) {
+                    const submitButton = form.querySelector('.action-submit-button');
+                    const manualSelect = form.querySelector('.manual-pickup-point-select');
+                    const hiddenPickupPointInput = form.querySelector('.manual-pickup-point-hidden-input');
+                    const originalButtonHtml = submitButton ? submitButton.innerHTML : '';
+
+                    if (hiddenPickupPointInput) {
+                        hiddenPickupPointInput.value = manualSelect && !manualSelect.closest('.manual-fallback-wrapper').classList.contains('d-none')
+                            ? manualSelect.value
+                            : '';
+                    }
+
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                        submitButton.innerHTML = 'Submitting...';
+                    }
+
+                    try {
+                        const response = await fetch(form.action, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: new FormData(form),
+                        });
+
+                        const payload = await response.json().catch(function () {
+                            return {};
+                        });
+
+                        if (!response.ok) {
+                            if (payload.error_code === 'pickup_point_detection_failed' && payload.manual_fallback_available) {
+                                showManualFallback(form);
+                                showStudentActionFeedback(payload.message ?? 'Automatic pickup point detection failed. Please use the manual fallback selection.', 'warning');
+                                return;
+                            }
+
+                            showStudentActionFeedback(payload.message ?? 'Unable to submit the request right now.', 'danger');
+                            return;
+                        }
+
+                        resetManualFallback(form);
+
+                        if (payload.active_waiting_state) {
+                            setUnifiedCardActive(payload.active_waiting_state);
+                        }
+
+                        const successMessage = payload.detection_mode === 'manual_fallback'
+                            ? `${payload.message} Manual fallback pickup point: ${payload.detected_pickup_point?.name ?? '—'}.`
+                            : `${payload.message} Detected pickup point: ${payload.detected_pickup_point?.name ?? '—'}.`;
+
+                        showStudentActionFeedback(successMessage, 'success', 30000);
+                    } catch (error) {
+                        showStudentActionFeedback('Unable to submit the request right now.', 'danger');
+                    } finally {
+                        if (submitButton) {
+                            submitButton.disabled = false;
+                            submitButton.innerHTML = originalButtonHtml;
+                        }
+                    }
+                }
+
                 const studentActionForms = document.querySelectorAll('.student-action-form');
 
                 studentActionForms.forEach(function (form) {
+                    const manualSelect = form.querySelector('.manual-pickup-point-select');
+                    const hiddenPickupPointInput = form.querySelector('.manual-pickup-point-hidden-input');
+
+                    if (manualSelect && hiddenPickupPointInput) {
+                        manualSelect.addEventListener('change', function () {
+                            hiddenPickupPointInput.value = manualSelect.value;
+                        });
+                    }
+
                     form.addEventListener('submit', function (event) {
                         event.preventDefault();
 
                         if (!navigator.geolocation) {
-                            alert('Geolocation is not supported by your browser.');
+                            showStudentActionFeedback('Geolocation is not supported by your browser.', 'danger');
                             return;
                         }
 
@@ -774,13 +951,13 @@
                         const longitudeInput = form.querySelector('.current-longitude');
 
                         navigator.geolocation.getCurrentPosition(
-                            function (position) {
+                            async function (position) {
                                 latitudeInput.value = position.coords.latitude;
                                 longitudeInput.value = position.coords.longitude;
-                                form.submit();
+                                await submitStudentActionForm(form);
                             },
                             function () {
-                                alert('Location access is required for this action.');
+                                showStudentActionFeedback('Location access is required for this action.', 'danger');
                             },
                             {
                                 enableHighAccuracy: true,
@@ -790,6 +967,58 @@
                         );
                     });
                 });
+
+                if (clearCurrentRequestForm) {
+                    clearCurrentRequestForm.addEventListener('submit', async function (event) {
+                        event.preventDefault();
+
+                        const clearButton = clearCurrentRequestForm.querySelector('button[type="submit"]');
+                        const originalButtonHtml = clearButton ? clearButton.innerHTML : '';
+
+                        if (clearButton) {
+                            clearButton.disabled = true;
+                            clearButton.innerHTML = 'Clearing...';
+                        }
+
+                        try {
+                            const response = await fetch(clearCurrentRequestForm.action, {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                },
+                                body: new FormData(clearCurrentRequestForm),
+                            });
+
+                            const payload = await response.json().catch(function () {
+                                return {};
+                            });
+
+                            if (!response.ok) {
+                                showStudentActionFeedback(payload.message ?? 'Unable to clear the current request right now.', 'danger');
+                                return;
+                            }
+
+                            studentActionForms.forEach(function (form) {
+                                resetManualFallback(form);
+                            });
+
+                            setUnifiedCardNeutral();
+                            showStudentActionFeedback(
+                                payload.message ?? 'Your active waiting state was cleared successfully.',
+                                'success',
+                                30000
+                            );
+                        } catch (error) {
+                            showStudentActionFeedback('Unable to clear the current request right now.', 'danger');
+                        } finally {
+                            if (clearButton) {
+                                clearButton.disabled = false;
+                                clearButton.innerHTML = originalButtonHtml;
+                            }
+                        }
+                    });
+                }
 
                 async function pollWaitingStateStatus() {
                     if (!waitingStateStatusUrl || waitingStatePollInFlight) {

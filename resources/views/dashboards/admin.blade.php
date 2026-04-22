@@ -184,6 +184,20 @@
         <div class="col-lg-3">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-body p-4 d-flex flex-column">
+                    <h3 class="h5 fw-bold mb-3">Overspeed Monitoring</h3>
+                    <p class="text-muted flex-grow-1">
+                        Set the overspeed limit and review overspeed records for your barangay.
+                    </p>
+                    <a href="{{ route('admin.overspeed.index') }}" class="btn btn-dark">
+                        Open Overspeed Monitoring
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4 d-flex flex-column">
                     <h3 class="h5 fw-bold mb-3">Live Monitoring</h3>
                     <p class="text-muted flex-grow-1">
                         View read-only live Firestore bus updates for your barangay.
