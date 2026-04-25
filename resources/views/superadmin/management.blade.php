@@ -57,6 +57,53 @@
             </div>
         </div>
 
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Route Path Maintenance</h2>
+                <p class="text-muted mb-3">
+                    These maintenance commands are for system-level route path backfill or regeneration. Barangay admins do not need to use terminal commands for normal route management.
+                </p>
+
+                <div class="alert alert-secondary mb-3">
+                    <div><strong>When to run this:</strong> run these commands when a route shows <strong>Straight Fallback Only</strong>, or after Google Routes API issues were fixed and you want to save the road-following path later.</div>
+                    <div class="mt-2"><strong>What Straight Fallback Only means:</strong> the route already has complete start and end coordinates, so the maps still work, but no saved road-following polyline is stored yet.</div>
+                    <div class="mt-2"><strong>When to use --force:</strong> use it when you want to regenerate an existing saved route path on purpose, such as after changing route coordinates or after correcting route path data.</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-lg-4">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="fw-semibold mb-2">Backfill Missing Paths Only</div>
+                            <div class="small text-muted mb-2">
+                                Use this for routes that still need their first saved road-following path.
+                            </div>
+                            <code>php artisan routes:backfill-polylines</code>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="fw-semibold mb-2">Regenerate One Route</div>
+                            <div class="small text-muted mb-2">
+                                Use this when you want to refresh one specific route by ID.
+                            </div>
+                            <code>php artisan routes:backfill-polylines 12 --force</code>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="fw-semibold mb-2">Regenerate All Eligible Routes</div>
+                            <div class="small text-muted mb-2">
+                                Use this carefully when you want to rebuild saved paths for all eligible routes.
+                            </div>
+                            <code>php artisan routes:backfill-polylines --force</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="row g-4 mb-4">
             <div class="col-lg-6">
                 <div class="card shadow-sm border-0 h-100">

@@ -56,7 +56,25 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <label for="stop_order" class="form-label">Stop Order</label>
+                        <input
+                            type="number"
+                            name="stop_order"
+                            id="stop_order"
+                            class="form-control @error('stop_order') is-invalid @enderror"
+                            value="{{ old('stop_order', 0) }}"
+                            min="0"
+                            max="999"
+                            required
+                        >
+                        @error('stop_order')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">Lower number comes first. Use a unique number per route.</div>
+                    </div>
+
+                    <div class="col-md-3">
                         <label for="latitude" class="form-label">Latitude</label>
                         <input
                             type="number"
@@ -72,7 +90,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="longitude" class="form-label">Longitude</label>
                         <input
                             type="number"
@@ -88,7 +106,7 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="radius_meters" class="form-label">Radius (Meters)</label>
                         <input
                             type="number"

@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PickupPoint;
 use App\Models\RouteModel;
+use App\Services\Maps\GoogleRoutesService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class PickupPointManagementController extends Controller
@@ -18,7 +20,9 @@ class PickupPointManagementController extends Controller
 
         $pickupPoints = PickupPoint::with('route')
             ->where('barangay_id', $admin->barangay_id)
-            ->orderByDesc('id')
+            ->orderBy('route_model_id')
+            ->orderBy('stop_order')
+            ->orderBy('pickup_point_name')
             ->get();
 
         $deletedPickupPoints = PickupPoint::onlyTrashed()
@@ -41,12 +45,13 @@ class PickupPointManagementController extends Controller
         return view('admin.pickup-points.create', compact('routes'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
         $validated = $request->validate([
             'route_model_id' => 'required|exists:route_models,id',
+            'stop_order' => 'required|integer|min:0|max:999',
             'pickup_point_name' => 'required|string|max:255',
             'pickup_point_description' => 'nullable|string|max:2000',
             'latitude' => 'nullable|numeric|between:-90,90',
@@ -58,9 +63,18 @@ class PickupPointManagementController extends Controller
             ->where('barangay_id', $admin->barangay_id)
             ->firstOrFail();
 
+        if ($this->stopOrderExists($route->id, (int) $validated['stop_order'])) {
+            return back()
+                ->withErrors([
+                    'stop_order' => 'This stop order is already used by another active pickup point on the selected route.',
+                ])
+                ->withInput();
+        }
+
         PickupPoint::create([
             'barangay_id' => $admin->barangay_id,
             'route_model_id' => $route->id,
+            'stop_order' => $validated['stop_order'],
             'pickup_point_name' => $validated['pickup_point_name'],
             'pickup_point_description' => $validated['pickup_point_description'] ?? null,
             'latitude' => $validated['latitude'] ?? null,
@@ -68,9 +82,11 @@ class PickupPointManagementController extends Controller
             'radius_meters' => $validated['radius_meters'],
         ]);
 
+        $routePathRefreshed = $this->refreshRoutePolyline($route, $googleRoutesService);
+
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', 'Pickup point created successfully.');
+            ->with('success', $this->routePathMessage('Pickup point created successfully.', $routePathRefreshed));
     }
 
     public function edit(PickupPoint $pickupPoint): View
@@ -88,7 +104,7 @@ class PickupPointManagementController extends Controller
         return view('admin.pickup-points.edit', compact('pickupPoint', 'routes'));
     }
 
-    public function update(Request $request, PickupPoint $pickupPoint): RedirectResponse
+    public function update(Request $request, PickupPoint $pickupPoint, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -98,6 +114,7 @@ class PickupPointManagementController extends Controller
 
         $validated = $request->validate([
             'route_model_id' => 'required|exists:route_models,id',
+            'stop_order' => 'required|integer|min:0|max:999',
             'pickup_point_name' => 'required|string|max:255',
             'pickup_point_description' => 'nullable|string|max:2000',
             'latitude' => 'nullable|numeric|between:-90,90',
@@ -109,8 +126,19 @@ class PickupPointManagementController extends Controller
             ->where('barangay_id', $admin->barangay_id)
             ->firstOrFail();
 
+        if ($this->stopOrderExists($route->id, (int) $validated['stop_order'], $pickupPoint->id)) {
+            return back()
+                ->withErrors([
+                    'stop_order' => 'This stop order is already used by another active pickup point on the selected route.',
+                ])
+                ->withInput();
+        }
+
+        $oldRouteId = $pickupPoint->route_model_id;
+
         $pickupPoint->update([
             'route_model_id' => $route->id,
+            'stop_order' => $validated['stop_order'],
             'pickup_point_name' => $validated['pickup_point_name'],
             'pickup_point_description' => $validated['pickup_point_description'] ?? null,
             'latitude' => $validated['latitude'] ?? null,
@@ -118,12 +146,24 @@ class PickupPointManagementController extends Controller
             'radius_meters' => $validated['radius_meters'],
         ]);
 
+        $routePathRefreshed = $this->refreshRoutePolyline($route, $googleRoutesService);
+
+        if ($oldRouteId !== $route->id) {
+            $oldRoute = RouteModel::where('id', $oldRouteId)
+                ->where('barangay_id', $admin->barangay_id)
+                ->first();
+
+            if ($oldRoute) {
+                $this->refreshRoutePolyline($oldRoute, $googleRoutesService);
+            }
+        }
+
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', 'Pickup point updated successfully.');
+            ->with('success', $this->routePathMessage('Pickup point updated successfully.', $routePathRefreshed));
     }
 
-    public function destroy(PickupPoint $pickupPoint): RedirectResponse
+    public function destroy(PickupPoint $pickupPoint, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -131,14 +171,20 @@ class PickupPointManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $route = $pickupPoint->route;
+
         $pickupPoint->delete();
+
+        $routePathRefreshed = $route
+            ? $this->refreshRoutePolyline($route, $googleRoutesService)
+            : false;
 
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', 'Pickup point deleted successfully.');
+            ->with('success', $this->routePathMessage('Pickup point deleted successfully.', $routePathRefreshed));
     }
 
-    public function restore(int $pickupPointId): RedirectResponse
+    public function restore(int $pickupPointId, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -146,16 +192,26 @@ class PickupPointManagementController extends Controller
 
         if ($pickupPoint->barangay_id !== $admin->barangay_id) {
             abort(403, 'Unauthorized action.');
+        }
+
+        if ($this->stopOrderExists($pickupPoint->route_model_id, (int) $pickupPoint->stop_order, $pickupPoint->id)) {
+            return redirect()
+                ->route('admin.pickup-points.index')
+                ->with('error', 'Pickup point cannot be restored because its stop order is already used by another active pickup point on the same route.');
         }
 
         $pickupPoint->restore();
 
+        $routePathRefreshed = $pickupPoint->route
+            ? $this->refreshRoutePolyline($pickupPoint->route, $googleRoutesService)
+            : false;
+
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', 'Pickup point restored successfully.');
+            ->with('success', $this->routePathMessage('Pickup point restored successfully.', $routePathRefreshed));
     }
 
-    public function forceDelete(int $pickupPointId): RedirectResponse
+    public function forceDelete(int $pickupPointId, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -165,10 +221,84 @@ class PickupPointManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $route = RouteModel::where('id', $pickupPoint->route_model_id)
+            ->where('barangay_id', $admin->barangay_id)
+            ->first();
+
         $pickupPoint->forceDelete();
+
+        $routePathRefreshed = $route
+            ? $this->refreshRoutePolyline($route, $googleRoutesService)
+            : false;
 
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', 'Pickup point permanently deleted successfully.');
+            ->with('success', $this->routePathMessage('Pickup point permanently deleted successfully.', $routePathRefreshed));
+    }
+
+    private function refreshRoutePolyline(RouteModel $route, GoogleRoutesService $googleRoutesService): bool
+    {
+        if (!$route->hasCompleteCoordinates()) {
+            $route->update(['route_polyline' => null]);
+
+            return false;
+        }
+
+        $intermediateWaypoints = PickupPoint::where('route_model_id', $route->id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('stop_order')
+            ->orderBy('pickup_point_name')
+            ->get(['latitude', 'longitude'])
+            ->map(function (PickupPoint $pickupPoint) {
+                return [
+                    'latitude' => (float) $pickupPoint->latitude,
+                    'longitude' => (float) $pickupPoint->longitude,
+                ];
+            })
+            ->values()
+            ->toArray();
+
+        try {
+            $route->update([
+                'route_polyline' => $googleRoutesService->computeEncodedPolyline(
+                    (float) $route->start_latitude,
+                    (float) $route->start_longitude,
+                    (float) $route->end_latitude,
+                    (float) $route->end_longitude,
+                    $intermediateWaypoints
+                ),
+            ]);
+
+            return true;
+        } catch (\Throwable $exception) {
+            Log::warning('Unable to refresh route polyline after pickup point change.', [
+                'route_id' => $route->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            $route->update(['route_polyline' => null]);
+
+            return false;
+        }
+    }
+
+    private function routePathMessage(string $baseMessage, bool $routePathRefreshed): string
+    {
+        if ($routePathRefreshed) {
+            return $baseMessage . ' Saved route path refreshed with ordered pickup stops.';
+        }
+
+        return $baseMessage . ' Saved route path was not refreshed; straight-line fallback remains available.';
+    }
+
+    private function stopOrderExists(int $routeId, int $stopOrder, ?int $ignorePickupPointId = null): bool
+    {
+        return PickupPoint::where('route_model_id', $routeId)
+            ->where('stop_order', $stopOrder)
+            ->when($ignorePickupPointId, function ($query) use ($ignorePickupPointId) {
+                $query->where('id', '!=', $ignorePickupPointId);
+            })
+            ->exists();
     }
 }

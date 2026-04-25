@@ -28,11 +28,11 @@ Hindi mo gagamitin ngayon
 •	Directions API (Legacy)
 Firebase’s pricing page shows App Check as no-cost, Cloud Messaging (FCM) as no-cost, while phone authentication is billed per SMS sent. Firestore has no-cost Spark usage up to 1 GiB stored data, 50K reads/day, 20K writes/day, 20K deletes/day, and 10 GiB/month network egress before pay-as-you-go pricing applies. (firebase.google.com)
 Ano ibig sabihin ng bawat package mo?
-cloud_firestore
-Ito ang Flutter plugin na gagamitin mo para sa mobile app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa Flutter. (pub.dev)
-firebase_auth
-Ito ang Flutter plugin para makapag-sign in ang app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa Flutter. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
-firebase_messaging
+Cloud Firestore Android SDK
+Ito ang Android SDK na gagamitin mo para sa native Android app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa native Android app. (firebase.google.com)
+Firebase Authentication Android SDK
+Ito ang Android SDK para makapag-sign in ang native Android app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa native Android app. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
+Firebase Cloud Messaging Android SDK
 Ito ang para sa push notifications. Since gusto mo ng:
 •	bus on the way
 •	bus arrived
@@ -43,11 +43,11 @@ YES, gagamitin mo ito. (pub.dev)
 App Check
 Ito ay dagdag proteksyon laban sa fake/unauthorized app traffic. Hindi ito kapalit ng auth. Protection layer siya. Kasama siya sa final architecture, pero hindi ko siya gagawing blocker sa first coding milestone. Kapag stable na ang core system, saka mo siya i-on bago public testing or pilot. Firebase’s pricing page lists App Check as no-cost, and Firebase’s App Check docs say it helps ensure only your app can access your project’s Firebase resources. (firebase.google.com) (firebase.google.com)
 Direct ba sa web din?
-Yes, pero hindi gamit ang Flutter package.
-Sa Flutter mobile, gagamit ka ng:
-•	cloud_firestore
-•	firebase_auth
-•	firebase_messaging
+Yes, pero hindi gamit ang native Android SDK list sa ibaba.
+Sa native Android app, gagamit ka ng:
+•	Cloud Firestore Android SDK
+•	Firebase Authentication Android SDK
+•	Firebase Cloud Messaging Android SDK
 Sa Laravel Blade web, ang gagamitin mo ay:
 •	Firebase Web SDK / Firestore JS SDK
 •	Firebase Auth JS for custom-token sign-in sa browser
@@ -77,7 +77,7 @@ Final architecture decision:
 •	Web clients and mobile clients = direct read/listen sa Firestore for live tracking only
 •	All writes = dadaan sa Laravel backend first
 •	Push notifications = FCM
-•	Maps/ETA = Routes API + Maps JS / Flutter map SDKs
+•	Maps/ETA = Routes API + Maps JS / Android native map SDKs
 This setup matches Firebase’s Firestore security model, where client-side access should be protected by Firebase Authentication plus Security Rules, while server-side access uses server credentials and bypasses Security Rules. (firebase.google.com)
 ________________________________________
 1) ROLES NG SYSTEM
@@ -689,7 +689,7 @@ File security
 Student IDs and parent proof documents must be stored in Laravel private/local storage, not public disk. Laravel docs say the public disk is for publicly accessible files and stores them in storage/app/public; Laravel 12’s local disk defaults to storage/app/private unless configured otherwise. (laravel.com) (laravel.com)
 ________________________________________
 ________________________________________
-15) PAANO IDE-DEFEND ANG SPEED, OVERSPEEDING, 
+15) PAANO IDE-DEFEND ANG OVERSPEEDING
 Ito ang simplest explanation para sa panel:
 Speed computation
 Kinukuha ang dalawang GPS points at timestamps/ get two GPS points
@@ -701,10 +701,6 @@ Overspeeding
 Kapag ang computed speed ay lampas sa admin-defined speed limit / If speed > admin-defined threshold:
 •	magla-log ng overspeed incident
 •	save time and location
-Importante:
-•	pure mathematical computation ito
-•	no external API needed
-•	practical ito dahil GPS + time data lang ang kailangan
 ________________________________________
 16) Maps, Routing, and ETA — FINAL CORRECTION
 Ito ang papalitan sa lumang write-up mo.
@@ -712,7 +708,7 @@ Gagamitin
 •	Maps JavaScript API for web map rendering
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	google_maps_flutter for mobile maps
+•	Google Maps SDK for Android for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -733,7 +729,7 @@ ________________________________________
 Yung nasa paper mo ay pwede na:
 •	Laravel
 •	MySQL
-•	Flutter
+•	Native Android app
 •	Firebase / Firestore / FCM
 •	Google Maps Platform
 •	REST API
@@ -757,17 +753,17 @@ Backend
 •	server-side validation
 •	Laravel private/local file storage
 Laravel’s docs describe the public disk as publicly accessible and the local disk as private by default in Laravel 12. (laravel.com) (laravel.com)
-Mobile (Flutter)
-•	Flutter
-•	google_maps_flutter
+Mobile (Native Android)
+•	Native Android app
+•	Google Maps SDK for Android
 •	geolocator
 •	mobile_scanner
-•	cloud_firestore
-•	firebase_auth
-•	firebase_messaging
-•	flutter_secure_storage
-•	http or dio
-cloud_firestore is the Flutter plugin for Firestore realtime access, firebase_auth is for Firebase Authentication, and firebase_messaging is for FCM. (pub.dev) (pub.dev) (pub.dev)
+•	Cloud Firestore Android SDK
+•	Firebase Authentication Android SDK
+•	Firebase Cloud Messaging Android SDK
+•	Android secure local storage / Keystore
+•	Retrofit or OkHttp
+Cloud Firestore Android SDK is for Firestore realtime access, Firebase Authentication Android SDK is for Firebase Authentication, and Firebase Cloud Messaging Android SDK is for FCM. (firebase.google.com) (firebase.google.com) (firebase.google.com)
 Firebase services
 •	Firestore
 •	Firebase Authentication
@@ -827,14 +823,14 @@ Current billing facts
 •	Routes API requires billing enabled and is billed by request or by returned elements depending on method used. (developers.google.com)
 
 Mobile Application
-• Flutter
+• Native Android app
 • 1 app and 1 web only for students, drivers, parents, and admin they all access app and web but they log in different role and they have control based on their role 
 🗺 Mapping & Tracking
 •	Google Maps Platform
 •	Maps JavaScript API
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	google_maps_flutter for mobile maps
+•	Google Maps SDK for Android for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -891,9 +887,9 @@ Ang pinakaimportanteng tandaan:
 •	YES Firestore
 •	YES direct read
 •	NO direct write
-•	YES cloud_firestore
-•	YES firebase_auth
-•	YES firebase_messaging
+•	YES Cloud Firestore Android SDK
+•	YES Firebase Authentication Android SDK
+•	YES Firebase Cloud Messaging Android SDK
 •	LATER YES App Check
 •	NO SMS OTP
 •	NO Firebase Storage for now
@@ -950,15 +946,15 @@ Web / Backend
 •	REST API later 
 •	Laravel Sanctum later for API/mobile 
 Mobile later
-•	Flutter 
-•	google_maps_flutter 
-•	geolocator 
-•	mobile_scanner 
-•	cloud_firestore 
-•	firebase_auth 
-•	firebase_messaging 
-•	flutter_secure_storage 
-•	http or dio 
+•	Native Android app (Android Studio + Kotlin) 
+•	Google Maps SDK for Android 
+•	Fused Location Provider / Android location APIs 
+•	ML Kit Barcode Scanning or Android QR scanner library 
+•	Cloud Firestore Android SDK 
+•	Firebase Authentication Android SDK 
+•	Firebase Cloud Messaging Android SDK 
+•	Android secure local storage / Keystore 
+•	Retrofit or OkHttp 
 Firebase later
 •	Firestore = live operational data only 
 •	Firebase Authentication = for client Firestore access 
@@ -981,19 +977,6 @@ Security / architecture rules
 •	Breeze already removed 
 •	private/local file storage for student IDs and parent proof docs 
 ________________________________________
-IMPORTANT STYLE RULES
-•	Follow the project flow strictly 
-•	Do not jump randomly 
-•	Avoid rework 
-•	Prefer stable forward progress 
-•	Use exact final copy-paste code when possible 
-•	Keep same project structure and naming style 
-•	No Tailwind, no Breeze UI 
-•	Use Bootstrap Blade pages only 
-•	Role-based route groups 
-•	Simple controllers, explicit validation 
-•	Do not redesign unrelated parts during a step 
-________________________________________
 PROJECT TITLE
 School Service Monitoring System
 CURRENT STACK AND LOCKED RULES
@@ -1008,15 +991,15 @@ Web / Backend
 •	REST API later
 •	Laravel Sanctum later for API/mobile
 Mobile later
-•	Flutter
-•	google_maps_flutter
-•	geolocator
-•	mobile_scanner
-•	cloud_firestore
-•	firebase_auth
-•	firebase_messaging
-•	flutter_secure_storage
-•	http or dio
+•	Native Android app (Android Studio + Kotlin)
+•	Google Maps SDK for Android
+•	Fused Location Provider / Android location APIs
+•	ML Kit Barcode Scanning or Android QR scanner library
+•	Cloud Firestore Android SDK
+•	Firebase Authentication Android SDK
+•	Firebase Cloud Messaging Android SDK
+•	Android secure local storage / Keystore
+•	Retrofit or OkHttp
 Firebase later
 •	Firestore = live operational data only
 •	Firebase Authentication = for client Firestore access
@@ -1066,245 +1049,304 @@ o	what exact code to paste
 o	what terminal commands to run
 These rules match the user’s project preferences for careful planning, avoiding backtracking, and keeping Bootstrap as the long-term UI framework.
 ________________________________________
-WHAT WAS ALREADY DONE BEFORE THE TRANSPORT STRUCTURE PHASE
-Foundation / auth / approval flow
-Already completed and should not be reworked:
-•	Laravel project setup
-•	database connected
-•	migrations working
-•	login works
-•	logout works
-•	forgot password works
-•	reset password works
-•	profile page works
-•	role-based dashboard redirect works
-•	student registration
-•	parent registration
-•	approval/rejection flow
-•	rejection reason flow
-•	secure private file access for uploaded documents
-•	mail notifications in LOG mode
-•	same-barangay isolation for existing approval modules
-Bootstrap migration
-Already locked:
-•	Bootstrap is the web UI direction
-•	Breeze removed
-•	Tailwind removed
-•	do not reintroduce Tailwind/Breeze
-This matches the earlier project state and the locked web stack direction.
-________________________________________
-COMPLETED OPERATIONAL / ADMIN STRUCTURE MODULES
-Step 32 — Driver Management Module
-Completed:
-•	Driver model/table
-•	driver account creation by barangay admin
-•	same-barangay driver listing
-•	driver edit
-•	driver soft delete
-•	driver restore
-•	driver permanent delete
-•	user row permanent delete fixed as well
-•	driver login works
-•	driver dashboard placeholder works
-•	Bootstrap driver admin pages
-•	strict driver validation added:
-o	PH contact number
-o	license number format
-Step 33 — Bus Management Module
-Completed:
-•	Bus model/table
-•	bus CRUD
-•	same-barangay filtering
-•	bus status field:
-o	available
-o	maintenance
-o	not_available
-•	soft delete
-•	restore
-•	permanent delete
-•	route_id currently nullable for now
-•	Bootstrap admin pages for buses
-Step 34 — Route Management Module
-Completed:
-•	RouteModel model/table
-•	route CRUD
-•	same-barangay filtering
-•	soft delete
-•	restore
-•	permanent delete
-•	route name + route description only for now
-•	no map picker yet
-•	Bootstrap admin pages for routes
-Step 35 — Schedule Management Module
-Completed:
-•	Schedule model/table
-•	schedule CRUD
-•	route-linked schedules
-•	same-barangay filtering
-•	soft delete
-•	restore
-•	permanent delete
-•	schedule design improved:
-o	one schedule record can apply to multiple days
-o	uses boolean weekday flags:
-	monday
-	tuesday
-	wednesday
-	thursday
-	friday
-	saturday
-	sunday
-•	departure_time and arrival_time
-•	validation requires at least one active day
-•	Bootstrap admin pages for schedules
-Step 36 — Pickup Point Management Module
-Completed:
-•	PickupPoint model/table
-•	pickup point CRUD
-•	linked to RouteModel
-•	same-barangay filtering
-•	soft delete
-•	restore
-•	permanent delete
-•	fields currently:
-o	pickup_point_name
-o	pickup_point_description
-o	route_model_id
-o	barangay_id
-•	no coordinates yet
-•	no map picker yet
-•	Bootstrap admin pages for pickup points
-These completed modules match the operational structure needed before the logic phase, and fit the final design where admins create drivers, buses, routes, schedules, and pickup points before student/driver interaction logic is implemented.
-________________________________________
-CURRENT STRUCTURE STATUS
-The admin transport structure is now in place:
-•	drivers
-•	buses
-•	routes
-•	schedules
-•	pickup points
-This is the current stopping point.
-The project is now ready to move from admin CRUD / structure phase into the logic phase.
-________________________________________
-WHAT IS INTENTIONALLY NOT DONE YET
-These are still not started or not completed yet:
-•	Wait Request logic
-•	“I’m Here at a Pickup Point” logic
-•	one active waiting state per student
-•	latest action wins behavior
-•	driver responses for Wait Request:
-o	Wait 5 minutes
-o	Wait 10 minutes
-o	Cannot wait
-•	QR boarding logic
-•	trip start/end logic
-•	live maps
-•	geofence / radius logic
-•	location validation
-•	Firestore live tracking integration
-•	Firebase custom token auth flow
-•	FCM push notifications
-•	analytics logic
-•	audit log logic
-•	map picker for routes/pickup points
-•	latitude/longitude/radius fields for pickup points
-•	bus assignment/reassignment logic tied to operational flow
-This also matches the original handoff where these logic-heavy and live-tracking modules were still not started.
-________________________________________
-IMPORTANT LOCKED LOGIC RULES FOR THE NEXT PHASE
-These are already decided and must be followed:
-Wait Request
-•	this is a student request to the driver
-•	it is different from “I’m Here”
-•	it should later allow only these driver responses:
-o	Wait 5 minutes
-o	Wait 10 minutes
-o	Cannot wait
-I’m Here at a Pickup Point
-•	this is only a presence signal
-•	it does not use those driver response options
-•	it is for telling the driver who is already at the pickup point
-Active waiting state
-•	one active waiting state per student only
-•	latest action wins
-•	if student changes from Wait Request to I’m Here, the latest state replaces the earlier one
-Future location rule
-•	these actions should later depend on valid pickup point logic
-•	location validation and radius checks will come later when geolocation/map layer is added
-These rules come directly from the locked project logic and must not be changed in the new chat.
-________________________________________
-EXACT NEXT STEP
-Step 37 — Wait Request and “I’m Here at a Pickup Point” Logic
-Goal of Step 37:
-•	begin the true logic phase
-•	build the student-driver operational interaction layer
-•	create backend structure for:
-o	wait request
-o	I’m here
-•	enforce one active waiting state per student
-•	implement latest action wins rule
-•	connect actions to existing pickup points and route structure
-•	keep it Laravel-first
-•	do not jump to Firestore yet unless explicitly needed later
-________________________________________
-RECOMMENDED NEXT ORDER AFTER STEP 37
-Recommended next sequence after the next chat starts:
-1.	Step 37 — Wait Request and I’m Here logic
-2.	Step 38 — QR Boarding groundwork
-3.	Step 39 — Trip logic / active trip state
-4.	Step 40 — Audit logs / analytics source records
-5.	Step 41 — Maps / location / radius validation
-6.	Step 42 — Firestore live layer
-7.	Step 43 — Firebase custom token + live read integration
-8.	Step 44 — Push notifications
-This order best preserves your locked architecture and avoids rework.
-________________________________________
-IMPORTANT FILES / AREAS NOW RELEVANT FOR THE NEXT CHAT
-You do not need to paste all code files into the new source, but the new chat should understand that these areas now exist and are central:
-Models
-•	User
-•	Driver
-•	Bus
-•	RouteModel
-•	Schedule
-•	PickupPoint
-•	Barangay
-•	Student
-•	ParentModel
-Controllers
-•	DashboardController
-•	DriverDashboardController
-•	Admin\DriverManagementController
-•	Admin\BusManagementController
-•	Admin\RouteManagementController
-•	Admin\ScheduleManagementController
-•	Admin\PickupPointManagementController
-•	existing student/parent approval controllers remain completed and should not be reworked
-Views
-•	dashboards/admin.blade.php
-•	driver/dashboard.blade.php
-•	admin/drivers/*
-•	admin/buses/*
-•	admin/routes/*
-•	admin/schedules/*
-•	admin/pickup-points/*
-Routes
-•	routes/web.php has role-based admin routes and driver dashboard route already in place
-These do not need to be pasted as full code into the new handoff source, but the new chat should treat them as current project reality.
-________________________________________
-IMPORTANT INSTRUCTION FOR THE NEW CHAT
-Continue from:
-Step 37 — Wait Request and “I’m Here at a Pickup Point” logic
-Use:
-•	Bootstrap only
-•	existing project structure
-•	same coding style
-•	exact final copy-paste code
-•	do not rework completed approval flow
-•	do not rework completed admin CRUD modules
-•	follow revised architecture decisions already locked
-•	stay Laravel-first for writes and business logic
-________________________________________
+## 🧠 PROJECT CONTEXT (READ FIRST – IMPORTANT)
 
+This is a **Laravel + MySQL + Firebase (Firestore)** based system:
+
+* Laravel = backend (source of truth)
+* MySQL = main database
+* Firestore = live layer (real-time bus tracking only)
+* Bootstrap = UI framework (FINAL — no Tailwind in final system)
+
+STRICT RULES:
+
+* ❌ Do NOT redesign architecture
+* ❌ Do NOT replace existing working logic
+* ❌ Do NOT create duplicate systems
+* ✅ Always build ON TOP of existing code
+* ✅ Always ask for files before editing if unsure
+* ✅ Avoid rework and avoid breaking working features
+
+---
+
+# ✅ DONE (STABLE — DO NOT TOUCH)
+
+These are already working and **should NOT be rewritten**:
+
+### 🔹 Core System
+
+* Student / Driver / Admin dashboards
+* Authentication + role-based system
+* Bus, Route, Schedule, Pickup Point CRUD
+* Barangay-based filtering (VERY IMPORTANT)
+
+### 🔹 Waiting System
+
+* Wait Request
+* I’m Here
+* Driver responses (wait / cannot wait)
+* Radius validation (already implemented)
+
+### 🔹 QR SYSTEM (FINALIZED CORE)
+
+* QR token generation
+* QR validation
+* Expiry handling
+* Duplicate scan protection (already used logic)
+* Error handling:
+
+  * invalid
+  * expired
+  * already used
+
+### 🔹 FIREBASE LIVE SYSTEM
+
+* Custom token auth
+* Firestore read (student dashboard)
+* Firestore write (driver manual send)
+* Structure:
+
+```
+barangays/{barangayId}/live_buses/{busId}
+```
+
+### 🔹 MAP (STEP 54 COMPLETE)
+
+* Student map (Google Maps JS API)
+* Admin live monitoring map
+* Markers working
+* Firestore listener connected
+
+---
+
+# ⚠️ TEMPORARY ONLY (DO NOT FINALIZE YET)
+
+These are intentionally temporary — do NOT over-engineer:
+
+### 🔸 Driver location
+
+* Currently manual (button submit)
+* WILL BE AUTO later
+
+### 🔸 Pickup point selection
+
+* Currently dropdown only
+* WILL BE MAP PICKER later
+
+### 🔸 Route creation
+
+* No map yet
+* WILL HAVE start/end + polyline later
+
+### 🔸 Dashboard UI
+
+* Not final design
+* Only readable layout for now
+
+---
+
+# ❗ PENDING (NOT YET IMPLEMENTED)
+
+These are the REAL missing parts:
+
+---
+
+## 🗺️ MAP SYSTEM (MAJOR MISSING PARTS)
+
+### 1. Driver Map (NOT DONE)
+
+Driver should have:
+
+* live map
+* own bus marker
+* route line
+* pickup points
+
+---
+
+### 2. Parent Map (NOT DONE)
+
+Parent should:
+
+* see child's assigned bus
+* see live bus location
+* read-only map
+
+---
+
+### 3. Route Map Picker (NOT DONE)
+
+Admin should:
+
+* click map for start
+* click map for end
+* generate route line (polyline)
+
+---
+
+### 4. Pickup Point Map Picker (NOT DONE)
+
+Admin should:
+
+* see route line
+* click along route
+* create pickup points visually
+
+---
+
+### 5. Route Polyline + ETA (NOT DONE)
+
+Later:
+
+* draw route line
+* compute ETA per pickup point
+
+---
+
+## 📊 DATA / SYSTEM IMPROVEMENTS
+
+### Driver Dashboard
+
+* Recent logs should be LIMITED (not infinite)
+* Example:
+
+  * latest 10
+  * or today only
+
+### Admin
+
+* Keep FULL logs (for demo/defense)
+
+### Future:
+
+* retention cleanup (1–2 months auto delete)
+
+---
+
+# 🚀 NEXT RECOMMENDED STEP (START HERE)
+
+👉 **STEP 55: DRIVER MAP IMPLEMENTATION**
+
+Why:
+
+* student map already exists
+* admin map already exists
+* next logical role = driver
+
+---
+
+# 📂 IMPORTANT FILES (ASK BEFORE CODING)
+
+Always request these before editing:
+
+### Driver side
+
+* `resources/views/driver/dashboard.blade.php`
+* `DriverDashboardController.php`
+
+### Student side (reference)
+
+* `resources/views/student/dashboard.blade.php`
+* `StudentDashboardController.php`
+
+### Firebase config
+
+* `config/services.php`
+* `.env`
+
+### Map logic reference
+
+* student map JS block
+
+---
+
+# 🧠 IMPLEMENTATION RULES
+
+## 🔴 CRITICAL RULES
+
+### 1. DO NOT break existing logic
+
+* QR must still work
+* Waiting system must still work
+* Firestore must still work
+
+---
+
+### 2. DO NOT duplicate code
+
+If already exists:
+
+* reuse it
+* don’t rewrite
+
+---
+
+### 3. ALWAYS follow this structure
+
+```
+Laravel (write)
+↓
+MySQL (storage)
+↓
+Firestore (live layer only)
+↓
+Frontend (map display)
+```
+
+---
+
+### 4. ASK FOR FILES FIRST
+
+If unsure:
+* DO NOT guess
+* request file
+
+### 5. NO DESIGN FOCUS YET
+
+* focus on functionality
+* design comes later
+
+# 🧩 FUTURE STEPS (DO NOT IMPLEMENT YET)
+
+These are LATER (important for alignment):
+1. Driver auto GPS tracking
+2. Parent map
+3. Route map picker
+4. Pickup point map picker
+5. Route polyline + ETA
+6. Final dashboard UI polish
+7. Data retention system
+
+# 📌 SPECIAL NOTES (VERY IMPORTANT)
+
+### 🔹 Radius system
+* Already implemented
+* Do NOT change logic
+* only configurable values allowed
+
+### 🔹 QR system
+* Already secure
+* only add improvements (like better error messages)
+
+### 🔹 Firestore
+* LIVE ONLY
+* not source of truth
+
+### 🔹 API Key
+* can be replaced later
+* safe to use temporary key now
+
+# 🧠 DEVELOPMENT STYLE
+The assistant must:
+* think like senior dev
+* avoid unnecessary changes
+* prioritize stability over speed
+* always align with existing code
+
+# 🧾 FINAL INSTRUCTION TO NEW CHAT
+Before coding:
+1. Ask for relevant files
+2. Review existing logic
+3. Extend only (do not rewrite)
 
 

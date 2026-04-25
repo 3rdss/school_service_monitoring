@@ -13,6 +13,7 @@ class PickupPoint extends Model
     protected $fillable = [
         'barangay_id',
         'route_model_id',
+        'stop_order',
         'pickup_point_name',
         'pickup_point_description',
         'latitude',

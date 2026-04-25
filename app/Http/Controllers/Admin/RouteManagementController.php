@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PickupPoint;
 use App\Models\RouteModel;
+use App\Services\Maps\GoogleRoutesService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class RouteManagementController extends Controller
@@ -32,7 +35,7 @@ class RouteManagementController extends Controller
         return view('admin.routes.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -53,6 +56,7 @@ class RouteManagementController extends Controller
             'start_longitude' => $validated['start_longitude'] ?? null,
             'end_latitude' => $validated['end_latitude'] ?? null,
             'end_longitude' => $validated['end_longitude'] ?? null,
+            'route_polyline' => $this->resolveRoutePolyline($validated, $googleRoutesService),
         ]);
 
         return redirect()
@@ -71,7 +75,7 @@ class RouteManagementController extends Controller
         return view('admin.routes.edit', compact('route'));
     }
 
-    public function update(Request $request, RouteModel $route): RedirectResponse
+    public function update(Request $request, RouteModel $route, GoogleRoutesService $googleRoutesService): RedirectResponse
     {
         $admin = Auth::user();
 
@@ -95,6 +99,7 @@ class RouteManagementController extends Controller
             'start_longitude' => $validated['start_longitude'] ?? null,
             'end_latitude' => $validated['end_latitude'] ?? null,
             'end_longitude' => $validated['end_longitude'] ?? null,
+            'route_polyline' => $this->resolveRoutePolyline($validated, $googleRoutesService, $route->id),
         ]);
 
         return redirect()
@@ -149,5 +154,59 @@ class RouteManagementController extends Controller
         return redirect()
             ->route('admin.routes.index')
             ->with('success', 'Route permanently deleted successfully.');
+    }
+
+    private function resolveRoutePolyline(
+        array $validated,
+        GoogleRoutesService $googleRoutesService,
+        ?int $routeId = null
+    ): ?string
+    {
+        $hasCompleteCoordinates =
+            array_key_exists('start_latitude', $validated) &&
+            array_key_exists('start_longitude', $validated) &&
+            array_key_exists('end_latitude', $validated) &&
+            array_key_exists('end_longitude', $validated) &&
+            $validated['start_latitude'] !== null &&
+            $validated['start_longitude'] !== null &&
+            $validated['end_latitude'] !== null &&
+            $validated['end_longitude'] !== null;
+
+        if (!$hasCompleteCoordinates) {
+            return null;
+        }
+
+        try {
+            $intermediateWaypoints = $routeId
+                ? PickupPoint::where('route_model_id', $routeId)
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->orderBy('stop_order')
+                    ->orderBy('pickup_point_name')
+                    ->get(['latitude', 'longitude'])
+                    ->map(function (PickupPoint $pickupPoint) {
+                        return [
+                            'latitude' => (float) $pickupPoint->latitude,
+                            'longitude' => (float) $pickupPoint->longitude,
+                        ];
+                    })
+                    ->values()
+                    ->toArray()
+                : [];
+
+            return $googleRoutesService->computeEncodedPolyline(
+                (float) $validated['start_latitude'],
+                (float) $validated['start_longitude'],
+                (float) $validated['end_latitude'],
+                (float) $validated['end_longitude'],
+                $intermediateWaypoints
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Unable to generate route polyline from Google Routes API.', [
+                'message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
     }
 }

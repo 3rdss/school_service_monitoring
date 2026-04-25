@@ -32,6 +32,7 @@
                                 <th>Route Name</th>
                                 <th>Description</th>
                                 <th>Start / End Coordinates</th>
+                                <th>Route Path Status</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
                         </thead>
@@ -60,6 +61,24 @@
                                                 @endif
                                             </div>
                                         </div>
+                                    </td>
+                                    <td>
+                                        @if ($route->routePathStatus() === 'road_following_ready')
+                                            <span class="badge bg-success">Road-Following Ready</span>
+                                            <div class="small text-muted mt-1">
+                                                Saved polyline is available.
+                                            </div>
+                                        @elseif ($route->routePathStatus() === 'straight_fallback_only')
+                                            <span class="badge bg-warning text-dark">Straight Fallback Only</span>
+                                            <div class="small text-muted mt-1">
+                                                Coordinates exist, but no saved polyline yet.
+                                            </div>
+                                        @else
+                                            <span class="badge bg-secondary">Missing Coordinates</span>
+                                            <div class="small text-muted mt-1">
+                                                Saved path cannot be generated yet.
+                                            </div>
+                                        @endif
                                     </td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">

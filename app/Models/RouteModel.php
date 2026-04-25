@@ -20,7 +20,34 @@ class RouteModel extends Model
         'start_longitude',
         'end_latitude',
         'end_longitude',
+        'route_polyline',
     ];
+
+    public function hasCompleteCoordinates(): bool
+    {
+        return !is_null($this->start_latitude) &&
+            !is_null($this->start_longitude) &&
+            !is_null($this->end_latitude) &&
+            !is_null($this->end_longitude);
+    }
+
+    public function hasSavedRoutePolyline(): bool
+    {
+        return is_string($this->route_polyline) && trim($this->route_polyline) !== '';
+    }
+
+    public function routePathStatus(): string
+    {
+        if ($this->hasSavedRoutePolyline()) {
+            return 'road_following_ready';
+        }
+
+        if ($this->hasCompleteCoordinates()) {
+            return 'straight_fallback_only';
+        }
+
+        return 'missing_coordinates';
+    }
 
     public function barangay(): BelongsTo
     {

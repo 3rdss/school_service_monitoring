@@ -107,6 +107,34 @@
                     </div>
 
                     <div class="col-12">
+                        <div class="border rounded p-3 bg-light mb-3">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <strong>Current Route Path Status:</strong>
+
+                                @if ($route->routePathStatus() === 'road_following_ready')
+                                    <span class="badge bg-success">Road-Following Ready</span>
+                                @elseif ($route->routePathStatus() === 'straight_fallback_only')
+                                    <span class="badge bg-warning text-dark">Straight Fallback Only</span>
+                                @else
+                                    <span class="badge bg-secondary">Missing Coordinates</span>
+                                @endif
+                            </div>
+
+                            @if ($route->routePathStatus() === 'road_following_ready')
+                                <div class="small text-muted mb-0">
+                                    This route already has a saved road-following path. If you change coordinates and save again, Laravel will try to refresh the saved path.
+                                </div>
+                            @elseif ($route->routePathStatus() === 'straight_fallback_only')
+                                <div class="small text-muted mb-0">
+                                    This route currently relies on straight-line fallback because a saved road-following polyline is not available yet. Saving again or running the regenerate command can refresh it later.
+                                </div>
+                            @else
+                                <div class="small text-muted mb-0">
+                                    Complete start and end coordinates are required before Laravel can save a road-following path for this route.
+                                </div>
+                            @endif
+                        </div>
+
                         <div class="d-flex flex-wrap gap-2 mb-3">
                             <button type="button" class="btn btn-outline-primary btn-sm" id="setStartPointButton">
                                 Set Start Point
@@ -117,7 +145,7 @@
                         </div>
 
                         <div class="alert alert-secondary small mb-3" id="routeMapPickerStatus">
-                            Click “Set Start Point” or “Set End Point”, then click on the map.
+                            Click “Set Start Point” or “Set End Point”, then click on the map. Saved routes use the stored road-following path when available. Unsaved coordinate edits still preview as a straight line until you save again.
                         </div>
 
                         <div id="routeMapPicker" class="border rounded" style="height: 420px; width: 100%;"></div>
@@ -136,6 +164,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const googleMapsApiKey = @json(config('services.google_maps.api_key'));
+    const savedRoutePolyline = @json($route->route_polyline);
     const mapContainer = document.getElementById('routeMapPicker');
     const statusBox = document.getElementById('routeMapPickerStatus');
 
@@ -152,6 +181,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let endMarker = null;
     let routePreviewLine = null;
     let currentPickMode = null;
+    let savedCoordinateSignature = null;
 
     function setStatus(message, type = 'secondary') {
         statusBox.className = `alert alert-${type} small mb-3`;
@@ -171,7 +201,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const script = document.createElement('script');
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`;
             script.async = true;
             script.defer = true;
 
@@ -214,6 +244,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function buildCoordinateSignature() {
+        return [
+            startLatitudeInput.value,
+            startLongitudeInput.value,
+            endLatitudeInput.value,
+            endLongitudeInput.value,
+        ].join('|');
+    }
+
     function updateRoutePreviewLine(googleMaps) {
         const hasStart =
             startLatitudeInput.value !== '' &&
@@ -242,8 +281,22 @@ document.addEventListener('DOMContentLoaded', function () {
             lng: Number(endLongitudeInput.value),
         };
 
+        const shouldUseSavedRoutePath =
+            typeof savedRoutePolyline === 'string' &&
+            savedRoutePolyline.trim() !== '' &&
+            savedCoordinateSignature !== null &&
+            buildCoordinateSignature() === savedCoordinateSignature &&
+            googleMaps.geometry &&
+            googleMaps.geometry.encoding;
+
+        let polylinePath = [startPosition, endPosition];
+
+        if (shouldUseSavedRoutePath) {
+            polylinePath = googleMaps.geometry.encoding.decodePath(savedRoutePolyline);
+        }
+
         routePreviewLine = new googleMaps.Polyline({
-            path: [startPosition, endPosition],
+            path: polylinePath,
             geodesic: true,
             strokeColor: '#0d6efd',
             strokeOpacity: 0.9,
@@ -252,8 +305,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         const bounds = new googleMaps.LatLngBounds();
-        bounds.extend(startPosition);
-        bounds.extend(endPosition);
+
+        polylinePath.forEach(function (point) {
+            bounds.extend(point);
+        });
+
         map.fitBounds(bounds);
 
         if (startPosition.lat === endPosition.lat && startPosition.lng === endPosition.lng) {
@@ -279,6 +335,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         lng: Number(endLongitudeInput.value)
                     }
                     : null;
+
+            savedCoordinateSignature = buildCoordinateSignature();
 
             map = new googleMaps.Map(mapContainer, {
                 center: existingStart || existingEnd || defaultCenter,

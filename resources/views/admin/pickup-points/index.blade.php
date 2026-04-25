@@ -16,6 +16,10 @@
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
+    @if (session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
     <div class="card shadow-sm mb-4">
         <div class="card-header">
             <strong>Active Pickup Points</strong>
@@ -31,6 +35,7 @@
                                 <th>ID</th>
                                 <th>Pickup Point Name</th>
                                 <th>Route</th>
+                                <th>Stop Order</th>
                                 <th>Latitude</th>
                                 <th>Longitude</th>
                                 <th>Radius (m)</th>
@@ -44,6 +49,7 @@
                                     <td>{{ $pickupPoint->id }}</td>
                                     <td>{{ $pickupPoint->pickup_point_name }}</td>
                                     <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->stop_order }}</td>
                                     <td>{{ $pickupPoint->latitude ?? '—' }}</td>
                                     <td>{{ $pickupPoint->longitude ?? '—' }}</td>
                                     <td>{{ $pickupPoint->radius_meters ?? '—' }}</td>
@@ -86,6 +92,7 @@
                                 <th>ID</th>
                                 <th>Pickup Point Name</th>
                                 <th>Route</th>
+                                <th>Stop Order</th>
                                 <th>Deleted At</th>
                                 <th style="width: 220px;">Actions</th>
                             </tr>
@@ -96,6 +103,7 @@
                                     <td>{{ $pickupPoint->id }}</td>
                                     <td>{{ $pickupPoint->pickup_point_name }}</td>
                                     <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
+                                    <td>{{ $pickupPoint->stop_order }}</td>
                                     <td>{{ $pickupPoint->deleted_at }}</td>
                                     <td>
                                         <div class="d-flex gap-2 flex-wrap">

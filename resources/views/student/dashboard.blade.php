@@ -620,7 +620,7 @@
                         }
 
                         const script = document.createElement('script');
-                        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+                        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`;
                         script.async = true;
                         script.defer = true;
                         script.onload = function () {
@@ -655,6 +655,7 @@
                 const routeStartLng = @json($routeStartLng);
                 const routeEndLat = @json($routeEndLat);
                 const routeEndLng = @json($routeEndLng);
+                const routeEncodedPolyline = @json($selectedBus?->route?->route_polyline ?? null);
 
                 const studentRequestStatusAlert = document.getElementById('studentRequestStatusAlert');
                 const studentRequestStatusMain = document.getElementById('studentRequestStatusMain');
@@ -1113,8 +1114,16 @@
                             }
                         });
 
+                        const routePath =
+                            typeof routeEncodedPolyline === 'string' &&
+                            routeEncodedPolyline.trim() !== '' &&
+                            googleMaps.geometry &&
+                            googleMaps.geometry.encoding
+                                ? googleMaps.geometry.encoding.decodePath(routeEncodedPolyline)
+                                : [startPos, endPos];
+
                         routePolyline = new googleMaps.Polyline({
-                            path: [startPos, endPos],
+                            path: routePath,
                             geodesic: true,
                             strokeColor: '#0d6efd',
                             strokeOpacity: 0.8,
@@ -1122,8 +1131,9 @@
                             map: map
                         });
 
-                        bounds.extend(startPos);
-                        bounds.extend(endPos);
+                        routePath.forEach(function (point) {
+                            bounds.extend(point);
+                        });
                         hasBounds = true;
                     }
 

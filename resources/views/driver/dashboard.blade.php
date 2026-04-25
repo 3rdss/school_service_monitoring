@@ -1645,7 +1645,7 @@
                 }
 
                 const script = document.createElement('script');
-                script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+                script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`;
                 script.async = true;
                 script.defer = true;
 
@@ -2024,6 +2024,7 @@
             const routeStartLng = @json($routeStartLng);
             const routeEndLat = @json($routeEndLat);
             const routeEndLng = @json($routeEndLng);
+            const routeEncodedPolyline = @json($driver?->bus?->route?->route_polyline ?? null);
             const assignedBusName = @json($driver?->bus?->bus_name ?? 'Assigned Bus');
 
             loadGoogleMapsApi(googleMapsApiKey)
@@ -2085,8 +2086,16 @@
                             zIndex: 1
                         });
 
+                        const routePath =
+                            typeof routeEncodedPolyline === 'string' &&
+                            routeEncodedPolyline.trim() !== '' &&
+                            googleMaps.geometry &&
+                            googleMaps.geometry.encoding
+                                ? googleMaps.geometry.encoding.decodePath(routeEncodedPolyline)
+                                : [startPos, endPos];
+
                         window.driverRoutePolyline = new googleMaps.Polyline({
-                            path: [startPos, endPos],
+                            path: routePath,
                             geodesic: true,
                             strokeColor: '#0d6efd',
                             strokeOpacity: 0.8,
@@ -2094,8 +2103,9 @@
                             map: map
                         });
 
-                        bounds.extend(startPos);
-                        bounds.extend(endPos);
+                        routePath.forEach(function (point) {
+                            bounds.extend(point);
+                        });
                         hasAnyMapPoint = true;
                     }
 
