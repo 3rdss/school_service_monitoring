@@ -331,7 +331,7 @@
                                 <th>Driver</th>
                                 <th>Bus</th>
                                 <th>Pickup Point</th>
-                                <th>Description</th>
+                                <th>Activity</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -340,14 +340,14 @@
                                     <td>{{ $log->logged_at?->format('Y-m-d h:i A') ?? '—' }}</td>
                                     <td>
                                         <span class="badge bg-dark">
-                                            {{ $log->action_type }}
+                                            {{ $log->action_type_label }}
                                         </span>
                                     </td>
                                     <td>{{ $log->student?->full_name ?? '—' }}</td>
                                     <td>{{ $log->driver?->full_name ?? '—' }}</td>
                                     <td>{{ $log->bus?->bus_name ?? '—' }}</td>
                                     <td>{{ $log->pickupPoint?->pickup_point_name ?? '—' }}</td>
-                                    <td>{{ $log->description ?? '—' }}</td>
+                                    <td>{{ $log->human_readable_description }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

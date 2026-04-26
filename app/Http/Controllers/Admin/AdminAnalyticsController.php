@@ -137,7 +137,7 @@ class AdminAnalyticsController extends Controller
             ->where('status', 'dismissed')
             ->count();
 
-        $latestAuditLogs = AuditLog::with(['student', 'driver', 'bus', 'pickupPoint'])
+        $latestAuditLogs = AuditLog::with(['student', 'driver', 'bus', 'route', 'pickupPoint', 'trip', 'boardingLog'])
             ->where('barangay_id', $barangayId)
             ->latest('logged_at')
             ->latest('id')

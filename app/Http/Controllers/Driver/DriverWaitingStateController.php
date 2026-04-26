@@ -68,6 +68,17 @@ class DriverWaitingStateController extends Controller
         }
 
         $studentWaitingState->update($updateData);
+        $studentWaitingState->loadMissing(['student', 'bus']);
+
+        $studentLabel = $studentWaitingState->student?->full_name
+            ? 'Student ' . $studentWaitingState->student->full_name
+            : 'the student';
+        $busLabel = $studentWaitingState->bus?->bus_name ?: 'the assigned bus';
+        $responseLabel = match ($validated['driver_response']) {
+            'wait_5_minutes' => 'wait 5 minutes',
+            'wait_10_minutes' => 'wait 10 minutes',
+            'cannot_wait' => 'cannot wait',
+        };
 
         AuditLog::create([
             'barangay_id' => $studentWaitingState->barangay_id,
@@ -77,7 +88,9 @@ class DriverWaitingStateController extends Controller
             'route_model_id' => $studentWaitingState->route_model_id,
             'pickup_point_id' => $studentWaitingState->pickup_point_id,
             'action_type' => 'driver_wait_response',
-            'description' => 'Driver responded to a wait request with: ' . $validated['driver_response'],
+            'description' => 'Driver ' . $driver->full_name . ' responded to '
+                . $studentLabel . '\'s wait request for ' . $busLabel . ': '
+                . $responseLabel . '.',
             'logged_at' => now(),
         ]);
 
@@ -90,7 +103,8 @@ class DriverWaitingStateController extends Controller
                 'route_model_id' => $studentWaitingState->route_model_id,
                 'pickup_point_id' => $studentWaitingState->pickup_point_id,
                 'action_type' => 'waiting_state_auto_closed_cannot_wait',
-                'description' => 'Wait request was automatically closed after driver selected cannot_wait.',
+                'description' => $studentLabel . '\'s wait request for ' . $busLabel
+                    . ' was closed because Driver ' . $driver->full_name . ' cannot wait.',
                 'logged_at' => now(),
             ]);
         }
@@ -152,6 +166,12 @@ class DriverWaitingStateController extends Controller
             'is_active' => false,
             'completed_at' => now(),
         ]);
+        $studentWaitingState->loadMissing(['student', 'bus']);
+
+        $studentLabel = $studentWaitingState->student?->full_name
+            ? 'Student ' . $studentWaitingState->student->full_name
+            : 'the student';
+        $busLabel = $studentWaitingState->bus?->bus_name ?: 'the assigned bus';
 
         AuditLog::create([
             'barangay_id' => $studentWaitingState->barangay_id,
@@ -161,7 +181,8 @@ class DriverWaitingStateController extends Controller
             'route_model_id' => $studentWaitingState->route_model_id,
             'pickup_point_id' => $studentWaitingState->pickup_point_id,
             'action_type' => 'waiting_state_done',
-            'description' => 'Driver marked the waiting state as done.',
+            'description' => 'Driver ' . $driver->full_name . ' marked '
+                . $studentLabel . '\'s waiting state done for ' . $busLabel . '.',
             'logged_at' => now(),
         ]);
 

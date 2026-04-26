@@ -168,9 +168,12 @@ class DriverQrValidationController extends Controller
             'bus_id' => $driver->bus_id,
             'route_model_id' => $driver->bus->route_id,
             'pickup_point_id' => $existingWaitingState?->pickup_point_id,
+            'trip_id' => $activeTrip?->id,
             'boarding_log_id' => $boardingLog->id,
             'action_type' => 'qr_boarding_validated',
-            'description' => 'Driver validated student QR token and logged boarding.',
+            'description' => 'Student ' . $student->full_name . ' boarded '
+                . $driver->bus->bus_name . ' using QR validation by Driver '
+                . $driver->full_name . '.',
             'logged_at' => now(),
         ]);
 

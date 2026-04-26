@@ -20,6 +20,8 @@ class AuditLogController extends Controller
             'bus',
             'route',
             'pickupPoint',
+            'trip',
+            'boardingLog',
         ])
             ->where('barangay_id', $admin->barangay_id)
             ->latest('logged_at')
@@ -64,7 +66,11 @@ class AuditLogController extends Controller
             ->select('action_type')
             ->distinct()
             ->orderBy('action_type')
-            ->pluck('action_type');
+            ->pluck('action_type')
+            ->map(fn (string $actionType): array => [
+                'value' => $actionType,
+                'label' => AuditLog::labelForActionType($actionType),
+            ]);
 
         return view('admin.audit-logs.index', compact(
             'auditLogs',

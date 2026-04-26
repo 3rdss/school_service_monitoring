@@ -103,8 +103,10 @@ class DriverTripController extends Controller
             'driver_id' => $driver->id,
             'bus_id' => $bus->id,
             'route_model_id' => $bus->route_id,
+            'trip_id' => $trip->id,
             'action_type' => 'trip_started',
-            'description' => 'Driver started a trip.',
+            'description' => 'Driver ' . $driver->full_name . ' started '
+                . $validated['trip_direction'] . ' trip on ' . $bus->bus_name . '.',
             'logged_at' => now(),
         ]);
 
@@ -161,8 +163,10 @@ class DriverTripController extends Controller
             'driver_id' => $trip->driver_id,
             'bus_id' => $trip->bus_id,
             'route_model_id' => $trip->route_model_id,
+            'trip_id' => $trip->id,
             'action_type' => 'trip_ended',
-            'description' => 'Driver ended the active trip.',
+            'description' => 'Driver ' . $driver->full_name . ' ended trip on '
+                . ($trip->bus?->bus_name ?: 'the assigned bus') . '.',
             'logged_at' => now(),
         ]);
 

@@ -167,8 +167,10 @@ class DriverLocationController extends Controller
             'route_model_id' => $activeTrip->route_model_id,
             'trip_id' => $activeTrip->id,
             'action_type' => 'overspeed_detected',
-            'description' => 'Overspeed detected at ' . number_format($speedKmh, 2) . ' km/h with a limit of '
-                . number_format($speedLimitKmh, 2) . ' km/h.',
+            'description' => 'Driver ' . $driver->full_name . ' exceeded the speed limit on '
+                . ($activeTrip->bus?->bus_name ?: 'the assigned bus') . ' at '
+                . number_format($speedKmh, 2) . ' km/h (limit '
+                . number_format($speedLimitKmh, 2) . ' km/h).',
             'logged_at' => now(),
         ]);
 

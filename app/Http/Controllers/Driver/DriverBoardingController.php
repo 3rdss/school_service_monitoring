@@ -84,9 +84,12 @@ class DriverBoardingController extends Controller
             'bus_id' => $driver->bus_id,
             'route_model_id' => $routeModelId,
             'pickup_point_id' => $pickupPointId,
+            'trip_id' => $activeTrip?->id,
             'boarding_log_id' => $boardingLog->id,
             'action_type' => 'manual_boarding_logged',
-            'description' => 'Driver logged manual boarding groundwork.',
+            'description' => 'Student ' . $student->full_name . ' boarded '
+                . $driver->bus->bus_name . ' after manual validation by Driver '
+                . $driver->full_name . '.',
             'logged_at' => now(),
         ]);
 

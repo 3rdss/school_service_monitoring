@@ -197,8 +197,10 @@ class StudentWaitingStateController extends Controller
             'pickup_point_id' => $resolvedPickupPoint->id,
             'action_type' => $validated['action_type'],
             'description' => $validated['action_type'] === 'wait_request'
-                ? 'Student submitted a wait request within pickup radius.'
-                : 'Student marked presence at pickup point within pickup radius.',
+                ? 'Student ' . $student->full_name . ' asked the driver to wait at '
+                    . $resolvedPickupPoint->pickup_point_name . ' for ' . $bus->bus_name . '.'
+                : 'Student ' . $student->full_name . ' marked I\'m here at '
+                    . $resolvedPickupPoint->pickup_point_name . ' for ' . $bus->bus_name . '.',
             'logged_at' => now(),
         ]);
 
@@ -267,7 +269,9 @@ class StudentWaitingStateController extends Controller
                 'route_model_id' => $waitingState->route_model_id,
                 'pickup_point_id' => $waitingState->pickup_point_id,
                 'action_type' => 'waiting_state_cleared',
-                'description' => 'Student cleared the active waiting state.',
+                'description' => 'Student ' . $student->full_name
+                    . ' cleared the active waiting state for '
+                    . ($waitingState->bus?->bus_name ?: 'the assigned bus') . '.',
                 'logged_at' => now(),
             ]);
         }
