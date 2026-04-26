@@ -40,9 +40,15 @@ class PickupPointManagementController extends Controller
 
         $routes = RouteModel::where('barangay_id', $admin->barangay_id)
             ->orderBy('route_name')
-            ->get();
+            ->get(['id', 'route_name', 'start_latitude', 'start_longitude', 'end_latitude', 'end_longitude', 'route_polyline']);
 
-        return view('admin.pickup-points.create', compact('routes'));
+        // Fetch all pickup points for the barangay to provide context when a route is selected
+        $contextPickupPoints = PickupPoint::where('barangay_id', $admin->barangay_id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['route_model_id', 'latitude', 'longitude', 'pickup_point_name', 'radius_meters']);
+
+        return view('admin.pickup-points.create', compact('routes', 'contextPickupPoints'));
     }
 
     public function store(Request $request, GoogleRoutesService $googleRoutesService): RedirectResponse
@@ -99,9 +105,15 @@ class PickupPointManagementController extends Controller
 
         $routes = RouteModel::where('barangay_id', $admin->barangay_id)
             ->orderBy('route_name')
-            ->get();
+            ->get(['id', 'route_name', 'start_latitude', 'start_longitude', 'end_latitude', 'end_longitude', 'route_polyline']);
 
-        return view('admin.pickup-points.edit', compact('pickupPoint', 'routes'));
+        // Fetch all pickup points for the barangay to provide context markers/radii
+        $contextPickupPoints = PickupPoint::where('barangay_id', $admin->barangay_id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->get(['id', 'route_model_id', 'latitude', 'longitude', 'pickup_point_name', 'radius_meters']);
+
+        return view('admin.pickup-points.edit', compact('pickupPoint', 'routes', 'contextPickupPoints'));
     }
 
     public function update(Request $request, PickupPoint $pickupPoint, GoogleRoutesService $googleRoutesService): RedirectResponse

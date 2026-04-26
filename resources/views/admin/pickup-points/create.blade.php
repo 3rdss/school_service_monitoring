@@ -45,6 +45,7 @@
                                     data-start-lng="{{ $route->start_longitude }}"
                                     data-end-lat="{{ $route->end_latitude }}"
                                     data-end-lng="{{ $route->end_longitude }}"
+                                    data-polyline="{{ $route->route_polyline }}"
                                     {{ old('route_model_id') == $route->id ? 'selected' : '' }}
                                 >
                                     {{ $route->route_name }}
@@ -115,7 +116,7 @@
                             class="form-control @error('radius_meters') is-invalid @enderror"
                             value="{{ old('radius_meters', 100) }}"
                             min="1"
-                            max="1000"
+                            max="3000"
                             required
                         >
                         @error('radius_meters')
@@ -158,6 +159,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const googleMapsApiKey = @json(config('services.google_maps.api_key'));
+    const contextPickupPoints = @json($contextPickupPoints ?? []);
 
     const mapContainer = document.getElementById('pickupPointMapPicker');
     const statusBox = document.getElementById('pickupPointMapStatus');
@@ -170,6 +172,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let map = null;
     let routeStartMarker = null;
     let routeEndMarker = null;
+    let routePathLine = null;
+    let contextOverlays = [];
     let pickupPointMarker = null;
     let pickupRadiusCircle = null;
 
@@ -191,7 +195,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const script = document.createElement('script');
-            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`;
             script.async = true;
             script.defer = true;
 
@@ -244,6 +248,14 @@ document.addEventListener('DOMContentLoaded', function () {
             routeEndMarker.setMap(null);
             routeEndMarker = null;
         }
+
+        if (routePathLine) {
+            routePathLine.setMap(null);
+            routePathLine = null;
+        }
+
+        contextOverlays.forEach(overlay => overlay.setMap(null));
+        contextOverlays = [];
     }
 
     function movePickupPointTo(googleMaps, latitude, longitude) {
@@ -318,9 +330,50 @@ document.addEventListener('DOMContentLoaded', function () {
         const startLng = selectedOption.dataset.startLng;
         const endLat = selectedOption.dataset.endLat;
         const endLng = selectedOption.dataset.endLng;
+        const encodedPolyline = selectedOption.dataset.polyline;
 
         const bounds = new googleMaps.LatLngBounds();
         let hasRoutePoint = false;
+
+        // Render Context Overlays (Other Stops on the same route)
+        contextPickupPoints.forEach(p => {
+            if (p.route_model_id == selectedOption.value) {
+                const pos = { lat: Number(p.latitude), lng: Number(p.longitude) };
+                
+                const cMarker = createLabeledMarker(googleMaps, pos, p.pickup_point_name, 'P', '#6c757d');
+                cMarker.setZIndex(10);
+                contextOverlays.push(cMarker);
+
+                const cCircle = new googleMaps.Circle({
+                    strokeColor: '#343a40',
+                    strokeOpacity: 0.6,
+                    strokeWeight: 2,
+                    fillColor: '#343a40',
+                    fillOpacity: 0.1,
+                    map: map,
+                    center: pos,
+                    radius: Number(p.radius_meters || 50),
+                    clickable: false
+                });
+                contextOverlays.push(cCircle);
+            }
+        });
+
+        // Render Route Path Guideline
+        if (encodedPolyline && googleMaps.geometry && googleMaps.geometry.encoding) {
+            const decodedPath = googleMaps.geometry.encoding.decodePath(encodedPolyline);
+            routePathLine = new googleMaps.Polyline({
+                path: decodedPath,
+                geodesic: true,
+                strokeColor: '#0d6efd',
+                strokeOpacity: 0.4, // Translucent as it is just a guide
+                strokeWeight: 3,
+                map: map,
+                clickable: false
+            });
+            decodedPath.forEach(point => bounds.extend(point));
+            hasRoutePoint = true;
+        }
 
         if (startLat && startLng) {
             const startPosition = {
@@ -365,11 +418,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (hasRoutePoint) {
             map.fitBounds(bounds);
-
-            if (startLat && startLng && endLat && endLng && startLat === endLat && startLng === endLng) {
-                map.setZoom(16);
-            }
-
             setStatus('Route context loaded. Click on the map or inside the radius to place the pickup point.', 'info');
         } else {
             setStatus('This route does not yet have complete start/end map coordinates. You can still place a pickup point manually.', 'warning');

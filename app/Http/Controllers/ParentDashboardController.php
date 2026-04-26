@@ -32,6 +32,9 @@ class ParentDashboardController extends Controller
         $routeEndLat = null;
         $routeEndLng = null;
 
+        $activeWaitingState = null;
+        $lastBoardingStop = null;
+
         if ($parent && $parent->status === 'approved') {
             $announcements = Announcement::where('barangay_id', $user->barangay_id)
                 ->where('is_active', true)
@@ -52,6 +55,25 @@ class ParentDashboardController extends Controller
                 $linkedStudent = $studentRecord;
 
                 $assignedBus = $this->resolveParentTrackedBus($studentRecord->id, $user->barangay_id);
+
+                // Fetch context for ETA
+                $activeWaitingState = StudentWaitingState::with('pickupPoint')
+                    ->where('student_id', $linkedStudent->id)
+                    ->where('is_active', true)
+                    ->latest('requested_at')
+                    ->first();
+
+                $latestBoardLog = BoardingLog::with('pickupPoint')
+                    ->where('student_id', $linkedStudent->id)
+                    ->latest('boarded_at')
+                    ->first();
+
+                $lastBoardingStop = $latestBoardLog?->pickupPoint ? [
+                    'id' => $latestBoardLog->pickupPoint->id,
+                    'name' => $latestBoardLog->pickupPoint->pickup_point_name,
+                    'latitude' => $latestBoardLog->pickupPoint->latitude,
+                    'longitude' => $latestBoardLog->pickupPoint->longitude,
+                ] : null;
 
                 if (!$assignedBus) {
                     $parentTrackingMessage = 'No readable bus context is available yet for this linked student.';
@@ -97,7 +119,9 @@ class ParentDashboardController extends Controller
             'routeStartLng',
             'routeEndLat',
             'routeEndLng',
-            'parentTrackingMessage'
+            'parentTrackingMessage',
+            'activeWaitingState',
+            'lastBoardingStop'
         ));
     }
 

@@ -1,151 +1,189 @@
-PROJECT CONTEXT — CONTINUE FROM LATEST STABLE CHECKPOINT
+PROJECT HANDOFF SUMMARY - UPDATED FROM CURRENT CODE SCAN
 
-This is a Laravel 12 + Blade + Bootstrap + MySQL + Firestore school service monitoring system.
+READ THIS FIRST
+This handoff is based on the actual current Laravel project files, not only the older docs. The older handoff was outdated. The project is already beyond the old "Routes API road-following groundwork" checkpoint.
 
-LOCKED ARCHITECTURE:
-- Laravel = all writes / business logic / validation
-- MySQL = source of truth
-- Firestore = live operational layer only
-- Firebase Auth custom token flow is used for Firestore client access
-- Clients may direct-read Firestore for selected live bus tracking only
-- NO direct Firestore writes from clients
+LOCKED STACK / ARCHITECTURE
+- Laravel 12
+- Blade
 - Bootstrap only
-- NO Tailwind
-- NO Breeze UI
+- MySQL via XAMPP/phpMyAdmin as permanent source of truth
+- Laravel handles all writes, validation, approvals, logs, and business logic
+- Firestore is live operational data only
+- Clients may direct-read Firestore for selected live bus tracking only
+- Clients must not write directly to Firestore
+- Firebase Auth custom token flow is used for Firestore client reads
+- Laravel Sanctum is still later for API/mobile auth
+- FCM is still later
+- App Check is still later
+- Sensitive uploads stay in Laravel private/local storage
+- No Firebase Storage for sensitive documents
+- No SMS OTP
+- No Tailwind UI
+- No Breeze UI
+- Preserve same-barangay filtering and ownership restrictions
 
-IMPORTANT RULES:
-- Do not redesign architecture
-- Do not replace working logic
-- Do not create duplicate systems
-- Build on top of existing code
-- Read the actual current project files first before proposing code
-- Use the real current files as source of truth
-- Do not guess structure from generic Laravel examples
-- Avoid rework
-- Prefer final/permanent implementations when safe
-- Avoid DB clutter and junk temp fields
-- Give exact copy-paste code
-- State which file to open, whether to replace whole file or part, terminal commands, test checklist, what the step achieves, and next recommended step
-- Do not run destructive or automatic terminal commands
+CURRENT ACTUAL STATUS
+The project currently has:
+- Core auth/login/logout/password/profile flow
+- Role-based dashboard redirects
+- Super admin barangay and barangay-admin management
+- Student registration and approval flow
+- Parent registration and approval flow
+- Private local file access for student ID and parent proof documents
+- Barangay admin CRUD modules for drivers, buses, routes, schedules, pickup points, announcements, feedback, audit logs, analytics, overspeed monitoring, and live monitoring
+- Driver dashboard with trip controls, location tracking, QR scanner, waiting-state handling, route map, pickup points, and boarding logs
+- Student dashboard with bus selection, route map, Firestore live listener, waiting actions, ETA estimate cards, announcements, schedules, QR link, and feedback form
+- Parent dashboard with linked-student context, read-only live bus map, route rendering, child stop ETA estimate, and announcements
+- Firestore custom-token endpoint and server-side Firestore sync service
+- Google Routes API service for saving route polylines
+- Route polyline backfill Artisan command
 
-STRICT FILE SAFETY RULE:
-- Only modify files that are directly required for this specific step
-- If a file is not directly related to this step, DO NOT modify it
-- You may read other files for reference (coding style, naming, structure), but treat them as READ-ONLY
-- Do not refactor or "clean up" unrelated files
-- Do not touch student, parent, driver, feedback, analytics, or audit files unless absolutely required for this Routes API step
-- If unsure whether a file should be modified, do NOT modify it and say why
+IMPORTANT ACTUAL FILES
+Rules/context:
+- AGENTS.md
+- GEMINI.md
+- .agents/rules/project-safety-and-style.md
+- docs/project-context/handoff-summary.txt
+- docs/project-context/reference or archive/*
 
-CURRENT PRESERVED DECISIONS:
-- Driver final tracking direction:
-  - request location permission early
-  - Start Trip starts automatic live sending
-  - End Trip stops automatic live sending
-  - no tracking on login alone
-  - movement without active trip = reminder only
-  - no movement during active trip = reminder only
-- Driver core is good enough for now; remaining driver polish should be grouped later with route/polyline / Routes API revisit
-- Parent privacy direction:
-  - child full name + student ID okay
-  - no child email
-  - bus name is primary
-  - plate number optional secondary only
-  - announcements lower on page
-- Light polling is the preferred permanent direction for student/driver waiting-state request-response UI
-- Firestore realtime is only for selected live bus tracking
-- Bootstrap is the final UI framework
+Routes/config:
+- routes/web.php
+- routes/console.php
+- config/services.php
+- config/firebase.php
 
-CURRENT STABLE STATUS:
-- Core dashboards/auth/CRUD/barangay filtering working
-- Waiting system working
-- QR groundwork working
-- Firestore live bus groundwork working
-- Student map groundwork working
-- Driver map groundwork working
-- Parent read-only live map groundwork working
-- Route create/edit start-end coordinate groundwork working
-- Admin route polyline preview groundwork working
-- Pickup point map picker groundwork working enough
-- Student/parent/driver straight route line rendering working
-- Feedback module working
-- Feedback analytics working
-- Audit logs filters/search working
-- Overspeeding groundwork is already done
-- Google Routes API is enabled
-- Separate frontend Maps key and backend Routes key are already prepared
-- Laravel env/config for maps/routes keys are already set
+Core models:
+- app/Models/User.php
+- app/Models/Barangay.php
+- app/Models/Student.php
+- app/Models/ParentModel.php
+- app/Models/Driver.php
+- app/Models/Bus.php
+- app/Models/RouteModel.php
+- app/Models/Schedule.php
+- app/Models/PickupPoint.php
+- app/Models/StudentWaitingState.php
+- app/Models/BoardingLog.php
+- app/Models/StudentQrToken.php
+- app/Models/Trip.php
+- app/Models/AuditLog.php
+- app/Models/Announcement.php
+- app/Models/StudentFeedback.php
+- app/Models/OverspeedEvent.php
 
-IMPORTANT CURRENT ROUTE STATUS:
-- route_models already uses:
-  - start_latitude
-  - start_longitude
-  - end_latitude
-  - end_longitude
-- Current route preview/rendered line is straight groundwork only
-- It is NOT yet road-following
-- No ETA yet
-- No traffic logic yet
+Important services:
+- app/Services/Firebase/FirebaseCustomTokenService.php
+- app/Services/Firestore/LiveTrackingFirestoreService.php
+- app/Services/Maps/GoogleRoutesService.php
 
-THIS NEXT STEP SHOULD BE:
-ROUTES API ROAD-FOLLOWING PATH GROUNDWORK ONLY
+Important dashboards/views:
+- resources/views/student/dashboard.blade.php
+- resources/views/parent/dashboard.blade.php
+- resources/views/driver/dashboard.blade.php
+- resources/views/admin/live-monitoring/index.blade.php
+- resources/views/admin/routes/*
+- resources/views/admin/pickup-points/*
+- resources/views/admin/analytics/index.blade.php
+- resources/views/admin/overspeed/index.blade.php
+- resources/views/admin/feedback/index.blade.php
+- resources/views/admin/audit-logs/index.blade.php
+- resources/views/admin/announcements/*
 
-IMPORTANT:
-- This step is ONLY for road-following path / polyline groundwork
-- Do NOT add ETA yet
-- Do NOT add traffic yet
-- Do NOT add pickup-point ETA yet
-- Do NOT redesign the route system
-- Do NOT remove existing start/end coordinate fields
-- Do NOT break current maps or dashboards
-- Do NOT move API calling to frontend
-- Laravel backend should handle Routes API usage
-- Frontend should only display the resulting route path
+COMPLETED / WORKING ENOUGH
 
-BEST DIRECTION FOR THIS STEP:
-- Inspect the current actual route-related files first
-- Decide the safest minimal implementation
-- Prefer storing reusable route path data in MySQL if that is the cleanest final direction
-- Avoid making repeated live Routes API calls from the browser
-- Keep first version simple and safe
+1. Core Foundation
+Done:
+- Laravel auth foundation
+- role-based route groups
+- role-based dashboard redirect
+- Bootstrap Blade UI
+- MySQL-backed models and migrations
+- private local file storage for sensitive uploads
+- student/parent status approval and rejection
+- rejection reason emails in existing mail flow
+- same-barangay filtering in admin modules
 
-WHAT I WANT YOU TO DO FIRST:
-1. Read the actual current relevant project files
-2. Summarize the safest exact scope for the Routes API groundwork step
-3. List the minimal files that truly need modification
-4. Explain whether the best approach is:
-   - store route polyline/path in DB
-   - fetch/update it during route create/edit
-   - then render it on existing dashboards
-5. Do NOT code yet until the file list and approach are clear and minimal
+2. Super Admin
+Done:
+- create/edit/delete/restore/permanent delete barangays
+- create/edit/delete/restore/permanent delete barangay admins
+- prevents deleting a barangay with linked admin accounts
+- prevents removing the last admin in a barangay
 
-LIKELY FILES TO INSPECT FIRST:
-- current route management controller
-- current route model
-- current admin route create/edit blades
-- current dashboard map blades for student, parent, and driver
-- current routes/web.php
-- current services/config if needed for the routes key
-- any current helper/service already used for route map preview
+3. Admin Transport CRUD
+Done:
+- Driver management with account creation, validation, bus assignment, soft delete/restore/permanent delete
+- Bus management with route assignment, status, capacity, soft delete/restore/permanent delete
+- Route management with start/end coordinates and route path status
+- Schedule management with multi-day weekday booleans
+- Pickup point management with route link, stop order, coordinates, radius, map picker, soft delete/restore/permanent delete
+- Announcements management with same-barangay visibility
+- Student feedback management with filters, status update, soft delete/restore/permanent delete
+- Audit log page with filters/search
+- Analytics groundwork with counts, latest audit logs, feedback summary, overspeed summary
+- Overspeed monitoring with speed limit setting and filters
+- Admin live monitoring page with Firestore read-only selected bus listener
 
-IMPORTANT RESPONSE STYLE:
-- First: summarize what you found from the real files
-- Second: state the minimal files that actually need to change
-- Third: explain the safest implementation approach
-- Fourth: only then provide exact code if the structure is clear
-- For each changed file, state:
-  - file path
-  - whole file replace or partial only
-  - exact copy-paste code
-- Then give:
-  - terminal commands
-  - test checklist
-  - what the step achieves
-  - next recommended step
+4. Waiting System
+Done:
+- Student can submit Wait Request
+- Student can submit "I'm at the Pick-up Point"
+- One active waiting state per student
+- Latest action wins by updating existing student waiting state
+- Browser geolocation is required for student waiting actions
+- Backend radius validation uses Haversine distance
+- Automatic nearest valid pickup point detection is now implemented
+- Manual pickup point selection is now fallback only when auto-detection fails
+- Driver can respond only to wait_request:
+  - wait_5_minutes
+  - wait_10_minutes
+  - cannot_wait
+- cannot_wait auto-closes the waiting state
+- Driver can mark waiting state done
+- Student request status uses light polling
+- Driver waiting table/counts use light polling
+- Waiting actions create audit logs
 
-DO NOT:
-- do not touch unrelated modules
-- do not guess file paths if the actual project files can be inspected
-- do not jump to ETA
-- do not jump to Android/mobile
-- do not mix this with overspeeding
-- do not silently modify extra files
+5. QR / Boarding
+Done:
+- Student QR token generation and refresh
+- QR token expiry and used/inactive protection
+- Driver camera scanner using html5-qrcode CDN
+- Driver image-file QR scan fallback
+- Manual QR token input fallback
+- Successful QR validation creates boarding log
+- Successful QR validation closes matching active waiting state
+- Manual boarding by student ID still exists
+- Boarding logs are shown on driver dashboard
+- QR/boarding events are audit logged
+
+Still temporary:
+- QR system is web groundwork, not final mobile/production anti-sharing flow.
+- QR uses browser/CDN scanner currently.
+- Full production rotating scanner/mobile integration is still later.
+
+6. Trip / Firestore Live Tracking
+Done:
+- Driver can start trip
+- Driver can end trip
+- One active trip per driver
+- One active trip per bus
+- Start trip requires assigned bus, available bus status, and assigned route
+- Start trip writes local MySQL trip record
+- Start/end trip sync Firestore live docs through Laravel service
+- Driver location updates go through Laravel, not direct client Firestore writes
+- Firestore documents used:
+  - barangays/{barangayId}/live_buses/{busId}
+  - barangays/{barangayId}/active_trips/{tripId}
+- Student, parent, and admin selected-bus views direct-read Firestore using Firebase custom token
+- Driver page auto-sends location every 30 seconds during active trip
+- Driver location permission is requested before trip start
+- Movement-without-active-trip reminder exists
+- No-movement-during-active-trip reminder exists
+- Temporary fallback tracking controls still exist in accordion
+- Manual speed override exists for testing only
+
+Important:
+- Driver final direction is still Start Trip starts tracking and End Trip stops tracking.
+- No direct Firestore writes from clients

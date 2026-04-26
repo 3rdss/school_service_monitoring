@@ -343,6 +343,23 @@
                                         </div>
                                     </div>
 
+                                    <div class="row g-3 mt-3">
+                                        <div class="col-md-6">
+                                            <div class="border rounded p-3 bg-white h-100" id="destinationEtaCard">
+                                                <div class="text-muted small" id="destinationEtaTitle">Destination ETA (School)</div>
+                                                <div class="fw-semibold" id="destinationEtaLabel">Waiting for trip...</div>
+                                                <div class="text-muted" id="destinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="border rounded p-3 bg-white h-100">
+                                                <div class="text-muted small">Stop ETA & Distance</div>
+                                                <div class="fw-semibold" id="pickupEtaLabel">Select marker for ETA</div>
+                                                <div class="text-muted" id="pickupDistanceLabel" style="font-size: 0.75rem;">—</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="alert alert-secondary mt-3 mb-0" id="liveReadStatusMessage">
                                         Preparing Firebase read-only live listener...
                                     </div>
@@ -656,6 +673,10 @@
                 const routeEndLat = @json($routeEndLat);
                 const routeEndLng = @json($routeEndLng);
                 const routeEncodedPolyline = @json($selectedBus?->route?->route_polyline ?? null);
+
+                let manualTargetPickupPoint = null;
+                let activeWaitingStateData = null;
+                let lastKnownBusData = null;
 
                 const studentRequestStatusAlert = document.getElementById('studentRequestStatusAlert');
                 const studentRequestStatusMain = document.getElementById('studentRequestStatusMain');
@@ -1044,11 +1065,19 @@
                         const payload = await response.json();
 
                         if (payload.active_waiting_state) {
+                            activeWaitingStateData = payload.active_waiting_state;
                             setUnifiedCardActive(payload.active_waiting_state);
                         } else if (payload.latest_closed_cannot_wait_state) {
+                            activeWaitingStateData = null;
                             setUnifiedCardCannotWait(payload.latest_closed_cannot_wait_state);
                         } else {
+                            activeWaitingStateData = null;
                             setUnifiedCardNeutral();
+                        }
+
+                        // Update ETA UI if we have bus data
+                        if (typeof google !== 'undefined' && google.maps && lastKnownBusData) {
+                            calculateAndDisplayEta(google.maps, lastKnownBusData);
                         }
                     } catch (error) {
                     } finally {
@@ -1056,7 +1085,142 @@
                     }
                 }
 
-                function buildMap(googleMaps) {
+                    function calculateAndDisplayEta(googleMaps, busData) {
+                        if (!routePolyline || !googleMaps.geometry) return;
+
+                        const busPos = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
+                        const path = routePolyline.getPath();
+                        const speedKmh = Number(busData.current_speed_kmh || 0);
+                        const calculationSpeed = speedKmh >= 5 ? speedKmh : 22; // Fallback to 22km/h if stopped
+                        const isEstimated = speedKmh < 5;
+
+                        // 1. Off-Route Check (200m)
+                        let minDistance = Infinity;
+                        let busSnapIndex = 0;
+
+                        for (let i = 0; i < path.getLength() - 1; i++) {
+                            const p1 = path.getAt(i);
+                            const p2 = path.getAt(i + 1);
+                            const dist = distToSegment(googleMaps, busPos, p1, p2);
+                            if (dist < minDistance) {
+                                minDistance = dist;
+                                busSnapIndex = i;
+                            }
+                        }
+
+                        // Update Titles irrespective of distance for feedback
+                        const direction = busData.trip_direction ?? 'outbound';
+                        let destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
+                        let destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
+
+                        const destTitleEl = document.getElementById('destinationEtaTitle');
+                        if (destTitleEl) destTitleEl.textContent = `Destination ETA (${destinationName})`;
+                        
+                        const destCardSubEl = document.getElementById('destinationEtaSubtitle');
+                        if (destCardSubEl) destCardSubEl.textContent = destinationSubtitle;
+
+                        if (minDistance > 200) {
+                            document.getElementById('destinationEtaLabel').textContent = 'Bus off route';
+                            document.getElementById('pickupEtaLabel').textContent = 'ETA unavailable';
+                            document.getElementById('pickupDistanceLabel').textContent = 'Distance > 200m from route';
+                            return;
+                        }
+
+                        // 2. Destination ETA
+                        let destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
+                        const distToDestination = calculateRemainingDist(googleMaps, busPos, busSnapIndex, destinationTargetIndex, path);
+                        const etaDestMin = Math.round((distToDestination / (calculationSpeed * 1000)) * 60);
+                        document.getElementById('destinationEtaLabel').textContent = formatEtaText(etaDestMin, isEstimated);
+
+                        // 3. Pickup Point ETA
+                        let target = null;
+
+                        if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
+                            target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
+                        } else if (manualTargetPickupPoint) {
+                            target = new googleMaps.LatLng(manualTargetPickupPoint.latitude, manualTargetPickupPoint.longitude);
+                        }
+
+                        if (target) {
+                            // Find target snap index
+                            let targetSnapIndex = 0;
+                            let minTargetDist = Infinity;
+                            for (let i = 0; i < path.getLength(); i++) {
+                                const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
+                                if (d < minTargetDist) {
+                                    minTargetDist = d;
+                                    targetSnapIndex = i;
+                                }
+                            }
+
+                            const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
+                            const etaPickupMin = Math.round((distToPickup / (calculationSpeed * 1000)) * 60);
+                            
+                            const targetName = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude 
+                                ? activeWaitingStateData.pickup_point_name 
+                                : manualTargetPickupPoint.name;
+
+                            const activeLabel = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude ? ' (Active Request)' : '';
+                            
+                            document.getElementById('pickupEtaLabel').textContent = `${targetName} — ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
+                            document.getElementById('pickupDistanceLabel').textContent = `${(distToPickup / 1000).toFixed(2)} km`;
+                        } else {
+                            document.getElementById('pickupEtaLabel').textContent = 'Select marker for ETA';
+                            document.getElementById('pickupDistanceLabel').textContent = '—';
+                        }
+                    }
+
+                    function formatEtaText(mins, isEstimated) {
+                        const estSuffix = isEstimated ? ' (Estimated)' : '';
+                        if (mins < 1) {
+                            return `< 1 min${estSuffix}`;
+                        }
+                        return `${mins} ${mins === 1 ? 'min' : 'mins'}${estSuffix}`;
+                    }
+
+                    function distToSegment(googleMaps, p, v, w) {
+                        const l2 = googleMaps.geometry.spherical.computeDistanceBetween(v, w) ** 2;
+                        if (l2 === 0) return googleMaps.geometry.spherical.computeDistanceBetween(p, v);
+                        return googleMaps.geometry.spherical.computeDistanceBetween(p, getClosestPointOnSegment(googleMaps, p, v, w));
+                    }
+
+                    function getClosestPointOnSegment(googleMaps, p, v, w) {
+                        const l2 = Math.pow(googleMaps.geometry.spherical.computeDistanceBetween(v, w), 2);
+                        if (l2 === 0) return v;
+                        const fraction = Math.max(0, Math.min(1, project(googleMaps, p, v, w)));
+                        return googleMaps.geometry.spherical.interpolate(v, w, fraction);
+                    }
+
+                    function project(googleMaps, p, v, w) {
+                        const headingVW = googleMaps.geometry.spherical.computeHeading(v, w);
+                        const headingVP = googleMaps.geometry.spherical.computeHeading(v, p);
+                        const distVP = googleMaps.geometry.spherical.computeDistanceBetween(v, p);
+                        const distVW = googleMaps.geometry.spherical.computeDistanceBetween(v, w);
+                        const angle = (headingVP - headingVW) * (Math.PI / 180);
+                        return (distVP * Math.cos(angle)) / distVW;
+                    }
+
+                    function calculateRemainingDist(googleMaps, currentPos, snapIndex, targetIndex, path) {
+                        let total = 0;
+                        if (snapIndex === targetIndex) return 0;
+
+                        if (snapIndex < targetIndex) {
+                            // Forward distance (Outbound or forward-looking pickup)
+                            total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex+1));
+                            for (let i = snapIndex + 1; i < targetIndex; i++) {
+                                total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i+1));
+                            }
+                        } else {
+                            // Backward distance (Return or backward-looking pickup)
+                            total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex));
+                            for (let i = snapIndex; i > targetIndex; i--) {
+                                total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i-1));
+                            }
+                        }
+                        return total;
+                    }
+
+                    function buildMap(googleMaps) {
                     if (!mapContainer) {
                         return;
                     }
@@ -1176,6 +1340,16 @@
 
                         marker.addListener('click', function () {
                             infoWindow.open(map, marker);
+                            manualTargetPickupPoint = {
+                                id: pickupPoint.id,
+                                name: pickupPoint.name,
+                                latitude: pickupPoint.latitude,
+                                longitude: pickupPoint.longitude
+                            };
+                            // Trigger immediate update if possible
+                            if (lastKnownBusData) {
+                                calculateAndDisplayEta(googleMaps, lastKnownBusData);
+                            }
                         });
 
                         pickupPointMarkers.push(marker);
@@ -1295,6 +1469,9 @@
                             liveLatitude.textContent = '—';
                             liveLongitude.textContent = '—';
                             liveSpeed.textContent = '—';
+                            document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';
+                            document.getElementById('pickupEtaLabel').textContent = '—';
+                            document.getElementById('pickupDistanceLabel').textContent = '—';
 
                             liveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
                             liveReadStatusMessage.textContent = 'No live Firestore bus document found for the selected bus yet.';
@@ -1302,6 +1479,12 @@
                         }
 
                         const data = snapshot.data();
+                        if (!data) return;
+
+                        console.log("LIVE DATA:", data);
+                        console.log("TRIP DIRECTION:", data.trip_direction);
+
+                        lastKnownBusData = data;
 
                         liveTripStatus.textContent = data.trip_status ?? '—';
                         liveLatitude.textContent = data.current_latitude ?? '—';
@@ -1315,14 +1498,21 @@
                             data.current_longitude !== undefined
                         ) {
                             updateBusMarker(googleMaps, data.current_latitude, data.current_longitude);
+                            calculateAndDisplayEta(googleMaps, data);
+                        } else {
+                            document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';
                         }
 
                         liveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                        liveReadStatusMessage.textContent = 'Live bus document is updating from Firestore.';
-                    }, function () {
+                        liveReadStatusMessage.textContent = 'Firebase live bus tracking data is updating.';
+                    }, function (error) {
+                        console.error("Firestore error:", error);
                         liveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
-                        liveReadStatusMessage.textContent = 'Live Firestore listener failed. Check Firebase auth/rules/config.';
+                        liveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                     });
+
+
+
                 } catch (error) {
                     liveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                     liveReadStatusMessage.textContent = error.message;

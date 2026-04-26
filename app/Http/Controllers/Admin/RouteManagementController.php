@@ -72,7 +72,14 @@ class RouteManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        return view('admin.routes.edit', compact('route'));
+        // Load pickup points to show as markers and radius rings on the map
+        $pickupPoints = PickupPoint::where('route_model_id', $route->id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('stop_order')
+            ->get(['latitude', 'longitude', 'pickup_point_name', 'radius_meters']);
+
+        return view('admin.routes.edit', compact('route', 'pickupPoints'));
     }
 
     public function update(Request $request, RouteModel $route, GoogleRoutesService $googleRoutesService): RedirectResponse

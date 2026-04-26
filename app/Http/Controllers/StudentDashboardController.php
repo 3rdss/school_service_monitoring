@@ -158,7 +158,10 @@ class StudentDashboardController extends Controller
                     ? 'Wait Request'
                     : 'I’m at the Pick-up Point',
                 'bus_name' => $activeWaitingState->bus?->bus_name ?? '—',
+                'pickup_point_id' => $activeWaitingState->pickup_point_id,
                 'pickup_point_name' => $activeWaitingState->pickupPoint?->pickup_point_name ?? '—',
+                'pickup_point_latitude' => $activeWaitingState->pickupPoint?->latitude,
+                'pickup_point_longitude' => $activeWaitingState->pickupPoint?->longitude,
                 'driver_response' => $activeWaitingState->driver_response,
                 'driver_response_label' => match ($activeWaitingState->driver_response) {
                     'wait_5_minutes' => 'Wait 5 minutes',

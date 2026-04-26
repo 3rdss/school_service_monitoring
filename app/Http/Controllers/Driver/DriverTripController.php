@@ -74,15 +74,28 @@ class DriverTripController extends Controller
                 ->with('error', 'This bus already has an active trip.');
         }
 
+        $validated = request()->validate([
+            'trip_direction' => 'required|in:outbound,return',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
         $trip = Trip::create([
             'barangay_id' => $user->barangay_id,
             'driver_id' => $driver->id,
             'bus_id' => $bus->id,
             'route_model_id' => $bus->route_id,
             'trip_status' => 'active',
+            'trip_direction' => $validated['trip_direction'],
             'started_at' => now(),
             'ended_at' => null,
-            'notes' => null,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        Log::info('Trip direction saved', [
+            'request_trip_direction' => request()->input('trip_direction'),
+            'validated_trip_direction' => $validated['trip_direction'],
+            'saved_trip_direction' => $trip->trip_direction,
+            'trip_id' => $trip->id,
         ]);
 
         AuditLog::create([

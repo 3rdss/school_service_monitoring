@@ -161,6 +161,23 @@
                         </div>
                     </div>
 
+                    <div class="row g-3 mt-3">
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 bg-white h-100" id="parentDestinationEtaCard">
+                                <div class="text-muted small" id="parentDestinationEtaTitle">Destination ETA (School)</div>
+                                <div class="fw-semibold" id="parentDestinationEtaLabel">Waiting for trip...</div>
+                                <div class="text-muted" id="parentDestinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 bg-white h-100">
+                                <div class="text-muted small">Child's Stop ETA & Distance</div>
+                                <div class="fw-semibold" id="parentChildStopEtaLabel">—</div>
+                                <div class="text-muted" id="parentChildStopDistanceLabel" style="font-size: 0.75rem;">—</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="alert alert-secondary mt-3 mb-0" id="parentLiveReadStatusMessage">
                         Preparing live tracking...
                     </div>
@@ -245,6 +262,9 @@
             const routeEndLat = @json($routeEndLat);
             const routeEndLng = @json($routeEndLng);
             const routeEncodedPolyline = @json($assignedBus?->route?->route_polyline ?? null);
+            
+            const activeWaitingState = @json($activeWaitingState);
+            const lastBoardingStop = @json($lastBoardingStop);
 
             const parentLiveTripStatus = document.getElementById('parentLiveTripStatus');
             const parentLiveLatitude = document.getElementById('parentLiveLatitude');
@@ -260,6 +280,141 @@
             let routeStartMarker = null;
             let routeEndMarker = null;
             let routePolyline = null;
+
+            function calculateAndDisplayEta(googleMaps, busData) {
+                if (!routePolyline || !googleMaps.geometry) return;
+
+                const busPos = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
+                const path = routePolyline.getPath();
+                const speedKmh = Number(busData.current_speed_kmh || 0);
+                const calculationSpeed = speedKmh >= 5 ? speedKmh : 22; // Fallback to 22km/h
+                const isEstimated = speedKmh < 5;
+
+                // 1. Off-Route Check (200m)
+                let minDistance = Infinity;
+                let busSnapIndex = 0;
+
+                for (let i = 0; i < path.getLength() - 1; i++) {
+                    const p1 = path.getAt(i);
+                    const p2 = path.getAt(i + 1);
+                    const dist = distToSegment(googleMaps, busPos, p1, p2);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        busSnapIndex = i;
+                    }
+                }
+
+                // Update Labels immediately for feedback
+                const direction = busData.trip_direction ?? 'outbound';
+                let destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
+                let destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
+
+                const parentDestTitleEl = document.getElementById('parentDestinationEtaTitle');
+                if (parentDestTitleEl) parentDestTitleEl.textContent = `Destination ETA (${destinationName})`;
+                
+                const parentDestCardSubEl = document.getElementById('parentDestinationEtaSubtitle');
+                if (parentDestCardSubEl) parentDestCardSubEl.textContent = destinationSubtitle;
+
+                if (minDistance > 200) {
+                    document.getElementById('parentDestinationEtaLabel').textContent = 'Bus off route';
+                    document.getElementById('parentChildStopEtaLabel').textContent = 'ETA unavailable';
+                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Distance > 200m from route';
+                    return;
+                }
+
+                // 2. Destination ETA
+                let destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
+                const distToDestination = calculateRemainingDist(googleMaps, busPos, busSnapIndex, destinationTargetIndex, path);
+                const etaDestMin = Math.round((distToDestination / (calculationSpeed * 1000)) * 60);
+                document.getElementById('parentDestinationEtaLabel').textContent = formatEtaText(etaDestMin, isEstimated);
+
+                // 3. Child's Stop ETA (Automatic Context)
+                let target = null;
+
+                if (activeWaitingState && activeWaitingState.pickup_point) {
+                    target = new googleMaps.LatLng(activeWaitingState.pickup_point.latitude, activeWaitingState.pickup_point.longitude);
+                } else if (lastBoardingStop) {
+                    target = new googleMaps.LatLng(lastBoardingStop.latitude, lastBoardingStop.longitude);
+                }
+
+                if (target) {
+                    // Find target snap index
+                    let targetSnapIndex = 0;
+                    let minTargetDist = Infinity;
+                    for (let i = 0; i < path.getLength(); i++) {
+                        const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
+                        if (d < minTargetDist) {
+                            minTargetDist = d;
+                            targetSnapIndex = i;
+                        }
+                    }
+
+                    const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
+                    const etaPickupMin = Math.round((distToPickup / (calculationSpeed * 1000)) * 60);
+                    
+                    const targetName = activeWaitingState && activeWaitingState.pickup_point 
+                        ? activeWaitingState.pickup_point.pickup_point_name 
+                        : lastBoardingStop.name;
+                    
+                    const activeLabel = activeWaitingState && activeWaitingState.pickup_point ? ' (Active Request)' : '';
+                    
+                    document.getElementById('parentChildStopEtaLabel').textContent = `${targetName} — ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
+                    document.getElementById('parentChildStopDistanceLabel').textContent = `${(distToPickup / 1000).toFixed(2)} km`;
+                } else {
+                    document.getElementById('parentChildStopEtaLabel').textContent = 'No stop context';
+                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Wait for active request';
+                }
+            }
+
+            function formatEtaText(mins, isEstimated) {
+                const estSuffix = isEstimated ? ' (Estimated)' : '';
+                if (mins < 1) {
+                    return `< 1 min${estSuffix}`;
+                }
+                return `${mins} ${mins === 1 ? 'min' : 'mins'}${estSuffix}`;
+            }
+
+            function distToSegment(googleMaps, p, v, w) {
+                const l2 = googleMaps.geometry.spherical.computeDistanceBetween(v, w) ** 2;
+                if (l2 === 0) return googleMaps.geometry.spherical.computeDistanceBetween(p, v);
+                return googleMaps.geometry.spherical.computeDistanceBetween(p, getClosestPointOnSegment(googleMaps, p, v, w));
+            }
+
+            function getClosestPointOnSegment(googleMaps, p, v, w) {
+                const l2 = Math.pow(googleMaps.geometry.spherical.computeDistanceBetween(v, w), 2);
+                if (l2 === 0) return v;
+                const fraction = Math.max(0, Math.min(1, project(googleMaps, p, v, w)));
+                return googleMaps.geometry.spherical.interpolate(v, w, fraction);
+            }
+
+            function project(googleMaps, p, v, w) {
+                const headingVW = googleMaps.geometry.spherical.computeHeading(v, w);
+                const headingVP = googleMaps.geometry.spherical.computeHeading(v, p);
+                const distVP = googleMaps.geometry.spherical.computeDistanceBetween(v, p);
+                const distVW = googleMaps.geometry.spherical.computeDistanceBetween(v, w);
+                const angle = (headingVP - headingVW) * (Math.PI / 180);
+                return (distVP * Math.cos(angle)) / distVW;
+            }
+
+            function calculateRemainingDist(googleMaps, currentPos, snapIndex, targetIndex, path) {
+                let total = 0;
+                if (snapIndex === targetIndex) return 0;
+
+                if (snapIndex < targetIndex) {
+                    // Forward distance
+                    total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex+1));
+                    for (let i = snapIndex + 1; i < targetIndex; i++) {
+                        total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i+1));
+                    }
+                } else {
+                    // Backward distance
+                    total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex));
+                    for (let i = snapIndex; i > targetIndex; i--) {
+                        total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i-1));
+                    }
+                }
+                return total;
+            }
 
             function buildMap(googleMaps) {
                 if (!mapContainer) {
@@ -497,13 +652,14 @@
                         parentLiveLatitude.textContent = '—';
                         parentLiveLongitude.textContent = '—';
                         parentLiveSpeed.textContent = '—';
-
-                        parentLiveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
-                        parentLiveReadStatusMessage.textContent = 'No live bus data yet.';
-                        return;
+                        document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for trip...';
+                        document.getElementById('parentChildStopEtaLabel').textContent = '—';
                     }
-
                     const data = snapshot.data();
+                    if (!data) return;
+
+                    console.log("LIVE DATA:", data);
+                    console.log("TRIP DIRECTION:", data.trip_direction);
 
                     parentLiveTripStatus.textContent = data.trip_status ?? '—';
                     parentLiveLatitude.textContent = data.current_latitude ?? '—';
@@ -517,14 +673,20 @@
                         data.current_longitude !== undefined
                     ) {
                         updateBusMarker(googleMaps, data.current_latitude, data.current_longitude);
+                        calculateAndDisplayEta(googleMaps, data);
+                    } else {
+                        document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for trip...';
                     }
 
                     parentLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                    parentLiveReadStatusMessage.textContent = 'Live bus data is updating.';
-                }, function () {
+                    parentLiveReadStatusMessage.textContent = 'Firebase live bus tracking data is updating.';
+                }, function (error) {
+                    console.error("Parent Firestore error:", error);
                     parentLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                     parentLiveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                 });
+
+
             } catch (error) {
                 parentLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                 parentLiveReadStatusMessage.textContent = error.message;

@@ -44,6 +44,7 @@ class LiveTrackingFirestoreService
             'bus_status' => $bus->status,
             'driver_name' => $driver->full_name,
             'route_name' => $route?->route_name,
+            'trip_direction' => $trip->trip_direction,
             'is_trip_active' => true,
             'trip_status' => 'active',
             'current_latitude' => null,
@@ -66,6 +67,7 @@ class LiveTrackingFirestoreService
             'bus_name' => $bus->bus_name,
             'driver_name' => $driver->full_name,
             'route_name' => $route?->route_name,
+            'trip_direction' => $trip->trip_direction,
             'is_active' => true,
             'trip_status' => 'active',
             'current_latitude' => null,
@@ -170,6 +172,7 @@ class LiveTrackingFirestoreService
         $liveBusPayload = [
             'trip_id' => $trip->id,
             'route_model_id' => $trip->route_model_id,
+            'trip_direction' => $trip->trip_direction,
             'is_trip_active' => true,
             'trip_status' => 'active',
             'current_latitude' => $latitude,
@@ -182,6 +185,7 @@ class LiveTrackingFirestoreService
         $activeTripPayload = [
             'is_active' => true,
             'trip_status' => 'active',
+            'trip_direction' => $trip->trip_direction ?? 'outbound',
             'current_latitude' => $latitude,
             'current_longitude' => $longitude,
             'current_speed_kmh' => $speedKmh,

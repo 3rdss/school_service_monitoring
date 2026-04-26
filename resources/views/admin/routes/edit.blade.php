@@ -165,6 +165,8 @@
 document.addEventListener('DOMContentLoaded', function () {
     const googleMapsApiKey = @json(config('services.google_maps.api_key'));
     const savedRoutePolyline = @json($route->route_polyline);
+    const pickupPoints = @json($pickupPoints ?? []);
+    let pickupMarkers = [];
     const mapContainer = document.getElementById('routeMapPicker');
     const statusBox = document.getElementById('routeMapPickerStatus');
 
@@ -281,25 +283,38 @@ document.addEventListener('DOMContentLoaded', function () {
             lng: Number(endLongitudeInput.value),
         };
 
-        const shouldUseSavedRoutePath =
-            typeof savedRoutePolyline === 'string' &&
-            savedRoutePolyline.trim() !== '' &&
-            savedCoordinateSignature !== null &&
-            buildCoordinateSignature() === savedCoordinateSignature &&
-            googleMaps.geometry &&
-            googleMaps.geometry.encoding;
+        const currentSignature = buildCoordinateSignature();
+        const isMatch = currentSignature === savedCoordinateSignature;
 
-        let polylinePath = [startPosition, endPosition];
+        // UI Feedback: Alert the user if the path is just a preview
+        if (!isMatch) {
+            setStatus('⚠️ UNSAVED PREVIEW — Save to recalculate road-following path.', 'warning');
+        } else {
+            setStatus('Showing saved road-following path.', 'success');
+        }
 
-        if (shouldUseSavedRoutePath) {
+        let polylinePath = [];
+
+        if (isMatch && savedRoutePolyline && googleMaps.geometry && googleMaps.geometry.encoding) {
+            // Show the high-quality saved road path
             polylinePath = googleMaps.geometry.encoding.decodePath(savedRoutePolyline);
+        } else {
+            // Build a multi-point preview: Start -> Pickups -> End
+            polylinePath.push(startPosition);
+            pickupPoints.forEach(p => {
+                polylinePath.push({ 
+                    lat: Number(p.latitude), 
+                    lng: Number(p.longitude) 
+                });
+            });
+            polylinePath.push(endPosition);
         }
 
         routePreviewLine = new googleMaps.Polyline({
             path: polylinePath,
             geodesic: true,
-            strokeColor: '#0d6efd',
-            strokeOpacity: 0.9,
+            strokeColor: isMatch ? '#0d6efd' : '#fd7e14', // Blue if saved, Orange if unsaved
+            strokeOpacity: isMatch ? 0.9 : 0.7,
             strokeWeight: 4,
             map: map,
         });
@@ -365,6 +380,27 @@ document.addEventListener('DOMContentLoaded', function () {
                     '#198754'
                 );
             }
+
+            // Render Pickup Point Markers and Radii
+            pickupPoints.forEach(p => {
+                const pos = { lat: Number(p.latitude), lng: Number(p.longitude) };
+                
+                // Marker
+                createLabeledMarker(googleMaps, pos, p.pickup_point_name, 'P', '#6c757d');
+
+                // Radius Circle Visualization
+                new googleMaps.Circle({
+                    strokeColor: '#dc3545',
+                    strokeOpacity: 0.6,
+                    strokeWeight: 2,
+                    fillColor: '#dc3545',
+                    fillOpacity: 0.1,
+                    map: map,
+                    center: pos,
+                    radius: Number(p.radius_meters || 50),
+                    clickable: false
+                });
+            });
 
             updateRoutePreviewLine(googleMaps);
 

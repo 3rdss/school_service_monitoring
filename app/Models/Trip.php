@@ -13,6 +13,7 @@ class Trip extends Model
         'bus_id',
         'route_model_id',
         'trip_status',
+        'trip_direction',
         'started_at',
         'ended_at',
         'notes',

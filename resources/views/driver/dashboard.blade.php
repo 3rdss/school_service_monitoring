@@ -94,6 +94,17 @@
                                 </div>
 
                                 <div class="col-12">
+                                    <label for="trip_direction" class="form-label">Trip Direction</label>
+                                    <select name="trip_direction" id="trip_direction" class="form-select @error('trip_direction') is-invalid @enderror" required>
+                                        <option value="outbound" {{ old('trip_direction') === 'outbound' ? 'selected' : '' }}>Outbound (Barangay Hall to School)</option>
+                                        <option value="return" {{ old('trip_direction') === 'return' ? 'selected' : '' }}>Return (School to Barangay Hall)</option>
+                                    </select>
+                                    @error('trip_direction')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12">
                                     <button type="submit" class="btn btn-primary" id="driverStartTripButton" disabled>
                                         Start Trip
                                     </button>
@@ -2007,6 +2018,14 @@
 
         window.setInterval(function () {
             refreshWaitingStateSnapshotFromBackend();
+            refreshPickupPointSummariesFromBackend().finally(function () {
+                if (window.driverBusMarker) {
+                    const currentPos = window.driverBusMarker.getPosition();
+                    if (currentPos) {
+                        refreshPickupPointInfoWindowsForDriver(currentPos.lat(), currentPos.lng());
+                    }
+                }
+            });
         }, 10000);
 
         if (hasActiveTrip) {
