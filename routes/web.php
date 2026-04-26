@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\AdminLiveMonitoringController;
 use App\Http\Controllers\Admin\AdminOverspeedController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Admin\StudentFeedbackManagementController;
+use App\Http\Controllers\Admin\AdminTripHistoryController;
 
 
 Route::get('/', function () {
@@ -295,6 +296,12 @@ Route::middleware(['auth'])->group(function () {
 
         Route::delete('/student-feedback/{id}/force-delete', [StudentFeedbackManagementController::class, 'forceDelete'])
             ->name('admin.feedback.forceDelete');
+
+        Route::get('/trip-history', [AdminTripHistoryController::class, 'index'])
+            ->name('admin.trip-history.index');
+
+        Route::get('/trip-history/{id}', [AdminTripHistoryController::class, 'show'])
+            ->name('admin.trip-history.show');
                 
     });
 

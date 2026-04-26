@@ -101,6 +101,8 @@ class ParentDashboardController extends Controller
                             'latitude' => $pickupPoint->latitude,
                             'longitude' => $pickupPoint->longitude,
                             'radius_meters' => $pickupPoint->radius_meters,
+                            'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
+                            'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
                         ];
                     })->values()->toArray();
                 }

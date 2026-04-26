@@ -237,7 +237,7 @@
                     }
 
                     const script = document.createElement('script');
-                    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+                    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`;
                     script.async = true;
                     script.defer = true;
                     script.onload = function () {
@@ -259,6 +259,7 @@
             const adminBarangayId = @json(auth()->user()->barangay_id);
             const googleMapsApiKey = @json(config('services.google_maps.api_key'));
             const pickupPoints = @json($pickupPointsForMap);
+            const routeData = @json($routeData ?? null);
 
             const adminLiveTripId = document.getElementById('adminLiveTripId');
             const adminLiveRouteId = document.getElementById('adminLiveRouteId');
@@ -274,6 +275,9 @@
             let busMarker = null;
             let pickupPointMarkers = [];
             let pickupPointCircles = [];
+            let routeLine = null;
+            let routeStartMarker = null;
+            let routeEndMarker = null;
 
             function formatFirestoreTimestamp(timestampValue) {
                 if (!timestampValue) {
@@ -351,16 +355,83 @@
                     pickupPointCircles.push(circle);
                 });
 
-                if (pickupPointMarkers.length > 0) {
-                    const bounds = new googleMaps.LatLngBounds();
+                const bounds = new googleMaps.LatLngBounds();
 
-                    pickupPointMarkers.forEach(function (marker) {
-                        bounds.extend(marker.getPosition());
-                    });
+                pickupPointMarkers.forEach(function (marker) {
+                    bounds.extend(marker.getPosition());
+                });
 
+                if (routeData) {
+                    if (routeData.start_latitude && routeData.start_longitude) {
+                        const startPos = { lat: Number(routeData.start_latitude), lng: Number(routeData.start_longitude) };
+                        routeStartMarker = new googleMaps.Marker({
+                            position: startPos,
+                            map: map,
+                            title: 'Route Start',
+                            label: { text: 'S', color: 'white', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#0d6efd', // Blue
+                                fillOpacity: 1,
+                                strokeColor: '#000000',
+                                strokeWeight: 2,
+                                scale: 10
+                            }
+                        });
+                        bounds.extend(startPos);
+                    }
+
+                    if (routeData.end_latitude && routeData.end_longitude) {
+                        const endPos = { lat: Number(routeData.end_latitude), lng: Number(routeData.end_longitude) };
+                        routeEndMarker = new googleMaps.Marker({
+                            position: endPos,
+                            map: map,
+                            title: 'Route End',
+                            label: { text: 'E', color: 'black', fontWeight: 'bold' },
+                            icon: {
+                                path: googleMaps.SymbolPath.CIRCLE,
+                                fillColor: '#ffc107', // Yellow
+                                fillOpacity: 1,
+                                strokeColor: '#000000',
+                                strokeWeight: 2,
+                                scale: 10
+                            }
+                        });
+                        bounds.extend(endPos);
+                    }
+
+                    if (routeData.route_polyline && googleMaps.geometry && googleMaps.geometry.encoding) {
+                        const path = googleMaps.geometry.encoding.decodePath(routeData.route_polyline);
+                        routeLine = new googleMaps.Polyline({
+                            path: path,
+                            geodesic: true,
+                            strokeColor: '#0d6efd',
+                            strokeOpacity: 0.8,
+                            strokeWeight: 4,
+                            map: map
+                        });
+                        path.forEach(function (latLng) {
+                            bounds.extend(latLng);
+                        });
+                    } else if (routeData.start_latitude && routeData.start_longitude && routeData.end_latitude && routeData.end_longitude) {
+                        routeLine = new googleMaps.Polyline({
+                            path: [
+                                { lat: Number(routeData.start_latitude), lng: Number(routeData.start_longitude) },
+                                { lat: Number(routeData.end_latitude), lng: Number(routeData.end_longitude) }
+                            ],
+                            geodesic: true,
+                            strokeColor: '#6c757d',
+                            strokeOpacity: 0.8,
+                            strokeWeight: 4,
+                            map: map
+                        });
+                    }
+                }
+
+                if (!bounds.isEmpty()) {
                     map.fitBounds(bounds);
-
-                    if (pickupPointMarkers.length === 1) {
+                    
+                    if (pickupPointMarkers.length === 1 && !routeData) {
                         map.setZoom(16);
                     }
                 }

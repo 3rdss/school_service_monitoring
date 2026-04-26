@@ -186,4 +186,140 @@ Done:
 
 Important:
 - Driver final direction is still Start Trip starts tracking and End Trip stops tracking.
-- No direct Firestore writes from clients
+- No direct Firestore writes from clients.
+
+7. Route / Maps / Routes API
+Done:
+- route_models has:
+  - start_latitude
+  - start_longitude
+  - end_latitude
+  - end_longitude
+  - route_polyline
+- RouteModel has route path helpers:
+  - hasCompleteCoordinates()
+  - hasSavedRoutePolyline()
+  - routePathStatus()
+- Admin route create/edit has map picker for start/end
+- Admin route edit displays saved road-following polyline when available
+- GoogleRoutesService calls Routes API computeRoutes and stores encoded polyline
+- Route create/update attempts to generate route_polyline
+- Pickup point create/update/delete/restore/force-delete refreshes route_polyline using ordered pickup stops
+- routes:backfill-polylines command exists for missing/regenerated polylines
+- Pickup point create/edit map picker uses route context, saved polyline when available, S/E/P marker meanings, and radius circles
+- Student dashboard renders route start/end, pickup points, live bus marker, and saved route polyline when available
+- Parent dashboard renders route start/end, pickup points, live bus marker, and saved route polyline when available
+- Driver dashboard renders route start/end, pickup points, driver/bus marker, and saved route polyline when available
+- Straight start-to-end fallback remains if route_polyline is missing
+
+Important current limitation:
+- Admin live monitoring currently shows pickup points and live bus marker, but does not yet render route start/end or saved route_polyline.
+- Road-following path storage is done, but true server-calculated ETA/legs are not done.
+
+8. ETA
+Done as frontend estimate only:
+- Student dashboard has destination ETA and stop ETA estimate cards
+- Parent dashboard has destination ETA and child stop ETA estimate cards
+- ETA estimate uses current Firestore bus location, saved route polyline/fallback line, current speed if available, and a 22 km/h fallback speed
+- Direction-aware destination is present:
+  - outbound goes toward route end/school
+  - return goes toward route start/barangay hall
+- Off-route check exists with 200m threshold
+
+Not final:
+- This is not official Routes API ETA.
+- No backend route legs saved yet.
+- No traffic-aware ETA yet.
+- No pickup-point ETA from Google Routes/Route Matrix yet.
+- Driver dashboard does not show ETA cards yet.
+
+9. Announcements / Schedules / Feedback
+Done:
+- Admin can manage announcements
+- Students, drivers, and parents can see active same-barangay announcements
+- Student and driver dashboards show same-barangay schedules
+- Student can submit feedback/reports
+- Feedback limited to 2 submissions per student per day
+- Admin can filter/search/manage feedback
+- Analytics includes feedback summary
+
+10. Overspeed
+Done:
+- Barangay has overspeed_limit_kmh
+- Driver location update can log overspeed events
+- Overspeed cooldown is 120 seconds per trip/driver
+- Overspeed creates audit log
+- Admin overspeed monitoring page exists
+- Analytics includes overspeed counts and latest events
+
+TEMPORARY / GROUNDWORK / LATER CLEANUP
+Keep these in mind:
+- Driver fallback tracking controls should later be hidden or removed after final tracking confidence
+- Manual speed override is testing only
+- Manual pickup point selection is now fallback only, but final UX may hide it more cleanly
+- QR scanner is web groundwork, not final mobile scanner flow
+- Student/parent ETA is browser-side estimate only
+- Admin live monitoring lacks route line rendering
+- Dashboard polish should remain module-by-module, not broad redesign
+- Old Tailwind/Alpine package traces exist in package.json, but current app CSS imports Bootstrap only. Do not clean legacy deps unless specifically asked.
+- No FCM yet
+- No App Check yet
+- No Sanctum mobile API yet
+- No native Android app yet
+- No Firebase security rules file is present in this repo scan
+
+IMPORTANT SCHEMA WARNING TO VERIFY
+There is a migration file:
+- database/migrations/2026_04_25_185004_add_trip_direction_to_trips_table.php
+
+But this migration is empty in the current files, while the code uses trips.trip_direction in:
+- app/Models/Trip.php
+- app/Http/Controllers/Driver/DriverTripController.php
+- app/Services/Firestore/LiveTrackingFirestoreService.php
+- student/parent dashboard ETA scripts
+
+Before relying on trip direction in a fresh database, verify whether the trips table actually has trip_direction. If not, the next safe step should add/fix the migration properly before running migrations.
+
+OTHER SMALL CLEANUP TO REMEMBER
+- resources/views/dashboards/admin.blade.php uses auth()->user()->barangay?->barangay_name, but Barangay model uses name. This may display fallback text instead of the actual barangay name.
+- Driver dashboard has a lot of large inline JavaScript. Do not refactor unless that module is actively being cleaned up.
+- routes:backfill-polylines makes external Google Routes API calls, so only run it when API key/billing/config are ready.
+
+WHAT IS NOT DONE YET
+Major not done:
+- FCM push notifications
+- App Check hardening
+- Laravel Sanctum API/mobile authentication
+- Native Android app
+- Firebase Security Rules file/versioning in repo
+- Official backend ETA using Routes API route legs
+- Traffic-aware ETA
+- Route Matrix / per-pickup ETA from Google
+- Admin live monitoring route path rendering
+- Full production QR anti-sharing/mobile scanner flow
+- Full dashboard final UI polish
+- Automated tests for the custom project modules
+- Data retention/cleanup policy for old logs/trips/feedback
+- Final notification system for approvals, bus arrival, delays, wait responses, etc.
+
+BEST NEXT LOGICAL STEP
+Step 59 - Schema and live-map consistency checkpoint
+
+Recommended exact order:
+1. Verify/fix trip_direction migration/schema first.
+2. Then add route start/end and saved route_polyline rendering to admin live monitoring.
+3. Then decide whether the next major feature is official backend ETA/route legs or notification groundwork.
+
+Do not jump to FCM, Android, or broad UI redesign before the trip_direction schema is verified.
+
+RESPONSE STYLE TO KEEP
+For every coding step:
+- Explain the step
+- Say what is included and not included
+- Say exactly which file to open
+- Say replace whole file or only part
+- Give exact code or exact edits
+- Then give terminal commands
+- Then give manual test checklist
+- Then say what the step achieves
+- Then say the next logical step

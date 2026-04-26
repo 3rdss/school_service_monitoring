@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('trips', function (Blueprint $table) {
-            //
+            if (!Schema::hasColumn('trips', 'trip_direction')) {
+                $table->enum('trip_direction', ['outbound', 'return'])->after('trip_status')->default('outbound');
+            }
         });
     }
 
@@ -22,7 +24,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('trips', function (Blueprint $table) {
-            //
+            if (Schema::hasColumn('trips', 'trip_direction')) {
+                $table->dropColumn('trip_direction');
+            }
         });
     }
 };

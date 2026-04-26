@@ -48,7 +48,7 @@ class RouteManagementController extends Controller
             'end_longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
-        RouteModel::create([
+        $route = RouteModel::create([
             'barangay_id' => $admin->barangay_id,
             'route_name' => $validated['route_name'],
             'route_description' => $validated['route_description'] ?? null,
@@ -56,8 +56,9 @@ class RouteManagementController extends Controller
             'start_longitude' => $validated['start_longitude'] ?? null,
             'end_latitude' => $validated['end_latitude'] ?? null,
             'end_longitude' => $validated['end_longitude'] ?? null,
-            'route_polyline' => $this->resolveRoutePolyline($validated, $googleRoutesService),
         ]);
+
+        $this->refreshRouteData($route, $googleRoutesService);
 
         return redirect()
             ->route('admin.routes.index')
@@ -106,8 +107,9 @@ class RouteManagementController extends Controller
             'start_longitude' => $validated['start_longitude'] ?? null,
             'end_latitude' => $validated['end_latitude'] ?? null,
             'end_longitude' => $validated['end_longitude'] ?? null,
-            'route_polyline' => $this->resolveRoutePolyline($validated, $googleRoutesService, $route->id),
         ]);
+
+        $this->refreshRouteData($route, $googleRoutesService);
 
         return redirect()
             ->route('admin.routes.index')
@@ -163,57 +165,61 @@ class RouteManagementController extends Controller
             ->with('success', 'Route permanently deleted successfully.');
     }
 
-    private function resolveRoutePolyline(
-        array $validated,
-        GoogleRoutesService $googleRoutesService,
-        ?int $routeId = null
-    ): ?string
+    private function refreshRouteData(RouteModel $route, GoogleRoutesService $googleRoutesService): void
     {
-        $hasCompleteCoordinates =
-            array_key_exists('start_latitude', $validated) &&
-            array_key_exists('start_longitude', $validated) &&
-            array_key_exists('end_latitude', $validated) &&
-            array_key_exists('end_longitude', $validated) &&
-            $validated['start_latitude'] !== null &&
-            $validated['start_longitude'] !== null &&
-            $validated['end_latitude'] !== null &&
-            $validated['end_longitude'] !== null;
-
-        if (!$hasCompleteCoordinates) {
-            return null;
+        if (!$route->hasCompleteCoordinates()) {
+            $route->update(['route_polyline' => null]);
+            PickupPoint::where('route_model_id', $route->id)->update([
+                'distance_from_previous_meters' => null,
+                'duration_from_previous_seconds' => null,
+            ]);
+            return;
         }
 
         try {
-            $intermediateWaypoints = $routeId
-                ? PickupPoint::where('route_model_id', $routeId)
-                    ->whereNotNull('latitude')
-                    ->whereNotNull('longitude')
-                    ->orderBy('stop_order')
-                    ->orderBy('pickup_point_name')
-                    ->get(['latitude', 'longitude'])
-                    ->map(function (PickupPoint $pickupPoint) {
-                        return [
-                            'latitude' => (float) $pickupPoint->latitude,
-                            'longitude' => (float) $pickupPoint->longitude,
-                        ];
-                    })
-                    ->values()
-                    ->toArray()
-                : [];
+            $pickupPoints = PickupPoint::where('route_model_id', $route->id)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->orderBy('stop_order')
+                ->orderBy('pickup_point_name')
+                ->get();
 
-            return $googleRoutesService->computeEncodedPolyline(
-                (float) $validated['start_latitude'],
-                (float) $validated['start_longitude'],
-                (float) $validated['end_latitude'],
-                (float) $validated['end_longitude'],
+            $intermediateWaypoints = $pickupPoints->map(function (PickupPoint $pickupPoint) {
+                return [
+                    'latitude' => (float) $pickupPoint->latitude,
+                    'longitude' => (float) $pickupPoint->longitude,
+                ];
+            })->values()->toArray();
+
+            $routeData = $googleRoutesService->computeRouteData(
+                (float) $route->start_latitude,
+                (float) $route->start_longitude,
+                (float) $route->end_latitude,
+                (float) $route->end_longitude,
                 $intermediateWaypoints
             );
+
+            $route->update([
+                'route_polyline' => $routeData['polyline'],
+            ]);
+
+            // Save legs to pickup points
+            $legs = $routeData['legs'];
+            foreach ($pickupPoints as $index => $pickupPoint) {
+                if (isset($legs[$index])) {
+                    $pickupPoint->update([
+                        'distance_from_previous_meters' => data_get($legs[$index], 'distanceMeters'),
+                        'duration_from_previous_seconds' => (int) filter_var(data_get($legs[$index], 'duration'), FILTER_SANITIZE_NUMBER_INT),
+                    ]);
+                }
+            }
         } catch (\Throwable $exception) {
-            Log::warning('Unable to generate route polyline from Google Routes API.', [
+            Log::warning('Unable to refresh route data from Google Routes API.', [
+                'route_id' => $route->id,
                 'message' => $exception->getMessage(),
             ]);
 
-            return null;
+            $route->update(['route_polyline' => null]);
         }
     }
 }

@@ -22,6 +22,7 @@ class AdminLiveMonitoringController extends Controller
         $selectedBus = null;
         $pickupPoints = collect();
         $pickupPointsForMap = [];
+        $routeData = null;
 
         $selectedBusId = request('bus_id');
 
@@ -44,8 +45,18 @@ class AdminLiveMonitoringController extends Controller
                         'latitude' => $pickupPoint->latitude,
                         'longitude' => $pickupPoint->longitude,
                         'radius_meters' => $pickupPoint->radius_meters,
+                        'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
+                        'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
                     ];
                 })->values()->toArray();
+
+                $routeData = [
+                    'start_latitude' => $selectedBus->route->start_latitude,
+                    'start_longitude' => $selectedBus->route->start_longitude,
+                    'end_latitude' => $selectedBus->route->end_latitude,
+                    'end_longitude' => $selectedBus->route->end_longitude,
+                    'route_polyline' => $selectedBus->route->route_polyline,
+                ];
             }
         }
 
@@ -53,7 +64,8 @@ class AdminLiveMonitoringController extends Controller
             'availableBuses',
             'selectedBus',
             'pickupPoints',
-            'pickupPointsForMap'
+            'pickupPointsForMap',
+            'routeData'
         ));
     }
 }

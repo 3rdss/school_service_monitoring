@@ -12,6 +12,7 @@ class BoardingLog extends Model
         'student_id',
         'driver_id',
         'bus_id',
+        'trip_id',
         'route_model_id',
         'pickup_point_id',
         'boarded_at',
@@ -51,5 +52,10 @@ class BoardingLog extends Model
     public function pickupPoint(): BelongsTo
     {
         return $this->belongsTo(PickupPoint::class);
+    }
+
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
     }
 }

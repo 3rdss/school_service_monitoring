@@ -8,9 +8,14 @@
             <p class="text-muted mb-0">View source records for your barangay only.</p>
         </div>
 
-        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-            Back to Dashboard
-        </a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
+                Back to Dashboard
+            </a>
+            <a href="{{ route('admin.trip-history.index') }}" class="btn btn-outline-primary">
+                View Trip History
+            </a>
+        </div>
     </div>
 
     <div class="card shadow-sm mb-4">

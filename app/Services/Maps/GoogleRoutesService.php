@@ -7,13 +7,13 @@ use RuntimeException;
 
 class GoogleRoutesService
 {
-    public function computeEncodedPolyline(
+    public function computeRouteData(
         float $startLatitude,
         float $startLongitude,
         float $endLatitude,
         float $endLongitude,
         array $intermediateWaypoints = []
-    ): string {
+    ): array {
         $apiKey = config('services.google_routes.api_key');
 
         if (!$apiKey) {
@@ -66,7 +66,7 @@ class GoogleRoutesService
             ->withHeaders([
                 'Content-Type' => 'application/json',
                 'X-Goog-Api-Key' => $apiKey,
-                'X-Goog-FieldMask' => 'routes.polyline.encodedPolyline',
+                'X-Goog-FieldMask' => 'routes.polyline.encodedPolyline,routes.legs',
             ])
             ->post('https://routes.googleapis.com/directions/v2:computeRoutes', $payload);
 
@@ -74,12 +74,31 @@ class GoogleRoutesService
             throw new RuntimeException('Google Routes API request failed.');
         }
 
-        $encodedPolyline = data_get($response->json(), 'routes.0.polyline.encodedPolyline');
+        $data = $response->json();
+        $encodedPolyline = data_get($data, 'routes.0.polyline.encodedPolyline');
+        $legs = data_get($data, 'routes.0.legs', []);
 
         if (!is_string($encodedPolyline) || trim($encodedPolyline) === '') {
             throw new RuntimeException('Google Routes API did not return a route polyline.');
         }
 
-        return $encodedPolyline;
+        return [
+            'polyline' => $encodedPolyline,
+            'legs' => $legs,
+        ];
+    }
+
+    /**
+     * @deprecated Use computeRouteData instead.
+     */
+    public function computeEncodedPolyline(
+        float $startLatitude,
+        float $startLongitude,
+        float $endLatitude,
+        float $endLongitude,
+        array $intermediateWaypoints = []
+    ): string {
+        $result = $this->computeRouteData($startLatitude, $startLongitude, $endLatitude, $endLongitude, $intermediateWaypoints);
+        return $result['polyline'];
     }
 }

@@ -170,6 +170,20 @@
         <div class="col-lg-3">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-body p-4 d-flex flex-column">
+                    <h3 class="h5 fw-bold mb-3">Trip History</h3>
+                    <p class="text-muted flex-grow-1">
+                        Review detailed records of completed trips and student boarding logs.
+                    </p>
+                    <a href="{{ route('admin.trip-history.index') }}" class="btn btn-dark">
+                        Open Trip History
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4 d-flex flex-column">
                     <h3 class="h5 fw-bold mb-3">Analytics</h3>
                     <p class="text-muted flex-grow-1">
                         View summary operational counts and recent audit activity for your barangay.

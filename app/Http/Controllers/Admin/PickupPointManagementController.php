@@ -252,35 +252,56 @@ class PickupPointManagementController extends Controller
     {
         if (!$route->hasCompleteCoordinates()) {
             $route->update(['route_polyline' => null]);
+            PickupPoint::where('route_model_id', $route->id)->update([
+                'distance_from_previous_meters' => null,
+                'duration_from_previous_seconds' => null,
+            ]);
 
             return false;
         }
 
-        $intermediateWaypoints = PickupPoint::where('route_model_id', $route->id)
+        $pickupPoints = PickupPoint::where('route_model_id', $route->id)
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->orderBy('stop_order')
             ->orderBy('pickup_point_name')
-            ->get(['latitude', 'longitude'])
-            ->map(function (PickupPoint $pickupPoint) {
-                return [
-                    'latitude' => (float) $pickupPoint->latitude,
-                    'longitude' => (float) $pickupPoint->longitude,
-                ];
-            })
-            ->values()
-            ->toArray();
+            ->get();
+
+        $intermediateWaypoints = $pickupPoints->map(function (PickupPoint $pickupPoint) {
+            return [
+                'latitude' => (float) $pickupPoint->latitude,
+                'longitude' => (float) $pickupPoint->longitude,
+            ];
+        })->values()->toArray();
 
         try {
+            $routeData = $googleRoutesService->computeRouteData(
+                (float) $route->start_latitude,
+                (float) $route->start_longitude,
+                (float) $route->end_latitude,
+                (float) $route->end_longitude,
+                $intermediateWaypoints
+            );
+
             $route->update([
-                'route_polyline' => $googleRoutesService->computeEncodedPolyline(
-                    (float) $route->start_latitude,
-                    (float) $route->start_longitude,
-                    (float) $route->end_latitude,
-                    (float) $route->end_longitude,
-                    $intermediateWaypoints
-                ),
+                'route_polyline' => $routeData['polyline'],
             ]);
+
+            // Save legs to pickup points
+            // Google returns legs in order: 
+            // Leg 0: Start -> WP 1
+            // Leg 1: WP 1 -> WP 2
+            // ...
+            // Leg N: WP N -> End
+            $legs = $routeData['legs'];
+            foreach ($pickupPoints as $index => $pickupPoint) {
+                if (isset($legs[$index])) {
+                    $pickupPoint->update([
+                        'distance_from_previous_meters' => data_get($legs[$index], 'distanceMeters'),
+                        'duration_from_previous_seconds' => (int) filter_var(data_get($legs[$index], 'duration'), FILTER_SANITIZE_NUMBER_INT),
+                    ]);
+                }
+            }
 
             return true;
         } catch (\Throwable $exception) {

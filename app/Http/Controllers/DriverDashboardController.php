@@ -50,6 +50,11 @@ class DriverDashboardController extends Controller
                 ->latest('id')
                 ->first();
 
+            $activeTripBoardingCount = 0;
+            if ($activeTrip) {
+                $activeTripBoardingCount = BoardingLog::where('trip_id', $activeTrip->id)->count();
+            }
+
             $recentTrips = Trip::with(['bus', 'route'])
                 ->where('driver_id', $driver->id)
                 ->latest('id')
@@ -93,7 +98,8 @@ class DriverDashboardController extends Controller
             'routeStartLat',
             'routeStartLng',
             'routeEndLat',
-            'routeEndLng'
+            'routeEndLng',
+            'activeTripBoardingCount'
         ));
     }
 
@@ -129,10 +135,22 @@ class DriverDashboardController extends Controller
         $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id);
         $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id);
 
+        $activeTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        $boardingCount = 0;
+        if ($activeTrip) {
+            $boardingCount = BoardingLog::where('trip_id', $activeTrip->id)->count();
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
                 'driver_bus_id' => $driver?->bus_id,
+                'active_trip_boarding_count' => $boardingCount,
                 'waiting_counts' => $waitingCountsByPickupPoint->map(function ($count, $pickupPointName) {
                     return [
                         'pickup_point_name' => $pickupPointName,

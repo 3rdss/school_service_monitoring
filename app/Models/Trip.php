@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Trip extends Model
 {
@@ -42,5 +43,10 @@ class Trip extends Model
     public function route(): BelongsTo
     {
         return $this->belongsTo(RouteModel::class, 'route_model_id');
+    }
+
+    public function boardingLogs(): HasMany
+    {
+        return $this->hasMany(BoardingLog::class);
     }
 }

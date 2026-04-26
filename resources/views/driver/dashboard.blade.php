@@ -70,6 +70,11 @@
                                 <div><strong>Current Trip Status:</strong> Active</div>
                                 <div><strong>Started At:</strong> {{ $activeTrip->started_at?->format('Y-m-d h:i A') }}</div>
                                 <div><strong>Bus:</strong> {{ $activeTrip->bus?->bus_name ?? '—' }}</div>
+                                <div class="mt-2">
+                                    <span class="badge bg-success fs-6" id="activeTripBoardingCountBadge">
+                                        Students onboard: {{ $activeTripBoardingCount }}
+                                    </span>
+                                </div>
                             </div>
 
                             <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
@@ -1387,6 +1392,12 @@
             })
             .then(function (payload) {
                 const snapshot = payload.data ?? {};
+                
+                const boardingCountBadge = document.getElementById('activeTripBoardingCountBadge');
+                if (boardingCountBadge && snapshot.active_trip_boarding_count !== undefined) {
+                    boardingCountBadge.textContent = `Students onboard: ${snapshot.active_trip_boarding_count}`;
+                }
+
                 buildWaitingCountsTableRows(snapshot.waiting_counts ?? []);
                 buildActiveWaitingStatesTableRows(
                     snapshot.active_waiting_states ?? [],

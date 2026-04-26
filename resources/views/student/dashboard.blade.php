@@ -349,6 +349,7 @@
                                                 <div class="text-muted small" id="destinationEtaTitle">Destination ETA (School)</div>
                                                 <div class="fw-semibold" id="destinationEtaLabel">Waiting for trip...</div>
                                                 <div class="text-muted" id="destinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
+                                                <div id="destinationEtaStatus" class="mt-2"></div>
                                             </div>
                                         </div>
                                         <div class="col-md-6">
@@ -356,6 +357,7 @@
                                                 <div class="text-muted small">Stop ETA & Distance</div>
                                                 <div class="fw-semibold" id="pickupEtaLabel">Select marker for ETA</div>
                                                 <div class="text-muted" id="pickupDistanceLabel" style="font-size: 0.75rem;">—</div>
+                                                <div id="pickupEtaStatus" class="mt-2"></div>
                                             </div>
                                         </div>
                                     </div>
@@ -1123,18 +1125,62 @@
                             document.getElementById('destinationEtaLabel').textContent = 'Bus off route';
                             document.getElementById('pickupEtaLabel').textContent = 'ETA unavailable';
                             document.getElementById('pickupDistanceLabel').textContent = 'Distance > 200m from route';
+                            
+                            const statusHtml = '<span class="badge bg-danger">Bus off route</span>';
+                            document.getElementById('destinationEtaStatus').innerHTML = statusHtml;
+                            document.getElementById('pickupEtaStatus').innerHTML = statusHtml;
                             return;
                         }
 
-                        // 2. Destination ETA
+                        // 2. Helper to get Leg-Based Duration
+                        const getDurationSeconds = (targetSnapIndex) => {
+                            const dist = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
+                            
+                            let seconds = 0;
+                            let usedLegData = false;
+
+                            const sortedStops = [...pickupPoints].sort((a, b) => (a.stop_order || 0) - (b.stop_order || 0));
+                            
+                            let totalOfficialMeters = 0;
+                            let totalOfficialSeconds = 0;
+                            
+                            sortedStops.forEach(s => {
+                                if (s.distance_from_previous_meters > 0 && s.duration_from_previous_seconds > 0) {
+                                    totalOfficialMeters += s.distance_from_previous_meters;
+                                    totalOfficialSeconds += s.duration_from_previous_seconds;
+                                }
+                            });
+
+                            if (totalOfficialMeters > 0 && totalOfficialSeconds > 0) {
+                                const officialSpeedMps = totalOfficialMeters / totalOfficialSeconds;
+                                seconds = dist / officialSpeedMps;
+                                usedLegData = true;
+                            } else {
+                                seconds = dist / (calculationSpeed / 3.6);
+                            }
+
+                            return { seconds, usedLegData };
+                        };
+
+                        const updateStatusBadge = (elementId, result) => {
+                            const el = document.getElementById(elementId);
+                            if (!el) return;
+                            if (result.usedLegData) {
+                                el.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>';
+                            } else {
+                                el.innerHTML = '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
+                            }
+                        };
+
+                        // 3. Destination ETA
                         let destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
-                        const distToDestination = calculateRemainingDist(googleMaps, busPos, busSnapIndex, destinationTargetIndex, path);
-                        const etaDestMin = Math.round((distToDestination / (calculationSpeed * 1000)) * 60);
+                        const destResult = getDurationSeconds(destinationTargetIndex);
+                        const etaDestMin = Math.round(destResult.seconds / 60);
                         document.getElementById('destinationEtaLabel').textContent = formatEtaText(etaDestMin, isEstimated);
+                        updateStatusBadge('destinationEtaStatus', destResult);
 
-                        // 3. Pickup Point ETA
+                        // 4. Pickup Point ETA
                         let target = null;
-
                         if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
                             target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
                         } else if (manualTargetPickupPoint) {
@@ -1154,7 +1200,8 @@
                             }
 
                             const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
-                            const etaPickupMin = Math.round((distToPickup / (calculationSpeed * 1000)) * 60);
+                            const pickupResult = getDurationSeconds(targetSnapIndex);
+                            const etaPickupMin = Math.round(pickupResult.seconds / 60);
                             
                             const targetName = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude 
                                 ? activeWaitingStateData.pickup_point_name 
@@ -1164,9 +1211,11 @@
                             
                             document.getElementById('pickupEtaLabel').textContent = `${targetName} — ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
                             document.getElementById('pickupDistanceLabel').textContent = `${(distToPickup / 1000).toFixed(2)} km`;
+                            updateStatusBadge('pickupEtaStatus', pickupResult);
                         } else {
                             document.getElementById('pickupEtaLabel').textContent = 'Select marker for ETA';
                             document.getElementById('pickupDistanceLabel').textContent = '—';
+                            document.getElementById('pickupEtaStatus').innerHTML = '';
                         }
                     }
 

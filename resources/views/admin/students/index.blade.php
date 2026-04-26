@@ -155,9 +155,12 @@
                     </table>
                 </div>
 
-                <div class="mt-3">
+                <div class="mt-3 d-flex gap-2">
                     <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
                         Back to Dashboard
+                    </a>
+                    <a href="{{ route('admin.trip-history.index') }}" class="btn btn-outline-primary">
+                        View Trip History
                     </a>
                 </div>
             </div>

@@ -19,6 +19,8 @@ class PickupPoint extends Model
         'latitude',
         'longitude',
         'radius_meters',
+        'distance_from_previous_meters',
+        'duration_from_previous_seconds',
     ];
 
     public function barangay(): BelongsTo

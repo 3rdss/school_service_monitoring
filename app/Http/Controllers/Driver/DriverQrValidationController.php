@@ -8,6 +8,7 @@ use App\Models\BoardingLog;
 use App\Models\Driver;
 use App\Models\StudentQrToken;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -137,11 +138,17 @@ class DriverQrValidationController extends Controller
             ->where('is_active', true)
             ->first();
 
+        $activeTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
         $boardingLog = BoardingLog::create([
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
             'bus_id' => $driver->bus_id,
+            'trip_id' => $activeTrip?->id,
             'route_model_id' => $driver->bus->route_id,
             'pickup_point_id' => $existingWaitingState?->pickup_point_id,
             'boarded_at' => now(),

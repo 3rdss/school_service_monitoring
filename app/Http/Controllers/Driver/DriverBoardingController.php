@@ -8,6 +8,7 @@ use App\Models\BoardingLog;
 use App\Models\Driver;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,11 +59,17 @@ class DriverBoardingController extends Controller
         $pickupPointId = $existingWaitingState?->pickup_point_id;
         $routeModelId = $driver->bus->route_id;
 
+        $activeTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
         $boardingLog = BoardingLog::create([
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
             'bus_id' => $driver->bus_id,
+            'trip_id' => $activeTrip?->id,
             'route_model_id' => $routeModelId,
             'pickup_point_id' => $pickupPointId,
             'boarded_at' => now(),
