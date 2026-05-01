@@ -204,6 +204,37 @@ class LiveTrackingFirestoreService
         );
     }
 
+    public function syncTripDirectionCorrected(Trip $trip): void
+    {
+        if (!$this->isConfigured()) {
+            throw new RuntimeException('Firebase Firestore is not configured correctly.');
+        }
+
+        $payload = [
+            'trip_direction' => $trip->trip_direction,
+            'trip_status' => 'active',
+            'is_trip_active' => true,
+            'last_synced_at' => now(),
+        ];
+
+        $activeTripPayload = [
+            'trip_direction' => $trip->trip_direction,
+            'trip_status' => 'active',
+            'is_active' => true,
+            'last_synced_at' => now(),
+        ];
+
+        $this->patchDocument(
+            "barangays/{$trip->barangay_id}/live_buses/{$trip->bus_id}",
+            $payload
+        );
+
+        $this->patchDocument(
+            "barangays/{$trip->barangay_id}/active_trips/{$trip->id}",
+            $activeTripPayload
+        );
+    }
+
     private function patchDocument(string $documentPath, array $payload): void
     {
         $accessToken = $this->getAccessToken();

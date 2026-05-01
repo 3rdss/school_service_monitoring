@@ -47,7 +47,7 @@ class StudentDashboardController extends Controller
             $selectedBusId = $request->query('bus_id');
 
             if ($selectedBusId) {
-                $selectedBus = Bus::with('route')
+                $selectedBus = Bus::with(['route', 'driver'])
                     ->where('barangay_id', $user->barangay_id)
                     ->where('status', 'available')
                     ->where('id', $selectedBusId)

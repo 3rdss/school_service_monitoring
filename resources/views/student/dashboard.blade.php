@@ -5,28 +5,154 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Dashboard</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-light">
+    <style>
+        .student-dashboard {
+            --student-green: #14532d;
+            --student-green-mid: #1f6b43;
+            --student-green-soft: #ecfdf5;
+            --student-green-soft-2: #d1fae5;
+            --student-yellow: #f4c542;
+        }
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        .student-navbar {
+            background: linear-gradient(135deg, #14532d, #1f6b43);
+        }
+
+        .student-shell {
+            max-width: 1180px;
+        }
+
+        .student-hero {
+            background:
+                linear-gradient(135deg, rgba(236, 253, 245, 0.98), rgba(255, 255, 255, 0.96)),
+                linear-gradient(90deg, var(--student-green), var(--student-green-mid));
+            border-left: 8px solid var(--student-green);
+            border-radius: 16px;
+        }
+
+        .student-card {
+            border: 1px solid rgba(20, 83, 45, 0.08) !important;
+            border-radius: 16px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .student-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, 0.10) !important;
+            border-color: rgba(20, 83, 45, 0.18) !important;
+        }
+
+        .student-status-card {
+            background: linear-gradient(135deg, #ecfdf5, #ffffff);
+        }
+
+        .student-main-feature {
+            background: linear-gradient(180deg, #ffffff, #f7fffb);
+            border-color: rgba(20, 83, 45, 0.16) !important;
+            box-shadow: 0 1rem 2rem rgba(20, 83, 45, 0.14) !important;
+        }
+
+        .student-feedback-card {
+            background-color: rgba(255, 255, 255, 0.82);
+        }
+
+        .student-icon {
+            width: 52px;
+            height: 52px;
+            background-color: var(--student-green-soft-2);
+            color: var(--student-green);
+            font-weight: 800;
+            font-size: .9rem;
+        }
+
+        .student-icon-sm {
+            width: 42px;
+            height: 42px;
+            background-color: var(--student-green-soft);
+            color: var(--student-green);
+            font-weight: 800;
+            font-size: .78rem;
+        }
+
+        .student-badge {
+            background-color: rgba(244, 197, 66, 0.18);
+            color: #6f5200;
+            border: 1px solid rgba(244, 197, 66, 0.38);
+        }
+
+        .student-btn {
+            background-color: var(--student-green);
+            border-color: var(--student-green);
+            color: #ffffff;
+        }
+
+        .student-btn:hover,
+        .student-btn:focus {
+            background-color: #0f3f23;
+            border-color: #0f3f23;
+            color: #ffffff;
+        }
+
+        .student-outline-btn {
+            border-color: rgba(20, 83, 45, 0.35);
+            color: var(--student-green);
+        }
+
+        .student-outline-btn:hover,
+        .student-outline-btn:focus {
+            background-color: var(--student-green);
+            border-color: var(--student-green);
+            color: #ffffff;
+        }
+
+        .student-soft-panel {
+            background-color: var(--student-green-soft);
+            border: 1px solid rgba(20, 83, 45, 0.08);
+            border-radius: 14px;
+        }
+
+        .student-activity-item {
+            border-radius: 14px;
+            transition: background-color 0.18s ease;
+        }
+
+        .student-activity-item:hover {
+            background-color: var(--student-green-soft);
+        }
+
+        .student-map-frame {
+            height: 440px;
+            width: 100%;
+            border-radius: 0 0 16px 16px;
+            overflow: hidden;
+            background-color: var(--student-green-soft);
+        }
+
+        .student-map-frame > div {
+            height: 100%;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="bg-light student-dashboard">
+    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm">
         <div class="container">
-            <a class="navbar-brand" href="{{ route('student.dashboard') }}">School Service Monitoring</a>
+            <a class="navbar-brand fw-bold" href="{{ route('student.dashboard') }}">School Service Monitoring</a>
 
             <div class="ms-auto d-flex gap-2">
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
+                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Profile</a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold">Log Out</button>
                 </form>
             </div>
         </div>
     </nav>
 
-    <div class="container py-5">
+    <main class="container py-5">
         <div class="row justify-content-center">
-            <div class="col-lg-10">
-
+            <div class="col-12 student-shell">
                 @if (session('success'))
                     <div class="alert alert-success shadow-sm">
                         {{ session('success') }}
@@ -40,7 +166,7 @@
                 @endif
 
                 @if (!$student)
-                    <div class="card shadow-sm border-0">
+                    <div class="card student-card shadow-sm border-0">
                         <div class="card-body p-4">
                             <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
                             <div class="alert alert-warning mb-0">
@@ -49,9 +175,8 @@
                         </div>
                     </div>
                 @else
-
                     @if ($student->status === 'pending')
-                        <div class="card shadow-sm border-0">
+                        <div class="card student-card shadow-sm border-0">
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
@@ -63,7 +188,7 @@
 
                                 <p class="mb-4"><strong>Student ID File:</strong>
                                     @if ($student->student_id_photo)
-                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm ms-2">
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
                                             View Current File
                                         </a>
                                     @else
@@ -75,13 +200,13 @@
                                     Your registration is currently pending approval. You cannot use student features yet.
                                 </div>
 
-                                <a href="{{ route('student.registration.edit') }}" class="btn btn-primary">
+                                <a href="{{ route('student.registration.edit') }}" class="btn student-btn rounded-pill px-4">
                                     Edit Registration
                                 </a>
                             </div>
                         </div>
                     @elseif ($student->status === 'rejected')
-                        <div class="card shadow-sm border-0">
+                        <div class="card student-card shadow-sm border-0">
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
@@ -93,7 +218,7 @@
 
                                 <p class="mb-4"><strong>Student ID File:</strong>
                                     @if ($student->student_id_photo)
-                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm ms-2">
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
                                             View Current File
                                         </a>
                                     @else
@@ -106,246 +231,268 @@
                                     Reason: {{ $student->rejection_reason ?? 'No reason provided.' }}
                                 </div>
 
-                                <a href="{{ route('student.registration.edit') }}" class="btn btn-primary">
+                                <a href="{{ route('student.registration.edit') }}" class="btn student-btn rounded-pill px-4">
                                     Edit Registration
                                 </a>
                             </div>
                         </div>
                     @elseif ($student->status === 'approved')
+                        @php
+                            $todayDate = now()->format('M d, Y');
+                            $statusLabel = 'Waiting';
+                            $statusBadgeClass = 'bg-secondary';
+                            $etaLabel = '&mdash;';
+                            $busLabel = $selectedBus?->bus_name ?? $activeWaitingState?->bus?->bus_name ?? 'No bus selected';
+                            $driverLabel = $selectedBus?->driver?->full_name ?? '&mdash;';
+                            $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? $pickupPoints->first()?->pickup_point_name ?? 'Select a bus route';
+                            $pickupDistanceLabel = '&mdash;';
+                            $nextSchedule = $visibleSchedules->first();
 
-                        <div class="card shadow-sm border-0 mb-4">
-                            <div class="card-body p-4">
-                                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                                    <div>
-                                        <h1 class="h3 fw-bold mb-1">Welcome, {{ $student->full_name }}</h1>
-                                        <p class="text-muted mb-0">
-                                            Student ID: <strong>{{ $student->student_id_number }}</strong>
-                                        </p>
-                                    </div>
+                            if ($activeWaitingState) {
+                                $statusLabel = match ($activeWaitingState->driver_response) {
+                                    'wait_5_minutes' => 'Driver will wait',
+                                    'wait_10_minutes' => 'Driver will wait',
+                                    'cannot_wait' => 'Cannot wait',
+                                    default => 'Request sent',
+                                };
 
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <a href="{{ route('student.qr.index') }}" class="btn btn-outline-primary btn-sm">
-                                            Open QR Groundwork
-                                        </a>
-                                        <span class="badge bg-success fs-6 px-3 py-2">Approved</span>
+                                $statusBadgeClass = match ($activeWaitingState->driver_response) {
+                                    'wait_5_minutes', 'wait_10_minutes' => 'bg-success',
+                                    'cannot_wait' => 'bg-danger',
+                                    default => 'bg-warning text-dark',
+                                };
+
+                                $etaLabel = match ($activeWaitingState->driver_response) {
+                                    'wait_5_minutes' => '5 mins',
+                                    'wait_10_minutes' => '10 mins',
+                                    'cannot_wait' => 'Unavailable',
+                                    default => 'Waiting for response',
+                                };
+                            } elseif ($latestClosedCannotWaitState) {
+                                $statusLabel = 'Latest request closed';
+                                $statusBadgeClass = 'bg-warning text-dark';
+                                $busLabel = $latestClosedCannotWaitState->bus?->bus_name ?? $busLabel;
+                                $pickupLabel = $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? $pickupLabel;
+                            }
+
+                            $initialAlertClass = 'alert alert-secondary mb-3 position-relative pe-5';
+                            $initialMainText = '<strong>Live Update:</strong> No recent driver response yet.';
+                            $initialBusText = '<strong>Bus:</strong> &mdash;';
+                            $initialPickupPointText = '<strong>Pickup Point:</strong> &mdash;';
+                            $initialExtraText = '<strong>Status:</strong> Waiting for updates.';
+                            $initialDismissVisible = false;
+                            $initialNoticeKey = '';
+
+                            if ($activeWaitingState) {
+                                $initialAlertClass = 'alert alert-info mb-3 position-relative pe-5';
+                                $initialMainText = '<strong>Action:</strong> ' . ($activeWaitingState->action_type === 'wait_request' ? 'Wait Request' : 'I am at the Pick-up Point');
+                                $initialBusText = '<strong>Bus:</strong> ' . ($activeWaitingState->bus?->bus_name ?? '&mdash;');
+                                $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($activeWaitingState->pickupPoint?->pickup_point_name ?? '&mdash;');
+                                $initialExtraText = '<strong>Driver Response:</strong> ' . match ($activeWaitingState->driver_response) {
+                                    'wait_5_minutes' => 'Wait 5 minutes',
+                                    'wait_10_minutes' => 'Wait 10 minutes',
+                                    'cannot_wait' => 'Cannot wait',
+                                    default => 'No response yet',
+                                };
+                            } elseif ($latestClosedCannotWaitState) {
+                                $initialAlertClass = 'alert alert-warning mb-3 position-relative pe-5';
+                                $initialMainText = '<strong>Live Update:</strong> Cannot wait';
+                                $initialBusText = '<strong>Bus:</strong> ' . ($latestClosedCannotWaitState->bus?->bus_name ?? '&mdash;');
+                                $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '&mdash;');
+                                $initialExtraText = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
+                                $initialDismissVisible = true;
+                                $initialNoticeKey = 'cannot_wait_' . $latestClosedCannotWaitState->id . '_' . optional($latestClosedCannotWaitState->driver_responded_at)?->timestamp;
+                            }
+                        @endphp
+
+                        <section class="student-hero shadow-sm mb-4 p-4 p-lg-5">
+                            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                        <span class="badge rounded-pill student-badge px-3 py-2">Student</span>
+                                        <span class="text-muted small">{{ $todayDate }}</span>
                                     </div>
+                                    <h1 class="display-6 fw-bold text-success-emphasis mb-2">
+                                        Welcome back, {{ $student->full_name }} 👋
+                                    </h1>
+                                    <p class="lead text-muted mb-0">Here's your transport status today.</p>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <a href="{{ route('student.qr.index') }}" class="btn student-outline-btn rounded-pill px-4">
+                                        My QR
+                                    </a>
+                                    <span class="badge bg-success rounded-pill fs-6 px-3 py-2">Approved</span>
                                 </div>
                             </div>
-                        </div>
+                        </section>
 
                         <div class="row g-4 mb-4">
-                            <div class="col-lg-6">
-                                <div class="card shadow-sm border-0 h-100">
-                                    <div class="card-body p-4">
-                                        <h2 class="h5 fw-bold mb-3">Barangay Announcements</h2>
-
-                                        @if ($announcements->isEmpty())
-                                            <div class="text-muted">No announcements available right now.</div>
-                                        @else
-                                            <div class="d-grid gap-3">
-                                                @foreach ($announcements as $announcement)
-                                                    <div class="border rounded p-3 bg-white">
-                                                        <h3 class="h6 fw-bold mb-1">{{ $announcement->title }}</h3>
-                                                        <div class="text-muted small mb-2">
-                                                            {{ optional($announcement->published_at)->format('M d, Y h:i A') ?? '—' }}
-                                                        </div>
-                                                        <p class="mb-0">{{ $announcement->message }}</p>
-                                                    </div>
-                                                @endforeach
+                            <div class="col-12 col-xl-5 order-1 order-xl-1">
+                                <div class="card student-card student-status-card shadow-sm border-0 h-100" id="studentRequestStatusCardWrapper">
+                                    <div class="card-body p-4 p-lg-5">
+                                        <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">BUS</div>
+                                                <div>
+                                                    <p class="text-uppercase text-success fw-semibold small mb-1">Today Status</p>
+                                                    <h2 class="h3 fw-bold mb-0">{{ $busLabel }}</h2>
+                                                </div>
                                             </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
+                                            <span class="badge {{ $statusBadgeClass }} rounded-pill px-3 py-2" id="todayStatusBadge">{{ $statusLabel }}</span>
+                                        </div>
 
-                            <div class="col-lg-6">
-                                <div class="card shadow-sm border-0 h-100">
-                                    <div class="card-body p-4">
-                                        <h2 class="h5 fw-bold mb-3">Schedule Visibility</h2>
-
-                                        @if ($visibleSchedules->isEmpty())
-                                            <div class="text-muted">No schedules available right now.</div>
-                                        @else
-                                            <div class="table-responsive">
-                                                <table class="table table-bordered align-middle mb-0">
-                                                    <thead class="table-light">
-                                                        <tr>
-                                                            <th>Route</th>
-                                                            <th>Departure</th>
-                                                            <th>Arrival</th>
-                                                            <th>Days</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @foreach ($visibleSchedules as $schedule)
-                                                            <tr>
-                                                                <td>{{ $schedule->route?->route_name ?? '—' }}</td>
-                                                                <td>{{ \Carbon\Carbon::parse($schedule->departure_time)->format('h:i A') }}</td>
-                                                                <td>{{ \Carbon\Carbon::parse($schedule->arrival_time)->format('h:i A') }}</td>
-                                                                <td>
-                                                                    {{ collect([
-                                                                        $schedule->monday ? 'Mon' : null,
-                                                                        $schedule->tuesday ? 'Tue' : null,
-                                                                        $schedule->wednesday ? 'Wed' : null,
-                                                                        $schedule->thursday ? 'Thu' : null,
-                                                                        $schedule->friday ? 'Fri' : null,
-                                                                        $schedule->saturday ? 'Sat' : null,
-                                                                        $schedule->sunday ? 'Sun' : null,
-                                                                    ])->filter()->implode(', ') ?: '—' }}
-                                                                </td>
-                                                            </tr>
-                                                        @endforeach
-                                                    </tbody>
-                                                </table>
+                                        <div class="row g-3 mb-4">
+                                            <div class="col-sm-4">
+                                                <div class="student-soft-panel p-3 h-100">
+                                                    <div class="text-muted small mb-1">Driver</div>
+                                                    <div class="fw-semibold" id="driverNameSummary">{!! $driverLabel !!}</div>
+                                                </div>
                                             </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                                            <div class="col-sm-4">
+                                                <div class="student-soft-panel p-3 h-100">
+                                                    <div class="text-muted small mb-1">ETA</div>
+                                                    <div class="fw-semibold" id="todayEtaSummary">{!! $etaLabel !!}</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <div class="student-soft-panel p-3 h-100">
+                                                    <div class="text-muted small mb-1">Student ID</div>
+                                                    <div class="fw-semibold">{{ $student->student_id_number }}</div>
+                                                </div>
+                                            </div>
+                                        </div>
 
+                                        <div id="studentRequestStatusAlert" class="student-soft-panel p-3 mb-3 position-relative pe-5" data-notice-key="{{ $initialNoticeKey }}">
+                                            <button
+                                                type="button"
+                                                class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                                                aria-label="Close"
+                                                id="dismissUnifiedCannotWaitNotice"
+                                                style="{{ $initialDismissVisible ? '' : 'display: none;' }}"
+                                            ></button>
 
-                        <div class="card shadow-sm border-0 mb-4" id="studentRequestStatusCardWrapper">
-                            <div class="card-body p-4">
-                                <h2 class="h5 fw-bold mb-3">Request Status</h2>
+                                            <div id="studentRequestStatusMain">{!! $initialMainText !!}</div>
+                                            <div class="mt-2" id="studentRequestStatusBus">{!! $initialBusText !!}</div>
+                                            <div id="studentRequestStatusPickupPoint">{!! $initialPickupPointText !!}</div>
+                                            <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
+                                        </div>
 
-                                @php
-                                    $initialAlertClass = 'alert alert-secondary mb-3 position-relative pe-5';
-                                    $initialMainText = '<strong>Live Update:</strong> No recent driver response yet.';
-                                    $initialBusText = '<strong>Bus:</strong> —';
-                                    $initialPickupPointText = '<strong>Pickup Point:</strong> —';
-                                    $initialExtraText = '<strong>Status:</strong> Waiting for updates.';
-                                    $initialDismissVisible = false;
-                                    $initialNoticeKey = '';
-
-                                    if ($activeWaitingState) {
-                                        $initialAlertClass = 'alert alert-info mb-3 position-relative pe-5';
-
-                                        $initialMainText = '<strong>Action:</strong> ' .
-                                            ($activeWaitingState->action_type === 'wait_request'
-                                                ? 'Wait Request'
-                                                : 'I’m at the Pick-up Point');
-
-                                        $initialBusText = '<strong>Bus:</strong> ' . ($activeWaitingState->bus?->bus_name ?? '—');
-                                        $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($activeWaitingState->pickupPoint?->pickup_point_name ?? '—');
-
-                                        $initialExtraText = '<strong>Driver Response:</strong> ' .
-                                            match ($activeWaitingState->driver_response) {
-                                                'wait_5_minutes' => 'Wait 5 minutes',
-                                                'wait_10_minutes' => 'Wait 10 minutes',
-                                                'cannot_wait' => 'Cannot wait',
-                                                default => 'No response yet',
-                                            };
-                                    } elseif ($latestClosedCannotWaitState) {
-                                        $initialAlertClass = 'alert alert-warning mb-3 position-relative pe-5';
-                                        $initialMainText = '<strong>Live Update:</strong> Cannot wait';
-                                        $initialBusText = '<strong>Bus:</strong> ' . ($latestClosedCannotWaitState->bus?->bus_name ?? '—');
-                                        $initialPickupPointText = '<strong>Pickup Point:</strong> ' . ($latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—');
-                                        $initialExtraText = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
-                                        $initialDismissVisible = true;
-                                        $initialNoticeKey = 'cannot_wait_' . $latestClosedCannotWaitState->id . '_' . optional($latestClosedCannotWaitState->driver_responded_at)?->timestamp;
-                                    }
-                                @endphp
-
-                                <div
-                                    id="studentRequestStatusAlert"
-                                    class="{{ $initialAlertClass }}"
-                                    data-notice-key="{{ $initialNoticeKey }}"
-                                >
-                                    <button
-                                        type="button"
-                                        class="btn-close position-absolute top-0 end-0 mt-3 me-3"
-                                        aria-label="Close"
-                                        id="dismissUnifiedCannotWaitNotice"
-                                        style="{{ $initialDismissVisible ? '' : 'display: none;' }}"
-                                    ></button>
-
-                                    <div id="studentRequestStatusMain">{!! $initialMainText !!}</div>
-                                    <div class="mt-2" id="studentRequestStatusBus">{!! $initialBusText !!}</div>
-                                    <div id="studentRequestStatusPickupPoint">{!! $initialPickupPointText !!}</div>
-                                    <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
-                                </div>
-
-                                <form
-                                    action="{{ route('student.waiting-states.clear') }}"
-                                    method="POST"
-                                    id="clearCurrentRequestForm"
-                                    style="{{ $activeWaitingState ? '' : 'display: none;' }}"
-                                >
-                                    @csrf
-                                    <button type="submit" class="btn btn-outline-danger">
-                                        Clear Current Request
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-
-                        <div class="card shadow-sm border-0 mb-4">
-                            <div class="card-body p-4">
-                                <h2 class="h5 fw-bold mb-3">Choose a Bus</h2>
-
-                                <form method="GET" action="{{ route('student.dashboard') }}" id="busSelectionForm">
-                                    <div class="mb-0">
-                                        <label for="bus_id" class="form-label">Available Buses</label>
-                                        <select
-                                            name="bus_id"
-                                            id="bus_id"
-                                            class="form-select"
-                                            onchange="document.getElementById('busSelectionForm').submit();"
+                                        <form
+                                            action="{{ route('student.waiting-states.clear') }}"
+                                            method="POST"
+                                            id="clearCurrentRequestForm"
+                                            style="{{ $activeWaitingState ? '' : 'display: none;' }}"
                                         >
-                                            <option value="">Select Bus</option>
-                                            @foreach ($availableBuses as $bus)
-                                                <option value="{{ $bus->id }}" {{ request('bus_id') == $bus->id ? 'selected' : '' }}>
-                                                    {{ $bus->bus_name }}
-                                                    @if($bus->route)
-                                                        — Route: {{ $bus->route->route_name }}
-                                                    @endif
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                            @csrf
+                                            <button type="submit" class="btn btn-outline-danger rounded-pill px-4">
+                                                Cancel Request
+                                            </button>
+                                        </form>
                                     </div>
-                                </form>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-xl-7 order-2 order-xl-2">
+                                <div class="card student-card shadow-sm border-0 h-100">
+                                    <div class="card-body p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">PIN</div>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Pickup Details</p>
+                                                <h2 class="h5 fw-bold mb-0">{{ $pickupLabel }}</h2>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-grid gap-3 mb-4">
+                                            <div class="d-flex justify-content-between gap-3">
+                                                <span class="text-muted">Scheduled Time</span>
+                                                <strong>
+                                                    @if ($nextSchedule)
+                                                        {{ \Carbon\Carbon::parse($nextSchedule->departure_time)->format('h:i A') }}
+                                                    @else
+                                                        &mdash;
+                                                    @endif
+                                                </strong>
+                                            </div>
+                                            <div class="d-flex justify-content-between gap-3">
+                                                <span class="text-muted">Route</span>
+                                                <strong class="text-end">{{ $selectedBus?->route?->route_name ?? $nextSchedule?->route?->route_name ?? '—' }}</strong>
+                                            </div>
+                                            <div class="d-flex justify-content-between gap-3">
+                                                <span class="text-muted">Distance</span>
+                                                <strong id="pickupDistanceSummary">{!! $pickupDistanceLabel !!}</strong>
+                                            </div>
+                                        </div>
+
+                                        <form method="GET" action="{{ route('student.dashboard') }}" id="busSelectionForm">
+                                            <label for="bus_id" class="form-label fw-semibold">Available Buses</label>
+                                            <select
+                                                name="bus_id"
+                                                id="bus_id"
+                                                class="form-select rounded-pill"
+                                                onchange="document.getElementById('busSelectionForm').submit();"
+                                            >
+                                                <option value="">Select Bus</option>
+                                                @foreach ($availableBuses as $bus)
+                                                    <option value="{{ $bus->id }}" {{ request('bus_id') == $bus->id ? 'selected' : '' }}>
+                                                        {{ $bus->bus_name }}
+                                                        @if($bus->route)
+                                                            - Route: {{ $bus->route->route_name }}
+                                                        @endif
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         @if ($selectedBus && $selectedBusHasRoute)
-                            <div class="card border-0 bg-light mb-4">
-                                <div class="card-body">
-                                    <h3 class="h6 fw-bold mb-3">Live Bus Read Groundwork</h3>
+                            <div class="card student-card student-main-feature border-0 my-5">
+                                <div class="card-body p-4">
+                                    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">MAP</div>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Main Feature</p>
+                                                <h2 class="h4 fw-bold mb-0">Live Bus Tracking</h2>
+                                            </div>
+                                        </div>
+                                        <span class="badge student-badge rounded-pill px-3 py-2">{{ $selectedBus->bus_name }}</span>
+                                    </div>
 
                                     <div class="row g-3">
                                         <div class="col-md-3">
-                                            <div class="border rounded p-3 bg-white h-100">
+                                            <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Trip Status</div>
                                                 <div class="fw-semibold" id="liveTripStatus">Waiting for live data...</div>
                                             </div>
                                         </div>
-
                                         <div class="col-md-3">
-                                            <div class="border rounded p-3 bg-white h-100">
+                                            <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Latitude</div>
-                                                <div class="fw-semibold" id="liveLatitude">—</div>
+                                                <div class="fw-semibold" id="liveLatitude">&mdash;</div>
                                             </div>
                                         </div>
-
                                         <div class="col-md-3">
-                                            <div class="border rounded p-3 bg-white h-100">
+                                            <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Longitude</div>
-                                                <div class="fw-semibold" id="liveLongitude">—</div>
+                                                <div class="fw-semibold" id="liveLongitude">&mdash;</div>
                                             </div>
                                         </div>
-
                                         <div class="col-md-3">
-                                            <div class="border rounded p-3 bg-white h-100">
+                                            <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Speed (km/h)</div>
-                                                <div class="fw-semibold" id="liveSpeed">—</div>
+                                                <div class="fw-semibold" id="liveSpeed">&mdash;</div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div class="row g-3 mt-3">
+                                    <div class="row g-3 mt-1">
                                         <div class="col-md-6">
-                                            <div class="border rounded p-3 bg-white h-100" id="destinationEtaCard">
+                                            <div class="student-soft-panel p-3 h-100" id="destinationEtaCard">
                                                 <div class="text-muted small" id="destinationEtaTitle">Destination ETA (School)</div>
                                                 <div class="fw-semibold" id="destinationEtaLabel">Waiting for trip...</div>
                                                 <div class="text-muted" id="destinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
@@ -353,10 +500,10 @@
                                             </div>
                                         </div>
                                         <div class="col-md-6">
-                                            <div class="border rounded p-3 bg-white h-100">
+                                            <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Stop ETA & Distance</div>
                                                 <div class="fw-semibold" id="pickupEtaLabel">Select marker for ETA</div>
-                                                <div class="text-muted" id="pickupDistanceLabel" style="font-size: 0.75rem;">—</div>
+                                                <div class="text-muted" id="pickupDistanceLabel" style="font-size: 0.75rem;">&mdash;</div>
                                                 <div id="pickupEtaStatus" class="mt-2"></div>
                                             </div>
                                         </div>
@@ -366,16 +513,13 @@
                                         Preparing Firebase read-only live listener...
                                     </div>
                                 </div>
-                            </div>
-
-                            <div class="card shadow-sm border-0 mb-4">
-                                <div class="card-body p-0">
-                                    <div id="studentLiveMap" style="height: 420px; width: 100%;"></div>
+                                <div class="student-map-frame">
+                                    <div id="studentLiveMap"></div>
                                 </div>
                             </div>
 
                             @if ($pickupPoints->isEmpty())
-                                <div class="alert alert-warning mb-0">
+                                <div class="alert alert-warning mb-4">
                                     No pickup points are available yet for this bus route.
                                 </div>
                             @else
@@ -389,116 +533,209 @@
                                     <div id="studentActionFeedbackMessage"></div>
                                 </div>
 
-                                <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <div class="card border-success h-100">
-                                            <div class="card-body">
-                                                <h3 class="h5 fw-bold mb-3">I’m at the Pick-up Point</h3>
-
-                                                <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
-                                                    @csrf
-                                                    <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
-                                                    <input type="hidden" name="action_type" value="im_here">
-                                                    <input type="hidden" name="current_latitude" class="current-latitude">
-                                                    <input type="hidden" name="current_longitude" class="current-longitude">
-                                                    <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
-
-                                                    <div class="alert alert-light border mb-3">
-                                                        Automatic nearest valid pickup point detection will be used first.
-                                                    </div>
-
-                                                    <div class="mb-3 d-none manual-fallback-wrapper">
-                                                        <label for="im_here_pickup_point_id" class="form-label">Pickup Point</label>
-                                                        <select
-                                                            id="im_here_pickup_point_id"
-                                                            class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
-                                                        >
-                                                            <option value="">Select Pickup Point</option>
-                                                            @foreach ($pickupPoints as $pickupPoint)
-                                                                <option value="{{ $pickupPoint->id }}">
-                                                                    {{ $pickupPoint->pickup_point_name }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                        @error('pickup_point_id')
-                                                            <div class="invalid-feedback">{{ $message }}</div>
-                                                        @enderror
-                                                        <div class="form-text">
-                                                            Manual fallback appears only if automatic detection fails.
-                                                        </div>
-                                                    </div>
-
-                                                    <button type="submit" class="btn btn-success w-100 fw-semibold action-submit-button">
-                                                        I’m at the Pick-up Point
-                                                    </button>
-                                                </form>
+                                <div class="card student-card shadow-sm border-0 mb-4">
+                                    <div class="card-body p-4">
+                                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Quick Actions</p>
+                                                <h2 class="h5 fw-bold mb-0">What do you need today?</h2>
                                             </div>
+                                            <a href="#studentSchedules" class="btn student-outline-btn rounded-pill px-4">View Schedule</a>
                                         </div>
-                                    </div>
 
-                                    <div class="col-md-6">
-                                        <div class="card border-warning h-100">
-                                            <div class="card-body">
-                                                <h3 class="h5 fw-bold mb-3">Wait for Me</h3>
-
-                                                <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
-                                                    @csrf
-                                                    <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
-                                                    <input type="hidden" name="action_type" value="wait_request">
-                                                    <input type="hidden" name="current_latitude" class="current-latitude">
-                                                    <input type="hidden" name="current_longitude" class="current-longitude">
-                                                    <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
-
-                                                    <div class="alert alert-light border mb-3">
-                                                        Automatic nearest valid pickup point detection will be used first.
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <div class="student-soft-panel p-4 h-100">
+                                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">OK</div>
+                                                        <h3 class="h6 fw-bold mb-0">I'm at the Pick-up Point</h3>
                                                     </div>
 
-                                                    <div class="mb-3 d-none manual-fallback-wrapper">
-                                                        <label for="wait_pickup_point_id" class="form-label">Pickup Point</label>
-                                                        <select
-                                                            id="wait_pickup_point_id"
-                                                            class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
-                                                        >
-                                                            <option value="">Select Pickup Point</option>
-                                                            @foreach ($pickupPoints as $pickupPoint)
-                                                                <option value="{{ $pickupPoint->id }}">
-                                                                    {{ $pickupPoint->pickup_point_name }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                        @error('pickup_point_id')
-                                                            <div class="invalid-feedback">{{ $message }}</div>
-                                                        @enderror
-                                                        <div class="form-text">
-                                                            Manual fallback appears only if automatic detection fails.
+                                                    <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
+                                                        @csrf
+                                                        <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
+                                                        <input type="hidden" name="action_type" value="im_here">
+                                                        <input type="hidden" name="current_latitude" class="current-latitude">
+                                                        <input type="hidden" name="current_longitude" class="current-longitude">
+                                                        <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
+
+                                                        <div class="alert alert-light border mb-3 small">
+                                                            Automatic nearest valid pickup point detection will be used first.
                                                         </div>
+
+                                                        <div class="mb-3 d-none manual-fallback-wrapper">
+                                                            <label for="im_here_pickup_point_id" class="form-label">Pickup Point</label>
+                                                            <select
+                                                                id="im_here_pickup_point_id"
+                                                                class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
+                                                            >
+                                                                <option value="">Select Pickup Point</option>
+                                                                @foreach ($pickupPoints as $pickupPoint)
+                                                                    <option value="{{ $pickupPoint->id }}">
+                                                                        {{ $pickupPoint->pickup_point_name }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+                                                            @error('pickup_point_id')
+                                                                <div class="invalid-feedback">{{ $message }}</div>
+                                                            @enderror
+                                                            <div class="form-text">
+                                                                Manual fallback appears only if automatic detection fails.
+                                                            </div>
+                                                        </div>
+
+                                                        <button type="submit" class="btn student-btn rounded-pill w-100 fw-semibold action-submit-button">
+                                                            I'm at the Pick-up Point
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <div class="student-soft-panel p-4 h-100">
+                                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">REQ</div>
+                                                        <h3 class="h6 fw-bold mb-0">Wait Request</h3>
                                                     </div>
 
-                                                    <button type="submit" class="btn btn-warning w-100 text-white fw-semibold action-submit-button">
-                                                        Wait for Me (5–10 mins)
-                                                    </button>
-                                                </form>
+                                                    <form action="{{ route('student.waiting-states.store') }}" method="POST" class="student-action-form">
+                                                        @csrf
+                                                        <input type="hidden" name="bus_id" value="{{ $selectedBus->id }}">
+                                                        <input type="hidden" name="action_type" value="wait_request">
+                                                        <input type="hidden" name="current_latitude" class="current-latitude">
+                                                        <input type="hidden" name="current_longitude" class="current-longitude">
+                                                        <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
+
+                                                        <div class="alert alert-light border mb-3 small">
+                                                            Automatic nearest valid pickup point detection will be used first.
+                                                        </div>
+
+                                                        <div class="mb-3 d-none manual-fallback-wrapper">
+                                                            <label for="wait_pickup_point_id" class="form-label">Pickup Point</label>
+                                                            <select
+                                                                id="wait_pickup_point_id"
+                                                                class="form-select manual-pickup-point-select @error('pickup_point_id') is-invalid @enderror"
+                                                            >
+                                                                <option value="">Select Pickup Point</option>
+                                                                @foreach ($pickupPoints as $pickupPoint)
+                                                                    <option value="{{ $pickupPoint->id }}">
+                                                                        {{ $pickupPoint->pickup_point_name }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+                                                            @error('pickup_point_id')
+                                                                <div class="invalid-feedback">{{ $message }}</div>
+                                                            @enderror
+                                                            <div class="form-text">
+                                                                Manual fallback appears only if automatic detection fails.
+                                                            </div>
+                                                        </div>
+
+                                                        <button type="submit" class="btn btn-warning rounded-pill w-100 text-white fw-semibold action-submit-button">
+                                                            Wait Request
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             @endif
-
                         @elseif ($selectedBus && !$selectedBusHasRoute)
                             <div class="alert alert-warning shadow-sm mb-4">
-                                The selected bus is available, but it does not yet have an assigned route. Live tracking, map view, and pickup point actions are not available yet for this bus.
+                                The selected bus is available, but it does not yet have an assigned route. Pickup point actions are not available yet for this bus.
                             </div>
                         @endif
 
-                        <div class="row mt-4 g-3 align-items-start">
+                        <div class="row g-4 mb-4">
+                            <div class="col-lg-6 order-1" id="studentSchedules">
+                                <div class="card student-card shadow-sm border-0 h-100">
+                                    <div class="card-body p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">SCH</div>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Schedule</p>
+                                                <h2 class="h5 fw-bold mb-0">Visible Trips</h2>
+                                            </div>
+                                        </div>
+
+                                        @if ($visibleSchedules->isEmpty())
+                                            <div class="text-muted">No schedules available right now.</div>
+                                        @else
+                                            <div class="d-grid gap-3">
+                                                @foreach ($visibleSchedules as $schedule)
+                                                    <div class="student-activity-item border p-3 bg-white">
+                                                        <div class="d-flex justify-content-between gap-3 mb-1">
+                                                            <strong>{{ $schedule->route?->route_name ?? '—' }}</strong>
+                                                            <span class="badge student-badge rounded-pill">
+                                                                {{ \Carbon\Carbon::parse($schedule->departure_time)->format('h:i A') }}
+                                                            </span>
+                                                        </div>
+                                                        <div class="text-muted small">
+                                                            Arrival: {{ \Carbon\Carbon::parse($schedule->arrival_time)->format('h:i A') }}
+                                                            <br>
+                                                            Days:
+                                                            {{ collect([
+                                                                $schedule->monday ? 'Mon' : null,
+                                                                $schedule->tuesday ? 'Tue' : null,
+                                                                $schedule->wednesday ? 'Wed' : null,
+                                                                $schedule->thursday ? 'Thu' : null,
+                                                                $schedule->friday ? 'Fri' : null,
+                                                                $schedule->saturday ? 'Sat' : null,
+                                                                $schedule->sunday ? 'Sun' : null,
+                                                            ])->filter()->implode(', ') ?: '—' }}
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6 order-2">
+                                <div class="card student-card shadow-sm border-0 h-100">
+                                    <div class="card-body p-4">
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">ANN</div>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Announcements</p>
+                                                <h2 class="h5 fw-bold mb-0">Barangay Updates</h2>
+                                            </div>
+                                        </div>
+
+                                        @if ($announcements->isEmpty())
+                                            <div class="text-muted">No announcements available right now.</div>
+                                        @else
+                                            <div class="d-grid gap-3">
+                                                @foreach ($announcements as $announcement)
+                                                    <div class="student-activity-item border p-3 bg-white">
+                                                        <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                                                            <h3 class="h6 fw-bold mb-0">{{ $announcement->title }}</h3>
+                                                            <span class="text-muted small text-nowrap">
+                                                                {{ optional($announcement->published_at)->format('M d') ?? '—' }}
+                                                            </span>
+                                                        </div>
+                                                        <p class="text-muted small mb-0">{{ \Illuminate\Support\Str::limit($announcement->message, 130) }}</p>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mt-4 g-4 align-items-start">
                             <div class="col-12 col-lg-7">
-                                <div class="card shadow-sm border-0 mb-4">
+                                <div class="card student-card student-feedback-card shadow-sm border-0 mb-4">
                                     <div class="card-body p-4">
                                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                                            <h2 class="h5 fw-bold mb-0">Submit Feedback / Report</h2>
-                                            <span class="badge bg-light text-dark border">
-                                                Max 2 per day
-                                            </span>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Feedback</p>
+                                                <h2 class="h5 fw-bold mb-0">Submit Feedback / Report</h2>
+                                            </div>
+                                            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">Max 2 per day</span>
                                         </div>
 
                                         <form action="{{ route('student.feedback.store') }}" method="POST">
@@ -557,7 +794,7 @@
                                                 @enderror
                                             </div>
 
-                                            <button type="submit" class="btn btn-primary btn-sm">
+                                            <button type="submit" class="btn student-btn rounded-pill px-4">
                                                 Submit Feedback
                                             </button>
                                         </form>
@@ -566,18 +803,32 @@
                             </div>
 
                             <div class="col-12 col-lg-5">
-                                <div class="card shadow-sm border-0 mb-4">
+                                <div class="card student-card shadow-sm border-0 mb-4">
                                     <div class="card-body p-4">
-                                        <h3 class="h6 fw-bold mb-3">Latest 2 Submissions</h3>
+                                        <div class="d-flex align-items-center gap-3 mb-4">
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">ACT</div>
+                                            <div>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Recent Activity</p>
+                                                <h3 class="h6 fw-bold mb-0">Latest Updates</h3>
+                                            </div>
+                                        </div>
 
                                         @if ($recentFeedbackItems->isEmpty())
-                                            <div class="text-muted small mb-0">
-                                                You have not submitted any feedback yet.
+                                            <div class="d-grid gap-3">
+                                                <div class="student-activity-item student-recent-activity-item border p-3 bg-white">
+                                                    <div class="fw-semibold small">Account approved</div>
+                                                    <div class="text-muted small">You can now use student transport features.</div>
+                                                </div>
+                                                <div class="student-activity-item student-recent-activity-item border p-3 bg-white">
+                                                    <div class="fw-semibold small">Transport status ready</div>
+                                                    <div class="text-muted small">Select an available bus to request ride assistance.</div>
+                                                </div>
                                             </div>
                                         @else
                                             <div class="d-grid gap-3">
                                                 @foreach ($recentFeedbackItems as $feedbackItem)
-                                                    <div class="border rounded p-3 bg-white">
+                                                    <div class="student-activity-item student-recent-activity-item border p-3 bg-white position-relative pe-5">
+                                                        <button type="button" class="btn-close position-absolute top-0 end-0 mt-3 me-3 dismiss-recent-activity" aria-label="Hide recent activity"></button>
                                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                                             <div class="fw-semibold small">
                                                                 {{ \Illuminate\Support\Str::limit($feedbackItem->subject, 45) }}
@@ -617,7 +868,7 @@
                 @endif
             </div>
         </div>
-    </div>
+    </main>
 
     @if ($student && $student->status === 'approved')
         <script type="module">
@@ -675,30 +926,35 @@
                 const routeEndLat = @json($routeEndLat);
                 const routeEndLng = @json($routeEndLng);
                 const routeEncodedPolyline = @json($selectedBus?->route?->route_polyline ?? null);
-
-                let manualTargetPickupPoint = null;
-                let activeWaitingStateData = null;
-                let lastKnownBusData = null;
-
+                const waitingStateStatusUrl = @json(route('student.waiting-states.status'));
                 const studentRequestStatusAlert = document.getElementById('studentRequestStatusAlert');
                 const studentRequestStatusMain = document.getElementById('studentRequestStatusMain');
                 const studentRequestStatusBus = document.getElementById('studentRequestStatusBus');
                 const studentRequestStatusPickupPoint = document.getElementById('studentRequestStatusPickupPoint');
                 const studentRequestStatusExtra = document.getElementById('studentRequestStatusExtra');
+                const todayStatusBadge = document.getElementById('todayStatusBadge');
+                const todayEtaSummary = document.getElementById('todayEtaSummary');
+                const pickupDistanceSummary = document.getElementById('pickupDistanceSummary');
+                const driverNameSummary = document.getElementById('driverNameSummary');
                 const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
                 const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
                 const studentActionFeedbackAlert = document.getElementById('studentActionFeedbackAlert');
                 const studentActionFeedbackMessage = document.getElementById('studentActionFeedbackMessage');
                 const dismissStudentActionFeedbackAlert = document.getElementById('dismissStudentActionFeedbackAlert');
-
+                const studentActionForms = document.querySelectorAll('.student-action-form');
+                const dismissRecentActivityButtons = document.querySelectorAll('.dismiss-recent-activity');
                 const liveTripStatus = document.getElementById('liveTripStatus');
                 const liveLatitude = document.getElementById('liveLatitude');
                 const liveLongitude = document.getElementById('liveLongitude');
                 const liveSpeed = document.getElementById('liveSpeed');
                 const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
                 const mapContainer = document.getElementById('studentLiveMap');
-                const waitingStateStatusUrl = @json(route('student.waiting-states.status'));
+                const initialDriverNameSummary = driverNameSummary?.textContent?.trim() || '—';
+                const initialTodayEtaSummary = todayEtaSummary?.textContent?.trim() || '—';
 
+                let manualTargetPickupPoint = null;
+                let activeWaitingStateData = null;
+                let lastKnownBusData = null;
                 let map = null;
                 let busMarker = null;
                 let pickupPointMarkers = [];
@@ -708,6 +964,67 @@
                 let routePolyline = null;
                 let waitingStatePollInFlight = false;
                 let studentActionFeedbackTimeoutId = null;
+
+                function setTodayStatusFromTrip(rawStatus) {
+                    if (!todayStatusBadge) {
+                        return;
+                    }
+
+                    const normalizedStatus = rawStatus ? String(rawStatus).toLowerCase() : null;
+                    const statusMap = {
+                        active: {
+                            label: 'On Trip',
+                            className: 'badge bg-success rounded-pill px-3 py-2',
+                        },
+                        not_started: {
+                            label: 'Not Started',
+                            className: 'badge bg-secondary rounded-pill px-3 py-2',
+                        },
+                        ended: {
+                            label: 'Ended',
+                            className: 'badge bg-dark rounded-pill px-3 py-2',
+                        },
+                    };
+
+                    const display = statusMap[normalizedStatus] ?? {
+                        label: 'Waiting for updates',
+                        className: 'badge bg-secondary rounded-pill px-3 py-2',
+                    };
+
+                    todayStatusBadge.textContent = display.label;
+                    todayStatusBadge.className = display.className;
+                }
+
+                function hasDisplayValue(value) {
+                    return value !== null && value !== undefined && String(value).trim() !== '' && String(value).trim() !== '—';
+                }
+
+                function getSummaryFallback(element, initialValue) {
+                    const currentValue = element?.textContent?.trim();
+                    return hasDisplayValue(currentValue) ? currentValue : initialValue;
+                }
+
+                function setTodayEta(value) {
+                    if (todayEtaSummary) {
+                        todayEtaSummary.textContent = hasDisplayValue(value)
+                            ? value
+                            : getSummaryFallback(todayEtaSummary, initialTodayEtaSummary);
+                    }
+                }
+
+                function setPickupDistanceSummary(value) {
+                    if (pickupDistanceSummary) {
+                        pickupDistanceSummary.textContent = value || '—';
+                    }
+                }
+
+                function setDriverNameSummary(value) {
+                    if (driverNameSummary) {
+                        driverNameSummary.textContent = hasDisplayValue(value)
+                            ? value
+                            : getSummaryFallback(driverNameSummary, initialDriverNameSummary);
+                    }
+                }
 
                 function getDismissStorageKey() {
                     return studentId ? `dismissed_student_notice_key_${studentId}` : null;
@@ -738,12 +1055,11 @@
                         return;
                     }
 
-                    studentRequestStatusAlert.className = 'alert alert-secondary mb-3 position-relative pe-5';
+                    studentRequestStatusAlert.className = 'student-soft-panel p-3 mb-3 position-relative pe-5';
                     studentRequestStatusMain.innerHTML = '<strong>Live Update:</strong> No recent driver response yet.';
-                    studentRequestStatusBus.innerHTML = '<strong>Bus:</strong> —';
-                    studentRequestStatusPickupPoint.innerHTML = '<strong>Pickup Point:</strong> —';
+                    studentRequestStatusBus.innerHTML = '<strong>Bus:</strong> &mdash;';
+                    studentRequestStatusPickupPoint.innerHTML = '<strong>Pickup Point:</strong> &mdash;';
                     studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Waiting for updates.';
-
                     hideDismissButton();
 
                     if (clearCurrentRequestForm) {
@@ -756,12 +1072,11 @@
                         return;
                     }
 
-                    studentRequestStatusAlert.className = 'alert alert-info mb-3 position-relative pe-5';
-                    studentRequestStatusMain.innerHTML = `<strong>Action:</strong> ${activeState.action_label ?? '—'}`;
-                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${activeState.bus_name ?? '—'}`;
-                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${activeState.pickup_point_name ?? '—'}`;
+                    studentRequestStatusAlert.className = 'student-soft-panel p-3 mb-3 position-relative pe-5 border border-success-subtle';
+                    studentRequestStatusMain.innerHTML = `<strong>Action:</strong> ${activeState.action_label ?? '&mdash;'}`;
+                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${activeState.bus_name ?? '&mdash;'}`;
+                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${activeState.pickup_point_name ?? '&mdash;'}`;
                     studentRequestStatusExtra.innerHTML = `<strong>Driver Response:</strong> ${activeState.driver_response_label ?? 'No response yet'}`;
-
                     hideDismissButton();
 
                     if (clearCurrentRequestForm) {
@@ -775,20 +1090,18 @@
                     }
 
                     const noticeKey = `cannot_wait_${closedState.id}_${closedState.driver_responded_at_timestamp ?? ''}`;
-                    const storageKey = getDismissStorageKey();
-                    const dismissedKey = storageKey ? localStorage.getItem(storageKey) : null;
-                    
-                    if (dismissedKey === noticeKey) {
+                    const dismissStorageKey = getDismissStorageKey();
+
+                    if (dismissStorageKey && localStorage.getItem(dismissStorageKey) === noticeKey) {
                         setUnifiedCardNeutral();
                         return;
                     }
 
-                    studentRequestStatusAlert.className = 'alert alert-warning mb-3 position-relative pe-5';
+                    studentRequestStatusAlert.className = 'student-soft-panel p-3 mb-3 position-relative pe-5 border border-warning-subtle';
                     studentRequestStatusMain.innerHTML = '<strong>Live Update:</strong> Cannot wait';
-                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '—'}`;
-                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '—'}`;
+                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '&mdash;'}`;
+                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '&mdash;'}`;
                     studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
-
                     showDismissButton(noticeKey);
 
                     if (clearCurrentRequestForm) {
@@ -796,26 +1109,7 @@
                     }
                 }
 
-                if (dismissUnifiedCannotWaitNotice) {
-                    dismissUnifiedCannotWaitNotice.addEventListener('click', function () {
-                        const storageKey = getDismissStorageKey();
-                        const noticeKey = studentRequestStatusAlert?.dataset.noticeKey ?? '';
-
-                        if (storageKey && noticeKey) {
-                            localStorage.setItem(storageKey, noticeKey);
-                        }
-
-                        setUnifiedCardNeutral();
-                    });
-                }
-
-                if (dismissStudentActionFeedbackAlert) {
-                    dismissStudentActionFeedbackAlert.addEventListener('click', function () {
-                        hideStudentActionFeedback();
-                    });
-                }
-
-                function hideStudentActionFeedback() {
+                function resetStudentActionFeedback() {
                     if (!studentActionFeedbackAlert) {
                         return;
                     }
@@ -832,7 +1126,7 @@
                     }
                 }
 
-                function showStudentActionFeedback(message, type = 'info', autoHideMs = null) {
+                function showStudentActionFeedback(message, type = 'info', timeout = 0) {
                     if (!studentActionFeedbackAlert) {
                         return;
                     }
@@ -848,29 +1142,10 @@
                         studentActionFeedbackMessage.textContent = message;
                     }
 
-                    if (autoHideMs) {
+                    if (timeout > 0) {
                         studentActionFeedbackTimeoutId = window.setTimeout(function () {
-                            hideStudentActionFeedback();
-                        }, autoHideMs);
-                    }
-                }
-
-                function resetManualFallback(form) {
-                    const wrapper = form.querySelector('.manual-fallback-wrapper');
-                    const select = form.querySelector('.manual-pickup-point-select');
-                    const hiddenInput = form.querySelector('.manual-pickup-point-hidden-input');
-
-                    if (wrapper) {
-                        wrapper.classList.add('d-none');
-                    }
-
-                    if (select) {
-                        select.required = false;
-                        select.value = '';
-                    }
-
-                    if (hiddenInput) {
-                        hiddenInput.value = '';
+                            resetStudentActionFeedback();
+                        }, timeout);
                     }
                 }
 
@@ -883,22 +1158,32 @@
                     }
 
                     if (select) {
-                        select.required = true;
-                        select.focus();
+                        select.setAttribute('required', 'required');
+                    }
+                }
+
+                function resetManualFallback(form) {
+                    const wrapper = form.querySelector('.manual-fallback-wrapper');
+                    const select = form.querySelector('.manual-pickup-point-select');
+                    const hiddenPickupPointInput = form.querySelector('.manual-pickup-point-hidden-input');
+
+                    if (wrapper) {
+                        wrapper.classList.add('d-none');
+                    }
+
+                    if (select) {
+                        select.removeAttribute('required');
+                        select.value = '';
+                    }
+
+                    if (hiddenPickupPointInput) {
+                        hiddenPickupPointInput.value = '';
                     }
                 }
 
                 async function submitStudentActionForm(form) {
                     const submitButton = form.querySelector('.action-submit-button');
-                    const manualSelect = form.querySelector('.manual-pickup-point-select');
-                    const hiddenPickupPointInput = form.querySelector('.manual-pickup-point-hidden-input');
                     const originalButtonHtml = submitButton ? submitButton.innerHTML : '';
-
-                    if (hiddenPickupPointInput) {
-                        hiddenPickupPointInput.value = manualSelect && !manualSelect.closest('.manual-fallback-wrapper').classList.contains('d-none')
-                            ? manualSelect.value
-                            : '';
-                    }
 
                     if (submitButton) {
                         submitButton.disabled = true;
@@ -937,8 +1222,8 @@
                         }
 
                         const successMessage = payload.detection_mode === 'manual_fallback'
-                            ? `${payload.message} Manual fallback pickup point: ${payload.detected_pickup_point?.name ?? '—'}.`
-                            : `${payload.message} Detected pickup point: ${payload.detected_pickup_point?.name ?? '—'}.`;
+                            ? `${payload.message} Manual fallback pickup point: ${payload.detected_pickup_point?.name ?? '-'}.`
+                            : `${payload.message} Detected pickup point: ${payload.detected_pickup_point?.name ?? '-'}.`;
 
                         showStudentActionFeedback(successMessage, 'success', 30000);
                     } catch (error) {
@@ -950,8 +1235,6 @@
                         }
                     }
                 }
-
-                const studentActionForms = document.querySelectorAll('.student-action-form');
 
                 studentActionForms.forEach(function (form) {
                     const manualSelect = form.querySelector('.manual-pickup-point-select');
@@ -986,7 +1269,7 @@
                             {
                                 enableHighAccuracy: true,
                                 timeout: 10000,
-                                maximumAge: 0
+                                maximumAge: 0,
                             }
                         );
                     });
@@ -1077,7 +1360,6 @@
                             setUnifiedCardNeutral();
                         }
 
-                        // Update ETA UI if we have bus data
                         if (typeof google !== 'undefined' && google.maps && lastKnownBusData) {
                             calculateAndDisplayEta(google.maps, lastKnownBusData);
                         }
@@ -1087,189 +1369,183 @@
                     }
                 }
 
-                    function calculateAndDisplayEta(googleMaps, busData) {
-                        if (!routePolyline || !googleMaps.geometry) return;
+                function calculateAndDisplayEta(googleMaps, busData) {
+                    if (!routePolyline || !googleMaps.geometry) {
+                        return;
+                    }
 
-                        const busPos = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
-                        const path = routePolyline.getPath();
-                        const speedKmh = Number(busData.current_speed_kmh || 0);
-                        const calculationSpeed = speedKmh >= 5 ? speedKmh : 22; // Fallback to 22km/h if stopped
-                        const isEstimated = speedKmh < 5;
+                    const busPos = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
+                    const path = routePolyline.getPath();
+                    const speedKmh = Number(busData.current_speed_kmh || 0);
+                    const calculationSpeed = speedKmh >= 5 ? speedKmh : 22;
+                    const isEstimated = speedKmh < 5;
 
-                        // 1. Off-Route Check (200m)
-                        let minDistance = Infinity;
-                        let busSnapIndex = 0;
+                    let minDistance = Infinity;
+                    let busSnapIndex = 0;
 
-                        for (let i = 0; i < path.getLength() - 1; i++) {
-                            const p1 = path.getAt(i);
-                            const p2 = path.getAt(i + 1);
-                            const dist = distToSegment(googleMaps, busPos, p1, p2);
-                            if (dist < minDistance) {
-                                minDistance = dist;
-                                busSnapIndex = i;
-                            }
+                    for (let i = 0; i < path.getLength() - 1; i++) {
+                        const p1 = path.getAt(i);
+                        const p2 = path.getAt(i + 1);
+                        const dist = distToSegment(googleMaps, busPos, p1, p2);
+                        if (dist < minDistance) {
+                            minDistance = dist;
+                            busSnapIndex = i;
                         }
+                    }
 
-                        // Update Titles irrespective of distance for feedback
-                        const direction = busData.trip_direction ?? 'outbound';
-                        let destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
-                        let destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
+                    const direction = busData.trip_direction ?? 'outbound';
+                    const destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
+                    const destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
+                    const destTitleEl = document.getElementById('destinationEtaTitle');
+                    const destCardSubEl = document.getElementById('destinationEtaSubtitle');
 
-                        const destTitleEl = document.getElementById('destinationEtaTitle');
-                        if (destTitleEl) destTitleEl.textContent = `Destination ETA (${destinationName})`;
-                        
-                        const destCardSubEl = document.getElementById('destinationEtaSubtitle');
-                        if (destCardSubEl) destCardSubEl.textContent = destinationSubtitle;
+                    if (destTitleEl) destTitleEl.textContent = `Destination ETA (${destinationName})`;
+                    if (destCardSubEl) destCardSubEl.textContent = destinationSubtitle;
 
-                        if (minDistance > 200) {
-                            document.getElementById('destinationEtaLabel').textContent = 'Bus off route';
-                            document.getElementById('pickupEtaLabel').textContent = 'ETA unavailable';
-                            document.getElementById('pickupDistanceLabel').textContent = 'Distance > 200m from route';
-                            
-                            const statusHtml = '<span class="badge bg-danger">Bus off route</span>';
-                            document.getElementById('destinationEtaStatus').innerHTML = statusHtml;
-                            document.getElementById('pickupEtaStatus').innerHTML = statusHtml;
-                            return;
-                        }
+                    if (minDistance > 200) {
+                        document.getElementById('destinationEtaLabel').textContent = 'Bus off route';
+                        document.getElementById('pickupEtaLabel').textContent = 'ETA unavailable';
+                        document.getElementById('pickupDistanceLabel').textContent = 'Distance > 200m from route';
+                        setTodayEta('Bus off route');
+                        setPickupDistanceSummary('Distance > 200m from route');
+                        const statusHtml = '<span class="badge bg-danger">Bus off route</span>';
+                        document.getElementById('destinationEtaStatus').innerHTML = statusHtml;
+                        document.getElementById('pickupEtaStatus').innerHTML = statusHtml;
+                        return;
+                    }
 
-                        // 2. Helper to get Leg-Based Duration
-                        const getDurationSeconds = (targetSnapIndex) => {
-                            const dist = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
-                            
-                            let seconds = 0;
-                            let usedLegData = false;
+                    const getDurationSeconds = (targetSnapIndex) => {
+                        const dist = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
+                        let seconds = 0;
+                        let usedLegData = false;
+                        const sortedStops = [...pickupPoints].sort((a, b) => (a.stop_order || 0) - (b.stop_order || 0));
+                        let totalOfficialMeters = 0;
+                        let totalOfficialSeconds = 0;
 
-                            const sortedStops = [...pickupPoints].sort((a, b) => (a.stop_order || 0) - (b.stop_order || 0));
-                            
-                            let totalOfficialMeters = 0;
-                            let totalOfficialSeconds = 0;
-                            
-                            sortedStops.forEach(s => {
-                                if (s.distance_from_previous_meters > 0 && s.duration_from_previous_seconds > 0) {
-                                    totalOfficialMeters += s.distance_from_previous_meters;
-                                    totalOfficialSeconds += s.duration_from_previous_seconds;
-                                }
-                            });
-
-                            if (totalOfficialMeters > 0 && totalOfficialSeconds > 0) {
-                                const officialSpeedMps = totalOfficialMeters / totalOfficialSeconds;
-                                seconds = dist / officialSpeedMps;
-                                usedLegData = true;
-                            } else {
-                                seconds = dist / (calculationSpeed / 3.6);
+                        sortedStops.forEach(s => {
+                            if (s.distance_from_previous_meters > 0 && s.duration_from_previous_seconds > 0) {
+                                totalOfficialMeters += s.distance_from_previous_meters;
+                                totalOfficialSeconds += s.duration_from_previous_seconds;
                             }
+                        });
 
-                            return { seconds, usedLegData };
-                        };
-
-                        const updateStatusBadge = (elementId, result) => {
-                            const el = document.getElementById(elementId);
-                            if (!el) return;
-                            if (result.usedLegData) {
-                                el.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>';
-                            } else {
-                                el.innerHTML = '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
-                            }
-                        };
-
-                        // 3. Destination ETA
-                        let destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
-                        const destResult = getDurationSeconds(destinationTargetIndex);
-                        const etaDestMin = Math.round(destResult.seconds / 60);
-                        document.getElementById('destinationEtaLabel').textContent = formatEtaText(etaDestMin, isEstimated);
-                        updateStatusBadge('destinationEtaStatus', destResult);
-
-                        // 4. Pickup Point ETA
-                        let target = null;
-                        if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
-                            target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
-                        } else if (manualTargetPickupPoint) {
-                            target = new googleMaps.LatLng(manualTargetPickupPoint.latitude, manualTargetPickupPoint.longitude);
-                        }
-
-                        if (target) {
-                            // Find target snap index
-                            let targetSnapIndex = 0;
-                            let minTargetDist = Infinity;
-                            for (let i = 0; i < path.getLength(); i++) {
-                                const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
-                                if (d < minTargetDist) {
-                                    minTargetDist = d;
-                                    targetSnapIndex = i;
-                                }
-                            }
-
-                            const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
-                            const pickupResult = getDurationSeconds(targetSnapIndex);
-                            const etaPickupMin = Math.round(pickupResult.seconds / 60);
-                            
-                            const targetName = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude 
-                                ? activeWaitingStateData.pickup_point_name 
-                                : manualTargetPickupPoint.name;
-
-                            const activeLabel = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude ? ' (Active Request)' : '';
-                            
-                            document.getElementById('pickupEtaLabel').textContent = `${targetName} — ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
-                            document.getElementById('pickupDistanceLabel').textContent = `${(distToPickup / 1000).toFixed(2)} km`;
-                            updateStatusBadge('pickupEtaStatus', pickupResult);
+                        if (totalOfficialMeters > 0 && totalOfficialSeconds > 0) {
+                            const officialSpeedMps = totalOfficialMeters / totalOfficialSeconds;
+                            seconds = dist / officialSpeedMps;
+                            usedLegData = true;
                         } else {
-                            document.getElementById('pickupEtaLabel').textContent = 'Select marker for ETA';
-                            document.getElementById('pickupDistanceLabel').textContent = '—';
-                            document.getElementById('pickupEtaStatus').innerHTML = '';
+                            seconds = dist / (calculationSpeed / 3.6);
                         }
-                    }
 
-                    function formatEtaText(mins, isEstimated) {
-                        const estSuffix = isEstimated ? ' (Estimated)' : '';
-                        if (mins < 1) {
-                            return `< 1 min${estSuffix}`;
-                        }
-                        return `${mins} ${mins === 1 ? 'min' : 'mins'}${estSuffix}`;
-                    }
+                        return { seconds, usedLegData };
+                    };
 
-                    function distToSegment(googleMaps, p, v, w) {
-                        const l2 = googleMaps.geometry.spherical.computeDistanceBetween(v, w) ** 2;
-                        if (l2 === 0) return googleMaps.geometry.spherical.computeDistanceBetween(p, v);
-                        return googleMaps.geometry.spherical.computeDistanceBetween(p, getClosestPointOnSegment(googleMaps, p, v, w));
-                    }
-
-                    function getClosestPointOnSegment(googleMaps, p, v, w) {
-                        const l2 = Math.pow(googleMaps.geometry.spherical.computeDistanceBetween(v, w), 2);
-                        if (l2 === 0) return v;
-                        const fraction = Math.max(0, Math.min(1, project(googleMaps, p, v, w)));
-                        return googleMaps.geometry.spherical.interpolate(v, w, fraction);
-                    }
-
-                    function project(googleMaps, p, v, w) {
-                        const headingVW = googleMaps.geometry.spherical.computeHeading(v, w);
-                        const headingVP = googleMaps.geometry.spherical.computeHeading(v, p);
-                        const distVP = googleMaps.geometry.spherical.computeDistanceBetween(v, p);
-                        const distVW = googleMaps.geometry.spherical.computeDistanceBetween(v, w);
-                        const angle = (headingVP - headingVW) * (Math.PI / 180);
-                        return (distVP * Math.cos(angle)) / distVW;
-                    }
-
-                    function calculateRemainingDist(googleMaps, currentPos, snapIndex, targetIndex, path) {
-                        let total = 0;
-                        if (snapIndex === targetIndex) return 0;
-
-                        if (snapIndex < targetIndex) {
-                            // Forward distance (Outbound or forward-looking pickup)
-                            total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex+1));
-                            for (let i = snapIndex + 1; i < targetIndex; i++) {
-                                total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i+1));
-                            }
+                    const updateStatusBadge = (elementId, result) => {
+                        const el = document.getElementById(elementId);
+                        if (!el) return;
+                        if (result.usedLegData) {
+                            el.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>';
                         } else {
-                            // Backward distance (Return or backward-looking pickup)
-                            total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex));
-                            for (let i = snapIndex; i > targetIndex; i--) {
-                                total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i-1));
-                            }
+                            el.innerHTML = '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
                         }
-                        return total;
+                    };
+
+                    const destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
+                    const destResult = getDurationSeconds(destinationTargetIndex);
+                    const etaDestMin = Math.round(destResult.seconds / 60);
+                    const destinationEtaText = formatEtaText(etaDestMin, isEstimated);
+                    document.getElementById('destinationEtaLabel').textContent = destinationEtaText;
+                    setTodayEta(destinationEtaText);
+                    updateStatusBadge('destinationEtaStatus', destResult);
+
+                    let target = null;
+                    if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
+                        target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
+                    } else if (manualTargetPickupPoint) {
+                        target = new googleMaps.LatLng(manualTargetPickupPoint.latitude, manualTargetPickupPoint.longitude);
                     }
 
-                    function buildMap(googleMaps) {
+                    if (target) {
+                        let targetSnapIndex = 0;
+                        let minTargetDist = Infinity;
+                        for (let i = 0; i < path.getLength(); i++) {
+                            const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
+                            if (d < minTargetDist) {
+                                minTargetDist = d;
+                                targetSnapIndex = i;
+                            }
+                        }
+
+                        const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
+                        const pickupResult = getDurationSeconds(targetSnapIndex);
+                        const etaPickupMin = Math.round(pickupResult.seconds / 60);
+                        const targetName = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude
+                            ? activeWaitingStateData.pickup_point_name
+                            : manualTargetPickupPoint.name;
+                        const activeLabel = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude ? ' (Active Request)' : '';
+
+                        document.getElementById('pickupEtaLabel').textContent = `${targetName} - ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
+                        const pickupDistanceText = `${(distToPickup / 1000).toFixed(2)} km`;
+                        document.getElementById('pickupDistanceLabel').textContent = pickupDistanceText;
+                        setPickupDistanceSummary(pickupDistanceText);
+                        updateStatusBadge('pickupEtaStatus', pickupResult);
+                    } else {
+                        document.getElementById('pickupEtaLabel').textContent = 'Select marker for ETA';
+                        document.getElementById('pickupDistanceLabel').textContent = '—';
+                        setPickupDistanceSummary('—');
+                        document.getElementById('pickupEtaStatus').innerHTML = '';
+                    }
+                }
+
+                function formatEtaText(mins, isEstimated) {
+                    const estSuffix = isEstimated ? ' (Estimated)' : '';
+                    if (mins < 1) {
+                        return `< 1 min${estSuffix}`;
+                    }
+                    return `${mins} ${mins === 1 ? 'min' : 'mins'}${estSuffix}`;
+                }
+
+                function distToSegment(googleMaps, p, v, w) {
+                    const l2 = googleMaps.geometry.spherical.computeDistanceBetween(v, w) ** 2;
+                    if (l2 === 0) return googleMaps.geometry.spherical.computeDistanceBetween(p, v);
+                    return googleMaps.geometry.spherical.computeDistanceBetween(p, getClosestPointOnSegment(googleMaps, p, v, w));
+                }
+
+                function getClosestPointOnSegment(googleMaps, p, v, w) {
+                    const l2 = Math.pow(googleMaps.geometry.spherical.computeDistanceBetween(v, w), 2);
+                    if (l2 === 0) return v;
+                    const fraction = Math.max(0, Math.min(1, project(googleMaps, p, v, w)));
+                    return googleMaps.geometry.spherical.interpolate(v, w, fraction);
+                }
+
+                function project(googleMaps, p, v, w) {
+                    const headingVW = googleMaps.geometry.spherical.computeHeading(v, w);
+                    const headingVP = googleMaps.geometry.spherical.computeHeading(v, p);
+                    const distVP = googleMaps.geometry.spherical.computeDistanceBetween(v, p);
+                    const distVW = googleMaps.geometry.spherical.computeDistanceBetween(v, w);
+                    const angle = (headingVP - headingVW) * (Math.PI / 180);
+                    return (distVP * Math.cos(angle)) / distVW;
+                }
+
+                function calculateRemainingDist(googleMaps, currentPos, snapIndex, targetIndex, path) {
+                    let total = 0;
+                    if (snapIndex === targetIndex) return 0;
+
+                    if (snapIndex < targetIndex) {
+                        total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex + 1));
+                        for (let i = snapIndex + 1; i < targetIndex; i++) {
+                            total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i + 1));
+                        }
+                    } else {
+                        total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex));
+                        for (let i = snapIndex; i > targetIndex; i--) {
+                            total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i - 1));
+                        }
+                    }
+                    return total;
+                }
+
+                function buildMap(googleMaps) {
                     if (!mapContainer) {
                         return;
                     }
@@ -1287,13 +1563,7 @@
                     const bounds = new googleMaps.LatLngBounds();
                     let hasBounds = false;
 
-                    // 1. Render Route Line and Start/End Markers
-                    if (
-                        routeStartLat !== null &&
-                        routeStartLng !== null &&
-                        routeEndLat !== null &&
-                        routeEndLng !== null
-                    ) {
+                    if (routeStartLat !== null && routeStartLng !== null && routeEndLat !== null && routeEndLng !== null) {
                         const startPos = { lat: Number(routeStartLat), lng: Number(routeStartLng) };
                         const endPos = { lat: Number(routeEndLat), lng: Number(routeEndLng) };
 
@@ -1308,8 +1578,8 @@
                                 fillOpacity: 1,
                                 strokeWeight: 1,
                                 strokeColor: '#ffffff',
-                                scale: 14
-                            }
+                                scale: 14,
+                            },
                         });
 
                         routeEndMarker = new googleMaps.Marker({
@@ -1323,8 +1593,8 @@
                                 fillOpacity: 1,
                                 strokeWeight: 1,
                                 strokeColor: '#ffffff',
-                                scale: 14
-                            }
+                                scale: 14,
+                            },
                         });
 
                         const routePath =
@@ -1341,7 +1611,7 @@
                             strokeColor: '#0d6efd',
                             strokeOpacity: 0.8,
                             strokeWeight: 4,
-                            map: map
+                            map: map,
                         });
 
                         routePath.forEach(function (point) {
@@ -1350,7 +1620,6 @@
                         hasBounds = true;
                     }
 
-                    // 2. Render Pickup Points
                     pickupPoints.forEach(function (pickupPoint) {
                         if (pickupPoint.latitude === null || pickupPoint.longitude === null) {
                             return;
@@ -1382,7 +1651,7 @@
                             content: `
                                 <div style="min-width:180px;">
                                     <strong>${pickupPoint.name}</strong><br>
-                                    Radius: ${pickupPoint.radius_meters ?? '—'} meters
+                                    Radius: ${pickupPoint.radius_meters ?? '-'} meters
                                 </div>
                             `,
                         });
@@ -1393,9 +1662,9 @@
                                 id: pickupPoint.id,
                                 name: pickupPoint.name,
                                 latitude: pickupPoint.latitude,
-                                longitude: pickupPoint.longitude
+                                longitude: pickupPoint.longitude,
                             };
-                            // Trigger immediate update if possible
+
                             if (lastKnownBusData) {
                                 calculateAndDisplayEta(googleMaps, lastKnownBusData);
                             }
@@ -1403,17 +1672,14 @@
 
                         pickupPointMarkers.push(marker);
                         pickupPointCircles.push(circle);
-
                         bounds.extend(position);
                         hasBounds = true;
                     });
 
-                    // 3. Finalize Map Bounds
                     if (hasBounds) {
                         map.fitBounds(bounds);
 
-                        // If there is no route polyline and only 1 pickup point, clamp the zoom
-                      if (routePolyline === null && pickupPointMarkers.length === 1) {
+                        if (routePolyline === null && pickupPointMarkers.length === 1) {
                             map.setZoom(16);
                         }
                     }
@@ -1436,8 +1702,8 @@
                             title: 'Live Bus',
                             icon: {
                                 url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
-                                scaledSize: new googleMaps.Size(40, 40)
-                            }
+                                scaledSize: new googleMaps.Size(40, 40),
+                            },
                         });
                     } else {
                         busMarker.setPosition(position);
@@ -1445,6 +1711,31 @@
 
                     map.panTo(position);
                 }
+
+                if (dismissUnifiedCannotWaitNotice) {
+                    dismissUnifiedCannotWaitNotice.addEventListener('click', function () {
+                        const noticeKey = studentRequestStatusAlert?.dataset.noticeKey ?? '';
+                        const dismissStorageKey = getDismissStorageKey();
+
+                        if (dismissStorageKey && noticeKey) {
+                            localStorage.setItem(dismissStorageKey, noticeKey);
+                        }
+
+                        setUnifiedCardNeutral();
+                    });
+                }
+
+                if (dismissStudentActionFeedbackAlert) {
+                    dismissStudentActionFeedbackAlert.addEventListener('click', function () {
+                        resetStudentActionFeedback();
+                    });
+                }
+
+                dismissRecentActivityButtons.forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        button.closest('.student-recent-activity-item')?.classList.add('d-none');
+                    });
+                });
 
                 pollWaitingStateStatus();
                 setInterval(pollWaitingStateStatus, 8000);
@@ -1476,7 +1767,6 @@
                     }
 
                     const payload = await response.json();
-
                     const firebaseConfig = payload.firebase;
                     const customToken = payload.custom_token;
 
@@ -1515,6 +1805,10 @@
                     onSnapshot(liveBusDocRef, function (snapshot) {
                         if (!snapshot.exists()) {
                             liveTripStatus.textContent = 'No live trip data yet';
+                            setTodayStatusFromTrip(null);
+                            setTodayEta(null);
+                            setPickupDistanceSummary('—');
+                            setDriverNameSummary(null);
                             liveLatitude.textContent = '—';
                             liveLongitude.textContent = '—';
                             liveSpeed.textContent = '—';
@@ -1530,12 +1824,10 @@
                         const data = snapshot.data();
                         if (!data) return;
 
-                        console.log("LIVE DATA:", data);
-                        console.log("TRIP DIRECTION:", data.trip_direction);
-
                         lastKnownBusData = data;
-
                         liveTripStatus.textContent = data.trip_status ?? '—';
+                        setTodayStatusFromTrip(data.trip_status ?? null);
+                        setDriverNameSummary(data.driver_name ?? null);
                         liveLatitude.textContent = data.current_latitude ?? '—';
                         liveLongitude.textContent = data.current_longitude ?? '—';
                         liveSpeed.textContent = data.current_speed_kmh ?? '—';
@@ -1550,18 +1842,16 @@
                             calculateAndDisplayEta(googleMaps, data);
                         } else {
                             document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';
+                            setTodayEta(null);
                         }
 
                         liveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
                         liveReadStatusMessage.textContent = 'Firebase live bus tracking data is updating.';
                     }, function (error) {
-                        console.error("Firestore error:", error);
+                        console.error('Firestore error:', error);
                         liveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                         liveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                     });
-
-
-
                 } catch (error) {
                     liveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                     liveReadStatusMessage.textContent = error.message;

@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Driver;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\Firestore\LiveTrackingFirestoreService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -20,7 +23,7 @@ class DriverTripController extends Controller
     ) {
     }
 
-    public function start(): RedirectResponse
+    public function start(Request $request): RedirectResponse
     {
         $user = Auth::user();
 
@@ -44,6 +47,10 @@ class DriverTripController extends Controller
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'Your assigned bus does not have an assigned route yet.');
+        }
+
+        if ($request->input('trip_action') === 'correct_direction') {
+            return $this->correctDirection($request, $driver, $bus);
         }
 
         if ($bus->status !== 'available') {
@@ -129,6 +136,94 @@ class DriverTripController extends Controller
         return redirect()
             ->route('driver.dashboard')
             ->with('success', $successMessage);
+    }
+
+    private function correctDirection(Request $request, Driver $driver, Bus $bus): RedirectResponse
+    {
+        $validated = $request->validate([
+            'trip_direction' => 'required|in:outbound,return',
+            'trip_action' => 'required|in:correct_direction',
+        ]);
+
+        $trip = Trip::where('driver_id', $driver->id)
+            ->where('bus_id', $bus->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$trip) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No active trip was found.');
+        }
+
+        if ($trip->trip_direction === $validated['trip_direction']) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'The active trip already uses that direction.');
+        }
+
+        if (!$this->canCorrectTripDirection($trip)) {
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.');
+        }
+
+        $oldDirection = $trip->trip_direction;
+
+        $trip->update([
+            'trip_direction' => $validated['trip_direction'],
+        ]);
+
+        AuditLog::create([
+            'barangay_id' => $trip->barangay_id,
+            'driver_id' => $trip->driver_id,
+            'bus_id' => $trip->bus_id,
+            'route_model_id' => $trip->route_model_id,
+            'trip_id' => $trip->id,
+            'action_type' => 'trip_direction_corrected',
+            'description' => 'Driver ' . $driver->full_name . ' corrected trip direction from '
+                . $oldDirection . ' to ' . $validated['trip_direction'] . ' on '
+                . ($bus->bus_name ?: 'the assigned bus') . '.',
+            'logged_at' => now(),
+        ]);
+
+        $successMessage = 'Trip direction corrected successfully.';
+
+        try {
+            $this->liveTrackingFirestoreService->syncTripDirectionCorrected($trip->fresh());
+            $successMessage .= ' Firestore live tracking direction synced successfully.';
+        } catch (Throwable $exception) {
+            Log::error('Firestore trip direction correction sync failed.', [
+                'trip_id' => $trip->id,
+                'driver_id' => $trip->driver_id,
+                'bus_id' => $trip->bus_id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            $successMessage .= ' Local direction correction succeeded, but Firestore sync failed. Check Firebase configuration.';
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', $successMessage);
+    }
+
+    private function canCorrectTripDirection(Trip $trip): bool
+    {
+        $hasBoardingLogs = BoardingLog::where('trip_id', $trip->id)->exists();
+
+        if ($hasBoardingLogs) {
+            return false;
+        }
+
+        return !StudentWaitingState::where('barangay_id', $trip->barangay_id)
+            ->where('bus_id', $trip->bus_id)
+            ->where('route_model_id', $trip->route_model_id)
+            ->whereIn('action_type', ['wait_request', 'im_here'])
+            ->where('requested_at', '>=', $trip->started_at)
+            ->exists();
     }
 
     public function end(): RedirectResponse

@@ -17,6 +17,12 @@
     $waitRequestCount = $activeWaitingStates->where('action_type', 'wait_request')->count();
     $imHereCount = $activeWaitingStates->where('action_type', 'im_here')->count();
     $boardingCount = $activeTripBoardingCount ?? 0;
+    $activeTripDirectionLabel = match ($activeTrip?->trip_direction) {
+        'outbound' => 'Outbound (Barangay Hall to School)',
+        'return' => 'Return (School to Barangay Hall)',
+        default => 'Set before start',
+    };
+    $activeTripOppositeDirection = $activeTrip?->trip_direction === 'outbound' ? 'return' : 'outbound';
     $driverNameRaw = trim(auth()->user()->name ?? 'Driver');
     $driverDisplayName = ucfirst(strtolower(strtok($driverNameRaw, ' ') ?: $driverNameRaw));
     $routePickupPointsForDashboard = collect($pickupPointsForMap ?? []);
@@ -406,7 +412,7 @@
             <a href="#driverTripPanels" class="driver-nav-link">Trip Controls</a>
             <a href="#driverWaitingPanel" class="driver-nav-link">
                 <span>Waiting States</span>
-                <span class="badge text-bg-danger">{{ $activeWaitingCount }}</span>
+                <span class="badge text-bg-danger" id="driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
             </a>
             <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
             <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
@@ -475,7 +481,7 @@
                 <div class="min-w-0">
                     <div class="driver-summary-label">Route</div>
                     <div class="driver-summary-value">{{ $assignedRoute?->route_name ?? 'No Route' }}</div>
-                    <div class="small driver-muted">{{ $activeTrip?->trip_direction ? ucwords($activeTrip->trip_direction) : 'Set before start' }}</div>
+                    <div class="small driver-muted">{{ $activeTripDirectionLabel }}</div>
                 </div>
             </div>
         </div>
@@ -520,6 +526,7 @@
                         @if ($activeTrip)
                             <div class="alert alert-info">
                                 <div><strong>Current Trip Status:</strong> Active</div>
+                                <div><strong>Current Direction:</strong> {{ $activeTripDirectionLabel }}</div>
                                 <div><strong>Started At:</strong> {{ $activeTrip->started_at?->format('Y-m-d h:i A') }}</div>
                                 <div><strong>Bus:</strong> {{ $activeTrip->bus?->bus_name ?? '—' }}</div>
                                 <div class="mt-2">
@@ -528,6 +535,30 @@
                                     </span>
                                 </div>
                             </div>
+
+                            @if ($activeTripDirectionCorrectionAllowed)
+                                <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light">
+                                    @csrf
+                                    <input type="hidden" name="trip_action" value="correct_direction">
+
+                                    <label for="correct_trip_direction" class="form-label">Correct Direction</label>
+                                    <select name="trip_direction" id="correct_trip_direction" class="form-select @error('trip_direction') is-invalid @enderror" required>
+                                        <option value="outbound" {{ old('trip_direction', $activeTripOppositeDirection) === 'outbound' ? 'selected' : '' }}>Outbound (Barangay Hall to School)</option>
+                                        <option value="return" {{ old('trip_direction', $activeTripOppositeDirection) === 'return' ? 'selected' : '' }}>Return (School to Barangay Hall)</option>
+                                    </select>
+                                    @error('trip_direction')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+
+                                    <button type="submit" class="btn btn-outline-warning w-100 mt-3">
+                                        Correct Direction
+                                    </button>
+                                </form>
+                            @elseif ($activeTripDirectionCorrectionMessage)
+                                <div class="alert alert-warning">
+                                    {{ $activeTripDirectionCorrectionMessage }}
+                                </div>
+                            @endif
 
                             <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
                                 @csrf
@@ -1072,6 +1103,7 @@
         const driverEndTripForm = document.getElementById('driverEndTripForm');
         const driverStartTripButton = document.getElementById('driverStartTripButton');
         const driverStartTripPermissionStatus = document.getElementById('driverStartTripPermissionStatus');
+        const driverSidebarWaitingStatesBadge = document.getElementById('driverSidebarWaitingStatesBadge');
         const sendCurrentLocationButton = document.getElementById('sendCurrentLocationButton');
         const startAutoSendButton = document.getElementById('startAutoSendButton');
         const stopAutoSendButton = document.getElementById('stopAutoSendButton');
@@ -1550,6 +1582,7 @@
 
             setDriverDashboardText(driverWaitingSummaryCount, waitCount);
             setDriverDashboardText(driverHereSummaryCount, hereCount);
+            setDriverDashboardText(driverSidebarWaitingStatesBadge, waitCount + hereCount);
         }
 
         function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
