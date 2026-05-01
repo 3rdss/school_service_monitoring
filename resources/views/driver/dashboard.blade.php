@@ -1,11 +1,503 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+@php
+    $assignedBus = $driver?->bus;
+    $assignedRoute = $assignedBus?->route;
+    $busStatus = $assignedBus?->status;
+    $busStatusLabel = $busStatus ? ucwords(str_replace('_', ' ', $busStatus)) : 'No Bus';
+    $busStatusBadgeClass = match ($busStatus) {
+        'available' => 'text-bg-success',
+        'maintenance' => 'text-bg-warning',
+        'not_available' => 'text-bg-secondary',
+        default => 'text-bg-light',
+    };
+    $activeWaitingStates = $activeWaitingStates ?? collect();
+    $activeWaitingCount = $activeWaitingStates->count();
+    $waitRequestCount = $activeWaitingStates->where('action_type', 'wait_request')->count();
+    $imHereCount = $activeWaitingStates->where('action_type', 'im_here')->count();
+    $boardingCount = $activeTripBoardingCount ?? 0;
+    $driverNameRaw = trim(auth()->user()->name ?? 'Driver');
+    $driverDisplayName = ucfirst(strtolower(strtok($driverNameRaw, ' ') ?: $driverNameRaw));
+    $routePickupPointsForDashboard = collect($pickupPointsForMap ?? []);
+    $routeNextStopLabel = $activeTrip?->trip_direction === 'return'
+        ? ($routePickupPointsForDashboard->last()['name'] ?? null)
+        : ($routePickupPointsForDashboard->first()['name'] ?? null);
+    $nextStopLabel = $activeWaitingStates->first()?->pickupPoint?->pickup_point_name ?? $routeNextStopLabel;
+@endphp
+
+<style>
+    body {
+        background: #eef4ef;
+    }
+
+    body > nav.navbar {
+        display: none !important;
+    }
+
+    body > main.py-4 {
+        padding: 0 !important;
+    }
+
+    .driver-dashboard-shell {
+        --driver-green: #075c36;
+        --driver-green-dark: #013d25;
+        --driver-green-soft: #e7f6ec;
+        --driver-line: #dfe7e2;
+        --driver-text: #17211b;
+        --driver-muted: #66756d;
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        min-height: 100vh;
+        color: var(--driver-text);
+        background:
+            linear-gradient(135deg, rgba(7, 92, 54, 0.08), rgba(255, 255, 255, 0) 34%),
+            #eef4ef;
+    }
+
+    .driver-sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        padding: 20px 14px;
+        color: #fff;
+        background: linear-gradient(180deg, var(--driver-green), var(--driver-green-dark));
+        overflow-y: auto;
+    }
+
+    .driver-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 6px 26px;
+    }
+
+    .driver-brand-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 2px solid rgba(255, 255, 255, .55);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, .12);
+        font-weight: 800;
+    }
+
+    .driver-sidebar-title {
+        font-weight: 800;
+        line-height: 1.18;
+    }
+
+    .driver-sidebar-subtitle {
+        color: rgba(255, 255, 255, .74);
+        font-size: .78rem;
+    }
+
+    .driver-nav {
+        display: grid;
+        gap: 8px;
+    }
+
+    .driver-nav-link,
+    .driver-nav-button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 8px;
+        color: rgba(255, 255, 255, .88);
+        background: transparent;
+        text-align: left;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: .92rem;
+    }
+
+    .driver-nav-link:hover,
+    .driver-nav-button:hover,
+    .driver-nav-link.active {
+        color: #fff;
+        background: rgba(255, 255, 255, .14);
+    }
+
+    .driver-sidebar-footer {
+        margin-top: 28px;
+        padding: 16px 12px;
+        border: 1px solid rgba(255, 255, 255, .16);
+        border-radius: 8px;
+        color: rgba(255, 255, 255, .82);
+        background: rgba(255, 255, 255, .08);
+        font-size: .86rem;
+    }
+
+    .driver-dashboard-main {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+        padding: 22px;
+    }
+
+    .driver-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+
+    .driver-eyebrow {
+        color: var(--driver-green);
+        font-size: .78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+
+    .driver-page-title {
+        margin: 0;
+        font-size: clamp(1.45rem, 1.8vw, 2rem);
+        font-weight: 800;
+    }
+
+    .driver-topbar-meta {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .driver-date-chip,
+    .driver-user-chip,
+    .driver-summary-card,
+    .driver-dashboard-main .card {
+        border: 1px solid var(--driver-line);
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 10px 28px rgba(14, 51, 33, .08);
+    }
+
+    .driver-date-chip,
+    .driver-user-chip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 10px 14px;
+    }
+
+    .driver-avatar,
+    .driver-summary-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-weight: 800;
+    }
+
+    .driver-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--driver-green);
+    }
+
+    .driver-summary-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 100%;
+        padding: 18px;
+    }
+
+    .driver-summary-mark {
+        width: 54px;
+        height: 54px;
+        color: var(--driver-green);
+        background: var(--driver-green-soft);
+        font-size: .78rem;
+    }
+
+    .driver-summary-label {
+        color: var(--driver-muted);
+        font-size: .82rem;
+        font-weight: 700;
+    }
+
+    .driver-summary-value {
+        margin: 2px 0;
+        font-size: 1.35rem;
+        font-weight: 800;
+        line-height: 1.15;
+    }
+
+    .driver-muted {
+        color: var(--driver-muted);
+    }
+
+    .driver-dashboard-main .row {
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    .driver-dashboard-main .card {
+        margin-bottom: 0 !important;
+        overflow: hidden;
+    }
+
+    .driver-dashboard-main .card-header {
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--driver-line);
+        background: #fff !important;
+        font-size: 1rem;
+    }
+
+    .driver-dashboard-main .card-body {
+        padding: 18px;
+    }
+
+    .driver-dashboard-main .border.rounded {
+        border-color: #e5ede8 !important;
+        border-radius: 8px !important;
+    }
+
+    .driver-dashboard-main .table {
+        margin-bottom: 0;
+    }
+
+    .driver-dashboard-main .table thead th {
+        color: #5c6b63;
+        background: #f5f8f6;
+        border-bottom: 1px solid var(--driver-line);
+        font-size: .78rem;
+        text-transform: uppercase;
+    }
+
+    .driver-dashboard-main .btn {
+        border-radius: 8px;
+        font-weight: 700;
+    }
+
+    .driver-dashboard-main > [id] {
+        scroll-margin-top: 18px;
+    }
+
+    .driver-trip-start-button {
+        min-height: 54px;
+        font-size: 1.05rem;
+        box-shadow: 0 10px 20px rgba(25, 135, 84, .22);
+    }
+
+    .driver-primary-panels {
+        order: 3;
+    }
+
+    .driver-updates-panels {
+        order: 9;
+    }
+
+    .driver-fallback-panel {
+        order: 10;
+    }
+
+    .driver-map-panel {
+        order: 2;
+    }
+
+    .driver-qr-panel {
+        order: 6;
+    }
+
+    .driver-wait-counts-panel {
+        order: 5;
+    }
+
+    .driver-waiting-panel {
+        order: 4;
+    }
+
+    .driver-boarding-panel {
+        order: 7;
+    }
+
+    .driver-trips-panel {
+        order: 8;
+    }
+
+    #driverMap {
+        min-height: 560px;
+        height: 560px !important;
+    }
+
+    #driverMovementReminderCardContainer:empty {
+        display: none;
+    }
+
+    #qr-reader {
+        overflow: hidden;
+    }
+
+    @media (max-width: 1199.98px) {
+        .driver-dashboard-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .driver-sidebar {
+            position: relative;
+            height: auto;
+        }
+
+        .driver-nav {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .driver-dashboard-main {
+            padding: 16px;
+        }
+
+        .driver-topbar {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .driver-topbar-meta {
+            justify-content: stretch;
+        }
+
+        .driver-date-chip,
+        .driver-user-chip {
+            width: 100%;
+        }
+
+        .driver-nav {
+            grid-template-columns: 1fr;
+        }
+
+        #driverMap {
+            min-height: 420px;
+            height: 420px !important;
+        }
+    }
+</style>
+
+<div class="driver-dashboard-shell">
+    <aside class="driver-sidebar">
+        <div class="driver-brand">
+            <div class="driver-brand-mark">SS</div>
+            <div>
+                <div class="driver-sidebar-title">School Service</div>
+                <div class="driver-sidebar-title">Monitoring</div>
+                <div class="driver-sidebar-subtitle">Driver workspace</div>
+            </div>
+        </div>
+
+        <nav class="driver-nav" aria-label="Driver dashboard navigation">
+            <a href="#driverOverview" class="driver-nav-link active">
+                <span>Dashboard</span>
+                <span>{{ $activeTrip ? 'Live' : 'Ready' }}</span>
+            </a>
+            <a href="#driverMapPanel" class="driver-nav-link">Live Tracking</a>
+            <a href="#driverTripPanels" class="driver-nav-link">Trip Controls</a>
+            <a href="#driverWaitingPanel" class="driver-nav-link">
+                <span>Waiting States</span>
+                <span class="badge text-bg-danger">{{ $activeWaitingCount }}</span>
+            </a>
+            <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
+            <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
+            <a href="#driverUpdatesPanels" class="driver-nav-link">
+                <span>Updates</span>
+                @if ($announcements->isNotEmpty())
+                    <span class="badge text-bg-info">{{ $announcements->count() }}</span>
+                @endif
+            </a>
+            <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
+            <form method="POST" action="{{ route('logout') }}" class="m-0">
+                @csrf
+                <button type="submit" class="driver-nav-button">Logout</button>
+            </form>
+        </nav>
+
+        <div class="driver-sidebar-footer">
+            <div class="fw-bold mb-1">Drive safely.</div>
+            <div>Every route update and boarding action still goes through Laravel.</div>
+        </div>
+    </aside>
+
+    <main class="driver-dashboard-main">
+    <div class="driver-topbar" id="driverOverview">
         <div>
-            <h1 class="mb-1">Driver Dashboard</h1>
-            <p class="text-muted mb-0">View your assigned bus, active trip state, waiting states, boarding logs, and live tools.</p>
+            <div class="driver-eyebrow">Driver dashboard</div>
+            <h1 class="driver-page-title">Welcome back, {{ $driverDisplayName }}.</h1>
+            <p class="driver-muted mb-0">Monitor your assigned bus, live trip tools, waiting states, and boarding workflow.</p>
+        </div>
+
+        <div class="driver-topbar-meta">
+            <div class="driver-date-chip">
+                <div class="driver-summary-mark">DATE</div>
+                <div>
+                    <div class="fw-bold">{{ now()->format('M d, Y') }}</div>
+                    <div class="small driver-muted">{{ now()->format('l, h:i A') }}</div>
+                </div>
+            </div>
+            <div class="driver-user-chip">
+                <div class="driver-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
+                <div>
+                    <div class="fw-bold">{{ auth()->user()->name }}</div>
+                    <div class="small driver-muted">Driver</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-sm-6 col-xl-3">
+            <div class="driver-summary-card">
+                <div class="driver-summary-mark">BUS</div>
+                <div class="min-w-0">
+                    <div class="driver-summary-label">Assigned Bus</div>
+                    <div class="driver-summary-value">{{ $assignedBus?->bus_name ?? 'No Bus' }}</div>
+                    <div class="small driver-muted">{{ $assignedBus?->plate_number ?? 'No plate assigned' }}</div>
+                    <span class="badge text-bg-light border mt-2">
+                        {{ $driver?->barangay?->name ?? auth()->user()->barangay?->name ?? 'No barangay assigned' }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="driver-summary-card">
+                <div class="driver-summary-mark">MAP</div>
+                <div class="min-w-0">
+                    <div class="driver-summary-label">Route</div>
+                    <div class="driver-summary-value">{{ $assignedRoute?->route_name ?? 'No Route' }}</div>
+                    <div class="small driver-muted">{{ $activeTrip?->trip_direction ? ucwords($activeTrip->trip_direction) : 'Set before start' }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="driver-summary-card">
+                <div class="driver-summary-mark">RUN</div>
+                <div class="min-w-0">
+                    <div class="driver-summary-label">Trip Status</div>
+                    <div class="driver-summary-value fs-5">{{ $activeTrip ? 'Active Trip' : 'Not Started' }}</div>
+                    <span class="badge {{ $activeTrip ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $activeTrip ? 'Tracking Enabled' : 'Start when ready' }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="driver-summary-card">
+                <div class="driver-summary-mark">LOG</div>
+                <div class="min-w-0">
+                    <div class="driver-summary-label">Current Boarding</div>
+                    <div class="driver-summary-value">Boarded: <span id="driverBoardedSummaryCount">{{ $boardingCount ?? '—' }}</span></div>
+                    <div class="small driver-muted">Waiting: <span id="driverWaitingSummaryCount">{{ $waitRequestCount ?? '—' }}</span> | Here: <span id="driverHereSummaryCount">{{ $imHereCount ?? '—' }}</span></div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -17,48 +509,8 @@
         <div class="alert alert-danger shadow-sm">{{ session('error') }}</div>
     @endif
 
-    <div class="row g-4 mb-4">
-        <div class="col-lg-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header bg-white">
-                    <strong>Assigned Bus</strong>
-                </div>
-                <div class="card-body">
-                    @if ($driver && $driver->bus)
-                        <div class="row g-3">
-                            <div class="col-sm-6">
-                                <div class="border rounded p-3 h-100">
-                                    <div class="text-muted small">Bus</div>
-                                    <div class="fw-semibold">{{ $driver->bus->bus_name }}</div>
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
-                                <div class="border rounded p-3 h-100">
-                                    <div class="text-muted small">Plate Number</div>
-                                    <div class="fw-semibold">{{ $driver->bus->plate_number }}</div>
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
-                                <div class="border rounded p-3 h-100">
-                                    <div class="text-muted small">Status</div>
-                                    <div class="fw-semibold">{{ ucfirst(str_replace('_', ' ', $driver->bus->status)) }}</div>
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
-                                <div class="border rounded p-3 h-100">
-                                    <div class="text-muted small">Route</div>
-                                    <div class="fw-semibold">{{ $driver->bus->route?->route_name ?? 'No route assigned yet' }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    @else
-                        <p class="mb-0 text-muted">No bus assigned yet.</p>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-6">
+    <div class="row g-4 mb-4 driver-primary-panels" id="driverTripPanels">
+        <div class="col-12">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white">
                     <strong>Trip Controls</strong>
@@ -79,7 +531,7 @@
 
                             <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
                                 @csrf
-                                <button type="submit" class="btn btn-danger">
+                                <button type="submit" class="btn btn-danger w-100">
                                     End Trip
                                 </button>
                             </form>
@@ -110,7 +562,7 @@
                                 </div>
 
                                 <div class="col-12">
-                                    <button type="submit" class="btn btn-primary" id="driverStartTripButton" disabled>
+                                    <button type="submit" class="btn btn-success btn-lg w-100 driver-trip-start-button" id="driverStartTripButton" disabled>
                                         Start Trip
                                     </button>
                                 </div>
@@ -130,7 +582,7 @@
         </div>
     </div>
 
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 driver-updates-panels" id="driverUpdatesPanels">
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-body p-4">
@@ -201,9 +653,9 @@
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 mb-4">
+    <div class="card shadow-sm border-0 mb-4 driver-fallback-panel">
         <div class="card-body p-4">
-            <h2 class="h5 fw-bold mb-3">Driver Live Location Groundwork</h2>
+            <h2 class="h5 fw-bold mb-3">Fallback Tracking Controls</h2>
 
             <form action="{{ route('driver.location.update') }}" method="POST" id="driverLocationForm">
                 @csrf
@@ -224,13 +676,7 @@
                             placeholder="Leave blank to use automatic speed"
                         >
                         <div class="form-text">
-                            Leave this blank for normal automatic speed detection. Use it only when you need a manual speed value for testing.
-                        </div>
-                    </div>
-
-                    <div class="col-lg-6">
-                        <div class="form-text">
-                            Final direction: tracking should follow Start Trip and End Trip. Automatic speed detection remains the normal behavior. The controls below remain temporary fallback/testing tools only.
+                            Leave this blank for normal automatic speed detection. Use it only when you need a manual speed value for testing/fallback.
                         </div>
                     </div>
 
@@ -303,21 +749,46 @@
                 Location permission status: not checked yet.
             </div>
 
-            <div id="driverMovementReminderStatus" class="form-text mt-1 text-muted">
-                Movement reminder status: waiting for active trip tracking.
-            </div>
-
-            <div id="driverMovementReminderCardContainer" class="mt-3"></div>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 mb-4">
+    <div class="card shadow-sm border-0 mb-4 driver-map-panel" id="driverMapPanel">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <strong>Live Bus Tracking</strong>
+            <span class="badge {{ $activeTrip ? 'text-bg-success' : 'text-bg-light' }}">
+                {{ $activeTrip ? 'Live' : 'Waiting for trip' }}
+            </span>
+        </div>
         <div class="card-body p-0">
+            <div class="p-3 border-bottom bg-light">
+                <div id="driverMovementReminderStatus" class="form-text mt-0 text-muted">
+                    Movement reminder status: waiting for active trip tracking.
+                </div>
+            </div>
+            <div id="driverMovementReminderCardContainer" class="p-3 border-bottom"></div>
             <div id="driverMap" style="height: 420px; width: 100%;"></div>
+            <div class="row g-0 border-top">
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Trip Status</div>
+                    <div class="fw-bold {{ $activeTrip ? 'text-success' : 'text-secondary' }}">{{ $activeTrip ? 'Active' : 'Not Started' }}</div>
+                </div>
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Current Speed</div>
+                    <div class="fw-bold" id="driverCurrentSpeedValue">&mdash;</div>
+                </div>
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Next Stop</div>
+                    <div class="fw-bold" id="driverNextStopValue">{{ $nextStopLabel ?? '—' }}</div>
+                </div>
+                <div class="col-6 col-lg-3 p-3 text-center">
+                    <div class="small driver-muted">ETA</div>
+                    <div class="fw-bold" id="driverEtaValue">&mdash;</div>
+                </div>
+            </div>
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm mb-4 driver-qr-panel" id="driverQrPanel">
         <div class="card-header bg-white">
             <strong>QR Scanner Boarding</strong>
         </div>
@@ -399,7 +870,7 @@
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm mb-4 driver-wait-counts-panel" id="driverWaitingCountsPanel">
         <div class="card-header bg-white">
             <strong>Waiting Counts by Pickup Point</strong>
         </div>
@@ -409,18 +880,22 @@
                     <thead class="table-light">
                         <tr>
                             <th>Pickup Point</th>
-                            <th>Active Count</th>
+                            <th>Active</th>
+                            <th>Waiting</th>
+                            <th>Here</th>
                         </tr>
                     </thead>
                     <tbody id="waitingCountsByPickupPointTableBody">
-                        @forelse ($waitingCountsByPickupPoint as $pickupPointName => $count)
+                        @forelse ($pickupPointsForMap as $pickupPoint)
                             <tr>
-                                <td>{{ $pickupPointName }}</td>
-                                <td>{{ $count }}</td>
+                                <td>{{ $pickupPoint['name'] ?? '—' }}</td>
+                                <td>{{ $pickupPoint['total_active_count'] ?? 0 }}</td>
+                                <td>{{ $pickupPoint['wait_request_count'] ?? 0 }}</td>
+                                <td>{{ $pickupPoint['im_here_count'] ?? 0 }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="2" class="text-muted">No active waiting states found.</td>
+                                <td colspan="4" class="text-muted">No pickup point waiting counts found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -429,7 +904,7 @@
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm mb-4 driver-waiting-panel" id="driverWaitingPanel">
         <div class="card-header bg-white">
             <strong>Active Waiting States</strong>
         </div>
@@ -509,7 +984,7 @@
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
+    <div class="card shadow-sm mb-4 driver-boarding-panel" id="driverBoardingLogsPanel">
         <div class="card-header bg-white">
             <strong>Recent Boarding Logs</strong>
         </div>
@@ -547,7 +1022,7 @@
         </div>
     </div>
 
-    <div class="card shadow-sm">
+    <div class="card shadow-sm driver-trips-panel">
         <div class="card-header bg-white">
             <strong>Recent Trips</strong>
         </div>
@@ -582,6 +1057,7 @@
             @endif
         </div>
     </div>
+    </main>
 </div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -606,9 +1082,16 @@
         const qrImageFile = document.getElementById('qrImageFile');
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
         const driverMapContainer = document.getElementById('driverMap');
+        const driverBoardedSummaryCount = document.getElementById('driverBoardedSummaryCount');
+        const driverWaitingSummaryCount = document.getElementById('driverWaitingSummaryCount');
+        const driverHereSummaryCount = document.getElementById('driverHereSummaryCount');
+        const driverCurrentSpeedValue = document.getElementById('driverCurrentSpeedValue');
+        const driverNextStopValue = document.getElementById('driverNextStopValue');
+        const driverEtaValue = document.getElementById('driverEtaValue');
         const pickupPointSummariesUrl = @json(route('driver.pickup-point-summaries'));
         const waitingStateSnapshotUrl = @json(route('driver.waiting-state-snapshot'));
         const hasActiveTrip = @json((bool) $activeTrip);
+        const activeTripDirection = @json($activeTrip?->trip_direction);
 
         let html5QrCode = null;
         let scannerRunning = false;
@@ -689,6 +1172,7 @@
         window.driverRouteStartMarker = null;
         window.driverRouteEndMarker = null;
         window.driverRoutePolyline = null;
+        window.driverGoogleMaps = null;
 
         function setScanStatus(message, type = 'secondary') {
             if (!qrScanStatus) {
@@ -1039,6 +1523,35 @@
             `;
         }
 
+        function setDriverDashboardText(element, value) {
+            if (!element) {
+                return;
+            }
+
+            element.textContent = value ?? '—';
+        }
+
+        function updateDriverSummaryCounts(boardedCount, waitingStates) {
+            if (boardedCount !== undefined) {
+                setDriverDashboardText(driverBoardedSummaryCount, boardedCount);
+            }
+
+            if (!Array.isArray(waitingStates)) {
+                return;
+            }
+
+            const waitCount = waitingStates.filter(function (waitingState) {
+                return waitingState.action_type === 'wait_request';
+            }).length;
+
+            const hereCount = waitingStates.filter(function (waitingState) {
+                return waitingState.action_type === 'im_here';
+            }).length;
+
+            setDriverDashboardText(driverWaitingSummaryCount, waitCount);
+            setDriverDashboardText(driverHereSummaryCount, hereCount);
+        }
+
         function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
             const earthRadius = 6371000;
 
@@ -1059,6 +1572,245 @@
             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
             return earthRadius * c;
+        }
+
+        function formatDriverEtaText(minutes, isEstimated) {
+            if (!Number.isFinite(minutes)) {
+                return '—';
+            }
+
+            const estimateLabel = isEstimated ? ' (Estimated)' : '';
+
+            if (minutes < 1) {
+                return `< 1 min${estimateLabel}`;
+            }
+
+            return `${minutes} ${minutes === 1 ? 'min' : 'mins'}${estimateLabel}`;
+        }
+
+        function findDriverClosestRouteIndex(googleMaps, target, path) {
+            let closestIndex = 0;
+            let closestDistance = Infinity;
+
+            for (let index = 0; index < path.getLength(); index++) {
+                const distance = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(index));
+
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestIndex = index;
+                }
+            }
+
+            return closestIndex;
+        }
+
+        function projectDriverPointOnSegment(googleMaps, point, start, end) {
+            const segmentLength = googleMaps.geometry.spherical.computeDistanceBetween(start, end);
+
+            if (segmentLength === 0) {
+                return start;
+            }
+
+            const headingSegment = googleMaps.geometry.spherical.computeHeading(start, end);
+            const headingPoint = googleMaps.geometry.spherical.computeHeading(start, point);
+            const distancePoint = googleMaps.geometry.spherical.computeDistanceBetween(start, point);
+            const angle = (headingPoint - headingSegment) * (Math.PI / 180);
+            const fraction = Math.max(0, Math.min(1, (distancePoint * Math.cos(angle)) / segmentLength));
+
+            return googleMaps.geometry.spherical.interpolate(start, end, fraction);
+        }
+
+        function distanceToDriverRouteSegment(googleMaps, point, start, end) {
+            return googleMaps.geometry.spherical.computeDistanceBetween(
+                point,
+                projectDriverPointOnSegment(googleMaps, point, start, end)
+            );
+        }
+
+        function calculateDriverRemainingRouteDistance(googleMaps, currentPosition, currentIndex, targetIndex, path) {
+            let totalDistance = 0;
+
+            if (currentIndex === targetIndex) {
+                return 0;
+            }
+
+            if (currentIndex < targetIndex) {
+                totalDistance += googleMaps.geometry.spherical.computeDistanceBetween(currentPosition, path.getAt(currentIndex + 1));
+
+                for (let index = currentIndex + 1; index < targetIndex; index++) {
+                    totalDistance += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(index), path.getAt(index + 1));
+                }
+            } else {
+                totalDistance += googleMaps.geometry.spherical.computeDistanceBetween(currentPosition, path.getAt(currentIndex));
+
+                for (let index = currentIndex; index > targetIndex; index--) {
+                    totalDistance += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(index), path.getAt(index - 1));
+                }
+            }
+
+            return totalDistance;
+        }
+
+        function getDriverRouteTimingSeconds(distanceMeters, speedKmh) {
+            const pickupPoints = Array.isArray(window.driverPickupPointEntries)
+                ? window.driverPickupPointEntries.map(function (entry) {
+                    return entry.data;
+                })
+                : [];
+
+            let officialMeters = 0;
+            let officialSeconds = 0;
+
+            pickupPoints.forEach(function (pickupPoint) {
+                const meters = Number(pickupPoint.distance_from_previous_meters ?? 0);
+                const seconds = Number(pickupPoint.duration_from_previous_seconds ?? 0);
+
+                if (meters > 0 && seconds > 0) {
+                    officialMeters += meters;
+                    officialSeconds += seconds;
+                }
+            });
+
+            if (officialMeters > 0 && officialSeconds > 0) {
+                return {
+                    seconds: distanceMeters / (officialMeters / officialSeconds),
+                    usedLegData: true,
+                };
+            }
+
+            const calculationSpeed = speedKmh >= 5 ? speedKmh : 22;
+
+            return {
+                seconds: distanceMeters / (calculationSpeed / 3.6),
+                usedLegData: false,
+            };
+        }
+
+        function getDriverNextStopResult(googleMaps, currentPosition, currentIndex, path, speedKmh) {
+            const pickupEntries = Array.isArray(window.driverPickupPointEntries)
+                ? window.driverPickupPointEntries.filter(function (entry) {
+                    return entry.position && entry.position.lat !== null && entry.position.lng !== null;
+                })
+                : [];
+
+            if (pickupEntries.length === 0) {
+                return null;
+            }
+
+            const direction = activeTripDirection ?? 'outbound';
+
+            const stops = pickupEntries.map(function (entry) {
+                const targetPosition = new googleMaps.LatLng(entry.position.lat, entry.position.lng);
+                const targetIndex = findDriverClosestRouteIndex(googleMaps, targetPosition, path);
+
+                return {
+                    entry: entry,
+                    targetIndex: targetIndex,
+                };
+            });
+
+            let candidates = stops.filter(function (stop) {
+                return direction === 'return'
+                    ? stop.targetIndex <= currentIndex
+                    : stop.targetIndex >= currentIndex;
+            });
+
+            if (candidates.length === 0) {
+                candidates = stops;
+            }
+
+            candidates.sort(function (first, second) {
+                return direction === 'return'
+                    ? second.targetIndex - first.targetIndex
+                    : first.targetIndex - second.targetIndex;
+            });
+
+            const nextStop = candidates[0];
+            const distanceMeters = calculateDriverRemainingRouteDistance(
+                googleMaps,
+                currentPosition,
+                currentIndex,
+                nextStop.targetIndex,
+                path
+            );
+            const timing = getDriverRouteTimingSeconds(distanceMeters, speedKmh);
+
+            return {
+                name: nextStop.entry.data.name ?? '—',
+                etaMinutes: Math.round(timing.seconds / 60),
+                isEstimated: speedKmh < 5 || !timing.usedLegData,
+            };
+        }
+
+        function updateDriverMapStats(googleMaps, latitude, longitude, speedKmh) {
+            const currentSpeed = speedKmh === null || speedKmh === undefined
+                ? null
+                : Number(speedKmh);
+
+            setDriverDashboardText(
+                driverCurrentSpeedValue,
+                Number.isFinite(currentSpeed) ? `${currentSpeed.toFixed(2)} km/h` : '—'
+            );
+
+            if (!hasActiveTrip) {
+                setDriverDashboardText(driverEtaValue, '—');
+                return;
+            }
+
+            if (!googleMaps || !googleMaps.geometry || !window.driverRoutePolyline) {
+                setDriverDashboardText(driverEtaValue, '—');
+                return;
+            }
+
+            const path = window.driverRoutePolyline.getPath();
+
+            if (!path || path.getLength() < 2) {
+                setDriverDashboardText(driverEtaValue, '—');
+                return;
+            }
+
+            const currentPosition = new googleMaps.LatLng(latitude, longitude);
+            let closestSegmentDistance = Infinity;
+            let currentIndex = 0;
+
+            for (let index = 0; index < path.getLength() - 1; index++) {
+                const segmentDistance = distanceToDriverRouteSegment(
+                    googleMaps,
+                    currentPosition,
+                    path.getAt(index),
+                    path.getAt(index + 1)
+                );
+
+                if (segmentDistance < closestSegmentDistance) {
+                    closestSegmentDistance = segmentDistance;
+                    currentIndex = index;
+                }
+            }
+
+            if (closestSegmentDistance > 200) {
+                setDriverDashboardText(driverEtaValue, 'Bus off route');
+                return;
+            }
+
+            const nextStopResult = getDriverNextStopResult(
+                googleMaps,
+                currentPosition,
+                currentIndex,
+                path,
+                Number.isFinite(currentSpeed) ? currentSpeed : 0
+            );
+
+            if (!nextStopResult) {
+                setDriverDashboardText(driverNextStopValue, '—');
+                setDriverDashboardText(driverEtaValue, '—');
+                return;
+            }
+
+            setDriverDashboardText(driverNextStopValue, nextStopResult.name);
+            setDriverDashboardText(
+                driverEtaValue,
+                formatDriverEtaText(nextStopResult.etaMinutes, nextStopResult.isEstimated)
+            );
         }
 
         function closeAllPickupPointInfoWindows() {
@@ -1181,6 +1933,8 @@
                         );
                     }
                 });
+
+                buildWaitingCountsTableRows(refreshedPickupPoints);
             })
             .catch(function (error) {
                 console.error('Pickup point summary refresh error:', error);
@@ -1269,7 +2023,7 @@
             if (!Array.isArray(waitingCounts) || waitingCounts.length === 0) {
                 tableBody.innerHTML = `
                     <tr>
-                        <td colspan="2" class="text-muted">No active waiting states found.</td>
+                        <td colspan="4" class="text-muted">No pickup point waiting counts found.</td>
                     </tr>
                 `;
                 return;
@@ -1278,8 +2032,10 @@
             tableBody.innerHTML = waitingCounts.map(function (item) {
                 return `
                     <tr>
-                        <td>${item.pickup_point_name ?? '—'}</td>
-                        <td>${item.count ?? 0}</td>
+                        <td>${item.name ?? item.pickup_point_name ?? '—'}</td>
+                        <td>${item.total_active_count ?? item.count ?? 0}</td>
+                        <td>${item.wait_request_count ?? '—'}</td>
+                        <td>${item.im_here_count ?? '—'}</td>
                     </tr>
                 `;
             }).join('');
@@ -1398,7 +2154,10 @@
                     boardingCountBadge.textContent = `Students onboard: ${snapshot.active_trip_boarding_count}`;
                 }
 
-                buildWaitingCountsTableRows(snapshot.waiting_counts ?? []);
+                updateDriverSummaryCounts(
+                    snapshot.active_trip_boarding_count,
+                    snapshot.active_waiting_states ?? []
+                );
                 buildActiveWaitingStatesTableRows(
                     snapshot.active_waiting_states ?? [],
                     snapshot.driver_bus_id ?? null
@@ -1606,7 +2365,6 @@
                 })
                 .then(function (payload) {
                     setScanStatus(payload.message || 'QR token validated successfully.', 'success');
-                    setDriverLocationStatus(payload.message || 'QR token validated successfully.', 'success');
 
                     if (payload.data && payload.data.boarding_log) {
                         prependRecentBoardingLogRow(payload.data.boarding_log);
@@ -1643,7 +2401,6 @@
                 .catch(function (error) {
                     console.error('Driver QR validation AJAX error:', error);
                     setScanStatus(error.message || 'QR validation failed.', 'danger');
-                    setDriverLocationStatus(error.message || 'QR validation failed.', 'danger');
                     submittingQrValidation = false;
                 })
                 .finally(function () {
@@ -1765,9 +2522,12 @@
                             });
                         }
 
+                        updateDriverMapStats(window.driverGoogleMaps, latitude, longitude, speedKmh);
+
                         return refreshPickupPointSummariesFromBackend()
                             .finally(function () {
                                 refreshPickupPointInfoWindowsForDriver(latitude, longitude);
+                                updateDriverMapStats(window.driverGoogleMaps, latitude, longitude, speedKmh);
                                 handleDriverMovementReminder(latitude, longitude);
                                 setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
                             });
@@ -2059,6 +2819,8 @@
 
             loadGoogleMapsApi(googleMapsApiKey)
                 .then(function (googleMaps) {
+                    window.driverGoogleMaps = googleMaps;
+
                     window.driverMapInstance = new googleMaps.Map(driverMapContainer, {
                         center: { lat: 15.0, lng: 120.0 },
                         zoom: 14,
@@ -2195,6 +2957,8 @@
                         hasAnyMapPoint = true;
                     });
 
+                    buildWaitingCountsTableRows(pickupPointsForMap);
+
                     if (navigator.geolocation) {
                         navigator.geolocation.getCurrentPosition(
                             function (position) {
@@ -2242,6 +3006,8 @@
                                     busPosition.lat,
                                     busPosition.lng
                                 );
+
+                                updateDriverMapStats(googleMaps, busPosition.lat, busPosition.lng, null);
                             },
                             function () {
                                 if (hasAnyMapPoint) {

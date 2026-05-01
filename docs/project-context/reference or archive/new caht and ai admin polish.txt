@@ -1,0 +1,89 @@
+PROJECT: School Service Monitoring System — Latest Handoff
+
+CURRENT STATUS:
+We are now past the Driver Dashboard redesign/polish.
+
+COMPLETED:
+Step 69 FINAL — Driver Dashboard One-Pass Frontend Polish
+
+Driver Dashboard is now polished and more modern:
+- Sidebar layout added/kept
+- Top summary cards kept
+- Duplicate “Bus Information” panel removed
+- Live Bus Tracking map is prioritized before Trip Controls
+- Trip Controls placed below/after map
+- Fallback/testing tracking controls kept at the bottom
+- Barangay badge added to Assigned Bus card
+- Technical tracking row changed to driver-friendly labels:
+  - Trip Status
+  - Current Speed
+  - Next Stop
+  - ETA
+- Spacing/responsive layout cleaned
+- No backend logic changed
+- No controller changed
+- No database changed
+- No Firestore/QR/waiting/trip logic changed
+
+IMPORTANT ARCHITECTURE — LOCKED:
+- Laravel = all writes, validation, business logic, approvals, logs
+- MySQL = source of truth / permanent records
+- Firestore = live tracking only
+- Clients = read/listen Firestore only
+- Clients must never write directly to Firestore
+- Bootstrap only
+- Blade frontend
+- No Tailwind
+- No duplicate systems
+
+CURRENT BEST NEXT STEP:
+Step 70 — Admin Dashboard UI Polish
+
+Goal:
+Make Admin Dashboard look like a real-world modern website dashboard while preserving all existing admin logic.
+
+STRICT RULES FOR NEXT AI:
+- Frontend only unless explicitly required
+- Bootstrap + Blade only
+- Do not change architecture
+- Do not change controllers unless absolutely necessary
+- Do not change routes
+- Do not change database
+- Do not remove working features
+- Do not refactor unrelated files
+- Use minimal safe edits
+- Prefer partial edits
+- If whole file replacement is needed, explain why first
+- Keep all existing variables, forms, route names, and JS intact
+
+NEXT UI DESIGN DIRECTION:
+Use consistent PSAU/school-style green theme:
+- clean white cards
+- soft shadows
+- rounded Bootstrap cards
+- clear page headings
+- compact summary cards
+- modern management dashboard feel
+- no overdesign
+- no random colors
+
+NEXT DASHBOARD ORDER:
+1. Step 70 — Admin Dashboard UI Polish
+2. Step 71 — Student Dashboard UI Polish
+3. Step 72 — Parent Dashboard UI Polish
+4. Step 73 — Super Admin Dashboard UI Polish
+5. Step 74 — Final global consistency check
+
+ADMIN DASHBOARD GOAL:
+Make it look like a polished real admin dashboard:
+- welcome/header section
+- summary cards for students, parents, drivers, buses, routes, schedules, pickup points, reports/logs if available
+- quick action cards/buttons
+- clean spacing
+- modern Bootstrap layout
+- no logic changes
+
+IMPORTANT:
+Driver Dashboard is considered DONE for now.
+Do not keep polishing driver dashboard unless there is a real bug.
+Move forward to Admin Dashboard.

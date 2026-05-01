@@ -204,6 +204,7 @@ class DriverDashboardController extends Controller
 
         $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
             ->where('route_model_id', $driver->bus->route_id)
+            ->orderBy('stop_order')
             ->orderBy('pickup_point_name')
             ->get();
 
@@ -227,6 +228,9 @@ class DriverDashboardController extends Controller
                 'latitude' => $pickupPoint->latitude,
                 'longitude' => $pickupPoint->longitude,
                 'radius_meters' => $pickupPoint->radius_meters,
+                'stop_order' => $pickupPoint->stop_order,
+                'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
+                'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
                 'total_active_count' => $totalActiveCount,
                 'wait_request_count' => $waitRequestCount,
                 'im_here_count' => $imHereCount,
