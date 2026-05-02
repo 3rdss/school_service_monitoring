@@ -30,6 +30,10 @@
         ? ($routePickupPointsForDashboard->last()['name'] ?? null)
         : ($routePickupPointsForDashboard->first()['name'] ?? null);
     $nextStopLabel = $activeWaitingStates->first()?->pickupPoint?->pickup_point_name ?? $routeNextStopLabel;
+    $sessionSuccessMessage = session('success');
+    $sessionErrorMessage = session('error');
+    $isWaitingStateSuccessMessage = $sessionSuccessMessage && str_contains(strtolower($sessionSuccessMessage), 'wait');
+    $isWaitingStateErrorMessage = $sessionErrorMessage && str_contains(strtolower($sessionErrorMessage), 'wait');
 @endphp
 
 <style>
@@ -507,14 +511,6 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success shadow-sm">{{ session('success') }}</div>
-    @endif
-
-    @if (session('error'))
-        <div class="alert alert-danger shadow-sm">{{ session('error') }}</div>
-    @endif
-
     <div class="row g-4 mb-4 driver-primary-panels" id="driverTripPanels">
         <div class="col-12">
             <div class="card shadow-sm border-0 h-100">
@@ -783,6 +779,14 @@
         </div>
     </div>
 
+    @if ($sessionSuccessMessage && !$isWaitingStateSuccessMessage)
+        <div class="alert alert-success shadow-sm mb-4">{{ $sessionSuccessMessage }}</div>
+    @endif
+
+    @if ($sessionErrorMessage && !$isWaitingStateErrorMessage)
+        <div class="alert alert-danger shadow-sm mb-4">{{ $sessionErrorMessage }}</div>
+    @endif
+
     <div class="card shadow-sm border-0 mb-4 driver-map-panel" id="driverMapPanel">
         <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
             <strong>Live Bus Tracking</strong>
@@ -861,6 +865,7 @@
 
                             <form action="{{ route('driver.qr.validate.store') }}" method="POST" class="row g-3 align-items-start" id="driverQrValidationForm">
                                 @csrf
+                                <input type="hidden" name="scan_source" id="qr_scan_source" value="manual">
 
                                 <div class="col-12">
                                     <label for="qr_token" class="form-label">QR Token</label>
@@ -940,6 +945,37 @@
             <strong>Active Waiting States</strong>
         </div>
         <div class="card-body">
+            @if ($isWaitingStateSuccessMessage)
+                <div
+                    class="alert alert-success alert-dismissible fade show shadow-sm mb-3"
+                    role="alert"
+                    data-driver-auto-hide-alert="true"
+                >
+                    {{ $sessionSuccessMessage }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if ($isWaitingStateErrorMessage)
+                <div
+                    class="alert alert-danger alert-dismissible fade show shadow-sm mb-3"
+                    role="alert"
+                    data-driver-auto-hide-alert="true"
+                >
+                    {{ $sessionErrorMessage }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            <div
+                id="driverWaitingActionStatus"
+                class="alert alert-secondary alert-dismissible fade show shadow-sm mb-3 d-none"
+                role="alert"
+            >
+                <span id="driverWaitingActionStatusMessage"></span>
+                <button type="button" class="btn-close" id="driverWaitingActionStatusClose" aria-label="Close"></button>
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-bordered table-striped align-middle">
                     <thead class="table-light">
@@ -1021,7 +1057,25 @@
         </div>
         <div class="card-body">
             @if ($recentBoardingLogs->isEmpty())
-                <p class="mb-0 text-muted">No boarding logs yet.</p>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Student</th>
+                                <th>Pickup Point</th>
+                                <th>Boarded At</th>
+                                <th>Status</th>
+                                <th>Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentBoardingLogsTableBody">
+                            <tr data-empty-row="boarding-logs">
+                                <td colspan="6" class="text-muted">No boarding logs yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             @else
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle mb-0">
@@ -1096,6 +1150,10 @@
     document.addEventListener('DOMContentLoaded', function () {
         const driverLocationForm = document.getElementById('driverLocationForm');
         const driverLocationStatus = document.getElementById('driverLocationStatus');
+        const driverWaitingActionStatus = document.getElementById('driverWaitingActionStatus');
+        const driverWaitingActionStatusMessage = document.getElementById('driverWaitingActionStatusMessage');
+        const driverWaitingActionStatusClose = document.getElementById('driverWaitingActionStatusClose');
+        const DRIVER_ALERT_AUTO_HIDE_MS = 15000;
         const driverLocationPermissionStatus = document.getElementById('driverLocationPermissionStatus');
         const driverMovementReminderStatus = document.getElementById('driverMovementReminderStatus');
         const driverMovementReminderCardContainer = document.getElementById('driverMovementReminderCardContainer');
@@ -1113,6 +1171,7 @@
         const stopQrScanner = document.getElementById('stopQrScanner');
         const qrImageFile = document.getElementById('qrImageFile');
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
+        const qrScanSourceInput = document.getElementById('qr_scan_source');
         const driverMapContainer = document.getElementById('driverMap');
         const driverBoardedSummaryCount = document.getElementById('driverBoardedSummaryCount');
         const driverWaitingSummaryCount = document.getElementById('driverWaitingSummaryCount');
@@ -1137,6 +1196,7 @@
         let passiveLastPosition = null;
         let noActiveTripMovementReminderShown = false;
         let lastSentLocationSample = null;
+        let driverWaitingActionStatusHideTimer = null;
 
         const DRIVER_AUTO_SEND_INTERVAL_MS = 30000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
@@ -1224,6 +1284,46 @@
             driverLocationStatus.textContent = message;
             driverLocationStatus.classList.remove('d-none');
         }
+
+        function setDriverWaitingActionStatus(message, type = 'secondary') {
+            if (!driverWaitingActionStatus) {
+                return;
+            }
+
+            if (driverWaitingActionStatusHideTimer) {
+                clearTimeout(driverWaitingActionStatusHideTimer);
+            }
+
+            driverWaitingActionStatus.className = `alert alert-${type} alert-dismissible fade show shadow-sm mb-3`;
+
+            if (driverWaitingActionStatusMessage) {
+                driverWaitingActionStatusMessage.textContent = message;
+            }
+
+            driverWaitingActionStatus.classList.remove('d-none');
+
+            driverWaitingActionStatusHideTimer = setTimeout(function () {
+                driverWaitingActionStatus.classList.add('d-none');
+            }, DRIVER_ALERT_AUTO_HIDE_MS);
+        }
+
+        if (driverWaitingActionStatusClose && driverWaitingActionStatus) {
+            driverWaitingActionStatusClose.addEventListener('click', function () {
+                if (driverWaitingActionStatusHideTimer) {
+                    clearTimeout(driverWaitingActionStatusHideTimer);
+                }
+
+                driverWaitingActionStatus.classList.add('d-none');
+            });
+        }
+
+        document.querySelectorAll('[data-driver-auto-hide-alert="true"]').forEach(function (alertElement) {
+            setTimeout(function () {
+                if (alertElement.isConnected) {
+                    alertElement.classList.add('d-none');
+                }
+            }, DRIVER_ALERT_AUTO_HIDE_MS);
+        });
 
         function setDriverLocationPermissionStatus(message, typeClass = 'text-muted') {
             if (!driverLocationPermissionStatus) {
@@ -1537,8 +1637,11 @@
             }
         }
 
-        function handleScannedToken(decodedText) {
+        function handleScannedToken(decodedText, scanSource = 'manual') {
             qrTokenInput.value = decodedText;
+            if (qrScanSourceInput) {
+                qrScanSourceInput.value = scanSource;
+            }
             setScanStatus('QR token scanned successfully. Validating automatically...', 'success');
             submitQrValidationForm();
         }
@@ -2029,6 +2132,11 @@
                 return;
             }
 
+            const emptyRow = tableBody.querySelector('[data-empty-row="boarding-logs"]');
+            if (emptyRow) {
+                emptyRow.remove();
+            }
+
             const newRow = document.createElement('tr');
             newRow.innerHTML = `
                 <td>${boardingLog.id ?? '—'}</td>
@@ -2211,7 +2319,7 @@
                     const selectInput = form.querySelector('select[name="driver_response"]');
 
                     if (!selectInput || !selectInput.value) {
-                        setDriverLocationStatus('Please select a driver response first.', 'warning');
+                        setDriverWaitingActionStatus('Please select a driver response first.', 'warning');
                         return;
                     }
 
@@ -2240,7 +2348,7 @@
                         return payload;
                     })
                     .then(function (payload) {
-                        setDriverLocationStatus(payload.message || 'Driver response submitted successfully.', 'success');
+                        setDriverWaitingActionStatus(payload.message || 'Driver response submitted successfully.', 'success');
 
                         if (payload.data && payload.data.waiting_state_id) {
                             if (payload.data.is_active === false) {
@@ -2273,7 +2381,7 @@
                     })
                     .catch(function (error) {
                         console.error('Driver waiting response AJAX error:', error);
-                        setDriverLocationStatus(error.message || 'Driver response submission failed.', 'danger');
+                        setDriverWaitingActionStatus(error.message || 'Driver response submission failed.', 'danger');
                     })
                     .finally(function () {
                         if (submitButton) {
@@ -2310,7 +2418,7 @@
                         return payload;
                     })
                     .then(function (payload) {
-                        setDriverLocationStatus(payload.message || 'Waiting state marked as done successfully.', 'success');
+                        setDriverWaitingActionStatus(payload.message || 'Waiting state marked as done successfully.', 'success');
 
                         if (payload.data && payload.data.waiting_state_id) {
                             if (payload.data.is_active === false) {
@@ -2343,7 +2451,7 @@
                     })
                     .catch(function (error) {
                         console.error('Driver waiting done AJAX error:', error);
-                        setDriverLocationStatus(error.message || 'Mark as done failed.', 'danger');
+                        setDriverWaitingActionStatus(error.message || 'Mark as done failed.', 'danger');
                     })
                     .finally(function () {
                         if (submitButton) {
@@ -2384,7 +2492,8 @@
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        qr_token: qrTokenInput.value.trim()
+                        qr_token: qrTokenInput.value.trim(),
+                        scan_source: qrScanSourceInput ? qrScanSourceInput.value : 'manual'
                     })
                 })
                 .then(async function (response) {
@@ -2408,6 +2517,9 @@
                     }
 
                     qrTokenInput.value = '';
+                    if (qrScanSourceInput) {
+                        qrScanSourceInput.value = 'manual';
+                    }
                     submittingQrValidation = false;
 
                     if (html5QrCode && scannerRunning) {
@@ -2735,7 +2847,7 @@
                             qrbox: 220
                         },
                         async function (decodedText) {
-                            handleScannedToken(decodedText);
+                            handleScannedToken(decodedText, 'qr');
                             await stopScannerIfRunning();
                         },
                         function () {
@@ -2758,6 +2870,12 @@
                 }
             });
 
+            qrTokenInput.addEventListener('input', function () {
+                if (qrScanSourceInput) {
+                    qrScanSourceInput.value = 'manual';
+                }
+            });
+
             qrImageFile.addEventListener('change', async function (event) {
                 const file = event.target.files[0];
 
@@ -2771,7 +2889,7 @@
                     }
 
                     const decodedText = await html5QrCode.scanFile(file, true);
-                    handleScannedToken(decodedText);
+                    handleScannedToken(decodedText, 'manual');
                 } catch (error) {
                     setScanStatus('Unable to read QR from the selected image file.', 'danger');
                 }

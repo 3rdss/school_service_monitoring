@@ -64,6 +64,19 @@ class DriverBoardingController extends Controller
             ->whereNull('ended_at')
             ->first();
 
+        if ($activeTrip) {
+            $alreadyBoarded = BoardingLog::where('student_id', $student->id)
+                ->where('trip_id', $activeTrip->id)
+                ->where('boarding_status', 'boarded')
+                ->exists();
+
+            if ($alreadyBoarded) {
+                return redirect()
+                    ->route('driver.dashboard')
+                    ->with('error', 'Student already boarded for this trip.');
+            }
+        }
+
         $boardingLog = BoardingLog::create([
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
@@ -74,7 +87,7 @@ class DriverBoardingController extends Controller
             'pickup_point_id' => $pickupPointId,
             'boarded_at' => now(),
             'boarding_status' => 'boarded',
-            'scan_source' => 'manual_groundwork',
+            'scan_source' => 'manual',
         ]);
 
         AuditLog::create([

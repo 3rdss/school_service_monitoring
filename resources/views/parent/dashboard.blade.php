@@ -1,220 +1,445 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    @if (!$parent)
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
-                <div class="alert alert-warning mb-0">
-                    No parent registration record was found for this account.
+<style>
+    .parent-dashboard {
+        --parent-green: #14532d;
+        --parent-green-mid: #1f6b43;
+        --parent-green-soft: #ecfdf5;
+        --parent-blue: #2563eb;
+        --parent-blue-soft: #eff6ff;
+        --parent-line: #e5ede8;
+        --parent-muted: #66756d;
+        min-height: calc(100vh - 56px);
+        background:
+            linear-gradient(135deg, rgba(236, 253, 245, .92), rgba(248, 250, 252, .96)),
+            #f5f8f6;
+    }
+
+    .parent-shell {
+        max-width: 1180px;
+    }
+
+    .parent-hero,
+    .parent-card {
+        border: 0;
+        border-radius: 1rem;
+        box-shadow: 0 12px 30px rgba(20, 83, 45, .08);
+    }
+
+    .parent-hero {
+        background:
+            linear-gradient(135deg, rgba(236, 253, 245, .98), rgba(255, 255, 255, .96)),
+            linear-gradient(90deg, var(--parent-green), var(--parent-green-mid));
+        border-left: 8px solid var(--parent-green);
+    }
+
+    .parent-status-card {
+        background: linear-gradient(135deg, var(--parent-green-soft), #ffffff);
+    }
+
+    .parent-mini-card {
+        border: 1px solid var(--parent-line);
+        border-radius: .85rem;
+        background: #ffffff;
+    }
+
+    .parent-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        color: var(--parent-green);
+        background: #d1fae5;
+        font-weight: 800;
+        font-size: .8rem;
+    }
+
+    .parent-blue {
+        color: var(--parent-blue);
+    }
+
+    .parent-blue-panel {
+        border-color: #bfdbfe !important;
+        background: var(--parent-blue-soft);
+    }
+
+    .parent-map-frame {
+        min-height: 420px;
+        height: 420px;
+        width: 100%;
+        overflow: hidden;
+        border-radius: 0 0 1rem 1rem;
+        background: var(--parent-green-soft);
+    }
+</style>
+
+<div class="parent-dashboard py-5">
+    <div class="container parent-shell">
+        @if (!$parent)
+            <div class="card parent-card">
+                <div class="card-body p-4">
+                    <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
+                    <div class="alert alert-warning mb-0">
+                        No parent registration record was found for this account.
+                    </div>
                 </div>
             </div>
-        </div>
-    @elseif ($parent->status === 'pending')
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
+        @elseif ($parent->status === 'pending')
+            <div class="card parent-card">
+                <div class="card-body p-4">
+                    <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
 
-                <p><strong>Full Name:</strong> {{ $parent->full_name }}</p>
-                <p><strong>Email:</strong> {{ $parent->email }}</p>
-                <p><strong>Student ID Number:</strong> {{ $parent->student_id_number }}</p>
-                <p><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Full Name</div>
+                                <div class="fw-semibold">{{ ucwords(strtolower($parent->full_name)) }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Email</div>
+                                <div class="fw-semibold">{{ $parent->email }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Student ID Number</div>
+                                <div class="fw-semibold">{{ $parent->student_id_number }}</div>
+                            </div>
+                        </div>
+                    </div>
 
-                <div class="alert alert-warning mb-4">
-                    Your registration is currently pending approval. You cannot use parent features yet.
+                    <div class="alert alert-warning mb-4">
+                        Your registration is currently pending approval. You cannot use parent features yet.
+                    </div>
+
+                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
+                        Edit Registration
+                    </a>
                 </div>
-
-                <a href="{{ route('parent.registration.edit') }}" class="btn btn-primary">
-                    Edit Registration
-                </a>
             </div>
-        </div>
-    @elseif ($parent->status === 'rejected')
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
+        @elseif ($parent->status === 'rejected')
+            <div class="card parent-card">
+                <div class="card-body p-4">
+                    <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
 
-                <p><strong>Full Name:</strong> {{ $parent->full_name }}</p>
-                <p><strong>Email:</strong> {{ $parent->email }}</p>
-                <p><strong>Student ID Number:</strong> {{ $parent->student_id_number }}</p>
-                <p><strong>Status:</strong> <span class="badge bg-danger">Rejected</span></p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Full Name</div>
+                                <div class="fw-semibold">{{ ucwords(strtolower($parent->full_name)) }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Email</div>
+                                <div class="fw-semibold">{{ $parent->email }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="parent-mini-card p-3 h-100">
+                                <div class="text-muted small">Student ID Number</div>
+                                <div class="fw-semibold">{{ $parent->student_id_number }}</div>
+                            </div>
+                        </div>
+                    </div>
 
-                <div class="alert alert-danger mb-4">
-                    <strong>Your registration was rejected.</strong><br>
-                    Reason: {{ $parent->rejection_reason ?? 'No reason provided.' }}
+                    <div class="alert alert-danger mb-4">
+                        <strong>Your registration was rejected.</strong><br>
+                        Reason: {{ $parent->rejection_reason ?? 'No reason provided.' }}
+                    </div>
+
+                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
+                        Edit Registration
+                    </a>
                 </div>
-
-                <a href="{{ route('parent.registration.edit') }}" class="btn btn-primary">
-                    Edit Registration
-                </a>
             </div>
-        </div>
-    @else
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body p-4">
-                <h1 class="h3 fw-bold mb-1">Welcome, {{ $parent->full_name }}</h1>
-                <p class="text-muted mb-0">Read-only child bus tracking</p>
-            </div>
-        </div>
+        @else
+            @php
+                $formatName = function (?string $name, string $fallback = 'N/A') {
+                    $cleanName = trim((string) $name);
 
-        <div class="row g-4 mb-4">
-            <div class="col-lg-6">
-                <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body p-4">
-                        <h2 class="h5 fw-bold mb-3">Linked Student</h2>
+                    return $cleanName !== ''
+                        ? ucwords(strtolower($cleanName))
+                        : $fallback;
+                };
 
-                        @if ($linkedStudent)
+                $parentName = $formatName($parent->full_name);
+                $studentName = $linkedStudent
+                    ? $formatName($linkedStudent->full_name)
+                    : 'No linked student';
+                $studentNumber = $linkedStudent?->student_id_number ?? $parent->student_id_number ?? 'N/A';
+                $busName = $assignedBus?->bus_name ?? 'No bus context';
+                $routeName = $assignedBus?->route?->route_name ?? 'No route assigned';
+                $driverName = $formatName($assignedBus?->driver?->full_name ?? $trackedTrip?->driver?->full_name);
+                $tripStatus = $trackedTrip?->trip_status
+                    ? ucwords(str_replace('_', ' ', $trackedTrip->trip_status))
+                    : ($canUseParentTracking ? 'Not Started' : 'No Active Trip');
+                $lastBoardingTripId = $lastBoardingStop['trip_id'] ?? null;
+                $lastBoardingMatchesTrackedTrip = $trackedTrip
+                    && $lastBoardingTripId
+                    && (int) $lastBoardingTripId === (int) $trackedTrip->id;
+                $childStatus = 'No Active Trip';
+                $childStatusClass = 'bg-secondary';
+
+                if ($activeWaitingState) {
+                    $childStatus = $activeWaitingState->driver_response
+                        ? 'Waiting - Driver Responded'
+                        : 'Waiting';
+                    $childStatusClass = 'bg-warning text-dark';
+                } elseif ($trackedTrip?->trip_status === 'active') {
+                    if ($lastBoardingMatchesTrackedTrip) {
+                        $childStatus = 'Boarded';
+                        $childStatusClass = 'bg-primary';
+                    } else {
+                        $childStatus = 'Bus Active';
+                        $childStatusClass = 'bg-success';
+                    }
+                } elseif ($trackedTrip?->trip_status === 'ended' && $lastBoardingMatchesTrackedTrip) {
+                    $childStatus = 'Last Trip Boarded';
+                    $childStatusClass = 'bg-info text-dark';
+                }
+
+                $activeWaitLabel = $activeWaitingState
+                    ? ($activeWaitingState->action_type === 'wait_request' ? 'Wait Request' : 'I am Here')
+                    : 'N/A';
+                $lastBoardingPoint = isset($lastBoardingStop['name'])
+                    ? $formatName($lastBoardingStop['name'])
+                    : 'N/A';
+                $lastBoardingTime = isset($lastBoardingStop['boarded_at'])
+                    ? optional($lastBoardingStop['boarded_at'])->format('Y-m-d h:i A')
+                    : 'N/A';
+            @endphp
+
+            <section class="parent-hero mb-4 p-4 p-lg-5">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <span class="badge rounded-pill text-bg-success px-3 py-2">Read-only</span>
+                            <span class="badge rounded-pill text-bg-light border px-3 py-2">Tracking Mode</span>
+                        </div>
+                        <h1 class="display-6 fw-bold mb-2">Welcome, {{ $parentName }}</h1>
+                        <p class="text-muted fs-6 mb-0">
+                            Monitoring {{ $studentName }} with calm, read-only transport updates.
+                        </p>
+                    </div>
+
+                    <div class="text-lg-end">
+                        <div class="text-muted small mb-1">Linked Student</div>
+                        <div class="h5 fw-bold mb-1">{{ $studentName }}</div>
+                        <span class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="row g-4 mb-4">
+                <div class="col-xl-7">
+                    <div class="card parent-card parent-status-card h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="parent-icon">CH</div>
+                                    <div>
+                                        <p class="text-uppercase text-success fw-semibold small mb-1">Child Status Summary</p>
+                                        <h2 class="h4 fw-bold mb-0">{{ $studentName }}</h2>
+                                    </div>
+                                </div>
+                                <span class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
+                            </div>
+
                             <div class="row g-3">
-                                <div class="col-sm-6">
-                                    <div class="border rounded p-3 h-100">
-                                        <div class="text-muted small">Full Name</div>
-                                        <div class="fw-semibold">{{ $linkedStudent->full_name }}</div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Student Name</div>
+                                        <div class="fw-semibold">{{ $studentName }}</div>
                                     </div>
                                 </div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Student ID</div>
+                                        <div class="fw-semibold">{{ $studentNumber }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Current Status</div>
+                                        <div class="fw-semibold">{{ $childStatus }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Active Wait Request</div>
+                                        <div class="fw-semibold">{{ $activeWaitLabel }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Last Boarding Pickup Point</div>
+                                        <div class="fw-semibold">{{ $lastBoardingPoint }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-4">
+                                    <div class="parent-mini-card p-3 h-100">
+                                        <div class="text-muted small mb-1">Last Boarding Time</div>
+                                        <div class="fw-semibold">{{ $lastBoardingTime }}</div>
+                                    </div>
+                                </div>
+                            </div>
 
-                                <div class="col-sm-6">
-                                    <div class="border rounded p-3 h-100">
-                                        <div class="text-muted small">Student ID Number</div>
-                                        <div class="fw-semibold">{{ $linkedStudent->student_id_number }}</div>
-                                    </div>
+                            @if (!$linkedStudent)
+                                <div class="alert alert-warning mt-3 mb-0">
+                                    No linked student record was found for this parent account yet.
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-5">
+                    <div class="card parent-card h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-center gap-3 mb-4">
+                                <div class="parent-icon">BUS</div>
+                                <div>
+                                    <p class="text-uppercase text-success fw-semibold small mb-1">Bus / Trip Summary</p>
+                                    <h2 class="h5 fw-bold mb-0">{{ $busName }}</h2>
                                 </div>
                             </div>
-                        @else
-                            <div class="alert alert-warning mb-0">
-                                No linked student record was found for this parent account yet.
+
+                            <div class="d-grid gap-3">
+                                <div class="parent-mini-card p-3">
+                                    <div class="text-muted small">Route Name</div>
+                                    <div class="fw-semibold">{{ $routeName }}</div>
+                                </div>
+                                <div class="parent-mini-card p-3">
+                                    <div class="text-muted small">Trip Status</div>
+                                    <div class="fw-semibold">{{ $tripStatus }}</div>
+                                </div>
+                                <div class="parent-mini-card p-3">
+                                    <div class="text-muted small">Driver</div>
+                                    <div class="fw-semibold">{{ $driverName }}</div>
+                                </div>
                             </div>
-                        @endif
+
+                            @if (!$assignedBus)
+                                <div class="alert alert-warning mt-3 mb-0">No readable bus context is available yet.</div>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="col-lg-6">
-                <div class="card shadow-sm border-0 h-100">
+            @if ($parentTrackingMessage)
+                <div class="alert alert-warning shadow-sm mb-4">
+                    {{ $parentTrackingMessage }}
+                </div>
+            @endif
+
+            @if ($canUseParentTracking && $linkedStudent && $assignedBus)
+                <div class="card parent-card mb-4 overflow-hidden">
                     <div class="card-body p-4">
-                        <h2 class="h5 fw-bold mb-3">Tracked Bus Read-Only View</h2>
+                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-4">
+                            <div>
+                                <h3 class="h5 fw-bold mb-1">Live Tracking</h3>
+                                <p class="text-muted mb-0">Read-only live bus status and ETA for your child.</p>
+                            </div>
+                            <span class="badge rounded-pill px-3 py-2 text-bg-primary">Live Info</span>
+                        </div>
 
-                        @if ($assignedBus)
-                            <div class="row g-3">
-                                <div class="col-sm-6">
-                                    <div class="border rounded p-3 h-100">
-                                        <div class="text-muted small">Bus Name</div>
-                                        <div class="fw-semibold">{{ $assignedBus->bus_name }}</div>
-                                    </div>
-                                </div>
-
-                                <div class="col-sm-6">
-                                    <div class="border rounded p-3 h-100">
-                                        <div class="text-muted small">Route</div>
-                                        <div class="fw-semibold">{{ $assignedBus->route?->route_name ?? 'No route assigned yet' }}</div>
-                                    </div>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <div class="parent-mini-card p-3 h-100">
+                                    <div class="text-muted small">Bus Status</div>
+                                    <div class="fw-semibold" id="parentLiveTripStatus">Waiting for live data...</div>
                                 </div>
                             </div>
-                        @else
-                            <div class="alert alert-warning mb-0">
-                                No readable bus context is available yet.
+                            <div class="col-md-3">
+                                <div class="parent-mini-card p-3 h-100">
+                                    <div class="text-muted small">Latitude</div>
+                                    <div class="fw-semibold" id="parentLiveLatitude">N/A</div>
+                                </div>
                             </div>
-                        @endif
+                            <div class="col-md-3">
+                                <div class="parent-mini-card p-3 h-100">
+                                    <div class="text-muted small">Longitude</div>
+                                    <div class="fw-semibold" id="parentLiveLongitude">N/A</div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="parent-mini-card p-3 h-100">
+                                    <div class="text-muted small">Speed (km/h)</div>
+                                    <div class="fw-semibold" id="parentLiveSpeed">N/A</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mt-3">
+                            <div class="col-md-6">
+                                <div class="parent-mini-card parent-blue-panel p-3 h-100" id="parentDestinationEtaCard">
+                                    <div class="text-muted small" id="parentDestinationEtaTitle">Destination ETA (School)</div>
+                                    <div class="fw-bold parent-blue fs-5" id="parentDestinationEtaLabel">Waiting for trip...</div>
+                                    <div class="text-muted" id="parentDestinationEtaSubtitle" style="font-size: .75rem;">Automatic to Route End (Outbound)</div>
+                                    <div id="parentDestinationEtaStatus" class="mt-2"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="parent-mini-card parent-blue-panel p-3 h-100">
+                                    <div class="text-muted small">Child's Stop ETA & Distance</div>
+                                    <div class="fw-bold parent-blue fs-5" id="parentChildStopEtaLabel">N/A</div>
+                                    <div class="text-muted" id="parentChildStopDistanceLabel" style="font-size: .75rem;">N/A</div>
+                                    <div id="parentChildStopEtaStatus" class="mt-2"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-secondary mt-3 mb-0" id="parentLiveReadStatusMessage">
+                            Preparing live tracking...
+                        </div>
+                    </div>
+
+                    <div class="card-body p-0">
+                        <div id="parentLiveMap" class="parent-map-frame"></div>
                     </div>
                 </div>
-            </div>
-        </div>
+            @endif
 
-        @if ($parentTrackingMessage)
-            <div class="alert alert-warning shadow-sm mb-4">
-                {{ $parentTrackingMessage }}
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="card parent-card h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-2 mb-3">
+                                <div>
+                                    <h2 class="h5 fw-bold mb-1">Barangay Announcements</h2>
+                                    <p class="text-muted small mb-0">Transport updates and reminders from your barangay.</p>
+                                </div>
+                                <span class="badge text-bg-light border rounded-pill px-3 py-2">{{ $announcements->count() }} active</span>
+                            </div>
+
+                            @if ($announcements->isEmpty())
+                                <div class="text-muted">No announcements available right now.</div>
+                            @else
+                                <div class="d-grid gap-3">
+                                    @foreach ($announcements->take(4) as $announcement)
+                                        <div class="parent-mini-card p-3">
+                                            <h3 class="h6 fw-bold mb-1">{{ $announcement->title }}</h3>
+                                            <div class="text-muted small mb-2">
+                                                {{ optional($announcement->published_at)->format('M d, Y h:i A') ?? 'N/A' }}
+                                            </div>
+                                            <p class="mb-0 text-muted">{{ $announcement->message }}</p>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
             </div>
         @endif
-
-        @if ($canUseParentTracking && $linkedStudent && $assignedBus)
-            <div class="card border-0 bg-light mb-4">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold mb-3">Live Bus Tracking</h3>
-
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <div class="border rounded p-3 bg-white h-100">
-                                <div class="text-muted small">Trip Status</div>
-                                <div class="fw-semibold" id="parentLiveTripStatus">Waiting for live data...</div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-3">
-                            <div class="border rounded p-3 bg-white h-100">
-                                <div class="text-muted small">Latitude</div>
-                                <div class="fw-semibold" id="parentLiveLatitude">—</div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-3">
-                            <div class="border rounded p-3 bg-white h-100">
-                                <div class="text-muted small">Longitude</div>
-                                <div class="fw-semibold" id="parentLiveLongitude">—</div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-3">
-                            <div class="border rounded p-3 bg-white h-100">
-                                <div class="text-muted small">Speed (km/h)</div>
-                                <div class="fw-semibold" id="parentLiveSpeed">—</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mt-3">
-                        <div class="col-md-6">
-                            <div class="border rounded p-3 bg-white h-100" id="parentDestinationEtaCard">
-                                <div class="text-muted small" id="parentDestinationEtaTitle">Destination ETA (School)</div>
-                                <div class="fw-semibold" id="parentDestinationEtaLabel">Waiting for trip...</div>
-                                <div class="text-muted" id="parentDestinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
-                                <div id="parentDestinationEtaStatus" class="mt-2"></div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="border rounded p-3 bg-white h-100">
-                                <div class="text-muted small">Child's Stop ETA & Distance</div>
-                                <div class="fw-semibold" id="parentChildStopEtaLabel">—</div>
-                                <div class="text-muted" id="parentChildStopDistanceLabel" style="font-size: 0.75rem;">—</div>
-                                <div id="parentChildStopEtaStatus" class="mt-2"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="alert alert-secondary mt-3 mb-0" id="parentLiveReadStatusMessage">
-                        Preparing live tracking...
-                    </div>
-                </div>
-            </div>
-
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body p-0">
-                    <div id="parentLiveMap" style="height: 420px; width: 100%;"></div>
-                </div>
-            </div>
-        @endif
-
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body p-4">
-                <h2 class="h5 fw-bold mb-3">Barangay Announcements</h2>
-
-                @if ($announcements->isEmpty())
-                    <div class="text-muted">No announcements available right now.</div>
-                @else
-                    <div class="d-grid gap-3">
-                        @foreach ($announcements as $announcement)
-                            <div class="border rounded p-3 bg-white">
-                                <h3 class="h6 fw-bold mb-1">{{ $announcement->title }}</h3>
-                                <div class="text-muted small mb-2">
-                                    {{ optional($announcement->published_at)->format('M d, Y h:i A') ?? '—' }}
-                                </div>
-                                <p class="mb-0">{{ $announcement->message }}</p>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </div>
-    @endif
+    </div>
 </div>
 
 @if ($parent && $parent->status === 'approved' && $canUseParentTracking && $linkedStudent && $assignedBus)
@@ -264,7 +489,6 @@
             const routeEndLat = @json($routeEndLat);
             const routeEndLng = @json($routeEndLng);
             const routeEncodedPolyline = @json($assignedBus?->route?->route_polyline ?? null);
-            
             const activeWaitingState = @json($activeWaitingState);
             const lastBoardingStop = @json($lastBoardingStop);
 
@@ -277,192 +501,133 @@
 
             let map = null;
             let busMarker = null;
-            let pickupPointMarkers = [];
-            let pickupPointCircles = [];
-            let routeStartMarker = null;
-            let routeEndMarker = null;
             let routePolyline = null;
-
-            function calculateAndDisplayEta(googleMaps, busData) {
-                if (!routePolyline || !googleMaps.geometry) return;
-
-                const busPos = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
-                const path = routePolyline.getPath();
-                const speedKmh = Number(busData.current_speed_kmh || 0);
-                const calculationSpeed = speedKmh >= 5 ? speedKmh : 22; // Fallback to 22km/h
-                const isEstimated = speedKmh < 5;
-
-                // 1. Off-Route Check (200m)
-                let minDistance = Infinity;
-                let busSnapIndex = 0;
-
-                for (let i = 0; i < path.getLength() - 1; i++) {
-                    const p1 = path.getAt(i);
-                    const p2 = path.getAt(i + 1);
-                    const dist = distToSegment(googleMaps, busPos, p1, p2);
-                    if (dist < minDistance) {
-                        minDistance = dist;
-                        busSnapIndex = i;
-                    }
-                }
-
-                // Update Labels immediately for feedback
-                const direction = busData.trip_direction ?? 'outbound';
-                let destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
-                let destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
-
-                const parentDestTitleEl = document.getElementById('parentDestinationEtaTitle');
-                if (parentDestTitleEl) parentDestTitleEl.textContent = `Destination ETA (${destinationName})`;
-                
-                const parentDestCardSubEl = document.getElementById('parentDestinationEtaSubtitle');
-                if (parentDestCardSubEl) parentDestCardSubEl.textContent = destinationSubtitle;
-
-                if (minDistance > 200) {
-                    document.getElementById('parentDestinationEtaLabel').textContent = 'Bus off route';
-                    document.getElementById('parentChildStopEtaLabel').textContent = 'ETA unavailable';
-                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Distance > 200m from route';
-                    
-                    const statusHtml = '<span class="badge bg-danger">Bus off route</span>';
-                    document.getElementById('parentDestinationEtaStatus').innerHTML = statusHtml;
-                    document.getElementById('parentChildStopEtaStatus').innerHTML = statusHtml;
-                    return;
-                }
-
-                // 2. Helper to get Leg-Based Duration
-                const getDurationSeconds = (targetSnapIndex) => {
-                    const dist = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
-                    
-                    let seconds = 0;
-                    let usedLegData = false;
-
-                    const sortedStops = [...pickupPoints].sort((a, b) => (a.stop_order || 0) - (b.stop_order || 0));
-                    
-                    let totalOfficialMeters = 0;
-                    let totalOfficialSeconds = 0;
-                    
-                    sortedStops.forEach(s => {
-                        if (s.distance_from_previous_meters > 0 && s.duration_from_previous_seconds > 0) {
-                            totalOfficialMeters += s.distance_from_previous_meters;
-                            totalOfficialSeconds += s.duration_from_previous_seconds;
-                        }
-                    });
-
-                    if (totalOfficialMeters > 0 && totalOfficialSeconds > 0) {
-                        const officialSpeedMps = totalOfficialMeters / totalOfficialSeconds;
-                        seconds = dist / officialSpeedMps;
-                        usedLegData = true;
-                    } else {
-                        seconds = dist / (calculationSpeed / 3.6);
-                    }
-
-                    return { seconds, usedLegData };
-                };
-
-                const updateStatusBadge = (elementId, result) => {
-                    const el = document.getElementById(elementId);
-                    if (!el) return;
-                    if (result.usedLegData) {
-                        el.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>';
-                    } else {
-                        el.innerHTML = '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
-                    }
-                };
-
-                // 3. Destination ETA
-                let destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
-                const destResult = getDurationSeconds(destinationTargetIndex);
-                const etaDestMin = Math.round(destResult.seconds / 60);
-                document.getElementById('parentDestinationEtaLabel').textContent = formatEtaText(etaDestMin, isEstimated);
-                updateStatusBadge('parentDestinationEtaStatus', destResult);
-
-                // 4. Child's Stop ETA (Automatic Context)
-                let target = null;
-                if (activeWaitingState && activeWaitingState.pickup_point) {
-                    target = new googleMaps.LatLng(activeWaitingState.pickup_point.latitude, activeWaitingState.pickup_point.longitude);
-                } else if (lastBoardingStop) {
-                    target = new googleMaps.LatLng(lastBoardingStop.latitude, lastBoardingStop.longitude);
-                }
-
-                if (target) {
-                    // Find target snap index
-                    let targetSnapIndex = 0;
-                    let minTargetDist = Infinity;
-                    for (let i = 0; i < path.getLength(); i++) {
-                        const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
-                        if (d < minTargetDist) {
-                            minTargetDist = d;
-                            targetSnapIndex = i;
-                        }
-                    }
-
-                    const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
-                    const pickupResult = getDurationSeconds(targetSnapIndex);
-                    const etaPickupMin = Math.round(pickupResult.seconds / 60);
-                    
-                    const targetName = activeWaitingState && activeWaitingState.pickup_point 
-                        ? activeWaitingState.pickup_point.pickup_point_name 
-                        : lastBoardingStop.name;
-                    
-                    const activeLabel = activeWaitingState && activeWaitingState.pickup_point ? ' (Active Request)' : '';
-                    
-                    document.getElementById('parentChildStopEtaLabel').textContent = `${targetName} — ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
-                    document.getElementById('parentChildStopDistanceLabel').textContent = `${(distToPickup / 1000).toFixed(2)} km`;
-                    updateStatusBadge('parentChildStopEtaStatus', pickupResult);
-                } else {
-                    document.getElementById('parentChildStopEtaLabel').textContent = 'No stop context';
-                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Wait for active request';
-                    document.getElementById('parentChildStopEtaStatus').innerHTML = '';
-                }
-            }
 
             function formatEtaText(mins, isEstimated) {
                 const estSuffix = isEstimated ? ' (Estimated)' : '';
+
                 if (mins < 1) {
                     return `< 1 min${estSuffix}`;
                 }
+
                 return `${mins} ${mins === 1 ? 'min' : 'mins'}${estSuffix}`;
             }
 
-            function distToSegment(googleMaps, p, v, w) {
-                const l2 = googleMaps.geometry.spherical.computeDistanceBetween(v, w) ** 2;
-                if (l2 === 0) return googleMaps.geometry.spherical.computeDistanceBetween(p, v);
-                return googleMaps.geometry.spherical.computeDistanceBetween(p, getClosestPointOnSegment(googleMaps, p, v, w));
+            function formatDisplayName(value) {
+                if (!value) {
+                    return 'N/A';
+                }
+
+                return String(value)
+                    .toLowerCase()
+                    .replace(/\b\w/g, function (letter) {
+                        return letter.toUpperCase();
+                    });
             }
 
-            function getClosestPointOnSegment(googleMaps, p, v, w) {
-                const l2 = Math.pow(googleMaps.geometry.spherical.computeDistanceBetween(v, w), 2);
-                if (l2 === 0) return v;
-                const fraction = Math.max(0, Math.min(1, project(googleMaps, p, v, w)));
-                return googleMaps.geometry.spherical.interpolate(v, w, fraction);
+            function updateEtaStatus(elementId, usedLegData) {
+                const element = document.getElementById(elementId);
+
+                if (!element) {
+                    return;
+                }
+
+                element.innerHTML = usedLegData
+                    ? '<span class="badge bg-success" style="font-size: .7rem;">Using saved route timing</span>'
+                    : '<span class="badge bg-secondary" style="font-size: .7rem;">Using fallback estimate</span>';
             }
 
-            function project(googleMaps, p, v, w) {
-                const headingVW = googleMaps.geometry.spherical.computeHeading(v, w);
-                const headingVP = googleMaps.geometry.spherical.computeHeading(v, p);
-                const distVP = googleMaps.geometry.spherical.computeDistanceBetween(v, p);
-                const distVW = googleMaps.geometry.spherical.computeDistanceBetween(v, w);
-                const angle = (headingVP - headingVW) * (Math.PI / 180);
-                return (distVP * Math.cos(angle)) / distVW;
+            function calculateDistanceMeters(googleMaps, from, to) {
+                return googleMaps.geometry.spherical.computeDistanceBetween(from, to);
             }
 
-            function calculateRemainingDist(googleMaps, currentPos, snapIndex, targetIndex, path) {
+            function calculateRouteDistance(googleMaps, path, fromIndex, toIndex) {
                 let total = 0;
-                if (snapIndex === targetIndex) return 0;
+                const start = Math.min(fromIndex, toIndex);
+                const end = Math.max(fromIndex, toIndex);
 
-                if (snapIndex < targetIndex) {
-                    // Forward distance
-                    total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex+1));
-                    for (let i = snapIndex + 1; i < targetIndex; i++) {
-                        total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i+1));
-                    }
-                } else {
-                    // Backward distance
-                    total += googleMaps.geometry.spherical.computeDistanceBetween(currentPos, path.getAt(snapIndex));
-                    for (let i = snapIndex; i > targetIndex; i--) {
-                        total += googleMaps.geometry.spherical.computeDistanceBetween(path.getAt(i), path.getAt(i-1));
+                for (let i = start; i < end; i++) {
+                    total += calculateDistanceMeters(googleMaps, path.getAt(i), path.getAt(i + 1));
+                }
+
+                return total;
+            }
+
+            function nearestPathIndex(googleMaps, path, point) {
+                let nearestIndex = 0;
+                let nearestDistance = Infinity;
+
+                for (let i = 0; i < path.getLength(); i++) {
+                    const distance = calculateDistanceMeters(googleMaps, point, path.getAt(i));
+
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearestIndex = i;
                     }
                 }
-                return total;
+
+                return { index: nearestIndex, distance: nearestDistance };
+            }
+
+            function calculateAndDisplayEta(googleMaps, busData) {
+                if (!routePolyline || !googleMaps.geometry || !busData.current_latitude || !busData.current_longitude) {
+                    return;
+                }
+
+                const path = routePolyline.getPath();
+                const busPosition = new googleMaps.LatLng(busData.current_latitude, busData.current_longitude);
+                const busPath = nearestPathIndex(googleMaps, path, busPosition);
+                const speedKmh = Number(busData.current_speed_kmh || 0);
+                const calculationSpeed = speedKmh >= 5 ? speedKmh : 22;
+                const isEstimated = speedKmh < 5;
+                const direction = busData.trip_direction ?? 'outbound';
+                const destinationIndex = direction === 'return' ? 0 : path.getLength() - 1;
+                const destinationName = direction === 'return' ? 'Barangay Hall' : 'School';
+                const destinationSubtitle = direction === 'return' ? 'Automatic to Route Start (Return)' : 'Automatic to Route End (Outbound)';
+
+                document.getElementById('parentDestinationEtaTitle').textContent = `Destination ETA (${destinationName})`;
+                document.getElementById('parentDestinationEtaSubtitle').textContent = destinationSubtitle;
+
+                if (busPath.distance > 200) {
+                    document.getElementById('parentDestinationEtaLabel').textContent = 'Bus off route';
+                    document.getElementById('parentChildStopEtaLabel').textContent = 'ETA unavailable';
+                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Distance > 200m from route';
+                    document.getElementById('parentDestinationEtaStatus').innerHTML = '<span class="badge bg-danger">Bus off route</span>';
+                    document.getElementById('parentChildStopEtaStatus').innerHTML = '<span class="badge bg-danger">Bus off route</span>';
+                    return;
+                }
+
+                const destinationDistance = calculateRouteDistance(googleMaps, path, busPath.index, destinationIndex);
+                const destinationSeconds = destinationDistance / (calculationSpeed / 3.6);
+                document.getElementById('parentDestinationEtaLabel').textContent = formatEtaText(Math.round(destinationSeconds / 60), isEstimated);
+                updateEtaStatus('parentDestinationEtaStatus', false);
+
+                let target = null;
+                let targetName = null;
+
+                if (activeWaitingState && activeWaitingState.pickup_point) {
+                    target = new googleMaps.LatLng(activeWaitingState.pickup_point.latitude, activeWaitingState.pickup_point.longitude);
+                    targetName = formatDisplayName(activeWaitingState.pickup_point.pickup_point_name);
+                } else if (lastBoardingStop) {
+                    target = new googleMaps.LatLng(lastBoardingStop.latitude, lastBoardingStop.longitude);
+                    targetName = formatDisplayName(lastBoardingStop.name);
+                }
+
+                if (!target) {
+                    document.getElementById('parentChildStopEtaLabel').textContent = 'No stop context';
+                    document.getElementById('parentChildStopDistanceLabel').textContent = 'N/A';
+                    document.getElementById('parentChildStopEtaStatus').innerHTML = '';
+                    return;
+                }
+
+                const targetPath = nearestPathIndex(googleMaps, path, target);
+                const stopDistance = calculateRouteDistance(googleMaps, path, busPath.index, targetPath.index);
+                const stopSeconds = stopDistance / (calculationSpeed / 3.6);
+                const activeLabel = activeWaitingState && activeWaitingState.pickup_point ? ' (Active Request)' : '';
+
+                document.getElementById('parentChildStopEtaLabel').textContent = `${targetName} - ${formatEtaText(Math.round(stopSeconds / 60), isEstimated)}${activeLabel}`;
+                document.getElementById('parentChildStopDistanceLabel').textContent = `${(stopDistance / 1000).toFixed(2)} km`;
+                updateEtaStatus('parentChildStopEtaStatus', false);
             }
 
             function buildMap(googleMaps) {
@@ -478,66 +643,41 @@
                     fullscreenControl: true,
                 });
 
-                pickupPointMarkers = [];
-                pickupPointCircles = [];
                 const bounds = new googleMaps.LatLngBounds();
                 let hasBounds = false;
 
-                // 1. Render Route Line and Start/End Markers
-                if (
-                    routeStartLat !== null &&
-                    routeStartLng !== null &&
-                    routeEndLat !== null &&
-                    routeEndLng !== null
-                ) {
-                    const startPos = { lat: Number(routeStartLat), lng: Number(routeStartLng) };
-                    const endPos = { lat: Number(routeEndLat), lng: Number(routeEndLng) };
+                if (routeStartLat !== null && routeStartLng !== null && routeEndLat !== null && routeEndLng !== null) {
+                    const startPosition = { lat: Number(routeStartLat), lng: Number(routeStartLng) };
+                    const endPosition = { lat: Number(routeEndLat), lng: Number(routeEndLng) };
 
-                    routeStartMarker = new googleMaps.Marker({
-                        position: startPos,
-                        map: map,
+                    new googleMaps.Marker({
+                        position: startPosition,
+                        map,
                         title: 'Route Start',
                         label: { text: 'S', color: 'white', fontWeight: 'bold' },
-                        icon: {
-                            path: googleMaps.SymbolPath.CIRCLE,
-                            fillColor: '#0d6efd',
-                            fillOpacity: 1,
-                            strokeWeight: 1,
-                            strokeColor: '#ffffff',
-                            scale: 14
-                        }
                     });
 
-                    routeEndMarker = new googleMaps.Marker({
-                        position: endPos,
-                        map: map,
+                    new googleMaps.Marker({
+                        position: endPosition,
+                        map,
                         title: 'Route End',
                         label: { text: 'E', color: 'white', fontWeight: 'bold' },
-                        icon: {
-                            path: googleMaps.SymbolPath.CIRCLE,
-                            fillColor: '#dc3545',
-                            fillOpacity: 1,
-                            strokeWeight: 1,
-                            strokeColor: '#ffffff',
-                            scale: 14
-                        }
                     });
 
-                    const routePath =
-                        typeof routeEncodedPolyline === 'string' &&
-                        routeEncodedPolyline.trim() !== '' &&
-                        googleMaps.geometry &&
-                        googleMaps.geometry.encoding
+                    const routePath = typeof routeEncodedPolyline === 'string'
+                        && routeEncodedPolyline.trim() !== ''
+                        && googleMaps.geometry
+                        && googleMaps.geometry.encoding
                             ? googleMaps.geometry.encoding.decodePath(routeEncodedPolyline)
-                            : [startPos, endPos];
+                            : [startPosition, endPosition];
 
                     routePolyline = new googleMaps.Polyline({
                         path: routePath,
                         geodesic: true,
-                        strokeColor: '#0d6efd',
-                        strokeOpacity: 0.8,
+                        strokeColor: '#2563eb',
+                        strokeOpacity: .82,
                         strokeWeight: 4,
-                        map: map
+                        map,
                     });
 
                     routePath.forEach(function (point) {
@@ -546,7 +686,6 @@
                     hasBounds = true;
                 }
 
-                // 2. Render Pickup Points
                 pickupPoints.forEach(function (pickupPoint) {
                     if (pickupPoint.latitude === null || pickupPoint.longitude === null) {
                         return;
@@ -558,18 +697,18 @@
                     };
 
                     const marker = new googleMaps.Marker({
-                        position: position,
-                        map: map,
+                        position,
+                        map,
                         title: pickupPoint.name,
                     });
 
-                    const circle = new googleMaps.Circle({
+                    new googleMaps.Circle({
                         strokeColor: '#198754',
-                        strokeOpacity: 0.8,
+                        strokeOpacity: .8,
                         strokeWeight: 1,
                         fillColor: '#198754',
-                        fillOpacity: 0.10,
-                        map: map,
+                        fillOpacity: .10,
+                        map,
                         center: position,
                         radius: Number(pickupPoint.radius_meters ?? 0),
                     });
@@ -578,7 +717,7 @@
                         content: `
                             <div style="min-width:180px;">
                                 <strong>${pickupPoint.name}</strong><br>
-                                Radius: ${pickupPoint.radius_meters ?? '—'} meters
+                                Radius: ${pickupPoint.radius_meters ?? 'N/A'} meters
                             </div>
                         `,
                     });
@@ -587,21 +726,12 @@
                         infoWindow.open(map, marker);
                     });
 
-                    pickupPointMarkers.push(marker);
-                    pickupPointCircles.push(circle);
-
                     bounds.extend(position);
                     hasBounds = true;
                 });
 
-                // 3. Finalize Map Bounds
                 if (hasBounds) {
                     map.fitBounds(bounds);
-
-                    // If there is no route polyline and only 1 pickup point, clamp the zoom
-                    if (routePolyline === null && pickupPointMarkers.length === 1) {
-                        map.setZoom(16);
-                    }
                 }
             }
 
@@ -617,13 +747,13 @@
 
                 if (!busMarker) {
                     busMarker = new googleMaps.Marker({
-                        position: position,
-                        map: map,
+                        position,
+                        map,
                         title: 'Live Bus',
                         icon: {
                             url: 'https://maps.google.com/mapfiles/ms/icons/bus.png',
-                            scaledSize: new googleMaps.Size(40, 40)
-                        }
+                            scaledSize: new googleMaps.Size(40, 40),
+                        },
                     });
                 } else {
                     busMarker.setPosition(position);
@@ -659,7 +789,6 @@
                 }
 
                 const payload = await response.json();
-
                 const firebaseConfig = payload.firebase;
                 const customToken = payload.custom_token;
 
@@ -698,22 +827,26 @@
                 onSnapshot(liveBusDocRef, function (snapshot) {
                     if (!snapshot.exists()) {
                         parentLiveTripStatus.textContent = 'No live trip data yet';
-                        parentLiveLatitude.textContent = '—';
-                        parentLiveLongitude.textContent = '—';
-                        parentLiveSpeed.textContent = '—';
+                        parentLiveLatitude.textContent = 'N/A';
+                        parentLiveLongitude.textContent = 'N/A';
+                        parentLiveSpeed.textContent = 'N/A';
                         document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for trip...';
-                        document.getElementById('parentChildStopEtaLabel').textContent = '—';
+                        document.getElementById('parentChildStopEtaLabel').textContent = 'N/A';
+                        parentLiveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
+                        parentLiveReadStatusMessage.textContent = 'No live bus document found for the tracked bus yet.';
+                        return;
                     }
+
                     const data = snapshot.data();
-                    if (!data) return;
 
-                    console.log("LIVE DATA:", data);
-                    console.log("TRIP DIRECTION:", data.trip_direction);
+                    if (!data) {
+                        return;
+                    }
 
-                    parentLiveTripStatus.textContent = data.trip_status ?? '—';
-                    parentLiveLatitude.textContent = data.current_latitude ?? '—';
-                    parentLiveLongitude.textContent = data.current_longitude ?? '—';
-                    parentLiveSpeed.textContent = data.current_speed_kmh ?? '—';
+                    parentLiveTripStatus.textContent = data.trip_status ?? 'N/A';
+                    parentLiveLatitude.textContent = data.current_latitude ?? 'N/A';
+                    parentLiveLongitude.textContent = data.current_longitude ?? 'N/A';
+                    parentLiveSpeed.textContent = data.current_speed_kmh ?? 'N/A';
 
                     if (
                         data.current_latitude !== null &&
@@ -728,14 +861,11 @@
                     }
 
                     parentLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                    parentLiveReadStatusMessage.textContent = 'Firebase live bus tracking data is updating.';
-                }, function (error) {
-                    console.error("Parent Firestore error:", error);
+                    parentLiveReadStatusMessage.textContent = 'Live bus tracking data is updating.';
+                }, function () {
                     parentLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                     parentLiveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                 });
-
-
             } catch (error) {
                 parentLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                 parentLiveReadStatusMessage.textContent = error.message;

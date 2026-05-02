@@ -248,10 +248,23 @@ class DriverTripController extends Controller
                 ->with('error', 'No active trip was found.');
         }
 
+        $endedAt = now();
+
         $trip->update([
             'trip_status' => 'ended',
-            'ended_at' => now(),
+            'ended_at' => $endedAt,
         ]);
+
+        StudentWaitingState::where('barangay_id', $trip->barangay_id)
+            ->where('bus_id', $trip->bus_id)
+            ->where('route_model_id', $trip->route_model_id)
+            ->whereIn('action_type', ['wait_request', 'im_here'])
+            ->where('is_active', true)
+            ->whereBetween('requested_at', [$trip->started_at, $endedAt])
+            ->update([
+                'is_active' => false,
+                'completed_at' => $endedAt,
+            ]);
 
         AuditLog::create([
             'barangay_id' => $trip->barangay_id,

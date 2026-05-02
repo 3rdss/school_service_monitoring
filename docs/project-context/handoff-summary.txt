@@ -1,43 +1,210 @@
-Proceed with Admin Dashboard frontend polish.
+PROJECT HANDOFF SUMMARY - UPDATED CURRENT STATE
 
-STRICT RULES:
-- Blade + Bootstrap ONLY
+PROJECT:
+School Service Monitoring System
+
+CURRENT STACK:
+- Laravel 12
+- Blade
+- Bootstrap only
+- MySQL via XAMPP/phpMyAdmin
+- Firestore for live operational bus tracking only
+- Firebase Auth custom token flow for Firestore client reads
+- Google Maps JavaScript API
+- Google Routes API integration groundwork
+- Laravel session auth for web
+- Laravel Sanctum later for API/mobile
+
+LOCKED ARCHITECTURE:
+- MySQL = permanent source of truth
+- Laravel = all writes, validation, approvals, logs, and business logic
+- Firestore = live operational data only
+- Clients may direct-read/listen to Firestore for selected live bus tracking only
+- Clients must not write directly to Firestore
+- Sensitive uploads stay in Laravel private/local storage
+- No Firebase Storage for sensitive documents
+- No SMS OTP for now
+- Bootstrap only
+- Blade only for current web UI
+- No Tailwind
+- No Breeze UI
+
+IMPORTANT RULES:
+- Preserve same-barangay filtering
+- Preserve role-based route groups
+- Preserve ownership restrictions
+- Do not rewrite stable modules
+- Do not create duplicate systems
+- Do not add junk temporary database fields
+- Prefer partial edits
+- Dashboard polish should happen module-by-module
+- Firestore realtime should remain focused on selected live bus tracking
+- Light polling remains preferred for student/driver waiting-state UI
+- Only modify files directly required for the current step
+- Read other files only for reference unless they are required for the step
+
+CURRENT REAL PROJECT STATUS:
+The project is much further than the older archive notes.
+Older files under docs/project-context/reference or archive are useful as background, but they are not the latest project state.
+The latest real source of truth is the current Laravel codebase plus this handoff file.
+
+COMPLETED / STABLE ENOUGH:
+- Authentication
+- Role-based dashboard redirect
+- Super admin barangay/admin management
+- Student registration
+- Parent registration
+- Student approval/rejection
+- Parent approval/rejection
+- Private file access for uploaded student/parent documents
+- Admin driver CRUD
+- Admin bus CRUD
+- Admin route CRUD
+- Admin schedule CRUD
+- Admin pickup point CRUD
+- Admin announcements
+- Admin audit logs
+- Admin analytics
+- Admin live monitoring
+- Admin overspeed monitoring
+- Admin student feedback management
+- Admin trip history
+- Driver dashboard
+- Driver assigned bus logic
+- Driver trip start/end
+- Driver live location update
+- Firestore live tracking write through Laravel
+- Firebase custom token endpoint
+- Student dashboard live bus tracking
+- Parent read-only live bus tracking
+- Driver live map groundwork
+- Student/driver/parent route and pickup point map groundwork
+- Wait Request logic
+- I'm Here logic
+- One active waiting state per student
+- Latest action wins behavior
+- Driver wait responses
+- Cannot wait auto-close behavior
+- QR token generation
+- Driver QR validation
+- Boarding logs
+- Trip logs
+- Audit source records
+- Pickup point radius validation
+- Route start/end coordinates
+- Route saved polyline field
+- Google Routes API service groundwork
+- Pickup point stop order and route leg data
+- Overspeed event logging
+
+CURRENT ADMIN DASHBOARD STATUS:
+File:
+resources/views/dashboards/admin.blade.php
+
+Controller:
+app/Http/Controllers/DashboardController.php
+
+Already implemented:
+- Welcome/header section
+- Summary cards
+- Management module cards
+- System overview
+- Recent activity section
+- System tools section
+- Latest announcements preview
+- Latest feedback preview
+- Bootstrap green theme
+- Uses existing controller variables
+- No fake data
+
+Admin dashboard still needs only final small polish:
+- Add Routes, Schedules, Pickup Points to top summary cards if desired
+- Add compact quick action buttons:
+  - Create Driver
+  - Create Bus
+  - Create Route
+  - Create Schedule
+  - Create Pickup Point
+  - Announcements
+- Check spacing and section order
+- Do not redesign from scratch
+- Do not modify controller unless a required variable is missing
+- Do not modify routes
+- Do not modify database
+
+CURRENT BEST NEXT STEP:
+Step 70 FINAL - Admin Dashboard Final Polish
+
+Scope:
+- Blade frontend only
 - Partial edits only
-- Do NOT modify controller
-- Do NOT modify routes
-- Do NOT modify database
-- Do NOT add fake data
-- Use only existing variables
-- If data missing → show “—”
-- Do NOT break existing CRUD features
+- Bootstrap only
+- Keep existing variables
+- Keep existing routes
+- Keep existing controller
+- Add missing top summary cards and quick actions
+- Preserve recent activity, announcements, feedback, and system tools
 
-TASKS:
+NOT INCLUDED IN NEXT STEP:
+- No database changes
+- No route changes
+- No controller changes unless absolutely required
+- No Firestore changes
+- No map logic changes
+- No student dashboard changes
+- No driver dashboard changes
+- No parent dashboard changes
+- No broad redesign
 
-1. Add Summary Cards:
-- Students
-- Parents
-- Drivers
-- Buses
-- Routes
-- Pickup Points
+EXPECTED ADMIN DASHBOARD FINAL STRUCTURE:
+1. Header / welcome section
+2. Core summary cards:
+   - Students
+   - Parents
+   - Drivers
+   - Buses
+   - Routes
+   - Schedules
+   - Pickup Points
+3. Quick actions:
+   - Create Driver
+   - Create Bus
+   - Create Route
+   - Create Schedule
+   - Create Pickup Point
+   - Announcements
+4. Management modules
+5. System overview:
+   - Active Trips
+   - Available Buses
+   - Waiting Requests
+6. Recent Activity
+7. System tools:
+   - Announcements
+   - Audit Logs
+   - Trip History
+   - Analytics
+   - Overspeed Monitoring
+   - Live Monitoring
+   - Student Feedback
+8. Latest Announcements
+9. Latest Feedback
 
-2. Add Quick Action Buttons:
-- Create Student
-- Create Driver
-- Create Bus
-- Create Route
-- Create Schedule
+NEXT ORDER AFTER ADMIN POLISH:
+1. Admin Dashboard final polish
+2. Student Dashboard final polish/review
+3. Parent Dashboard polish/review
+4. Super Admin polish/review
+5. Global Bootstrap consistency check
+6. Final bug testing by role
 
-3. Add Recent Activity Section:
-- Recent registrations or logs if available
-
-4. Add Announcements Preview Section
-
-5. Clean Layout:
-- Consistent spacing
-- No duplicate sections
-- Professional look
-
-OUTPUT:
-- Partial Blade edits only
-- No full file rewrite
+IMPORTANT RESPONSE STYLE FOR FUTURE STEPS:
+- Explain what the step is
+- Say what is included and not included
+- Say exactly which file to open
+- Say whether to replace the whole file or only part
+- Give exact code or exact edits
+- Then give terminal commands
+- Then give a manual test checklist
+- Then say what the step achieves
+- Then say what the next logical step is

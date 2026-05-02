@@ -17,6 +17,7 @@ use App\Models\Trip;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminAnalyticsController extends Controller
@@ -25,6 +26,7 @@ class AdminAnalyticsController extends Controller
     {
         $admin = Auth::user();
         $barangayId = $admin->barangay_id;
+        $operationalTimezone = 'Asia/Manila';
 
         $validated = $request->validate([
             'analytics_range' => 'nullable|in:today,this_week,this_month,custom',
@@ -38,29 +40,33 @@ class AdminAnalyticsController extends Controller
         ]);
 
         $analyticsRange = $validated['analytics_range'] ?? 'this_month';
-        $analyticsStartDate = now()->startOfMonth();
-        $analyticsEndDate = now()->endOfMonth();
+        $analyticsStartDate = now($operationalTimezone)->startOfMonth()->setTimezone(config('app.timezone'));
+        $analyticsEndDate = now($operationalTimezone)->endOfMonth()->setTimezone(config('app.timezone'));
         $analyticsRangeLabel = 'This Month';
         $analyticsStartInput = $validated['start_date'] ?? null;
         $analyticsEndInput = $validated['end_date'] ?? null;
 
         if ($analyticsRange === 'today') {
-            $analyticsStartDate = now()->startOfDay();
-            $analyticsEndDate = now()->endOfDay();
+            $analyticsStartDate = now($operationalTimezone)->startOfDay()->setTimezone(config('app.timezone'));
+            $analyticsEndDate = now($operationalTimezone)->endOfDay()->setTimezone(config('app.timezone'));
             $analyticsRangeLabel = 'Today';
         } elseif ($analyticsRange === 'this_week') {
-            $analyticsStartDate = now()->startOfWeek();
-            $analyticsEndDate = now()->endOfWeek();
+            $analyticsStartDate = now($operationalTimezone)->startOfWeek()->setTimezone(config('app.timezone'));
+            $analyticsEndDate = now($operationalTimezone)->endOfWeek()->setTimezone(config('app.timezone'));
             $analyticsRangeLabel = 'This Week';
         } elseif ($analyticsRange === 'custom') {
-            $analyticsStartDate = Carbon::parse($validated['start_date'])->startOfDay();
-            $analyticsEndDate = Carbon::parse($validated['end_date'])->endOfDay();
+            $analyticsStartDate = Carbon::parse($validated['start_date'], $operationalTimezone)
+                ->startOfDay()
+                ->setTimezone(config('app.timezone'));
+            $analyticsEndDate = Carbon::parse($validated['end_date'], $operationalTimezone)
+                ->endOfDay()
+                ->setTimezone(config('app.timezone'));
             $analyticsRangeLabel = 'Custom Range: '
-                . $analyticsStartDate->format('M d, Y')
+                . $analyticsStartDate->copy()->setTimezone($operationalTimezone)->format('M d, Y')
                 . ' to '
-                . $analyticsEndDate->format('M d, Y');
-            $analyticsStartInput = $analyticsStartDate->toDateString();
-            $analyticsEndInput = $analyticsEndDate->toDateString();
+                . $analyticsEndDate->copy()->setTimezone($operationalTimezone)->format('M d, Y');
+            $analyticsStartInput = $analyticsStartDate->copy()->setTimezone($operationalTimezone)->toDateString();
+            $analyticsEndInput = $analyticsEndDate->copy()->setTimezone($operationalTimezone)->toDateString();
         }
 
         $feedbackRange = $request->query('feedback_range', 'today');
@@ -162,23 +168,27 @@ class AdminAnalyticsController extends Controller
         $maxOverspeedByDriver = max(1, (int) $overspeedByDriverChart->max('total'));
 
         $waitFiveCount = StudentWaitingState::where('barangay_id', $barangayId)
-            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate])
+            ->where('action_type', 'wait_request')
             ->where('driver_response', 'wait_5_minutes')
+            ->whereBetween('driver_responded_at', [$analyticsStartDate, $analyticsEndDate])
             ->count();
 
         $waitTenCount = StudentWaitingState::where('barangay_id', $barangayId)
-            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate])
+            ->where('action_type', 'wait_request')
             ->where('driver_response', 'wait_10_minutes')
+            ->whereBetween('driver_responded_at', [$analyticsStartDate, $analyticsEndDate])
             ->count();
 
         $cannotWaitCount = StudentWaitingState::where('barangay_id', $barangayId)
-            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate])
+            ->where('action_type', 'wait_request')
             ->where('driver_response', 'cannot_wait')
+            ->whereBetween('driver_responded_at', [$analyticsStartDate, $analyticsEndDate])
             ->count();
 
         $doneWaitingStateCount = StudentWaitingState::where('barangay_id', $barangayId)
-            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate])
+            ->where('action_type', 'wait_request')
             ->whereNotNull('completed_at')
+            ->whereBetween('completed_at', [$analyticsStartDate, $analyticsEndDate])
             ->where(function ($query) {
                 $query->whereNull('driver_response')
                     ->orWhere('driver_response', '!=', 'cannot_wait');
@@ -264,7 +274,7 @@ class AdminAnalyticsController extends Controller
 
         $maxBoardingByRoute = max(1, (int) $boardingByRouteChart->max('total'));
 
-        $missedBoardingIncidentCount = StudentWaitingState::where('barangay_id', $barangayId)
+        $declinedWaitRequestCount = StudentWaitingState::where('barangay_id', $barangayId)
             ->where('driver_response', 'cannot_wait')
             ->whereRaw(
                 'COALESCE(driver_responded_at, updated_at, created_at) BETWEEN ? AND ?',
@@ -272,17 +282,84 @@ class AdminAnalyticsController extends Controller
             )
             ->count();
 
-        $latestMissedBoardingIncidents = StudentWaitingState::with('student')
-            ->where('barangay_id', $barangayId)
-            ->where('driver_response', 'cannot_wait')
-            ->whereRaw(
-                'COALESCE(driver_responded_at, updated_at, created_at) BETWEEN ? AND ?',
-                [$analyticsStartDate, $analyticsEndDate]
-            )
-            ->orderByRaw('COALESCE(driver_responded_at, updated_at, created_at) DESC')
+        $endedTripWindow = function ($query) use ($analyticsStartDate, $analyticsEndDate) {
+            $query->select(DB::raw(1))
+                ->from('trips')
+                ->whereColumn('trips.barangay_id', 'student_waiting_states.barangay_id')
+                ->whereColumn('trips.bus_id', 'student_waiting_states.bus_id')
+                ->whereColumn('trips.route_model_id', 'student_waiting_states.route_model_id')
+                ->where('trips.trip_status', 'ended')
+                ->whereNotNull('trips.ended_at')
+                ->whereBetween('trips.ended_at', [$analyticsStartDate, $analyticsEndDate])
+                ->whereColumn('student_waiting_states.requested_at', '>=', 'trips.started_at')
+                ->whereColumn('student_waiting_states.requested_at', '<=', 'trips.ended_at');
+        };
+
+        $missingBoardingLogForEndedTrip = function ($query) {
+            $query->select(DB::raw(1))
+                ->from('boarding_logs')
+                ->join('trips', 'trips.id', '=', 'boarding_logs.trip_id')
+                ->whereColumn('trips.barangay_id', 'student_waiting_states.barangay_id')
+                ->whereColumn('trips.bus_id', 'student_waiting_states.bus_id')
+                ->whereColumn('trips.route_model_id', 'student_waiting_states.route_model_id')
+                ->whereColumn('boarding_logs.student_id', 'student_waiting_states.student_id')
+                ->whereColumn('boarding_logs.pickup_point_id', 'student_waiting_states.pickup_point_id')
+                ->whereColumn('student_waiting_states.requested_at', '>=', 'trips.started_at')
+                ->whereColumn('student_waiting_states.requested_at', '<=', 'trips.ended_at')
+                ->where('trips.trip_status', 'ended')
+                ->whereNotNull('trips.ended_at')
+                ->where('boarding_logs.boarding_status', 'boarded');
+        };
+
+        $confirmedMissedBoardingQuery = StudentWaitingState::where('barangay_id', $barangayId)
+            ->where('action_type', 'wait_request')
+            ->where(function ($query) {
+                $query->whereNull('driver_response')
+                    ->orWhere('driver_response', '!=', 'cannot_wait');
+            })
+            ->whereExists($endedTripWindow)
+            ->whereNotExists($missingBoardingLogForEndedTrip);
+
+        $missedBoardingIncidentCount = (clone $confirmedMissedBoardingQuery)->count();
+
+        $latestConfirmedMissedBoardings = (clone $confirmedMissedBoardingQuery)
+            ->with(['student', 'bus', 'pickupPoint'])
+            ->orderByDesc('requested_at')
             ->latest('id')
             ->take(8)
-            ->get();
+            ->get()
+            ->map(function (StudentWaitingState $state) {
+                $state->missed_boarding_reason = 'Wait request without boarding log after ended trip';
+                $state->missed_boarding_time = $state->requested_at ?? $state->updated_at ?? $state->created_at;
+
+                return $state;
+            });
+
+        $unboardedPickupPresenceQuery = StudentWaitingState::where('barangay_id', $barangayId)
+            ->where('action_type', 'im_here')
+            ->whereExists($endedTripWindow)
+            ->whereNotExists($missingBoardingLogForEndedTrip);
+
+        $unboardedPickupPresenceCount = (clone $unboardedPickupPresenceQuery)->count();
+
+        $latestUnboardedPickupPresence = (clone $unboardedPickupPresenceQuery)
+            ->with(['student', 'bus', 'pickupPoint'])
+            ->orderByDesc('requested_at')
+            ->latest('id')
+            ->take(8)
+            ->get()
+            ->map(function (StudentWaitingState $state) {
+                $state->missed_boarding_reason = 'Pickup presence without boarding log after ended trip';
+                $state->missed_boarding_time = $state->requested_at ?? $state->updated_at ?? $state->created_at;
+
+                return $state;
+            });
+
+        $latestMissedBoardingIncidents = $latestConfirmedMissedBoardings
+            ->concat($latestUnboardedPickupPresence)
+            ->sortByDesc('missed_boarding_time')
+            ->take(8)
+            ->values();
 
         $completedTripsByDriver = Trip::where('barangay_id', $barangayId)
             ->whereNotNull('driver_id')
@@ -337,6 +414,94 @@ class AdminAnalyticsController extends Controller
                     'progress_class' => $progressClass,
                 ];
             });
+
+        $tripsByBus = Trip::where('barangay_id', $barangayId)
+            ->whereNotNull('bus_id')
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->selectRaw('bus_id, COUNT(*) as total')
+            ->groupBy('bus_id')
+            ->pluck('total', 'bus_id');
+
+        $completedTripsByBus = Trip::where('barangay_id', $barangayId)
+            ->whereNotNull('bus_id')
+            ->whereNotNull('ended_at')
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->selectRaw('bus_id, COUNT(*) as total')
+            ->groupBy('bus_id')
+            ->pluck('total', 'bus_id');
+
+        $activeTripsByBus = Trip::where('barangay_id', $barangayId)
+            ->whereNotNull('bus_id')
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->selectRaw('bus_id, COUNT(*) as total')
+            ->groupBy('bus_id')
+            ->pluck('total', 'bus_id');
+
+        $boardingByBus = BoardingLog::where('barangay_id', $barangayId)
+            ->whereNotNull('bus_id')
+            ->whereBetween('boarded_at', [$analyticsStartDate, $analyticsEndDate])
+            ->selectRaw('bus_id, COUNT(*) as total')
+            ->groupBy('bus_id')
+            ->pluck('total', 'bus_id');
+
+        $busUtilizationRows = Bus::where('barangay_id', $barangayId)
+            ->orderBy('bus_name')
+            ->get()
+            ->map(function (Bus $bus) use ($tripsByBus, $completedTripsByBus, $activeTripsByBus, $boardingByBus) {
+                return [
+                    'bus_name' => $bus->bus_name,
+                    'total_trips' => (int) ($tripsByBus[$bus->id] ?? 0),
+                    'completed_trips' => (int) ($completedTripsByBus[$bus->id] ?? 0),
+                    'active_trips' => (int) ($activeTripsByBus[$bus->id] ?? 0),
+                    'boarding_count' => (int) ($boardingByBus[$bus->id] ?? 0),
+                ];
+            });
+
+        $boardingSourceCounts = BoardingLog::where('barangay_id', $barangayId)
+            ->whereBetween('boarded_at', [$analyticsStartDate, $analyticsEndDate])
+            ->selectRaw('LOWER(scan_source) as source, COUNT(*) as total')
+            ->groupBy('source')
+            ->pluck('total', 'source');
+
+        $qrBoardingCount = 0;
+        $manualBoardingCount = 0;
+        $otherBoardingCount = 0;
+
+        foreach ($boardingSourceCounts as $source => $total) {
+            $normalizedSource = strtolower((string) $source);
+
+            if (str_contains($normalizedSource, 'qr')) {
+                $qrBoardingCount += (int) $total;
+            } elseif (str_contains($normalizedSource, 'manual')) {
+                $manualBoardingCount += (int) $total;
+            } else {
+                $otherBoardingCount += (int) $total;
+            }
+        }
+
+        $totalFilteredBoardingCount = $qrBoardingCount + $manualBoardingCount + $otherBoardingCount;
+
+        $boardingSourceBreakdown = collect([
+            [
+                'label' => 'QR Boardings',
+                'total' => $qrBoardingCount,
+                'class' => 'bg-success',
+            ],
+            [
+                'label' => 'Manual Boardings',
+                'total' => $manualBoardingCount,
+                'class' => 'bg-warning',
+            ],
+            [
+                'label' => 'Other Sources',
+                'total' => $otherBoardingCount,
+                'class' => 'bg-secondary',
+            ],
+        ]);
+
+        $maxBoardingSourceCount = max(1, (int) $boardingSourceBreakdown->max('total'));
 
         $feedbackBaseQuery = StudentFeedback::where('barangay_id', $barangayId);
 
@@ -434,9 +599,15 @@ class AdminAnalyticsController extends Controller
             'maxTripUsageByRoute',
             'boardingByRouteChart',
             'maxBoardingByRoute',
+            'declinedWaitRequestCount',
             'missedBoardingIncidentCount',
+            'unboardedPickupPresenceCount',
             'latestMissedBoardingIncidents',
             'driverComplianceRows',
+            'busUtilizationRows',
+            'boardingSourceBreakdown',
+            'maxBoardingSourceCount',
+            'totalFilteredBoardingCount',
             'feedbackRange',
             'feedbackRangeLabel',
             'feedbackSubmittedCount',

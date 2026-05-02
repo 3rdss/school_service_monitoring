@@ -9,6 +9,7 @@ use App\Models\ParentModel;
 use App\Models\PickupPoint;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -34,6 +35,7 @@ class ParentDashboardController extends Controller
 
         $activeWaitingState = null;
         $lastBoardingStop = null;
+        $trackedTrip = null;
 
         if ($parent && $parent->status === 'approved') {
             $announcements = Announcement::where('barangay_id', $user->barangay_id)
@@ -56,6 +58,8 @@ class ParentDashboardController extends Controller
 
                 $assignedBus = $this->resolveParentTrackedBus($studentRecord->id, $user->barangay_id);
 
+                $assignedBus?->loadMissing(['route', 'driver']);
+
                 // Fetch context for ETA
                 $activeWaitingState = StudentWaitingState::with('pickupPoint')
                     ->where('student_id', $linkedStudent->id)
@@ -65,6 +69,7 @@ class ParentDashboardController extends Controller
 
                 $latestBoardLog = BoardingLog::with('pickupPoint')
                     ->where('student_id', $linkedStudent->id)
+                    ->where('barangay_id', $user->barangay_id)
                     ->latest('boarded_at')
                     ->first();
 
@@ -73,7 +78,17 @@ class ParentDashboardController extends Controller
                     'name' => $latestBoardLog->pickupPoint->pickup_point_name,
                     'latitude' => $latestBoardLog->pickupPoint->latitude,
                     'longitude' => $latestBoardLog->pickupPoint->longitude,
+                    'boarded_at' => $latestBoardLog->boarded_at,
+                    'trip_id' => $latestBoardLog->trip_id,
                 ] : null;
+
+                if ($assignedBus) {
+                    $trackedTrip = Trip::with('driver')
+                        ->where('barangay_id', $user->barangay_id)
+                        ->where('bus_id', $assignedBus->id)
+                        ->latest('id')
+                        ->first();
+                }
 
                 if (!$assignedBus) {
                     $parentTrackingMessage = 'No readable bus context is available yet for this linked student.';
@@ -123,7 +138,8 @@ class ParentDashboardController extends Controller
             'routeEndLng',
             'parentTrackingMessage',
             'activeWaitingState',
-            'lastBoardingStop'
+            'lastBoardingStop',
+            'trackedTrip'
         ));
     }
 

@@ -5,36 +5,198 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parent Registration</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        :root {
+            --site-green: #14532d;
+            --site-green-mid: #1f6b43;
+            --site-green-soft: #ecfdf5;
+            --site-gold: #f4c542;
+            --site-blue: #2563eb;
+            --site-blue-soft: #eff6ff;
+            --site-line: #dfe8e3;
+        }
+
+        body {
+            background:
+                linear-gradient(135deg, rgba(236, 253, 245, .94), rgba(248, 250, 252, .96)),
+                #f5f8f6;
+            color: #17211b;
+        }
+
+        .registration-shell {
+            max-width: 1040px;
+        }
+
+        .site-nav,
+        .registration-hero,
+        .registration-card {
+            border: 0;
+            border-radius: 1rem;
+            box-shadow: 0 14px 34px rgba(20, 83, 45, .10);
+        }
+
+        .site-nav {
+            background: #ffffff;
+        }
+
+        .brand-mark {
+            width: 42px;
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: var(--site-green-soft);
+            color: var(--site-green);
+            font-weight: 800;
+        }
+
+        .registration-hero {
+            border-left: 8px solid var(--site-green);
+            background:
+                linear-gradient(135deg, rgba(236, 253, 245, .98), rgba(255, 255, 255, .96)),
+                #ffffff;
+        }
+
+        .section-title {
+            color: var(--site-green);
+            font-size: .82rem;
+            font-weight: 800;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .section-panel {
+            border: 1px solid var(--site-line);
+            border-radius: 1rem;
+            background: #ffffff;
+        }
+
+        .accent-badge {
+            color: #664b00;
+            background: rgba(244, 197, 66, .22);
+            border: 1px solid rgba(244, 197, 66, .42);
+        }
+
+        .info-badge {
+            color: #174ea6;
+            background: var(--site-blue-soft);
+            border: 1px solid rgba(37, 99, 235, .18);
+        }
+
+        .btn-system-green {
+            color: #ffffff;
+            background: var(--site-green);
+            border-color: var(--site-green);
+        }
+
+        .btn-system-green:hover {
+            color: #ffffff;
+            background: #0f3f23;
+            border-color: #0f3f23;
+        }
+
+        .guidance-panel {
+            height: 100%;
+            background: linear-gradient(135deg, rgba(236, 253, 245, .95), rgba(239, 246, 255, .70));
+            border: 1px solid var(--site-line);
+            border-radius: .9rem;
+        }
+
+        .password-toggle {
+            min-width: 54px;
+            color: #5f6368;
+            background: #ffffff;
+            border-color: #dee2e6;
+            border-left: 0;
+        }
+
+        .password-toggle:hover,
+        .password-toggle:focus {
+            color: #14532d;
+            background: #f8fafc;
+            border-color: #dee2e6;
+            box-shadow: none;
+        }
+
+        .password-toggle-icon {
+            display: inline-flex;
+            width: 22px;
+            height: 22px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .password-toggle-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .password-toggle .icon-visible {
+            display: none;
+        }
+
+        .password-toggle.is-visible .icon-hidden {
+            display: none;
+        }
+
+        .password-toggle.is-visible .icon-visible {
+            display: inline-flex;
+        }
+    </style>
 </head>
-<body class="bg-light">
+<body>
+    <div class="container registration-shell py-4 py-lg-5">
+        <nav class="site-nav px-4 py-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="brand-mark">SS</span>
+                <div>
+                    <div class="fw-bold">School Service Monitoring</div>
+                    <div class="small text-muted">Barangay transport registration</div>
+                </div>
+            </div>
+            <a href="{{ url('/') }}" class="btn btn-outline-success rounded-pill px-4">
+                Back to Home
+            </a>
+        </nav>
 
-    <div class="container py-5">
-        <div class="row justify-content-center">
-            <div class="col-lg-7 col-md-9">
-                <div class="card shadow-sm border-0">
-                    <div class="card-body p-4 p-md-5">
-                        <div class="text-center mb-4">
-                            <h1 class="h2 fw-bold mb-2">Parent Registration</h1>
-                            <p class="text-muted mb-0">Fill out the form below to submit your registration.</p>
-                        </div>
+        <section class="registration-hero p-4 p-lg-5 mb-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="badge rounded-pill accent-badge px-3 py-2">Guardian Access Request</span>
+                        <span class="badge rounded-pill info-badge px-3 py-2">Linked Student Monitoring</span>
+                    </div>
+                    <h1 class="display-6 fw-bold mb-2">Parent Registration</h1>
+                    <p class="text-muted mb-0">
+                        Request guardian access to view read-only transport updates for your linked student.
+                    </p>
+                </div>
+            </div>
+        </section>
 
-                        @if ($errors->any())
-                            <div class="alert alert-danger" role="alert">
-                                <strong>Please fix the following errors:</strong>
-                                <ul class="mb-0 mt-2">
-                                    @foreach ($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
+        <div class="card registration-card">
+            <div class="card-body p-4 p-md-5">
+                @if ($errors->any())
+                    <div class="alert alert-danger" role="alert">
+                        <strong>Please fix the following errors:</strong>
+                        <ul class="mb-0 mt-2">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
-                        <form method="POST" action="{{ route('parent.register.store') }}" enctype="multipart/form-data">
-                            @csrf
+                <form method="POST" action="{{ route('parent.register.store') }}" enctype="multipart/form-data">
+                    @csrf
 
-                            <div class="mb-3">
-                                <label for="barangay_id" class="form-label">Barangay</label>
-                                <select name="barangay_id" id="barangay_id" class="form-select" required>
+                    <section class="section-panel p-4 mb-4">
+                        <div class="section-title mb-3">Parent Information</div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="barangay_id" class="form-label fw-semibold">Barangay</label>
+                                <select name="barangay_id" id="barangay_id" class="form-select form-select-lg" required>
                                     <option value="">-- Select Barangay --</option>
                                     @foreach ($barangays as $barangay)
                                         <option value="{{ $barangay->id }}" {{ old('barangay_id') == $barangay->id ? 'selected' : '' }}>
@@ -44,59 +206,25 @@
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="full_name" class="form-label">Full Name</label>
+                            <div class="col-md-6">
+                                <label for="full_name" class="form-label fw-semibold">Full Name</label>
                                 <input
                                     type="text"
                                     name="full_name"
                                     id="full_name"
-                                    class="form-control"
+                                    class="form-control form-control-lg"
                                     value="{{ old('full_name') }}"
                                     required
                                 >
                             </div>
 
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email Address</label>
-                                <input
-                                    type="email"
-                                    name="email"
-                                    id="email"
-                                    class="form-control"
-                                    value="{{ old('email') }}"
-                                    required
-                                >
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
-                                <input
-                                    type="password"
-                                    name="password"
-                                    id="password"
-                                    class="form-control"
-                                    required
-                                >
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="password_confirmation" class="form-label">Confirm Password</label>
-                                <input
-                                    type="password"
-                                    name="password_confirmation"
-                                    id="password_confirmation"
-                                    class="form-control"
-                                    required
-                                >
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="contact_number" class="form-label">Contact Number</label>
+                            <div class="col-md-6">
+                                <label for="contact_number" class="form-label fw-semibold">Contact Number</label>
                                 <input
                                     type="text"
                                     name="contact_number"
                                     id="contact_number"
-                                    class="form-control"
+                                    class="form-control form-control-lg"
                                     value="{{ old('contact_number') }}"
                                     pattern="09[0-9]{9}"
                                     maxlength="11"
@@ -104,13 +232,119 @@
                                 >
                             </div>
 
-                            <div class="mb-3">
-                                <label for="student_id_number" class="form-label">Student ID Number</label>
+                            <div class="col-md-6">
+                                <div class="guidance-panel p-3 p-lg-4">
+                                    <div class="fw-bold text-success mb-2">Guardian Access</div>
+                                    <p class="small text-muted mb-2">
+                                        This account will be linked to a registered student and reviewed by the barangay admin.
+                                    </p>
+                                    <ul class="small text-muted mb-0 ps-3">
+                                        <li>Use the same barangay as the linked student.</li>
+                                        <li>Make sure the student ID number matches the student record.</li>
+                                        <li>Approved parent accounts receive read-only transport updates.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="section-panel p-4 mb-4">
+                        <div class="section-title mb-3">Account Information</div>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label for="email" class="form-label fw-semibold">Email Address</label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    id="email"
+                                    class="form-control form-control-lg"
+                                    value="{{ old('email') }}"
+                                    required
+                                >
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="password" class="form-label fw-semibold">Password</label>
+                                <div class="input-group input-group-lg">
+                                    <input
+                                        type="password"
+                                        name="password"
+                                        id="password"
+                                        class="form-control"
+                                        required
+                                    >
+                                    <button
+                                        class="btn password-toggle"
+                                        type="button"
+                                        data-password-toggle="password"
+                                        aria-label="Show password"
+                                        aria-controls="password"
+                                    >
+                                        <span class="password-toggle-icon icon-hidden" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <path d="M3 3L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                                <path d="M10.6 10.7A2 2 0 0 0 13.3 13.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                                <path d="M9.9 5.2A8.8 8.8 0 0 1 12 5C17 5 20.5 9 22 12C21.5 13 20.6 14.3 19.4 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                <path d="M6.2 6.7C4.2 8.1 2.8 10.1 2 12C3.5 15 7 19 12 19C13.5 19 14.9 18.6 16.1 17.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                        </span>
+                                        <span class="password-toggle-icon icon-visible" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <path d="M2 12C3.5 9 7 5 12 5C17 5 20.5 9 22 12C20.5 15 17 19 12 19C7 19 3.5 15 2 12Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                                                <path d="M12 15A3 3 0 1 0 12 9A3 3 0 0 0 12 15Z" stroke="currentColor" stroke-width="2"/>
+                                            </svg>
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="password_confirmation" class="form-label fw-semibold">Confirm Password</label>
+                                <div class="input-group input-group-lg">
+                                    <input
+                                        type="password"
+                                        name="password_confirmation"
+                                        id="password_confirmation"
+                                        class="form-control"
+                                        required
+                                    >
+                                    <button
+                                        class="btn password-toggle"
+                                        type="button"
+                                        data-password-toggle="password_confirmation"
+                                        aria-label="Show password confirmation"
+                                        aria-controls="password_confirmation"
+                                    >
+                                        <span class="password-toggle-icon icon-hidden" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <path d="M3 3L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                                <path d="M10.6 10.7A2 2 0 0 0 13.3 13.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                                <path d="M9.9 5.2A8.8 8.8 0 0 1 12 5C17 5 20.5 9 22 12C21.5 13 20.6 14.3 19.4 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                <path d="M6.2 6.7C4.2 8.1 2.8 10.1 2 12C3.5 15 7 19 12 19C13.5 19 14.9 18.6 16.1 17.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
+                                        </span>
+                                        <span class="password-toggle-icon icon-visible" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <path d="M2 12C3.5 9 7 5 12 5C17 5 20.5 9 22 12C20.5 15 17 19 12 19C7 19 3.5 15 2 12Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                                                <path d="M12 15A3 3 0 1 0 12 9A3 3 0 0 0 12 15Z" stroke="currentColor" stroke-width="2"/>
+                                            </svg>
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="section-panel p-4 mb-4">
+                        <div class="section-title mb-3">Linked Student Information</div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="student_id_number" class="form-label fw-semibold">Student ID Number</label>
                                 <input
                                     type="text"
                                     name="student_id_number"
                                     id="student_id_number"
-                                    class="form-control"
+                                    class="form-control form-control-lg"
                                     value="{{ old('student_id_number') }}"
                                     pattern="[0-9]{9}"
                                     maxlength="9"
@@ -119,45 +353,60 @@
                                 >
                             </div>
 
-                            <div class="mb-3">
-                                <label for="relationship" class="form-label">Relationship</label>
+                            <div class="col-md-6">
+                                <label for="relationship" class="form-label fw-semibold">Relationship</label>
                                 <input
                                     type="text"
                                     name="relationship"
                                     id="relationship"
-                                    class="form-control"
+                                    class="form-control form-control-lg"
                                     value="{{ old('relationship') }}"
                                     placeholder="Example: Mother, Father, Guardian"
                                 >
                             </div>
+                        </div>
+                    </section>
 
-                            <div class="mb-4">
-                                <label for="proof_document" class="form-label">Proof of Relationship / Verification Document</label>
-                                <input
-                                    type="file"
-                                    name="proof_document"
-                                    id="proof_document"
-                                    class="form-control"
-                                    accept=".jpg,.jpeg,.png,.pdf"
-                                >
-                                <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.</div>
-                            </div>
+                    <section class="section-panel p-4 mb-4">
+                        <div class="section-title mb-3">Relationship Proof Upload</div>
+                        <label for="proof_document" class="form-label fw-semibold">Proof of Relationship / Verification Document</label>
+                        <input
+                            type="file"
+                            name="proof_document"
+                            id="proof_document"
+                            class="form-control form-control-lg"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                        >
+                        <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.</div>
+                    </section>
 
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-success btn-lg">
-                                    Submit Registration
-                                </button>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-system-green btn-lg">
+                            Submit Registration
+                        </button>
 
-                                <a href="{{ url('/') }}" class="btn btn-outline-secondary">
-                                    Back to Home
-                                </a>
-                            </div>
-                        </form>
+                        <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-lg">
+                            Back to Home
+                        </a>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     </div>
+    <script>
+        document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var input = document.getElementById(button.getAttribute('data-password-toggle'));
+                if (!input) {
+                    return;
+                }
 
+                var showPassword = input.type === 'password';
+                input.type = showPassword ? 'text' : 'password';
+                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                button.classList.toggle('is-visible', showPassword);
+            });
+        });
+    </script>
 </body>
 </html>

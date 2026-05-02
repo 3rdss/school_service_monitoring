@@ -43,7 +43,10 @@ class DriverQrValidationController extends Controller
 
         $validated = $request->validate([
             'qr_token' => 'required|string|size:64',
+            'scan_source' => 'nullable|in:qr,manual',
         ]);
+
+        $scanSource = $validated['scan_source'] ?? 'manual';
 
         $qrToken = StudentQrToken::with('student')
             ->where('token', $validated['qr_token'])
@@ -143,6 +146,26 @@ class DriverQrValidationController extends Controller
             ->whereNull('ended_at')
             ->first();
 
+        if ($activeTrip) {
+            $alreadyBoarded = BoardingLog::where('student_id', $student->id)
+                ->where('trip_id', $activeTrip->id)
+                ->where('boarding_status', 'boarded')
+                ->exists();
+
+            if ($alreadyBoarded) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Student already boarded for this trip.',
+                    ], 422);
+                }
+
+                return redirect()
+                    ->route('driver.dashboard')
+                    ->with('error', 'Student already boarded for this trip.');
+            }
+        }
+
         $boardingLog = BoardingLog::create([
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
@@ -153,7 +176,7 @@ class DriverQrValidationController extends Controller
             'pickup_point_id' => $existingWaitingState?->pickup_point_id,
             'boarded_at' => now(),
             'boarding_status' => 'boarded',
-            'scan_source' => 'qr_groundwork',
+            'scan_source' => $scanSource,
         ]);
 
         $qrToken->update([

@@ -476,38 +476,72 @@
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
         <div>
             <h2 class="h4 fw-bold mb-1">Missed Boarding Incidents</h2>
-            <p class="text-muted mb-0">Based on declined wait requests marked 'Cannot wait'.</p>
+            <p class="text-muted mb-0">Confirmed after ended trips using wait requests, pickup presence, and boarding logs.</p>
         </div>
         <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle align-self-start align-self-lg-center">
-            Initial version (based on cannot_wait only)
+            Ended trips only
         </span>
     </div>
 
     <div class="row g-4 mb-4">
-        <div class="col-xl-4">
-            <div class="card analytics-chart-card shadow-sm h-100 bg-warning-subtle border border-warning-subtle">
+        <div class="col-xl-4 col-md-6">
+            <div class="card analytics-chart-card shadow-sm h-100 bg-danger-subtle border border-danger-subtle">
                 <div class="card-body p-4 d-flex flex-column justify-content-between">
                     <div>
                         <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-                            <div class="text-uppercase text-warning-emphasis fw-semibold small">Missed Boarding Incidents</div>
-                            <span class="badge bg-white text-warning-emphasis border border-warning-subtle">Partial</span>
+                            <div class="text-uppercase text-danger-emphasis fw-semibold small">Confirmed Missed Boardings</div>
+                            <span class="badge bg-white text-danger-emphasis border border-danger-subtle">Wait requests</span>
                         </div>
-                        <div class="display-5 fw-bold text-warning-emphasis mb-2">{{ $missedBoardingIncidentCount }}</div>
+                        <div class="display-5 fw-bold text-danger-emphasis mb-2">{{ $missedBoardingIncidentCount }}</div>
                     </div>
-                    <p class="text-warning-emphasis small mb-0">
-                        Counted from declined wait requests in the selected date range.
+                    <p class="text-danger-emphasis small mb-0">
+                        Wait requests with no matching boarding log after the trip ended.
                     </p>
                 </div>
             </div>
         </div>
 
-        <div class="col-xl-8">
+        <div class="col-xl-4 col-md-6">
+            <div class="card analytics-chart-card shadow-sm h-100 bg-info-subtle border border-info-subtle">
+                <div class="card-body p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                            <div class="text-uppercase text-info-emphasis fw-semibold small">Unboarded Pickup Presence</div>
+                            <span class="badge bg-white text-info-emphasis border border-info-subtle">I'm Here</span>
+                        </div>
+                        <div class="display-5 fw-bold text-info-emphasis mb-2">{{ $unboardedPickupPresenceCount }}</div>
+                    </div>
+                    <p class="text-info-emphasis small mb-0">
+                        I'm Here records with no matching boarding log after the trip ended.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-md-12">
+            <div class="card analytics-chart-card shadow-sm h-100 bg-warning-subtle border border-warning-subtle">
+                <div class="card-body p-4 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                            <div class="text-uppercase text-warning-emphasis fw-semibold small">Declined Wait Requests</div>
+                            <span class="badge bg-white text-warning-emphasis border border-warning-subtle">Cannot wait</span>
+                        </div>
+                        <div class="display-5 fw-bold text-warning-emphasis mb-2">{{ $declinedWaitRequestCount }}</div>
+                    </div>
+                    <p class="text-warning-emphasis small mb-0">
+                        Driver cannot-wait responses, counted separately from missed boarding.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
             <div class="card analytics-chart-card shadow-sm h-100">
                 <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
                     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
                         <div>
-                            <h3 class="h6 fw-bold mb-1">Latest Missed Boarding Records</h3>
-                            <div class="text-muted small">Safe first version: declined wait requests only.</div>
+                            <h3 class="h6 fw-bold mb-1">Latest Missed and Unboarded Records</h3>
+                            <div class="text-muted small">Missed boarding uses wait requests only; pickup presence without boarding is listed separately.</div>
                         </div>
                         <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
                             Filtered range
@@ -525,8 +559,10 @@
                                 <thead class="table-light">
                                     <tr>
                                         <th>Student</th>
-                                        <th>Driver Response</th>
-                                        <th>Response Time</th>
+                                        <th>Reason</th>
+                                        <th>Bus</th>
+                                        <th>Pickup Point</th>
+                                        <th>Incident Time</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -534,9 +570,17 @@
                                         <tr>
                                             <td>{{ $incident->student?->full_name ?? '—' }}</td>
                                             <td>
-                                                <span class="badge bg-warning text-dark">Cannot wait</span>
+                                                @if ($incident->driver_response === 'cannot_wait')
+                                                    <span class="badge bg-warning text-dark">Declined wait request</span>
+                                                @elseif ($incident->action_type === 'im_here')
+                                                    <span class="badge bg-info text-dark">Unboarded pickup presence</span>
+                                                @else
+                                                    <span class="badge bg-danger">Missed boarding</span>
+                                                @endif
                                             </td>
-                                            <td>{{ ($incident->driver_responded_at ?? $incident->updated_at ?? $incident->created_at)?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                            <td>{{ $incident->bus?->bus_name ?? 'N/A' }}</td>
+                                            <td>{{ $incident->pickupPoint?->pickup_point_name ?? 'N/A' }}</td>
+                                            <td>{{ $incident->missed_boarding_time?->format('Y-m-d h:i A') ?? 'N/A' }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -554,7 +598,7 @@
             <p class="text-muted mb-0">Initial score based on completed trips and overspeed events in the selected date range.</p>
         </div>
         <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle align-self-start align-self-lg-center">
-            Initial version
+            Overspeed-Based Score
         </span>
     </div>
 
@@ -563,7 +607,7 @@
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
                 <div>
                     <h3 class="h6 fw-bold mb-1">Driver Safety Compliance</h3>
-                    <div class="text-muted small">Formula: 100 minus overspeed rate penalty per completed trip.</div>
+                    <div class="text-muted small">Derived from available system data: completed trips and overspeed events.</div>
                 </div>
                 <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
                     Filtered range
@@ -617,6 +661,103 @@
         </div>
     </div>
 
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Bus Utilization</h2>
+            <p class="text-muted mb-0">Trips and boarding counts per bus in the selected date range.</p>
+        </div>
+        <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
+            Trips + boarding logs
+        </span>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-xl-7">
+            <div class="card analytics-chart-card shadow-sm h-100">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                        <div>
+                            <h3 class="h6 fw-bold mb-1">Bus Activity Summary</h3>
+                            <div class="text-muted small">Safe version: raw trip and boarding counts only.</div>
+                        </div>
+                        <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
+                            Filtered range
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    @if ($busUtilizationRows->isEmpty())
+                        <div class="border rounded-3 bg-light p-4 text-center text-muted">
+                            No bus records available yet.
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Bus</th>
+                                        <th>Total Trips</th>
+                                        <th>Completed</th>
+                                        <th>Active</th>
+                                        <th>Boardings</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($busUtilizationRows as $row)
+                                        <tr>
+                                            <td class="fw-semibold">{{ $row['bus_name'] }}</td>
+                                            <td>{{ $row['total_trips'] }}</td>
+                                            <td>{{ $row['completed_trips'] }}</td>
+                                            <td>{{ $row['active_trips'] }}</td>
+                                            <td>{{ $row['boarding_count'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-5">
+            <div class="card analytics-chart-card shadow-sm h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+                        <div>
+                            <h3 class="h5 fw-bold mb-1">QR vs Manual Boarding</h3>
+                            <p class="text-muted small mb-0">Boarding records grouped by scan source.</p>
+                        </div>
+                        <span class="badge bg-light text-dark border">Total: {{ $totalFilteredBoardingCount }}</span>
+                    </div>
+
+                    @if ($totalFilteredBoardingCount === 0)
+                        <div class="border rounded-3 bg-light p-4 text-center text-muted">
+                            No boarding records in selected range.
+                        </div>
+                    @else
+                        <div class="d-grid gap-3">
+                            @foreach ($boardingSourceBreakdown as $item)
+                                @php
+                                    $barWidth = $item['total'] > 0 ? max(4, round(($item['total'] / $maxBoardingSourceCount) * 100)) : 0;
+                                @endphp
+                                <div>
+                                    <div class="d-flex justify-content-between gap-3 mb-1">
+                                        <span class="fw-semibold">{{ $item['label'] }}</span>
+                                        <span class="text-muted small">{{ $item['total'] }}</span>
+                                    </div>
+                                    <div class="progress analytics-progress">
+                                        <div class="progress-bar {{ $item['class'] }} analytics-chart-bar" style="width: {{ $barWidth }}%;"></div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-header bg-white d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
             <div>
@@ -640,6 +781,7 @@
                                 <th>Bus</th>
                                 <th>Detected Speed</th>
                                 <th>Speed Limit</th>
+                                <th>Location</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -650,6 +792,23 @@
                                     <td>{{ $event->bus?->bus_name ?? '—' }}</td>
                                     <td>{{ number_format((float) $event->detected_speed_kmh, 2) }} km/h</td>
                                     <td>{{ number_format((float) $event->speed_limit_kmh, 2) }} km/h</td>
+                                    <td>
+                                        @if (!is_null($event->latitude) && !is_null($event->longitude))
+                                            <div class="small">
+                                                {{ $event->latitude }}, {{ $event->longitude }}
+                                            </div>
+                                            <a
+                                                href="https://www.google.com/maps?q={{ $event->latitude }},{{ $event->longitude }}"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="small"
+                                            >
+                                                View Map
+                                            </a>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
