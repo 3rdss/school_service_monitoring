@@ -180,8 +180,10 @@
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
-                                <p><strong>Full Name:</strong> {{ $student->full_name }}</p>
+                                <p><strong>Full Name:</strong> {{ \Illuminate\Support\Str::title($student->full_name) }}</p>
                                 <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
+                                <p><strong>Course:</strong> {{ $student->course ?? 'N/A' }}</p>
+                                <p><strong>Year Level:</strong> {{ $student->year_level ?? 'N/A' }}</p>
                                 <p><strong>Email:</strong> {{ $student->email }}</p>
                                 <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
                                 <p><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></p>
@@ -210,8 +212,10 @@
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
-                                <p><strong>Full Name:</strong> {{ $student->full_name }}</p>
+                                <p><strong>Full Name:</strong> {{ \Illuminate\Support\Str::title($student->full_name) }}</p>
                                 <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
+                                <p><strong>Course:</strong> {{ $student->course ?? 'N/A' }}</p>
+                                <p><strong>Year Level:</strong> {{ $student->year_level ?? 'N/A' }}</p>
                                 <p><strong>Email:</strong> {{ $student->email }}</p>
                                 <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
                                 <p><strong>Status:</strong> <span class="badge bg-danger">Rejected</span></p>
@@ -243,7 +247,9 @@
                             $statusBadgeClass = 'bg-secondary';
                             $etaLabel = '&mdash;';
                             $busLabel = $selectedBus?->bus_name ?? $activeWaitingState?->bus?->bus_name ?? 'No bus selected';
-                            $driverLabel = $selectedBus?->driver?->full_name ?? '&mdash;';
+                            $driverLabel = $selectedBus?->driver?->full_name
+                                ? \Illuminate\Support\Str::title($selectedBus->driver->full_name)
+                                : '&mdash;';
                             $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? $pickupPoints->first()?->pickup_point_name ?? 'Select a bus route';
                             $pickupDistanceLabel = '&mdash;';
                             $nextSchedule = $visibleSchedules->first();
@@ -313,7 +319,7 @@
                                         <span class="text-muted small">{{ $todayDate }}</span>
                                     </div>
                                     <h1 class="display-6 fw-bold text-success-emphasis mb-2">
-                                        Welcome back, {{ $student->full_name }} 👋
+                                        Welcome back, {{ \Illuminate\Support\Str::title($student->full_name) }} 👋
                                     </h1>
                                     <p class="lead text-muted mb-0">Here's your transport status today.</p>
                                 </div>

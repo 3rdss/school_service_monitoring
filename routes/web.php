@@ -33,6 +33,8 @@ use App\Http\Controllers\Admin\AdminOverspeedController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Admin\StudentFeedbackManagementController;
 use App\Http\Controllers\Admin\AdminTripHistoryController;
+use App\Http\Controllers\ContactRequestController;
+use App\Http\Controllers\SuperAdmin\ContactRequestInboxController;
 
 
 Route::get('/', function () {
@@ -51,6 +53,9 @@ Route::get('/parent/register', [ParentRegistrationController::class, 'create'])
 Route::post('/parent/register', [ParentRegistrationController::class, 'store'])
     ->name('parent.register.store');
 
+Route::post('/contact-requests', [ContactRequestController::class, 'store'])
+    ->name('contact-requests.store');
+
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirect'])->name('dashboard');
 
@@ -66,6 +71,15 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/management', [BarangayAdminManagementController::class, 'index'])
             ->name('superadmin.management');
+
+        Route::get('/barangays/{barangay}/summary', [DashboardController::class, 'superAdminBarangaySummary'])
+            ->name('superadmin.barangays.summary');
+
+        Route::get('/contact-requests', [ContactRequestInboxController::class, 'index'])
+            ->name('superadmin.contact-requests.index');
+
+        Route::patch('/contact-requests/{contactRequest}/read', [ContactRequestInboxController::class, 'markAsRead'])
+            ->name('superadmin.contact-requests.read');
 
         Route::post('/barangays', [BarangayAdminManagementController::class, 'storeBarangay'])
             ->name('superadmin.barangays.store');

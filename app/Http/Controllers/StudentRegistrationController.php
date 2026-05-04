@@ -32,6 +32,8 @@ class StudentRegistrationController extends Controller
             'password' => 'required|string|min:8|confirmed',
             'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number'],
+            'course' => 'required|string|max:255',
+            'year_level' => 'required|string|max:50',
             'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ], [
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
@@ -60,6 +62,8 @@ class StudentRegistrationController extends Controller
             'user_id' => $user->id,
             'barangay_id' => $validated['barangay_id'],
             'student_id_number' => $validated['student_id_number'],
+            'course' => $validated['course'],
+            'year_level' => $validated['year_level'],
             'full_name' => $validated['full_name'],
             'email' => $validated['email'],
             'contact_number' => $validated['contact_number'] ?? null,
@@ -107,6 +111,8 @@ class StudentRegistrationController extends Controller
             'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
             'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number,' . $student->id],
+            'course' => 'required|string|max:255',
+            'year_level' => 'required|string|max:50',
             'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ], [
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
@@ -135,6 +141,8 @@ class StudentRegistrationController extends Controller
         $student->update([
             'barangay_id' => $validated['barangay_id'],
             'student_id_number' => $validated['student_id_number'],
+            'course' => $validated['course'],
+            'year_level' => $validated['year_level'],
             'full_name' => $validated['full_name'],
             'email' => $validated['email'],
             'contact_number' => $validated['contact_number'] ?? null,

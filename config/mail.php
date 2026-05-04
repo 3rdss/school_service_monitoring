@@ -115,4 +115,10 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    'contact_requests' => [
+        'to' => [
+            'address' => env('CONTACT_REQUEST_MAIL_TO', env('MAIL_FROM_ADDRESS', 'hello@example.com')),
+        ],
+    ],
+
 ];

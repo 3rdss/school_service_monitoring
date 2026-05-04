@@ -1,4 +1,4 @@
-PROJECT HANDOFF SUMMARY - UPDATED CURRENT STATE
+PROJECT HANDOFF SUMMARY - CURRENT STATE
 
 PROJECT:
 School Service Monitoring System
@@ -8,50 +8,111 @@ CURRENT STACK:
 - Blade
 - Bootstrap only
 - MySQL via XAMPP/phpMyAdmin
-- Firestore for live operational bus tracking only
+- Firestore for selected live operational bus tracking only
 - Firebase Auth custom token flow for Firestore client reads
 - Google Maps JavaScript API
-- Google Routes API integration groundwork
+- Google Routes API service groundwork
 - Laravel session auth for web
 - Laravel Sanctum later for API/mobile
 
 LOCKED ARCHITECTURE:
-- MySQL = permanent source of truth
-- Laravel = all writes, validation, approvals, logs, and business logic
-- Firestore = live operational data only
-- Clients may direct-read/listen to Firestore for selected live bus tracking only
-- Clients must not write directly to Firestore
-- Sensitive uploads stay in Laravel private/local storage
-- No Firebase Storage for sensitive documents
-- No SMS OTP for now
-- Bootstrap only
-- Blade only for current web UI
-- No Tailwind
-- No Breeze UI
+- MySQL is the permanent source of truth.
+- Laravel handles all writes, validation, approvals, logs, and business logic.
+- Firestore is only for selected live bus tracking data.
+- Clients must not write directly to Firestore.
+- Sensitive uploads stay in Laravel private/local storage.
+- No Firebase Storage for sensitive documents.
+- No SMS OTP for now.
+- Bootstrap only.
+- Blade only for the current web UI.
+- No Tailwind.
+- No Breeze UI.
 
-IMPORTANT RULES:
-- Preserve same-barangay filtering
-- Preserve role-based route groups
-- Preserve ownership restrictions
-- Do not rewrite stable modules
-- Do not create duplicate systems
-- Do not add junk temporary database fields
-- Prefer partial edits
-- Dashboard polish should happen module-by-module
-- Firestore realtime should remain focused on selected live bus tracking
-- Light polling remains preferred for student/driver waiting-state UI
-- Only modify files directly required for the current step
-- Read other files only for reference unless they are required for the step
+IMPORTANT WORKING RULES:
+- Preserve same-barangay filtering.
+- Preserve role-based route groups.
+- Preserve ownership restrictions.
+- Do not rewrite stable modules.
+- Do not create duplicate systems.
+- Do not add junk temporary database fields.
+- Prefer partial edits.
+- Dashboard polish should happen module-by-module.
+- Firestore realtime should remain focused on selected live tracking only.
+- Light polling remains preferred for student/driver waiting-state UI.
+- Only modify files directly required for the current step.
+- Read other files only for reference unless they are required for the step.
 
 CURRENT REAL PROJECT STATUS:
-The project is much further than the older archive notes.
-Older files under docs/project-context/reference or archive are useful as background, but they are not the latest project state.
+The project is much further than older archive/reference notes.
+Older files under docs/project-context/reference or archive are background only.
 The latest real source of truth is the current Laravel codebase plus this handoff file.
+
+RECENT IMPORTANT ADDITIONS:
+- Public welcome page was polished into a real barangay/school transport landing page.
+- Login, student registration, and parent registration pages were polished with Bootstrap only.
+- Password visibility toggles were added to login and registration password fields.
+- Public contact request flow was added:
+  - contact_requests table
+  - ContactRequest model
+  - ContactRequestController
+  - POST contact-requests route
+  - welcome page contact request form
+- Contact request form is hidden until the user clicks Send Contact Request.
+- Super admin contact request inbox was added:
+  - superadmin/contact-requests
+  - unread/read status
+  - mark as read
+- Student course and year level were added:
+  - students.course
+  - students.year_level
+  - model fillable
+  - create/edit registration validation and forms
+  - pending/rejected student dashboard display only
+  - admin student review School Info display
+- Super admin dashboard was upgraded:
+  - system health totals
+  - barangay admin active/inactive counts
+  - contact request count
+  - privacy-safe barangay fleet overview
+  - View Summary per barangay
+- Super admin barangay summary page was added:
+  - aggregated counts
+  - admin active/inactive
+  - driver active/inactive
+  - bus status counts
+  - bus names/status/route/driver/active trip count/last activity
+  - no student names, parent details, uploaded documents, QR logs, or detailed driver behavior
+- Super admin management page was redesigned:
+  - Create Records
+  - Active Records
+  - Deleted Records
+  - Route Maintenance
+  - preserved existing form routes, field names, CSRF, methods, and actions
+- Email notification groundwork was confirmed and extended:
+  - Student approval/rejection email is implemented and real Gmail SMTP sending was tested successfully.
+  - Parent approval/rejection email uses the same Laravel mail pipeline and templates; full manual parent test is still recommended.
+  - Contact request email notification was added for the system owner/super admin.
+  - Contact request emails are intentionally sent to the system owner, not to the visitor.
+  - Local email testing can use MAIL_MAILER=log.
+  - Real Gmail SMTP works with a Google App Password.
+  - Never commit or share the real .env Gmail App Password.
+
+AUTH / REGISTRATION SAFETY:
+- Public default /register routes exist in routes/auth.php, but they only redirect to /.
+- Default RegisteredUserController is not connected to active routes.
+- There is no active auth.register Blade view in resources/views/auth.
+- The real public registration flows are:
+  - GET/POST /student/register
+  - GET/POST /parent/register
+- Approval flow is not bypassed by /register in the current code.
 
 COMPLETED / STABLE ENOUGH:
 - Authentication
 - Role-based dashboard redirect
 - Super admin barangay/admin management
+- Super admin dashboard overview
+- Super admin contact request inbox
+- Super admin barangay privacy-safe summary
 - Student registration
 - Parent registration
 - Student approval/rejection
@@ -96,115 +157,96 @@ COMPLETED / STABLE ENOUGH:
 - Google Routes API service groundwork
 - Pickup point stop order and route leg data
 - Overspeed event logging
+- Public contact request submission
+- Student approval/rejection email notification
+- Parent approval/rejection email notification
+- Contact request email notification to system owner/super admin
 
-CURRENT ADMIN DASHBOARD STATUS:
-File:
-resources/views/dashboards/admin.blade.php
+EMAIL NOTIFICATION STATUS:
+- Current Laravel mail transport can be tested safely with MAIL_MAILER=log.
+- Real Gmail SMTP was manually confirmed working for student approval and rejection.
+- Gmail SMTP requires 2-Step Verification and a Google App Password, not the normal Gmail password.
+- Contact request emails go to the system owner/super admin email address.
+- CONTACT_REQUEST_MAIL_TO may be added to .env later to make the contact request recipient explicit.
+- If CONTACT_REQUEST_MAIL_TO is not set, the contact request email falls back to MAIL_FROM_ADDRESS.
+- Parent approval/rejection should work through the same mail configuration, but still needs a manual parent test record.
+- FCM/push notifications are not implemented yet and should be planned later after email/regression testing.
 
-Controller:
-app/Http/Controllers/DashboardController.php
-
-Already implemented:
-- Welcome/header section
-- Summary cards
-- Management module cards
-- System overview
-- Recent activity section
-- System tools section
-- Latest announcements preview
-- Latest feedback preview
-- Bootstrap green theme
-- Uses existing controller variables
-- No fake data
-
-Admin dashboard still needs only final small polish:
-- Add Routes, Schedules, Pickup Points to top summary cards if desired
-- Add compact quick action buttons:
-  - Create Driver
-  - Create Bus
-  - Create Route
-  - Create Schedule
-  - Create Pickup Point
-  - Announcements
-- Check spacing and section order
-- Do not redesign from scratch
-- Do not modify controller unless a required variable is missing
-- Do not modify routes
-- Do not modify database
+DASHBOARD DESIGN DIRECTION:
+- Admin dashboard: white/light gray with green accents; operational barangay management.
+- Student dashboard: soft green/light background; friendly student flow focused on QR, tracking, wait request, and I'm Here.
+- Parent dashboard: light green/gray with soft blue accent; calm read-only guardian monitoring.
+- Driver dashboard: stronger green utility layout; active operational controls.
+- Super admin dashboard: white/light gray with navy/gold accent; system-owner control feeling.
 
 CURRENT BEST NEXT STEP:
-Step 70 FINAL - Admin Dashboard Final Polish
+Final Role-Based Regression and Safety Review.
 
-Scope:
-- Blade frontend only
-- Partial edits only
-- Bootstrap only
-- Keep existing variables
-- Keep existing routes
-- Keep existing controller
-- Add missing top summary cards and quick actions
-- Preserve recent activity, announcements, feedback, and system tools
+WHY:
+Recent work touched several important surfaces. The system should be tested before adding more features.
 
-NOT INCLUDED IN NEXT STEP:
-- No database changes
-- No route changes
-- No controller changes unless absolutely required
-- No Firestore changes
-- No map logic changes
-- No student dashboard changes
-- No driver dashboard changes
-- No parent dashboard changes
-- No broad redesign
+RECOMMENDED TEST ORDER:
+1. Public pages:
+   - welcome page
+   - student registration
+   - parent registration
+   - login
+   - contact request form
+   - contact request email notification
+   - password visibility toggles
+   - file upload fields
+2. Super admin:
+   - dashboard counts
+   - contact request inbox
+   - mark contact request as read
+   - barangay management create/edit/delete/restore
+   - barangay admin create/edit/delete/restore
+   - barangay summary page
+3. Admin:
+   - dashboard
+   - student approval/rejection and email notification
+   - parent approval/rejection and email notification
+   - driver/bus/route/schedule/pickup point CRUD
+   - analytics
+   - live monitoring
+   - overspeed
+   - trip history
+   - feedback
+   - announcements
+4. Student:
+   - pending/rejected dashboard
+   - approved dashboard
+   - QR page
+   - Wait Request
+   - I'm Here
+   - live tracking
+   - feedback
+5. Driver:
+   - start trip
+   - end trip
+   - QR validation
+   - manual boarding
+   - wait request response
+   - mark as done
+   - location update
+6. Parent:
+   - read-only dashboard
+   - child status
+   - bus/trip summary
+   - tracking panel
+   - announcements
 
-EXPECTED ADMIN DASHBOARD FINAL STRUCTURE:
-1. Header / welcome section
-2. Core summary cards:
-   - Students
-   - Parents
-   - Drivers
-   - Buses
-   - Routes
-   - Schedules
-   - Pickup Points
-3. Quick actions:
-   - Create Driver
-   - Create Bus
-   - Create Route
-   - Create Schedule
-   - Create Pickup Point
-   - Announcements
-4. Management modules
-5. System overview:
-   - Active Trips
-   - Available Buses
-   - Waiting Requests
-6. Recent Activity
-7. System tools:
-   - Announcements
-   - Audit Logs
-   - Trip History
-   - Analytics
-   - Overspeed Monitoring
-   - Live Monitoring
-   - Student Feedback
-8. Latest Announcements
-9. Latest Feedback
+NEXT POSSIBLE WORK AFTER REGRESSION:
+1. Fix any regression found during role-based testing.
+2. Polish super admin edit pages if needed.
+3. Polish admin CRUD pages for consistency if needed.
+4. Global Bootstrap consistency pass.
+5. Final documentation and deployment checklist.
 
-NEXT ORDER AFTER ADMIN POLISH:
-1. Admin Dashboard final polish
-2. Student Dashboard final polish/review
-3. Parent Dashboard polish/review
-4. Super Admin polish/review
-5. Global Bootstrap consistency check
-6. Final bug testing by role
-
-IMPORTANT RESPONSE STYLE FOR FUTURE STEPS:
-- Explain what the step is
-- Say what is included and not included
-- Say exactly which file to open
-- Say whether to replace the whole file or only part
-- Give exact code or exact edits
-- Then give terminal commands
-- Then give a manual test checklist
-- Then say what the step achieves
-- Then say what the next logical step is
+NOTES FOR FUTURE STEPS:
+- Do not add another large feature before regression testing unless the user explicitly asks.
+- Do not redesign all dashboards at once.
+- Avoid touching driver, student, parent, admin, or super admin modules unless they are directly required for the current step.
+- Keep public registration approval flow intact.
+- Keep sensitive uploads private/local.
+- Keep Firestore limited to live tracking only.

@@ -71,6 +71,23 @@
                                 <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" pattern="[0-9]{9}" maxlength="9" inputmode="numeric" required>
                             </div>
 
+                            <div class="mb-3">
+                                <label for="course" class="form-label">Course</label>
+                                <input type="text" name="course" id="course" class="form-control" value="{{ old('course', $student->course) }}" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="year_level" class="form-label">Year Level</label>
+                                <select name="year_level" id="year_level" class="form-select" required>
+                                    <option value="">-- Select Year Level --</option>
+                                    @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
+                                        <option value="{{ $yearLevel }}" {{ old('year_level', $student->year_level) === $yearLevel ? 'selected' : '' }}>
+                                            {{ $yearLevel }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
                             <div class="mb-2">
                                 <label class="form-label">Current Student ID File</label>
                                 <div>

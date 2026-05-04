@@ -337,6 +337,30 @@
                                     required
                                 >
                             </div>
+
+                            <div class="col-md-6">
+                                <label for="course" class="form-label fw-semibold">Course</label>
+                                <input
+                                    type="text"
+                                    name="course"
+                                    id="course"
+                                    class="form-control form-control-lg"
+                                    value="{{ old('course') }}"
+                                    required
+                                >
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="year_level" class="form-label fw-semibold">Year Level</label>
+                                <select name="year_level" id="year_level" class="form-select form-select-lg" required>
+                                    <option value="">-- Select Year Level --</option>
+                                    @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
+                                        <option value="{{ $yearLevel }}" {{ old('year_level') === $yearLevel ? 'selected' : '' }}>
+                                            {{ $yearLevel }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
                     </section>
 

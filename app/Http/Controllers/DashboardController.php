@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\BoardingLog;
 use App\Models\Announcement;
+use App\Models\Barangay;
 use App\Models\Bus;
+use App\Models\ContactRequest;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
 use App\Models\ParentModel;
@@ -15,7 +17,9 @@ use App\Models\Student;
 use App\Models\StudentFeedback;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -53,7 +57,227 @@ class DashboardController extends Controller
 
     public function superAdminDashboard(): View
     {
-        return view('dashboards.super-admin');
+        $unreadContactRequests = ContactRequest::where('status', 'unread')->count();
+
+        $totalBarangays = Barangay::count();
+        $activeBarangays = Barangay::where('is_active', true)->count();
+        $inactiveBarangays = Barangay::where('is_active', false)->count();
+        $totalBarangayAdmins = User::where('role', 'admin')->count();
+        $activeBarangayAdmins = User::where('role', 'admin')
+            ->where('is_active', true)
+            ->count();
+        $inactiveBarangayAdmins = User::where('role', 'admin')
+            ->where('is_active', false)
+            ->count();
+        $totalStudents = Student::count();
+        $totalParents = ParentModel::count();
+        $totalDrivers = Driver::count();
+        $totalBuses = Bus::count();
+        $totalRoutes = RouteModel::count();
+        $activeTrips = Trip::where('trip_status', 'active')->count();
+
+        $studentCounts = Student::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $parentCounts = ParentModel::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $driverCounts = Driver::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $busCounts = Bus::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $routeCounts = RouteModel::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $adminCounts = User::where('role', 'admin')
+            ->whereNotNull('barangay_id')
+            ->select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $activeAdminCounts = User::where('role', 'admin')
+            ->where('is_active', true)
+            ->whereNotNull('barangay_id')
+            ->select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $inactiveAdminCounts = User::where('role', 'admin')
+            ->where('is_active', false)
+            ->whereNotNull('barangay_id')
+            ->select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $activeTripCounts = Trip::where('trip_status', 'active')
+            ->select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id')
+            ->pluck('total', 'barangay_id');
+
+        $latestTripActivity = Trip::select('barangay_id', DB::raw('MAX(updated_at) as latest_activity'))
+            ->groupBy('barangay_id')
+            ->pluck('latest_activity', 'barangay_id');
+
+        $busStatusCounts = Bus::select('barangay_id', 'status', DB::raw('COUNT(*) as total'))
+            ->groupBy('barangay_id', 'status')
+            ->get()
+            ->groupBy('barangay_id');
+
+        $barangayFleetOverview = Barangay::orderBy('name')
+            ->get(['id', 'name', 'is_active'])
+            ->map(function (Barangay $barangay) use (
+                $studentCounts,
+                $parentCounts,
+                $driverCounts,
+                $busCounts,
+                $routeCounts,
+                $adminCounts,
+                $activeAdminCounts,
+                $inactiveAdminCounts,
+                $activeTripCounts,
+                $latestTripActivity,
+                $busStatusCounts
+            ): array {
+                $busStatuses = $busStatusCounts->get($barangay->id, collect())
+                    ->pluck('total', 'status');
+
+                $lastActivity = $latestTripActivity[$barangay->id] ?? null;
+
+                return [
+                    'id' => $barangay->id,
+                    'name' => $barangay->name,
+                    'is_active' => $barangay->is_active,
+                    'admins' => (int) ($adminCounts[$barangay->id] ?? 0),
+                    'active_admins' => (int) ($activeAdminCounts[$barangay->id] ?? 0),
+                    'inactive_admins' => (int) ($inactiveAdminCounts[$barangay->id] ?? 0),
+                    'students' => (int) ($studentCounts[$barangay->id] ?? 0),
+                    'parents' => (int) ($parentCounts[$barangay->id] ?? 0),
+                    'drivers' => (int) ($driverCounts[$barangay->id] ?? 0),
+                    'buses' => (int) ($busCounts[$barangay->id] ?? 0),
+                    'routes' => (int) ($routeCounts[$barangay->id] ?? 0),
+                    'available_buses' => (int) ($busStatuses['available'] ?? 0),
+                    'maintenance_buses' => (int) ($busStatuses['maintenance'] ?? 0),
+                    'not_available_buses' => (int) ($busStatuses['not_available'] ?? 0),
+                    'active_trips' => (int) ($activeTripCounts[$barangay->id] ?? 0),
+                    'last_activity' => $lastActivity
+                        ? \Illuminate\Support\Carbon::parse($lastActivity)->format('M d, Y h:i A')
+                        : 'No trip activity',
+                ];
+            });
+
+        return view('dashboards.super-admin', compact(
+            'unreadContactRequests',
+            'totalBarangays',
+            'activeBarangays',
+            'inactiveBarangays',
+            'totalBarangayAdmins',
+            'activeBarangayAdmins',
+            'inactiveBarangayAdmins',
+            'totalStudents',
+            'totalParents',
+            'totalDrivers',
+            'totalBuses',
+            'totalRoutes',
+            'activeTrips',
+            'barangayFleetOverview'
+        ));
+    }
+
+    public function superAdminBarangaySummary(Barangay $barangay): View
+    {
+        $totalStudents = Student::where('barangay_id', $barangay->id)->count();
+        $totalParents = ParentModel::where('barangay_id', $barangay->id)->count();
+        $totalDrivers = Driver::where('barangay_id', $barangay->id)->count();
+        $activeDrivers = Driver::where('barangay_id', $barangay->id)
+            ->where('is_active', true)
+            ->count();
+        $inactiveDrivers = Driver::where('barangay_id', $barangay->id)
+            ->where('is_active', false)
+            ->count();
+        $totalBuses = Bus::where('barangay_id', $barangay->id)->count();
+        $availableBuses = Bus::where('barangay_id', $barangay->id)
+            ->where('status', 'available')
+            ->count();
+        $maintenanceBuses = Bus::where('barangay_id', $barangay->id)
+            ->where('status', 'maintenance')
+            ->count();
+        $notAvailableBuses = Bus::where('barangay_id', $barangay->id)
+            ->where('status', 'not_available')
+            ->count();
+        $totalRoutes = RouteModel::where('barangay_id', $barangay->id)->count();
+        $activeTrips = Trip::where('barangay_id', $barangay->id)
+            ->where('trip_status', 'active')
+            ->count();
+        $totalAdmins = User::where('role', 'admin')
+            ->where('barangay_id', $barangay->id)
+            ->count();
+        $activeAdmins = User::where('role', 'admin')
+            ->where('barangay_id', $barangay->id)
+            ->where('is_active', true)
+            ->count();
+        $inactiveAdmins = User::where('role', 'admin')
+            ->where('barangay_id', $barangay->id)
+            ->where('is_active', false)
+            ->count();
+
+        $activeTripsByBus = Trip::where('barangay_id', $barangay->id)
+            ->where('trip_status', 'active')
+            ->whereNotNull('bus_id')
+            ->select('bus_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('bus_id')
+            ->pluck('total', 'bus_id');
+
+        $latestTripsByBus = Trip::where('barangay_id', $barangay->id)
+            ->whereNotNull('bus_id')
+            ->select('bus_id', DB::raw('MAX(updated_at) as latest_activity'))
+            ->groupBy('bus_id')
+            ->pluck('latest_activity', 'bus_id');
+
+        $buses = Bus::with(['driver', 'route'])
+            ->where('barangay_id', $barangay->id)
+            ->orderBy('bus_name')
+            ->get()
+            ->map(function (Bus $bus) use ($activeTripsByBus, $latestTripsByBus): array {
+                $lastActivity = $latestTripsByBus[$bus->id] ?? null;
+
+                return [
+                    'name' => $bus->bus_name,
+                    'plate_number' => $bus->plate_number,
+                    'status' => $bus->status,
+                    'route' => $bus->route?->route_name ?? 'No route assigned',
+                    'driver' => $bus->driver?->full_name ?? 'No driver assigned',
+                    'active_trips' => (int) ($activeTripsByBus[$bus->id] ?? 0),
+                    'last_activity' => $lastActivity
+                        ? \Illuminate\Support\Carbon::parse($lastActivity)->format('M d, Y h:i A')
+                        : 'No trip activity',
+                ];
+            });
+
+        return view('superadmin.barangay-summary', compact(
+            'barangay',
+            'totalStudents',
+            'totalParents',
+            'totalDrivers',
+            'activeDrivers',
+            'inactiveDrivers',
+            'totalBuses',
+            'availableBuses',
+            'maintenanceBuses',
+            'notAvailableBuses',
+            'totalRoutes',
+            'activeTrips',
+            'totalAdmins',
+            'activeAdmins',
+            'inactiveAdmins',
+            'buses'
+        ));
     }
 
     public function adminDashboard(): View

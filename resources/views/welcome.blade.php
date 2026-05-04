@@ -91,6 +91,13 @@
             background: #f8fafc;
         }
 
+        .contact-form-card {
+            border: 1px solid var(--site-line);
+            border-radius: 1rem;
+            background: #ffffff;
+            box-shadow: 0 14px 34px rgba(20, 83, 45, .08);
+        }
+
         .step-number {
             color: #ffffff;
             background: var(--site-green);
@@ -333,12 +340,40 @@
                                 For barangay or SK offices that want to use this system, contact the system owner first. Admin accounts are created manually after verification.
                             </p>
                             <div class="small text-muted">
-                                Replace these contact details with your final phone number, email, or office location before deployment.
+                                You may call or email directly, or send a contact request form so we can review the details before discussion.
                             </div>
+
+                            <button
+                                class="btn btn-system-green rounded-pill px-4 mt-4"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#contactRequestForm"
+                                aria-expanded="{{ $errors->any() ? 'true' : 'false' }}"
+                                aria-controls="contactRequestForm"
+                            >
+                                Send Contact Request
+                            </button>
+
+                            @if (session('contact_success'))
+                                <div class="alert alert-success mt-4 mb-0">
+                                    {{ session('contact_success') }}
+                                </div>
+                            @endif
+
+                            @if ($errors->any())
+                                <div class="alert alert-danger mt-4 mb-0">
+                                    <strong>Please fix the following errors:</strong>
+                                    <ul class="mb-0 mt-2">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                         </div>
                     </div>
                     <div class="col-lg-7">
-                        <div class="row g-3 h-100">
+                        <div class="row g-3">
                             <div class="col-md-4">
                                 <div class="contact-item p-4 h-100">
                                     <div class="small text-muted mb-1">Email</div>
@@ -364,6 +399,85 @@
                                         After discussion and approval, the system owner creates a barangay admin account through the super admin account. The barangay admin can then manage their own students, parents, drivers, buses, routes, pickup points, schedules, and trip records.
                                     </p>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="collapse {{ $errors->any() ? 'show' : '' }}" id="contactRequestForm">
+                            <div class="contact-form-card p-4 p-lg-5 mt-4">
+                                <h3 class="h5 fw-bold mb-3">Send a contact request</h3>
+                                <form method="POST" action="{{ route('contact-requests.store') }}">
+                                    @csrf
+
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label for="barangay_office_name" class="form-label fw-semibold">Barangay / Office Name</label>
+                                            <input
+                                                type="text"
+                                                name="barangay_office_name"
+                                                id="barangay_office_name"
+                                                class="form-control"
+                                                value="{{ old('barangay_office_name') }}"
+                                                maxlength="255"
+                                            >
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="contact_person" class="form-label fw-semibold">Contact Person</label>
+                                            <input
+                                                type="text"
+                                                name="contact_person"
+                                                id="contact_person"
+                                                class="form-control"
+                                                value="{{ old('contact_person') }}"
+                                                maxlength="255"
+                                                required
+                                            >
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="email" class="form-label fw-semibold">Email</label>
+                                            <input
+                                                type="email"
+                                                name="email"
+                                                id="email"
+                                                class="form-control"
+                                                value="{{ old('email') }}"
+                                                maxlength="255"
+                                            >
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="phone" class="form-label fw-semibold">Phone</label>
+                                            <input
+                                                type="text"
+                                                name="phone"
+                                                id="phone"
+                                                class="form-control"
+                                                value="{{ old('phone') }}"
+                                                maxlength="30"
+                                            >
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label for="message" class="form-label fw-semibold">Message</label>
+                                            <textarea
+                                                name="message"
+                                                id="message"
+                                                class="form-control"
+                                                rows="4"
+                                                maxlength="2000"
+                                                required
+                                            >{{ old('message') }}</textarea>
+                                            <div class="form-text">Please provide either an email address or phone number so we can contact you.</div>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <button type="submit" class="btn btn-system-green rounded-pill px-4">
+                                                Submit Contact Request
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
                             </div>
                         </div>
                     </div>

@@ -63,8 +63,8 @@
                                 <th>Full Name</th>
                                 <th>Email</th>
                                 <th>Contact Number</th>
-                                <th>Student ID Number</th>
-                                <th>Student ID File</th>
+                                <th style="min-width: 180px;">School Info</th>
+                                <th style="min-width: 170px;">Student ID File</th>
                                 <th>Status</th>
                                 <th>Rejection Reason</th>
                                 <th style="min-width: 260px;">Actions</th>
@@ -74,14 +74,25 @@
                             @forelse ($students as $student)
                                 <tr>
                                     <td>{{ $student->id }}</td>
-                                    <td>{{ $student->full_name }}</td>
+                                    <td>{{ \Illuminate\Support\Str::title($student->full_name) }}</td>
                                     <td>{{ $student->email ?? 'N/A' }}</td>
                                     <td>{{ $student->contact_number ?? 'N/A' }}</td>
-                                    <td>{{ $student->student_id_number }}</td>
+                                    <td>
+                                        <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
+                                        <div class="small text-muted">
+                                            {{ $student->course ?? 'N/A' }}
+                                            @if ($student->course || $student->year_level)
+                                                &middot;
+                                            @endif
+                                            {{ $student->year_level ?? 'N/A' }}
+                                        </div>
+                                    </td>
                                     <td>
                                         @if ($student->student_id_photo)
                                             <div class="mb-1">
-                                                <small class="text-muted d-block">{{ basename($student->student_id_photo) }}</small>
+                                                <small class="text-muted d-block text-truncate" style="max-width: 150px;" title="{{ basename($student->student_id_photo) }}">
+                                                    {{ basename($student->student_id_photo) }}
+                                                </small>
                                             </div>
                                             <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm">
                                                 View File

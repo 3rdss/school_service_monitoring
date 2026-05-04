@@ -14,6 +14,8 @@ class Student extends Model
         'user_id',
         'barangay_id',
         'student_id_number',
+        'course',
+        'year_level',
         'full_name',
         'email',
         'contact_number',
