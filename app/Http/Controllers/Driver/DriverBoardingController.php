@@ -106,6 +106,35 @@ class DriverBoardingController extends Controller
             'logged_at' => now(),
         ]);
 
+        // Trigger 3: Notify parent about boarding confirmation
+        $parents = \App\Models\ParentModel::where('student_id_number', $student->student_id_number)
+            ->where('barangay_id', $student->barangay_id)
+            ->where('is_approved', true)
+            ->where('status', 'approved')
+            ->get();
+
+        $busName = $driver->bus?->bus_name ?? 'the bus';
+
+        foreach ($parents as $parentModel) {
+            if ($parentModel->user_id) {
+                try {
+                    app(\App\Services\FcmService::class)->sendToUser(
+                        $parentModel->user_id,
+                        'Boarding Confirmation',
+                        "Your child, {$student->full_name}, has boarded {$busName}.",
+                        [
+                            'type' => 'boarding_confirmation',
+                            'boarding_log_id' => (string) $boardingLog->id,
+                            'student_id' => (string) $student->id,
+                            'click_action' => '/parent/dashboard'
+                        ]
+                    );
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify parent: " . $e->getMessage());
+                }
+            }
+        }
+
         if ($existingWaitingState) {
             $existingWaitingState->update([
                 'is_active' => false,

@@ -16,6 +16,7 @@ return [
         'auth_domain' => env('FIREBASE_WEB_AUTH_DOMAIN'),
         'app_id' => env('FIREBASE_WEB_APP_ID'),
         'messaging_sender_id' => env('FIREBASE_WEB_MESSAGING_SENDER_ID'),
+        'vapid_key' => env('FIREBASE_WEB_VAPID_KEY'),
     ],
 
 ];

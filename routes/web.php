@@ -9,6 +9,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentDashboardController;
 use App\Http\Controllers\StudentRegistrationController;
 use App\Http\Controllers\SuperAdmin\BarangayAdminManagementController;
+use App\Http\Controllers\FcmTokenController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FileAccessController;
 use App\Http\Controllers\Admin\DriverManagementController;
@@ -403,6 +404,9 @@ Route::middleware(['auth'])->group(function () {
         ->name('profile.destroy');
     Route::post('/firebase/custom-token', [FirebaseTokenController::class, 'issue'])
         ->name('firebase.custom-token');
+
+    Route::post('/fcm/token', [FcmTokenController::class, 'store'])
+        ->name('fcm.token.store');
 });
 
 require __DIR__.'/auth.php';

@@ -169,7 +169,7 @@
                             <div class="owner-stat p-3 h-100">
                                 <div class="small text-muted">Buses</div>
                                 <div class="owner-stat-value">{{ $totalBuses ?? 0 }}</div>
-                                <div class="small text-muted">Fleet records</div>
+                                <div class="small text-muted">Bus records</div>
                             </div>
                         </div>
                         <div class="col-md-4 col-xl-3">
@@ -238,7 +238,7 @@
                 <section class="owner-panel bg-white p-4 p-lg-5">
                     <div class="d-flex flex-column flex-lg-row justify-content-between gap-2 mb-4">
                         <div>
-                            <h2 class="h4 fw-bold mb-1">Barangay Fleet Overview</h2>
+                            <h2 class="h4 fw-bold mb-1">Barangay Bus Overview</h2>
                             <p class="text-muted mb-0">
                                 Counts only. Student, parent, document, and detailed trip records stay inside each barangay workflow.
                             </p>
@@ -256,7 +256,7 @@
                                     <th>Status</th>
                                     <th>Admins</th>
                                     <th>People</th>
-                                    <th>Fleet</th>
+                                    <th>Bus</th>
                                     <th>Routes</th>
                                     <th>Active Trips</th>
                                     <th>Last Activity</th>

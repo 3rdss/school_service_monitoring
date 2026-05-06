@@ -1,0 +1,134 @@
+{{--
+    FCM Token Initialization Partial
+    Included in layouts/app.blade.php for authenticated users only.
+    Handles: permission request, Firebase init, getToken, POST to /fcm/token.
+    Does NOT handle: notification sending, triggers, or UI changes.
+--}}
+
+@auth
+<script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getMessaging, getToken, onMessage } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
+
+    (function () {
+        'use strict';
+
+        // Firebase Web config from Laravel config/firebase.php
+        const firebaseConfig = {
+            apiKey: @json(config('firebase.web.api_key')),
+            authDomain: @json(config('firebase.web.auth_domain')),
+            projectId: @json(config('firebase.project_id')),
+            messagingSenderId: @json(config('firebase.web.messaging_sender_id')),
+            appId: @json(config('firebase.web.app_id'))
+        };
+
+        const vapidKey = @json(config('firebase.web.vapid_key'));
+
+        // 1. Register the service worker
+        if (!('serviceWorker' in navigator)) {
+            console.warn('[FCM] Service workers not supported in this browser.');
+            return;
+        }
+
+        navigator.serviceWorker.register('/firebase-messaging-sw.js')
+            .then(function (registration) {
+                console.log('[FCM] Service worker registered:', registration.scope);
+
+                // Send Firebase config to the service worker so it can initialize
+                registration.active?.postMessage({
+                    type: 'FIREBASE_CONFIG',
+                    config: firebaseConfig
+                });
+
+                // Also send config when SW activates (first install)
+                navigator.serviceWorker.ready.then(function (readyRegistration) {
+                    readyRegistration.active.postMessage({
+                        type: 'FIREBASE_CONFIG',
+                        config: firebaseConfig
+                    });
+                });
+
+                // 2. Initialize Firebase in the main page
+                const app = initializeApp(firebaseConfig);
+                const messaging = getMessaging(app);
+
+                // 3. Request notification permission
+                if (Notification.permission === 'denied') {
+                    console.warn('[FCM] Notification permission was denied by user.');
+                    return;
+                }
+
+                if (Notification.permission === 'default') {
+                    Notification.requestPermission().then(function (permission) {
+                        if (permission === 'granted') {
+                            console.log('[FCM] Notification permission granted.');
+                            retrieveAndSendToken(messaging, registration, vapidKey);
+                        } else {
+                            console.warn('[FCM] Notification permission not granted:', permission);
+                        }
+                    });
+                } else if (Notification.permission === 'granted') {
+                    retrieveAndSendToken(messaging, registration, vapidKey);
+                }
+
+                // 4. Handle FOREGROUND messages (app is open)
+                onMessage(messaging, function (payload) {
+                    console.log('[FCM] Foreground message received:', payload);
+                    // Future: show Bootstrap toast or update counter here.
+                    // For now, just log it.
+                });
+            })
+            .catch(function (error) {
+                console.error('[FCM] Service worker registration failed:', error);
+            });
+
+        /**
+         * Get the FCM token and send it to Laravel backend.
+         */
+        function retrieveAndSendToken(messaging, registration, vapidKey) {
+            getToken(messaging, {
+                vapidKey: vapidKey,
+                serviceWorkerRegistration: registration
+            })
+            .then(function (currentToken) {
+                if (currentToken) {
+                    console.log('[FCM] Token retrieved:', currentToken);
+                    sendTokenToServer(currentToken);
+                } else {
+                    console.warn('[FCM] No registration token available.');
+                }
+            })
+            .catch(function (error) {
+                console.error('[FCM] Error retrieving token:', error);
+            });
+        }
+
+        /**
+         * POST the FCM token to Laravel /fcm/token route.
+         */
+        function sendTokenToServer(token) {
+            fetch('/fcm/token', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                body: JSON.stringify({
+                    token: token,
+                    device_type: 'web'
+                })
+            })
+            .then(function (response) {
+                if (response.ok) {
+                    console.log('[FCM] Token saved to server successfully.');
+                } else {
+                    console.error('[FCM] Failed to save token. Status:', response.status);
+                }
+            })
+            .catch(function (error) {
+                console.error('[FCM] Error sending token to server:', error);
+            });
+        }
+    })();
+</script>
+@endauth

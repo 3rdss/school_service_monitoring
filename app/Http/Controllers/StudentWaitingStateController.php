@@ -42,7 +42,7 @@ class StudentWaitingStateController extends Controller
             'current_longitude' => 'required|numeric|between:-180,180',
         ]);
 
-        $bus = Bus::where('id', $validated['bus_id'])
+        $bus = Bus::with('driver')->where('id', $validated['bus_id'])
             ->where('barangay_id', $user->barangay_id)
             ->where('status', 'available')
             ->firstOrFail();
@@ -203,6 +203,34 @@ class StudentWaitingStateController extends Controller
                     . $resolvedPickupPoint->pickup_point_name . ' for ' . $bus->bus_name . '.',
             'logged_at' => now(),
         ]);
+
+        // Trigger 1: Notify assigned driver via FCM (Phased Implementation)
+        $driver = $bus->driver;
+        if ($driver && $driver->user_id) {
+            $notificationTitle = $validated['action_type'] === 'wait_request'
+                ? 'New Wait Request'
+                : 'Student at Pickup Point';
+
+            $notificationBody = $validated['action_type'] === 'wait_request'
+                ? "{$student->full_name} is requesting to wait at {$resolvedPickupPoint->pickup_point_name}."
+                : "{$student->full_name} has arrived at {$resolvedPickupPoint->pickup_point_name}.";
+
+            try {
+                app(\App\Services\FcmService::class)->sendToUser(
+                    $driver->user_id,
+                    $notificationTitle,
+                    $notificationBody,
+                    [
+                        'type' => 'student_waiting_state',
+                        'state_id' => (string) $existingState->id,
+                        'action_type' => $validated['action_type'],
+                        'click_action' => '/driver/dashboard' // Hint for foreground logic
+                    ]
+                );
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify driver: " . $e->getMessage());
+            }
+        }
 
         $successMessage = $validated['action_type'] === 'wait_request'
             ? 'Wait request submitted successfully.'

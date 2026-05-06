@@ -350,6 +350,7 @@
                                 data-bs-target="#contactRequestForm"
                                 aria-expanded="{{ $errors->any() ? 'true' : 'false' }}"
                                 aria-controls="contactRequestForm"
+                                onclick="setTimeout(() => document.getElementById('contactRequestForm').scrollIntoView({behavior: 'smooth', block: 'start'}), 200)"
                             >
                                 Send Contact Request
                             </button>

@@ -109,6 +109,36 @@ class DriverWaitingStateController extends Controller
             ]);
         }
 
+        // Trigger 2: Notify the student about driver response
+        $studentWaitingState->loadMissing('student');
+        $studentUserId = $studentWaitingState->student->user_id ?? null;
+
+        if ($studentUserId) {
+            $title = match ($validated['driver_response']) {
+                'wait_5_minutes' => 'Driver will wait 5 minutes',
+                'wait_10_minutes' => 'Driver will wait 10 minutes',
+                'cannot_wait' => 'Driver cannot wait',
+            };
+            $body = "Driver {$driver->full_name} responded: " . 
+                str_replace('_', ' ', $validated['driver_response']) . ".";
+
+            try {
+                app(\App\Services\FcmService::class)->sendToUser(
+                    $studentUserId,
+                    $title,
+                    $body,
+                    [
+                        'type' => 'driver_response',
+                        'waiting_state_id' => (string) $studentWaitingState->id,
+                        'driver_response' => $validated['driver_response'],
+                        'click_action' => '/student/dashboard'
+                    ]
+                );
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify student: " . $e->getMessage());
+            }
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
