@@ -74,6 +74,154 @@
         border-radius: 0 0 1rem 1rem;
         background: var(--parent-green-soft);
     }
+
+    @media (max-width: 767.98px) {
+        .parent-dashboard {
+            min-height: calc(100vh - 56px);
+        }
+
+        .parent-dashboard.py-5 {
+            padding-top: 1rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+
+        .parent-shell {
+            padding-left: .9rem;
+            padding-right: .9rem;
+        }
+
+        .parent-dashboard .row {
+            --bs-gutter-y: 1rem;
+            --bs-gutter-x: 1rem;
+        }
+
+        .parent-dashboard .row.g-4 {
+            --bs-gutter-y: 1rem;
+            --bs-gutter-x: 1rem;
+        }
+
+        .parent-dashboard .mb-4 {
+            margin-bottom: 1rem !important;
+        }
+
+        .parent-dashboard .mt-3 {
+            margin-top: .85rem !important;
+        }
+
+        .parent-hero {
+            padding: 1rem !important;
+            border-left-width: 6px;
+            border-radius: 14px;
+        }
+
+        .parent-hero .display-6 {
+            font-size: 1.72rem;
+            line-height: 1.15;
+        }
+
+        .parent-hero .gap-4 {
+            gap: 1rem !important;
+        }
+
+        .parent-card {
+            border-radius: 14px;
+        }
+
+        .parent-card .card-body,
+        .parent-card .card-body.p-4 {
+            padding: 1rem !important;
+        }
+
+        .parent-mini-card {
+            border-radius: 12px;
+        }
+
+        .parent-mini-card.p-3 {
+            padding: .85rem !important;
+        }
+
+        .parent-icon {
+            width: 42px;
+            height: 42px;
+            font-size: .72rem;
+            flex: 0 0 42px;
+        }
+
+        .parent-status-card .d-flex.align-items-start.justify-content-between {
+            flex-direction: column;
+            align-items: flex-start !important;
+        }
+
+        .parent-dashboard h1,
+        .parent-dashboard h2,
+        .parent-dashboard h3,
+        .parent-dashboard .fw-semibold,
+        .parent-dashboard .fw-bold {
+            overflow-wrap: anywhere;
+        }
+
+        .parent-dashboard .badge {
+            white-space: normal;
+            text-align: center;
+        }
+
+        .parent-dashboard .btn {
+            min-height: 42px;
+        }
+
+        .parent-dashboard a.btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .parent-dashboard .alert {
+            padding: .85rem;
+            border-radius: 12px;
+        }
+
+        .parent-blue-panel .fs-5 {
+            font-size: 1.05rem !important;
+            line-height: 1.25;
+        }
+
+        .parent-card.overflow-hidden .d-flex.flex-column.flex-lg-row {
+            align-items: flex-start !important;
+        }
+
+        .parent-card.overflow-hidden .badge.text-bg-primary {
+            width: auto;
+            align-self: flex-start;
+            padding: .45rem .9rem !important;
+        }
+
+        .parent-card.overflow-hidden .row.g-3 {
+            --bs-gutter-y: .65rem;
+        }
+
+        .parent-card.overflow-hidden .row.g-3 > .col-md-3 {
+            flex: 0 0 auto;
+            width: 38%;
+        }
+
+        .parent-card.overflow-hidden .row.g-3 > .col-md-3:first-child {
+            width: 62%;
+        }
+
+        .parent-card.overflow-hidden .row.g-3.mt-3 {
+            margin-top: .65rem !important;
+        }
+
+        .parent-card.overflow-hidden .row.g-3.mt-3 > .col-md-6 {
+            width: 100%;
+        }
+
+        .parent-map-frame {
+            min-height: 340px;
+            height: 340px;
+            border-radius: 0 0 14px 14px;
+        }
+    }
 </style>
 
 <div class="parent-dashboard py-5">
@@ -359,22 +507,14 @@
                             </div>
                             <div class="col-md-3">
                                 <div class="parent-mini-card p-3 h-100">
-                                    <div class="text-muted small">Latitude</div>
-                                    <div class="fw-semibold" id="parentLiveLatitude">N/A</div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="parent-mini-card p-3 h-100">
-                                    <div class="text-muted small">Longitude</div>
-                                    <div class="fw-semibold" id="parentLiveLongitude">N/A</div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="parent-mini-card p-3 h-100">
                                     <div class="text-muted small">Speed (km/h)</div>
                                     <div class="fw-semibold" id="parentLiveSpeed">N/A</div>
                                 </div>
                             </div>
+                        </div>
+                        <div class="d-none">
+                            <span id="parentLiveLatitude">N/A</span>
+                            <span id="parentLiveLongitude">N/A</span>
                         </div>
 
                         <div class="row g-3 mt-3">

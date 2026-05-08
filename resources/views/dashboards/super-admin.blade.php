@@ -82,6 +82,211 @@
             font-size: .82rem;
             text-transform: uppercase;
         }
+
+        @media (max-width: 767.98px) {
+            .owner-nav {
+                padding-top: .55rem;
+                padding-bottom: .55rem;
+            }
+
+            .owner-nav .container {
+                align-items: flex-start;
+                gap: .55rem;
+            }
+
+            .owner-nav .navbar-brand {
+                max-width: 100%;
+                white-space: normal;
+                line-height: 1.1;
+                font-size: 1.22rem;
+                font-weight: 700;
+            }
+
+            .owner-nav .ms-auto {
+                width: 100%;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                align-items: center !important;
+                gap: .4rem !important;
+            }
+
+            .owner-nav .text-white.small {
+                width: auto;
+                text-align: left;
+                line-height: 1.1;
+                padding: .42rem .75rem;
+                border: 1px solid rgba(244, 197, 66, .35);
+                border-radius: 999px;
+                background: rgba(255, 255, 255, .08);
+            }
+
+            .owner-nav .btn {
+                min-height: 38px;
+                padding: .32rem .7rem;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            body > .container.py-5 {
+                padding-top: 1rem !important;
+                padding-bottom: 1.5rem !important;
+            }
+
+            .owner-panel {
+                border-radius: 14px;
+                box-shadow: 0 10px 24px rgba(15, 23, 42, .10);
+            }
+
+            .owner-panel.p-4,
+            .owner-panel.p-lg-5,
+            .owner-action.p-4 {
+                padding: 1rem !important;
+            }
+
+            .owner-hero {
+                border-left-width: 6px;
+            }
+
+            .owner-hero .display-6 {
+                font-size: 1.72rem;
+                line-height: 1.15;
+                margin-bottom: .75rem !important;
+            }
+
+            .owner-hero .display-5,
+            .owner-stat-value {
+                font-size: 2rem;
+            }
+
+            .owner-icon {
+                width: 42px;
+                height: 42px;
+                font-size: .78rem;
+                flex: 0 0 42px;
+            }
+
+            .owner-stat {
+                border-radius: 12px;
+            }
+
+            .owner-stat.p-3 {
+                padding: .85rem !important;
+            }
+
+            .owner-action {
+                border-radius: 12px;
+            }
+
+            .owner-action:hover {
+                transform: none;
+            }
+
+            .owner-action .btn,
+            .owner-panel .btn {
+                min-height: 42px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .owner-panel.mb-4,
+            .owner-hero.mb-4 {
+                margin-bottom: 1rem !important;
+            }
+
+            .owner-panel h1,
+            .owner-panel h2,
+            .owner-panel h3,
+            .owner-panel .fw-semibold,
+            .owner-panel .fw-bold,
+            .owner-nav .navbar-brand {
+                overflow-wrap: anywhere;
+            }
+
+            .owner-panel .badge {
+                white-space: normal;
+                text-align: center;
+            }
+
+            .owner-table,
+            .owner-table tbody,
+            .owner-table tr,
+            .owner-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .owner-table thead {
+                display: none;
+            }
+
+            .owner-table tbody tr {
+                border: 1px solid var(--owner-line);
+                border-radius: 12px;
+                padding: .85rem;
+                margin-bottom: .75rem;
+                background: #ffffff;
+            }
+
+            .owner-table tbody tr:last-child {
+                margin-bottom: 0;
+            }
+
+            .owner-table td {
+                border: 0;
+                padding: .25rem 0;
+            }
+
+            .owner-table td::before {
+                display: block;
+                color: #64748b;
+                font-size: .72rem;
+                font-weight: 700;
+                letter-spacing: .03em;
+                text-transform: uppercase;
+            }
+
+            .owner-table td:nth-child(1)::before {
+                content: 'Barangay';
+            }
+
+            .owner-table td:nth-child(2)::before {
+                content: 'Status';
+            }
+
+            .owner-table td:nth-child(3)::before {
+                content: 'Admins';
+            }
+
+            .owner-table td:nth-child(4)::before {
+                content: 'People';
+            }
+
+            .owner-table td:nth-child(5)::before {
+                content: 'Bus';
+            }
+
+            .owner-table td:nth-child(6)::before {
+                content: 'Routes';
+            }
+
+            .owner-table td:nth-child(7)::before {
+                content: 'Active Trips';
+            }
+
+            .owner-table td:nth-child(8)::before {
+                content: 'Last Activity';
+            }
+
+            .owner-table td:nth-child(9)::before {
+                content: 'Summary';
+            }
+
+            .owner-table td[colspan]::before {
+                content: '';
+            }
+        }
     </style>
 </head>
 <body>
@@ -93,11 +298,11 @@
            <div class="ms-auto d-flex align-items-center gap-2">
                 <span class="text-white small">Super Admin</span>
 
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
+                <a href="{{ route('profile.edit') }}" class="btn btn-light btn-sm rounded-pill px-3">Profile</a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">Log Out</button>
                 </form>
             </div>
         </div>

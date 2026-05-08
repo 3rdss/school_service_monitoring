@@ -133,6 +133,177 @@
             height: 100%;
             width: 100%;
         }
+
+        @media (max-width: 767.98px) {
+            .student-navbar {
+                padding-top: .55rem;
+                padding-bottom: .55rem;
+            }
+
+            .student-navbar .container {
+                align-items: center;
+                gap: .65rem;
+            }
+
+            .student-navbar .navbar-brand {
+                max-width: 55vw;
+                white-space: normal;
+                line-height: 1.1;
+                font-size: 1.16rem;
+            }
+
+            .student-navbar .ms-auto {
+                flex-shrink: 0;
+                gap: .4rem !important;
+            }
+
+            .student-navbar .btn {
+                padding: .32rem .75rem !important;
+                font-size: .82rem;
+            }
+
+            .student-dashboard main.container {
+                padding-top: .85rem !important;
+                padding-bottom: 1.5rem !important;
+            }
+
+            .student-shell {
+                display: flex;
+                flex-direction: column;
+                gap: .9rem;
+            }
+
+            .student-dashboard .row {
+                --bs-gutter-y: 1rem;
+            }
+
+            .student-dashboard .row.g-4 {
+                --bs-gutter-y: 1rem;
+                --bs-gutter-x: 1rem;
+            }
+
+            .student-dashboard .mb-4 {
+                margin-bottom: 1rem !important;
+            }
+
+            .student-dashboard .mt-4 {
+                margin-top: 1rem !important;
+            }
+
+            .student-dashboard .my-5 {
+                margin-top: 1rem !important;
+                margin-bottom: 1rem !important;
+            }
+
+            .student-dashboard .row.mt-4 {
+                margin-top: .35rem !important;
+            }
+
+            .student-dashboard .row.g-4.mb-4 + .row.mt-4 {
+                margin-top: -.15rem !important;
+            }
+
+            .student-dashboard .row.mt-4 > [class*="col-"] > .student-card.mb-4 {
+                margin-bottom: 0 !important;
+            }
+
+            .student-hero {
+                margin-bottom: 0 !important;
+                padding: 1rem !important;
+                border-left-width: 6px;
+                border-radius: 14px;
+            }
+
+            .student-hero .display-6 {
+                font-size: 1.75rem;
+                line-height: 1.15;
+            }
+
+            .student-hero .lead {
+                font-size: 1rem;
+            }
+
+            .student-card {
+                border-radius: 14px;
+            }
+
+            .student-card .card-body,
+            .student-card .card-body.p-4,
+            .student-card .card-body.p-lg-5 {
+                padding: 1rem !important;
+            }
+
+            .student-main-feature {
+                margin-top: 0 !important;
+                margin-bottom: 1rem !important;
+                box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, 0.10) !important;
+            }
+
+            .student-icon {
+                width: 44px;
+                height: 44px;
+                font-size: .76rem;
+            }
+
+            .student-icon-sm {
+                width: 38px;
+                height: 38px;
+                font-size: .7rem;
+            }
+
+            .student-soft-panel {
+                padding: .85rem !important;
+                border-radius: 12px;
+            }
+
+            .student-map-frame {
+                height: 360px;
+                border-radius: 0 0 14px 14px;
+            }
+
+            .student-action-panel {
+                padding: 1rem !important;
+            }
+
+            .student-action-panel .alert {
+                padding: .7rem .85rem;
+            }
+
+            .student-activity-item {
+                padding: .85rem !important;
+                border-radius: 12px;
+            }
+
+            .student-recent-activity-item {
+                padding-right: 1rem !important;
+            }
+
+            .student-recent-activity-item .d-flex:first-of-type {
+                padding-right: 2rem;
+            }
+
+            .dismiss-recent-activity {
+                top: .7rem !important;
+                right: .7rem !important;
+                margin: 0 !important;
+                padding: .45rem;
+                border-radius: 999px;
+                background-color: #ffffff;
+                box-shadow: 0 .25rem .75rem rgba(15, 23, 42, 0.16);
+                opacity: .8;
+            }
+
+            #clearCurrentRequestForm .btn,
+            .student-action-form .btn,
+            .student-phone-setup .btn {
+                width: 100%;
+                min-height: 42px;
+            }
+
+            .student-phone-setup {
+                margin-bottom: 1rem !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-light student-dashboard">
@@ -385,6 +556,35 @@
                                             <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
                                         </div>
 
+                                        <div class="student-soft-panel student-phone-setup p-3 mb-3">
+                                            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                                                <div>
+                                                    <div class="fw-bold">Phone Setup</div>
+                                                    <div class="small text-muted">Enable alerts and location for request actions on this phone.</div>
+                                                </div>
+                                                <div class="d-flex flex-column flex-sm-row gap-2">
+                                                    <button type="button" class="btn student-outline-btn btn-sm rounded-pill" id="studentRequestNotificationPermission">
+                                                        Allow Notifications
+                                                    </button>
+                                                    <button type="button" class="btn student-outline-btn btn-sm rounded-pill" id="studentRequestLocationPermission">
+                                                        Allow Location
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="row g-2 mt-1">
+                                                <div class="col-md-6">
+                                                    <div id="studentNotificationPermissionStatus" class="form-text text-muted">
+                                                        Notifications show driver responses and transport updates.
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div id="studentLocationPermissionStatus" class="form-text text-muted">
+                                                        Location is used only when submitting Wait Request or I'm Here.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         <form
                                             action="{{ route('student.waiting-states.clear') }}"
                                             method="POST"
@@ -552,7 +752,7 @@
 
                                         <div class="row g-3">
                                             <div class="col-md-6">
-                                                <div class="student-soft-panel p-4 h-100">
+                                                <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
                                                         <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">OK</div>
                                                         <h3 class="h6 fw-bold mb-0">I'm at the Pick-up Point</h3>
@@ -599,7 +799,7 @@
                                             </div>
 
                                             <div class="col-md-6">
-                                                <div class="student-soft-panel p-4 h-100">
+                                                <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
                                                         <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">REQ</div>
                                                         <h3 class="h6 fw-bold mb-0">Wait Request</h3>
@@ -813,29 +1013,28 @@
                                 <div class="card student-card shadow-sm border-0 mb-4">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
-                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">ACT</div>
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">FB</div>
                                             <div>
-                                                <p class="text-uppercase text-success fw-semibold small mb-1">Recent Activity</p>
-                                                <h3 class="h6 fw-bold mb-0">Latest Updates</h3>
+                                                <p class="text-uppercase text-success fw-semibold small mb-1">Feedback Status</p>
+                                                <h3 class="h6 fw-bold mb-0">Latest Report Updates</h3>
                                             </div>
                                         </div>
 
                                         @if ($recentFeedbackItems->isEmpty())
                                             <div class="d-grid gap-3">
                                                 <div class="student-activity-item student-recent-activity-item border p-3 bg-white">
-                                                    <div class="fw-semibold small">Account approved</div>
-                                                    <div class="text-muted small">You can now use student transport features.</div>
-                                                </div>
-                                                <div class="student-activity-item student-recent-activity-item border p-3 bg-white">
-                                                    <div class="fw-semibold small">Transport status ready</div>
-                                                    <div class="text-muted small">Select an available bus to request ride assistance.</div>
+                                                    <div class="fw-semibold small">No recent feedback yet</div>
+                                                    <div class="text-muted small">Submitted reports and status updates will appear here.</div>
                                                 </div>
                                             </div>
                                         @else
                                             <div class="d-grid gap-3">
                                                 @foreach ($recentFeedbackItems as $feedbackItem)
                                                     <div class="student-activity-item student-recent-activity-item border p-3 bg-white position-relative pe-5">
-                                                        <button type="button" class="btn-close position-absolute top-0 end-0 mt-3 me-3 dismiss-recent-activity" aria-label="Hide recent activity"></button>
+                                                        <form method="POST" action="{{ route('student.feedback.dismiss', $feedbackItem) }}" class="mb-0">
+                                                            @csrf
+                                                            <button type="submit" class="btn-close position-absolute top-0 end-0 mt-3 me-3 dismiss-recent-activity" aria-label="Hide feedback update"></button>
+                                                        </form>
                                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                                             <div class="fw-semibold small">
                                                                 {{ \Illuminate\Support\Str::limit($feedbackItem->subject, 45) }}
@@ -945,6 +1144,10 @@
                 const driverNameSummary = document.getElementById('driverNameSummary');
                 const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
                 const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
+                const studentRequestNotificationPermission = document.getElementById('studentRequestNotificationPermission');
+                const studentRequestLocationPermission = document.getElementById('studentRequestLocationPermission');
+                const studentNotificationPermissionStatus = document.getElementById('studentNotificationPermissionStatus');
+                const studentLocationPermissionStatus = document.getElementById('studentLocationPermissionStatus');
                 const studentActionFeedbackAlert = document.getElementById('studentActionFeedbackAlert');
                 const studentActionFeedbackMessage = document.getElementById('studentActionFeedbackMessage');
                 const dismissStudentActionFeedbackAlert = document.getElementById('dismissStudentActionFeedbackAlert');
@@ -1004,6 +1207,55 @@
 
                 function hasDisplayValue(value) {
                     return value !== null && value !== undefined && String(value).trim() !== '' && String(value).trim() !== '—';
+                }
+
+                function setStudentNotificationPermissionStatus(message, typeClass = 'text-muted') {
+                    if (!studentNotificationPermissionStatus) {
+                        return;
+                    }
+
+                    studentNotificationPermissionStatus.className = `form-text ${typeClass}`;
+                    studentNotificationPermissionStatus.textContent = message;
+                }
+
+                function setStudentLocationPermissionStatus(message, typeClass = 'text-muted') {
+                    if (!studentLocationPermissionStatus) {
+                        return;
+                    }
+
+                    studentLocationPermissionStatus.className = `form-text ${typeClass}`;
+                    studentLocationPermissionStatus.textContent = message;
+                }
+
+                function refreshStudentNotificationPermissionStatus() {
+                    if (!('Notification' in window)) {
+                        setStudentNotificationPermissionStatus(
+                            'Notifications are not supported by this browser.',
+                            'text-danger'
+                        );
+                        return;
+                    }
+
+                    if (Notification.permission === 'granted') {
+                        setStudentNotificationPermissionStatus(
+                            'Notifications are enabled on this phone.',
+                            'text-success'
+                        );
+                        return;
+                    }
+
+                    if (Notification.permission === 'denied') {
+                        setStudentNotificationPermissionStatus(
+                            'Notifications are blocked. Enable them in browser site settings.',
+                            'text-danger'
+                        );
+                        return;
+                    }
+
+                    setStudentNotificationPermissionStatus(
+                        'Tap Allow Notifications to receive driver responses.',
+                        'text-muted'
+                    );
                 }
 
                 function getSummaryFallback(element, initialValue) {
@@ -1243,6 +1495,75 @@
                     }
                 }
 
+                if (studentRequestNotificationPermission) {
+                    refreshStudentNotificationPermissionStatus();
+
+                    studentRequestNotificationPermission.addEventListener('click', function () {
+                        setStudentNotificationPermissionStatus('Requesting notification permission...', 'text-muted');
+
+                        if (typeof window.requestAppNotificationPermission === 'function') {
+                            window.requestAppNotificationPermission()
+                                .then(refreshStudentNotificationPermissionStatus)
+                                .catch(function () {
+                                    setStudentNotificationPermissionStatus(
+                                        'Unable to request notifications. Close phone overlays, then try again.',
+                                        'text-danger'
+                                    );
+                                });
+                            return;
+                        }
+
+                        if ('Notification' in window) {
+                            Notification.requestPermission()
+                                .then(refreshStudentNotificationPermissionStatus)
+                                .catch(function () {
+                                    setStudentNotificationPermissionStatus(
+                                        'Unable to request notifications. Close phone overlays, then try again.',
+                                        'text-danger'
+                                    );
+                                });
+                        } else {
+                            refreshStudentNotificationPermissionStatus();
+                        }
+                    });
+                }
+
+                window.addEventListener('app-notification-permission-ready', refreshStudentNotificationPermissionStatus);
+
+                if (studentRequestLocationPermission) {
+                    studentRequestLocationPermission.addEventListener('click', function () {
+                        if (!navigator.geolocation) {
+                            setStudentLocationPermissionStatus(
+                                'Geolocation is not supported by this browser.',
+                                'text-danger'
+                            );
+                            return;
+                        }
+
+                        setStudentLocationPermissionStatus('Requesting location permission...', 'text-muted');
+
+                        navigator.geolocation.getCurrentPosition(
+                            function () {
+                                setStudentLocationPermissionStatus(
+                                    'Location permission is enabled for request actions.',
+                                    'text-success'
+                                );
+                            },
+                            function () {
+                                setStudentLocationPermissionStatus(
+                                    'Location is blocked or not allowed. Enable it before using request actions.',
+                                    'text-danger'
+                                );
+                            },
+                            {
+                                enableHighAccuracy: true,
+                                timeout: 10000,
+                                maximumAge: 0,
+                            }
+                        );
+                    });
+                }
+
                 studentActionForms.forEach(function (form) {
                     const manualSelect = form.querySelector('.manual-pickup-point-select');
                     const hiddenPickupPointInput = form.querySelector('.manual-pickup-point-hidden-input');
@@ -1266,11 +1587,19 @@
 
                         navigator.geolocation.getCurrentPosition(
                             async function (position) {
+                                setStudentLocationPermissionStatus(
+                                    'Location permission is enabled for request actions.',
+                                    'text-success'
+                                );
                                 latitudeInput.value = position.coords.latitude;
                                 longitudeInput.value = position.coords.longitude;
                                 await submitStudentActionForm(form);
                             },
                             function () {
+                                setStudentLocationPermissionStatus(
+                                    'Location is required before submitting this action.',
+                                    'text-danger'
+                                );
                                 showStudentActionFeedback('Location access is required for this action.', 'danger');
                             },
                             {
@@ -1866,6 +2195,8 @@
             });
         </script>
     @endif
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>
 </html>

@@ -248,6 +248,160 @@
     .activity-table tbody tr:hover {
         background-color: #f6fbf8;
     }
+
+    @media (max-width: 767.98px) {
+        .admin-dashboard {
+            padding-top: 1rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+
+        .admin-hero {
+            border-left-width: 6px;
+            border-radius: 14px !important;
+            margin-bottom: 1rem !important;
+        }
+
+        .admin-hero .p-4,
+        .admin-hero .p-lg-5 {
+            padding: 1rem !important;
+        }
+
+        .admin-hero .display-6 {
+            font-size: 1.7rem;
+            line-height: 1.15;
+            margin-bottom: .75rem !important;
+        }
+
+        .admin-dashboard .row.g-3,
+        .admin-dashboard .row.g-lg-4 {
+            --bs-gutter-y: 1rem;
+            --bs-gutter-x: 1rem;
+        }
+
+        .admin-dashboard .mb-5 {
+            margin-bottom: 1.25rem !important;
+        }
+
+        .admin-dashboard .mb-4 {
+            margin-bottom: 1rem !important;
+        }
+
+        .admin-dashboard .mt-1 {
+            margin-top: 1rem !important;
+        }
+
+        .admin-dashboard .rounded-4 {
+            border-radius: 14px !important;
+        }
+
+        .admin-dashboard .card-body,
+        .admin-dashboard .card-body.p-4 {
+            padding: 1rem !important;
+        }
+
+        .admin-card:hover {
+            transform: none;
+        }
+
+        .admin-icon {
+            width: 44px;
+            height: 44px;
+            font-size: .78rem;
+        }
+
+        .admin-icon-sm {
+            width: 38px;
+            height: 38px;
+            font-size: .7rem;
+        }
+
+        .admin-dashboard .display-5 {
+            font-size: 2rem;
+        }
+
+        .admin-dashboard h2.h4 {
+            font-size: 1.25rem;
+        }
+
+        .admin-dashboard h3.h5,
+        .admin-dashboard h2.h5 {
+            font-size: 1.08rem;
+        }
+
+        .admin-dashboard h1,
+        .admin-dashboard h2,
+        .admin-dashboard h3,
+        .admin-dashboard .fw-semibold,
+        .admin-dashboard .fw-bold {
+            overflow-wrap: anywhere;
+        }
+
+        .admin-dashboard .btn {
+            min-height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .admin-dashboard .d-flex.justify-content-between.align-items-start.gap-3 {
+            gap: .75rem !important;
+        }
+
+        .activity-table,
+        .activity-table tbody,
+        .activity-table tr,
+        .activity-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .activity-table thead {
+            display: none;
+        }
+
+        .activity-table tbody tr {
+            border: 1px solid #e5ede8;
+            border-radius: 12px;
+            padding: .85rem;
+            margin-bottom: .75rem;
+            background: #ffffff;
+        }
+
+        .activity-table tbody tr:last-child {
+            margin-bottom: 0;
+        }
+
+        .activity-table td {
+            border: 0;
+            padding: .2rem 0;
+            text-align: left !important;
+        }
+
+        .activity-table td::before {
+            display: block;
+            color: #64748b;
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: .03em;
+            text-transform: uppercase;
+        }
+
+        .activity-table td:nth-child(1)::before {
+            content: 'Type';
+        }
+
+        .activity-table td:nth-child(2)::before {
+            content: 'Details';
+        }
+
+        .activity-table td:nth-child(3)::before {
+            content: 'Date';
+        }
+
+        .activity-table td[colspan]::before {
+            content: '';
+        }
+    }
 </style>
 
 <div class="admin-dashboard container py-4 py-lg-5">

@@ -37,33 +37,36 @@
 @endphp
 
 <style>
-    body {
-        background: #eef4ef;
-    }
+:root {
+    --driver-green: #075c36;
+    --driver-green-dark: #013d25;
+    --driver-green-soft: #e7f6ec;
+    --driver-line: #dfe7e2;
+    --driver-text: #17211b;
+    --driver-muted: #66756d;
+}
 
-    body > nav.navbar {
-        display: none !important;
-    }
+body {
+    background: #eef4ef;
+}
 
-    body > main.py-4 {
-        padding: 0 !important;
-    }
+body > nav.navbar {
+    display: none !important;
+}
 
-    .driver-dashboard-shell {
-        --driver-green: #075c36;
-        --driver-green-dark: #013d25;
-        --driver-green-soft: #e7f6ec;
-        --driver-line: #dfe7e2;
-        --driver-text: #17211b;
-        --driver-muted: #66756d;
-        display: grid;
-        grid-template-columns: 250px minmax(0, 1fr);
-        min-height: 100vh;
-        color: var(--driver-text);
-        background:
-            linear-gradient(135deg, rgba(7, 92, 54, 0.08), rgba(255, 255, 255, 0) 34%),
-            #eef4ef;
-    }
+body > main.py-4 {
+    padding: 0 !important;
+}
+
+.driver-dashboard-shell {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    min-height: 100vh;
+    color: var(--driver-text);
+    background:
+        linear-gradient(135deg, rgba(7, 92, 54, 0.08), rgba(255, 255, 255, 0) 34%),
+        #eef4ef;
+}
 
     .driver-sidebar {
         position: sticky;
@@ -212,8 +215,12 @@
         width: 38px;
         height: 38px;
         border-radius: 50%;
-        color: #fff;
-        background: var(--driver-green);
+        color: #013d25; /* Dark green text for contrast on yellow */
+        background: #ffca28; /* Vibrant Yellow Circle */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
     }
 
     .driver-summary-card {
@@ -303,39 +310,35 @@
     }
 
     .driver-primary-panels {
-        order: 3;
-    }
-
-    .driver-updates-panels {
-        order: 9;
-    }
-
-    .driver-fallback-panel {
-        order: 10;
-    }
-
-    .driver-map-panel {
         order: 2;
     }
 
-    .driver-qr-panel {
-        order: 6;
+    .driver-map-panel {
+        order: 3;
     }
 
-    .driver-wait-counts-panel {
-        order: 5;
-    }
-
-    .driver-waiting-panel {
+    .driver-waiting-panels {
         order: 4;
     }
 
+    .driver-qr-panel {
+        order: 5;
+    }
+
     .driver-boarding-panel {
+        order: 6;
+    }
+
+    .driver-updates-panels {
         order: 7;
     }
 
     .driver-trips-panel {
         order: 8;
+    }
+
+    .driver-fallback-panel {
+        order: 9;
     }
 
     #driverMap {
@@ -351,53 +354,230 @@
         overflow: hidden;
     }
 
+        .driver-mobile-header {
+        display: none;
+        position: sticky;
+        top: 0;
+        z-index: 1030;
+        background: #075c36; /* Direct color fallback */
+        background: var(--driver-green);
+        color: #fff;
+        padding: 12px 16px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
     @media (max-width: 1199.98px) {
         .driver-dashboard-shell {
             grid-template-columns: 1fr;
         }
 
         .driver-sidebar {
-            position: relative;
-            height: auto;
+            display: none !important;
         }
 
-        .driver-nav {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-    }
-
-    @media (max-width: 767.98px) {
-        .driver-dashboard-main {
-            padding: 16px;
+        .driver-mobile-header {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
         }
 
-        .driver-topbar {
-            align-items: stretch;
-            flex-direction: column;
-        }
+            .driver-dashboard-main {
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 14px !important;
+                padding: 14px;
+                padding-top: 10px;
+            }
 
-        .driver-topbar-meta {
-            justify-content: stretch;
-        }
+            .driver-topbar {
+                order: 1 !important;
+                margin-bottom: 0 !important;
+                padding: 10px 0 !important;
+            }
 
-        .driver-date-chip,
-        .driver-user-chip {
-            width: 100%;
-        }
+            .driver-summary-row {
+                order: 2 !important;
+                margin-bottom: 0 !important;
+                gap: 10px !important;
+            }
 
-        .driver-nav {
-            grid-template-columns: 1fr;
-        }
+            .driver-primary-panels {
+                order: 3 !important;
+                margin-bottom: 0 !important;
+            }
 
-        #driverMap {
-            min-height: 420px;
-            height: 420px !important;
+            .driver-map-panel {
+                order: 4 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-waiting-panels {
+                order: 5 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-qr-panel {
+                order: 6 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-boarding-panel {
+                order: 7 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-updates-panels {
+                order: 8 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-trips-panel {
+                order: 9 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-fallback-panel {
+                order: 10 !important;
+                margin-bottom: 0 !important;
+            }
+            
+            .driver-summary-card {
+                padding: 12px !important;
+                min-height: 0 !important;
+            }
+
+            .driver-summary-mark {
+                width: 40px !important;
+                height: 40px !important;
+                font-size: 0.7rem !important;
+            }
+
+            .driver-summary-value {
+                font-size: 1.1rem !important;
+            }
+
+            .driver-dashboard-main .card-header {
+                padding: 12px 14px !important;
+            }
+
+            .driver-dashboard-main .card-body {
+                padding: 14px !important;
+            }
+
+            .driver-dashboard-main .card-body.p-0 {
+                padding: 0 !important;
+            }
+
+            .driver-dashboard-main .card-body.p-4 {
+                padding: 16px !important;
+            }
+
+            .driver-dashboard-main .border.rounded.p-3,
+            .driver-dashboard-main .border.rounded.p-2,
+            .driver-dashboard-main .border.rounded.p-sm-3 {
+                padding: 12px !important;
+            }
+
+            #driverStickyWaitingBanner {
+                top: 70px !important;
+            }
+
+            .driver-nav {
+                grid-template-columns: 1fr;
+            }
+
+            .driver-topbar {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .driver-topbar-meta {
+                justify-content: stretch;
+            }
+
+            .driver-date-chip,
+            .driver-user-chip {
+                width: 100%;
+            }
+
+            #driverMap {
+                min-height: 420px;
+                height: 420px !important;
+            }
+
+            /* Mobile Card Adjustments */
+            .table-responsive {
+                border: 0 !important;
+            }
+
+            .table thead {
+                display: none;
+            }
+
+            .table tr {
+                display: block;
+                margin-bottom: 1rem;
+                border: 1px solid var(--driver-line) !important;
+                border-radius: 1rem;
+                background: #fff;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+                overflow: hidden;
+            }
+
+            .table td {
+                display: flex;
+                justify-content: flex-start;
+                align-items: center;
+                padding: 10px 14px !important;
+                border: 0 !important;
+                border-bottom: 1px solid var(--driver-line) !important;
+                text-align: left;
+                gap: 10px;
+            }
+
+            .table td:last-child {
+                border-bottom: 0 !important;
+                flex-direction: column;
+                align-items: stretch;
+                text-align: left;
+                background: var(--driver-green-soft);
+            }
+
+            .table td::before {
+                content: attr(data-label);
+                font-weight: 700;
+                text-align: left;
+                color: var(--driver-muted);
+                font-size: 0.8rem;
+                text-transform: uppercase;
+            }
+
+            .driver-schedule-table td:first-child::before {
+                content: "Route";
+            }
         }
     }
 </style>
 
+<!-- Mobile Header -->
+<header class="driver-mobile-header">
+    <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-link text-white p-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#driverMobileSidebar" aria-controls="driverMobileSidebar">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-list" viewBox="0 0 16 16">
+                <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
+            </svg>
+        </button>
+        <span class="fw-bold fs-5">School Service</span>
+    </div>
+    <div class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;">
+        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+    </div>
+</header>
+
 <div class="driver-dashboard-shell">
-    <aside class="driver-sidebar">
+
+    <!-- Desktop Sidebar -->
+    <aside class="driver-sidebar d-none d-xl-block">
         <div class="driver-brand">
             <div class="driver-brand-mark">SS</div>
             <div>
@@ -412,11 +592,11 @@
                 <span>Dashboard</span>
                 <span>{{ $activeTrip ? 'Live' : 'Ready' }}</span>
             </a>
-            <a href="#driverMapPanel" class="driver-nav-link">Live Tracking</a>
             <a href="#driverTripPanels" class="driver-nav-link">Trip Controls</a>
+            <a href="#driverMapPanel" class="driver-nav-link">Live Tracking</a>
             <a href="#driverWaitingPanel" class="driver-nav-link">
                 <span>Waiting States</span>
-                <span class="badge text-bg-danger" id="driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
+                <span class="badge text-bg-danger driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
             </a>
             <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
             <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
@@ -439,7 +619,56 @@
         </div>
     </aside>
 
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="driverMobileSidebar" aria-labelledby="driverMobileSidebarLabel" style="width: 280px; background: linear-gradient(180deg, var(--driver-green), var(--driver-green-dark)) !important;">
+        <div class="offcanvas-header">
+            <div class="driver-brand mb-0 pb-0">
+                <div class="driver-brand-mark">SS</div>
+                <div>
+                    <div class="driver-sidebar-title">School Service</div>
+                    <div class="driver-sidebar-subtitle text-white-50">Driver workspace</div>
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body">
+            <nav class="driver-nav" aria-label="Driver mobile navigation">
+                <a href="#driverOverview" class="driver-nav-link" data-bs-dismiss="offcanvas">Dashboard</a>
+                <a href="#driverTripPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Trip Controls</a>
+                <a href="#driverMapPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Live Tracking</a>
+                <a href="#driverWaitingPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">
+                    <span>Waiting States</span>
+                    <span class="badge text-bg-danger driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
+                </a>
+                <a href="#driverQrPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">QR Scanner</a>
+                <a href="#driverBoardingLogsPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Boarding Logs</a>
+                <a href="#driverUpdatesPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Updates</a>
+                <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
+                <hr class="text-white-50">
+                <form method="POST" action="{{ route('logout') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="driver-nav-button">Logout</button>
+                </form>
+            </nav>
+        </div>
+    </div>
+
     <main class="driver-dashboard-main">
+    <audio id="notificationSound" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Sticky Notification Banner -->
+    <div id="driverStickyWaitingBanner" class="position-sticky d-none" style="top: 10px; z-index: 1020; height: 0; overflow: visible;">
+        <div class="container-fluid px-2">
+            <div class="alert alert-warning shadow-lg py-2 px-3 d-inline-flex align-items-center gap-3 border-2 border-warning" style="pointer-events: auto; border-radius: 50px; background-color: #fff3cd; color: #856404;">
+                <div class="spinner-grow spinner-grow-sm text-warning" role="status"></div>
+                <span class="fw-bold" id="stickyWaitingCountText">1 pending waiting request</span>
+                <button onclick="document.getElementById('driverWaitingPanel').scrollIntoView({behavior: 'smooth'})" class="btn btn-sm btn-dark rounded-pill px-3 py-1">View</button>
+            </div>
+        </div>
+    </div>
+
     <div class="driver-topbar" id="driverOverview">
         <div>
             <div class="driver-eyebrow">Driver dashboard</div>
@@ -465,7 +694,7 @@
         </div>
     </div>
 
-    <div class="row g-3">
+    <div class="row g-3 driver-summary-row">
         <div class="col-sm-6 col-xl-3">
             <div class="driver-summary-card">
                 <div class="driver-summary-mark">BUS</div>
@@ -518,6 +747,35 @@
                     <strong>Trip Controls</strong>
                 </div>
                 <div class="card-body">
+                    <div class="border rounded p-2 p-sm-3 mb-3 bg-light">
+                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                            <div>
+                                <div class="fw-bold">Phone Setup</div>
+                                <div class="small text-muted">Enable location tracking and waiting-state alerts on this phone.</div>
+                            </div>
+                            <div class="d-flex flex-column flex-sm-row gap-2">
+                                <button type="button" class="btn btn-outline-success btn-sm" id="driverRequestLocationPermission">
+                                    Allow Location
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="driverRequestNotificationPermission">
+                                    Allow Notifications
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-2 mt-1">
+                            <div class="col-md-6">
+                                <div id="driverLocationSetupStatus" class="form-text text-muted">
+                                    Location permission is required before starting a trip.
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div id="driverNotificationPermissionStatus" class="form-text text-muted">
+                                    Notification permission lets this phone receive driver alerts.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     @if ($driver && $driver->bus)
                         @if ($activeTrip)
                             <div class="alert alert-info">
@@ -609,7 +867,392 @@
         </div>
     </div>
 
-    <div class="row g-4 mb-4 driver-updates-panels" id="driverUpdatesPanels">
+    @if ($sessionSuccessMessage && !$isWaitingStateSuccessMessage)
+        <div class="alert alert-success shadow-sm mb-4">{{ $sessionSuccessMessage }}</div>
+    @endif
+
+    <!-- Live Map Section -->
+    <div class="card shadow-sm border-0 mb-4 driver-map-panel" id="driverMapPanel">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <strong>Live Bus Tracking</strong>
+            <span class="badge {{ $activeTrip ? 'text-bg-success' : 'text-bg-light' }}">
+                {{ $activeTrip ? 'Live' : 'Waiting for trip' }}
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div class="p-3 border-bottom bg-light">
+                <div id="driverMovementReminderStatus" class="form-text mt-0 text-muted">
+                    Movement reminder status: waiting for active trip tracking.
+                </div>
+            </div>
+            <div id="driverMovementReminderCardContainer" class="p-3 border-bottom"></div>
+            <div id="driverMap" style="height: 420px; width: 100%;"></div>
+            <div class="row g-0 border-top">
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Trip Status</div>
+                    <div class="fw-bold {{ $activeTrip ? 'text-success' : 'text-secondary' }}">{{ $activeTrip ? 'Active' : 'Not Started' }}</div>
+                </div>
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Current Speed</div>
+                    <div class="fw-bold" id="driverCurrentSpeedValue">&mdash;</div>
+                </div>
+                <div class="col-6 col-lg-3 border-end p-3 text-center">
+                    <div class="small driver-muted">Next Stop</div>
+                    <div class="fw-bold" id="driverNextStopValue">{{ $nextStopLabel ?? '—' }}</div>
+                </div>
+                <div class="col-6 col-lg-3 p-3 text-center">
+                    <div class="small driver-muted">ETA</div>
+                    <div class="fw-bold" id="driverEtaValue">&mdash;</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="driverWaitingPanels" class="driver-waiting-panels">
+        <div class="row g-4 mb-4 align-items-stretch">
+            <div class="col-lg-4 {{ $activeWaitingCount > 0 ? '' : 'd-none' }}" id="driverWaitingCountsColumn">
+                <div class="card shadow-sm h-100 driver-wait-counts-panel" id="driverWaitingCountsPanel">
+        <div class="card-header bg-white">
+            <strong>Waiting Counts by Pickup Point</strong>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Pickup Point</th>
+                            <th>Active</th>
+                            <th>Waiting</th>
+                            <th>Here</th>
+                        </tr>
+                    </thead>
+                    <tbody id="waitingCountsByPickupPointTableBody">
+                        @forelse ($pickupPointsForMap as $pickupPoint)
+                            <tr>
+                                <td data-label="Pickup Point">{{ $pickupPoint['name'] ?? '—' }}</td>
+                                <td data-label="Active">{{ $pickupPoint['total_active_count'] ?? 0 }}</td>
+                                <td data-label="Waiting">{{ $pickupPoint['wait_request_count'] ?? 0 }}</td>
+                                <td data-label="Here">{{ $pickupPoint['im_here_count'] ?? 0 }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-muted">No pickup point waiting counts found.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+                </div>
+            </div>
+
+            <div class="{{ $activeWaitingCount > 0 ? 'col-lg-8' : 'col-12' }}" id="driverWaitingStatesColumn">
+                <div class="card shadow-sm h-100 driver-waiting-panel" id="driverWaitingPanel">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Active Waiting States</strong>
+            <span class="badge bg-primary rounded-pill" id="waitingStatesTableCountBadge">{{ $activeWaitingCount }}</span>
+        </div>
+        <div class="card-body">
+            <!-- Empty State (Hidden by default if count > 0) -->
+            <div id="driverWaitingEmptyState" class="text-center py-5 {{ $activeWaitingCount > 0 ? 'd-none' : '' }}">
+                <div class="mb-3 text-success">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-check2-circle" viewBox="0 0 16 16">
+                        <path d="M2.5 8a5.5 5.5 0 0 1 8.25-4.764.5.5 0 0 0 .5-.866A6.5 6.5 0 1 0 14.5 8a.5.5 0 0 0-1 0 5.5 5.5 0 1 1-11 0"/>
+                        <path d="M15.354 3.354a.5.5 0 0 0-.708-.708L8 9.293 5.354 6.646a.5.5 0 1 0-.708.708l3 3a.5.5 0 0 0 .708 0z"/>
+                    </svg>
+                </div>
+                <h5 class="fw-bold">All Clear!</h5>
+                <p class="text-muted mb-0">No students are currently requesting to wait. Drive safely!</p>
+            </div>
+
+            <!-- Table (Hidden if count == 0) -->
+            <div id="driverWaitingTableWrapper" class="{{ $activeWaitingCount === 0 ? 'd-none' : '' }}">
+            @if ($isWaitingStateSuccessMessage)
+                <div
+                    class="alert alert-success alert-dismissible fade show shadow-sm mb-3"
+                    role="alert"
+                    data-driver-auto-hide-alert="true"
+                >
+                    {{ $sessionSuccessMessage }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if ($isWaitingStateErrorMessage)
+                <div
+                    class="alert alert-danger alert-dismissible fade show shadow-sm mb-3"
+                    role="alert"
+                    data-driver-auto-hide-alert="true"
+                >
+                    {{ $sessionErrorMessage }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+
+            <div
+                id="driverWaitingActionStatus"
+                class="alert alert-secondary alert-dismissible fade show shadow-sm mb-3 d-none"
+                role="alert"
+            >
+                <span id="driverWaitingActionStatusMessage"></span>
+                <button type="button" class="btn-close" id="driverWaitingActionStatusClose" aria-label="Close"></button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Student</th>
+                            <th>Action Type</th>
+                            <th>Pickup Point</th>
+                            <th>Requested At</th>
+                            <th>Driver Response</th>
+                            <th style="width: 280px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activeWaitingStatesTableBody">
+                        @forelse ($activeWaitingStates as $waitingState)
+                            <tr id="waitingStateRow{{ $waitingState->id }}">
+                                <td data-label="ID">{{ $waitingState->id }}</td>
+                                <td data-label="Student">{{ $waitingState->student?->full_name ?? '—' }}</td>
+                                <td data-label="Action">
+                                    @if ($waitingState->action_type === 'wait_request')
+                                        <span class="badge bg-warning">Wait Request</span>
+                                    @else
+                                        <span class="badge bg-success">I’m Here</span>
+                                    @endif
+                                </td>
+                                <td data-label="Pickup Point">{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
+                                <td data-label="Requested At">{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                <td data-label="Response" id="waitingStateResponseCell{{ $waitingState->id }}">
+                                    @if ($waitingState->driver_response === 'wait_5_minutes')
+                                        Wait 5 minutes
+                                    @elseif ($waitingState->driver_response === 'wait_10_minutes')
+                                        Wait 10 minutes
+                                    @elseif ($waitingState->driver_response === 'cannot_wait')
+                                        Cannot wait
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2" id="waitingStateActionsCell{{ $waitingState->id }}">
+                                        @if ($waitingState->action_type === 'wait_request' && empty($waitingState->driver_response))
+                                            <form action="{{ route('driver.waiting-states.respond', $waitingState) }}" method="POST" class="d-flex gap-2 flex-wrap driverWaitingRespondForm" data-waiting-state-id="{{ $waitingState->id }}">
+                                                @csrf
+                                                <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
+                                                    <option value="">Select Response</option>
+                                                    <option value="wait_5_minutes">Wait 5 minutes</option>
+                                                    <option value="wait_10_minutes">Wait 10 minutes</option>
+                                                    <option value="cannot_wait">Cannot wait</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    Submit Response
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        <form action="{{ route('driver.waiting-states.done', $waitingState) }}" method="POST" class="driverWaitingDoneForm {{ ($waitingState->action_type === 'wait_request' && empty($waitingState->driver_response)) ? 'd-none' : '' }}" data-waiting-state-id="{{ $waitingState->id }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                Mark as Done
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+                </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Scanner Section -->
+    <div class="card shadow-sm mb-4 driver-qr-panel" id="driverQrPanel">
+        <div class="card-header bg-white">
+            <strong>QR Scanner Boarding</strong>
+        </div>
+        <div class="card-body">
+            @if ($driver && $driver->bus)
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <h3 class="h6 fw-bold mb-3">Camera Scanner</h3>
+
+                            <div id="qr-reader" class="border rounded bg-white p-2 mb-3" style="min-height: 280px;"></div>
+
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <button type="button" class="btn btn-primary btn-sm" id="startQrScanner">
+                                    Start Scanner
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="stopQrScanner">
+                                    Stop Scanner
+                                </button>
+                            </div>
+
+                            <div class="small text-muted">
+                                Allow camera permission when prompted. This works best on a phone or a laptop with webcam.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="border rounded p-3 bg-light h-100">
+                            <h3 class="h6 fw-bold mb-3">Image Scan / Manual Fallback</h3>
+
+                            <div class="mb-3">
+                                <label for="qrImageFile" class="form-label">Scan QR from image file</label>
+                                <input type="file" class="form-control" id="qrImageFile" accept="image/*">
+                                <div class="form-text">
+                                    Useful when testing on laptop. Save or screenshot the student QR, then upload it here.
+                                </div>
+                            </div>
+
+                            <form action="{{ route('driver.qr.validate.store') }}" method="POST" class="row g-3 align-items-start" id="driverQrValidationForm">
+                                @csrf
+                                <input type="hidden" name="scan_source" id="qr_scan_source" value="manual">
+
+                                <div class="col-12">
+                                    <label for="qr_token" class="form-label">QR Token</label>
+                                    <input
+                                        type="text"
+                                        name="qr_token"
+                                        id="qr_token"
+                                        class="form-control @error('qr_token') is-invalid @enderror"
+                                        value="{{ old('qr_token') }}"
+                                        placeholder="Scanned token will appear here"
+                                        maxlength="64"
+                                        autocomplete="off"
+                                        required
+                                    >
+                                    @error('qr_token')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @else
+                                        <div class="form-text">Must be exactly 64 characters.</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 d-grid">
+                                    <button type="submit" class="btn btn-success">
+                                        Validate QR Token
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div class="alert alert-secondary mt-3 mb-0" id="qrScanStatus">
+                                QR scanner is ready.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @else
+                <p class="mb-0 text-muted">Assign a bus first before validating QR tokens.</p>
+            @endif
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4 driver-boarding-panel" id="driverBoardingLogsPanel">
+        <div class="card-header bg-white">
+            <strong>Recent Boarding Logs</strong>
+        </div>
+        <div class="card-body">
+            @if ($recentBoardingLogs->isEmpty())
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Student</th>
+                                <th>Pickup Point</th>
+                                <th>Boarded At</th>
+                                <th>Status</th>
+                                <th>Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentBoardingLogsTableBody">
+                            <tr data-empty-row="boarding-logs">
+                                <td colspan="6" class="text-muted">No boarding logs yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Student</th>
+                                <th>Pickup Point</th>
+                                <th>Boarded At</th>
+                                <th>Status</th>
+                                <th>Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentBoardingLogsTableBody">
+                            @foreach ($recentBoardingLogs as $log)
+                                <tr>
+                                    <td data-label="ID">{{ $log->id }}</td>
+                                    <td data-label="Student">{{ $log->student?->full_name ?? '—' }}</td>
+                                    <td data-label="Pickup Point">{{ $log->pickupPoint?->pickup_point_name ?? '—' }}</td>
+                                    <td data-label="Boarded At">{{ $log->boarded_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                    <td data-label="Status">{{ ucfirst($log->boarding_status) }}</td>
+                                    <td data-label="Source">{{ $log->scan_source }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <div class="card shadow-sm driver-trips-panel">
+        <div class="card-header bg-white">
+            <strong>Recent Trips</strong>
+        </div>
+        <div class="card-body">
+            @if ($recentTrips->isEmpty())
+                <p class="mb-0 text-muted">No trips yet.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Bus</th>
+                                <th>Status</th>
+                                <th>Started At</th>
+                                <th>Ended At</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($recentTrips as $trip)
+                                <tr>
+                                    <td data-label="ID">{{ $trip->id }}</td>
+                                    <td data-label="Bus">{{ $trip->bus?->bus_name ?? '—' }}</td>
+                                    <td data-label="Status">{{ ucfirst($trip->trip_status) }}</td>
+                                    <td data-label="Started At">{{ $trip->started_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                    <td data-label="Ended At">{{ $trip->ended_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+    <div class="row g-4 mb-5 driver-updates-panels" id="driverUpdatesPanels">
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-body p-4">
@@ -643,7 +1286,7 @@
                         <div class="text-muted">No schedules available right now.</div>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-bordered align-middle mb-0">
+                            <table class="table table-bordered align-middle mb-0 driver-schedule-table">
                                 <thead class="table-light">
                                     <tr>
                                         <th>Route</th>
@@ -656,9 +1299,9 @@
                                     @foreach ($visibleSchedules as $schedule)
                                         <tr>
                                             <td>{{ $schedule->route?->route_name ?? '—' }}</td>
-                                            <td>{{ \Carbon\Carbon::parse($schedule->departure_time)->format('h:i A') }}</td>
-                                            <td>{{ \Carbon\Carbon::parse($schedule->arrival_time)->format('h:i A') }}</td>
-                                            <td>
+                                            <td data-label="Departure">{{ \Carbon\Carbon::parse($schedule->departure_time)->format('h:i A') }}</td>
+                                            <td data-label="Arrival">{{ \Carbon\Carbon::parse($schedule->arrival_time)->format('h:i A') }}</td>
+                                            <td data-label="Days">
                                                 {{ collect([
                                                     $schedule->monday ? 'Mon' : null,
                                                     $schedule->tuesday ? 'Tue' : null,
@@ -680,7 +1323,7 @@
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 mb-4 driver-fallback-panel">
+    <div class="card shadow-sm border-0 mb-5 driver-fallback-panel">
         <div class="card-body p-4">
             <h2 class="h5 fw-bold mb-3">Fallback Tracking Controls</h2>
 
@@ -768,378 +1411,9 @@
                 Driver live location status will appear here.
             </div>
 
-            <div class="form-text mt-2">
-                Current auto-send uses a controlled 30-second interval. Final tracking should start with Start Trip and stop with End Trip.
-            </div>
-
             <div id="driverLocationPermissionStatus" class="form-text mt-1 text-muted">
                 Location permission status: not checked yet.
             </div>
-
-        </div>
-    </div>
-
-    @if ($sessionSuccessMessage && !$isWaitingStateSuccessMessage)
-        <div class="alert alert-success shadow-sm mb-4">{{ $sessionSuccessMessage }}</div>
-    @endif
-
-    @if ($sessionErrorMessage && !$isWaitingStateErrorMessage)
-        <div class="alert alert-danger shadow-sm mb-4">{{ $sessionErrorMessage }}</div>
-    @endif
-
-    <div class="card shadow-sm border-0 mb-4 driver-map-panel" id="driverMapPanel">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-            <strong>Live Bus Tracking</strong>
-            <span class="badge {{ $activeTrip ? 'text-bg-success' : 'text-bg-light' }}">
-                {{ $activeTrip ? 'Live' : 'Waiting for trip' }}
-            </span>
-        </div>
-        <div class="card-body p-0">
-            <div class="p-3 border-bottom bg-light">
-                <div id="driverMovementReminderStatus" class="form-text mt-0 text-muted">
-                    Movement reminder status: waiting for active trip tracking.
-                </div>
-            </div>
-            <div id="driverMovementReminderCardContainer" class="p-3 border-bottom"></div>
-            <div id="driverMap" style="height: 420px; width: 100%;"></div>
-            <div class="row g-0 border-top">
-                <div class="col-6 col-lg-3 border-end p-3 text-center">
-                    <div class="small driver-muted">Trip Status</div>
-                    <div class="fw-bold {{ $activeTrip ? 'text-success' : 'text-secondary' }}">{{ $activeTrip ? 'Active' : 'Not Started' }}</div>
-                </div>
-                <div class="col-6 col-lg-3 border-end p-3 text-center">
-                    <div class="small driver-muted">Current Speed</div>
-                    <div class="fw-bold" id="driverCurrentSpeedValue">&mdash;</div>
-                </div>
-                <div class="col-6 col-lg-3 border-end p-3 text-center">
-                    <div class="small driver-muted">Next Stop</div>
-                    <div class="fw-bold" id="driverNextStopValue">{{ $nextStopLabel ?? '—' }}</div>
-                </div>
-                <div class="col-6 col-lg-3 p-3 text-center">
-                    <div class="small driver-muted">ETA</div>
-                    <div class="fw-bold" id="driverEtaValue">&mdash;</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4 driver-qr-panel" id="driverQrPanel">
-        <div class="card-header bg-white">
-            <strong>QR Scanner Boarding</strong>
-        </div>
-        <div class="card-body">
-            @if ($driver && $driver->bus)
-                <div class="row g-4">
-                    <div class="col-lg-6">
-                        <div class="border rounded p-3 bg-light h-100">
-                            <h3 class="h6 fw-bold mb-3">Camera Scanner</h3>
-
-                            <div id="qr-reader" class="border rounded bg-white p-2 mb-3" style="min-height: 280px;"></div>
-
-                            <div class="d-flex flex-wrap gap-2 mb-3">
-                                <button type="button" class="btn btn-primary btn-sm" id="startQrScanner">
-                                    Start Scanner
-                                </button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="stopQrScanner">
-                                    Stop Scanner
-                                </button>
-                            </div>
-
-                            <div class="small text-muted">
-                                Allow camera permission when prompted. This works best on a phone or a laptop with webcam.
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-6">
-                        <div class="border rounded p-3 bg-light h-100">
-                            <h3 class="h6 fw-bold mb-3">Image Scan / Manual Fallback</h3>
-
-                            <div class="mb-3">
-                                <label for="qrImageFile" class="form-label">Scan QR from image file</label>
-                                <input type="file" class="form-control" id="qrImageFile" accept="image/*">
-                                <div class="form-text">
-                                    Useful when testing on laptop. Save or screenshot the student QR, then upload it here.
-                                </div>
-                            </div>
-
-                            <form action="{{ route('driver.qr.validate.store') }}" method="POST" class="row g-3 align-items-start" id="driverQrValidationForm">
-                                @csrf
-                                <input type="hidden" name="scan_source" id="qr_scan_source" value="manual">
-
-                                <div class="col-12">
-                                    <label for="qr_token" class="form-label">QR Token</label>
-                                    <input
-                                        type="text"
-                                        name="qr_token"
-                                        id="qr_token"
-                                        class="form-control @error('qr_token') is-invalid @enderror"
-                                        value="{{ old('qr_token') }}"
-                                        placeholder="Scanned token will appear here"
-                                        maxlength="64"
-                                        autocomplete="off"
-                                        required
-                                    >
-                                    @error('qr_token')
-                                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                                    @else
-                                        <div class="form-text">Must be exactly 64 characters.</div>
-                                    @enderror
-                                </div>
-
-                                <div class="col-12 d-grid">
-                                    <button type="submit" class="btn btn-success">
-                                        Validate QR Token
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div class="alert alert-secondary mt-3 mb-0" id="qrScanStatus">
-                                QR scanner is ready.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @else
-                <p class="mb-0 text-muted">Assign a bus first before validating QR tokens.</p>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4 driver-wait-counts-panel" id="driverWaitingCountsPanel">
-        <div class="card-header bg-white">
-            <strong>Waiting Counts by Pickup Point</strong>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Pickup Point</th>
-                            <th>Active</th>
-                            <th>Waiting</th>
-                            <th>Here</th>
-                        </tr>
-                    </thead>
-                    <tbody id="waitingCountsByPickupPointTableBody">
-                        @forelse ($pickupPointsForMap as $pickupPoint)
-                            <tr>
-                                <td>{{ $pickupPoint['name'] ?? '—' }}</td>
-                                <td>{{ $pickupPoint['total_active_count'] ?? 0 }}</td>
-                                <td>{{ $pickupPoint['wait_request_count'] ?? 0 }}</td>
-                                <td>{{ $pickupPoint['im_here_count'] ?? 0 }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="text-muted">No pickup point waiting counts found.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4 driver-waiting-panel" id="driverWaitingPanel">
-        <div class="card-header bg-white">
-            <strong>Active Waiting States</strong>
-        </div>
-        <div class="card-body">
-            @if ($isWaitingStateSuccessMessage)
-                <div
-                    class="alert alert-success alert-dismissible fade show shadow-sm mb-3"
-                    role="alert"
-                    data-driver-auto-hide-alert="true"
-                >
-                    {{ $sessionSuccessMessage }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            @endif
-
-            @if ($isWaitingStateErrorMessage)
-                <div
-                    class="alert alert-danger alert-dismissible fade show shadow-sm mb-3"
-                    role="alert"
-                    data-driver-auto-hide-alert="true"
-                >
-                    {{ $sessionErrorMessage }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            @endif
-
-            <div
-                id="driverWaitingActionStatus"
-                class="alert alert-secondary alert-dismissible fade show shadow-sm mb-3 d-none"
-                role="alert"
-            >
-                <span id="driverWaitingActionStatusMessage"></span>
-                <button type="button" class="btn-close" id="driverWaitingActionStatusClose" aria-label="Close"></button>
-            </div>
-
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Student</th>
-                            <th>Action Type</th>
-                            <th>Pickup Point</th>
-                            <th>Requested At</th>
-                            <th>Driver Response</th>
-                            <th style="width: 280px;">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="activeWaitingStatesTableBody">
-                        @forelse ($activeWaitingStates as $waitingState)
-                            <tr id="waitingStateRow{{ $waitingState->id }}">
-                                <td>{{ $waitingState->id }}</td>
-                                <td>{{ $waitingState->student?->full_name ?? '—' }}</td>
-                                <td>
-                                    @if ($waitingState->action_type === 'wait_request')
-                                        <span class="badge bg-warning">Wait Request</span>
-                                    @else
-                                        <span class="badge bg-success">I’m Here</span>
-                                    @endif
-                                </td>
-                                <td>{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
-                                <td>{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                <td id="waitingStateResponseCell{{ $waitingState->id }}">
-                                    @if ($waitingState->driver_response === 'wait_5_minutes')
-                                        Wait 5 minutes
-                                    @elseif ($waitingState->driver_response === 'wait_10_minutes')
-                                        Wait 10 minutes
-                                    @elseif ($waitingState->driver_response === 'cannot_wait')
-                                        Cannot wait
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-                                <td>
-                                    <div class="d-flex flex-column gap-2" id="waitingStateActionsCell{{ $waitingState->id }}">
-                                        @if ($waitingState->action_type === 'wait_request')
-                                            <form action="{{ route('driver.waiting-states.respond', $waitingState) }}" method="POST" class="d-flex gap-2 flex-wrap driverWaitingRespondForm" data-waiting-state-id="{{ $waitingState->id }}">
-                                                @csrf
-                                                <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
-                                                    <option value="">Select Response</option>
-                                                    <option value="wait_5_minutes">Wait 5 minutes</option>
-                                                    <option value="wait_10_minutes">Wait 10 minutes</option>
-                                                    <option value="cannot_wait">Cannot wait</option>
-                                                </select>
-                                                <button type="submit" class="btn btn-sm btn-primary">
-                                                    Submit Response
-                                                </button>
-                                            </form>
-                                        @endif
-
-                                        <form action="{{ route('driver.waiting-states.done', $waitingState) }}" method="POST" class="driverWaitingDoneForm" data-waiting-state-id="{{ $waitingState->id }}">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-success">
-                                                Mark as Done
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4 driver-boarding-panel" id="driverBoardingLogsPanel">
-        <div class="card-header bg-white">
-            <strong>Recent Boarding Logs</strong>
-        </div>
-        <div class="card-body">
-            @if ($recentBoardingLogs->isEmpty())
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Student</th>
-                                <th>Pickup Point</th>
-                                <th>Boarded At</th>
-                                <th>Status</th>
-                                <th>Source</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentBoardingLogsTableBody">
-                            <tr data-empty-row="boarding-logs">
-                                <td colspan="6" class="text-muted">No boarding logs yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Student</th>
-                                <th>Pickup Point</th>
-                                <th>Boarded At</th>
-                                <th>Status</th>
-                                <th>Source</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentBoardingLogsTableBody">
-                            @foreach ($recentBoardingLogs as $log)
-                                <tr>
-                                    <td>{{ $log->id }}</td>
-                                    <td>{{ $log->student?->full_name ?? '—' }}</td>
-                                    <td>{{ $log->pickupPoint?->pickup_point_name ?? '—' }}</td>
-                                    <td>{{ $log->boarded_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                    <td>{{ ucfirst($log->boarding_status) }}</td>
-                                    <td>{{ $log->scan_source }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm driver-trips-panel">
-        <div class="card-header bg-white">
-            <strong>Recent Trips</strong>
-        </div>
-        <div class="card-body">
-            @if ($recentTrips->isEmpty())
-                <p class="mb-0 text-muted">No trips yet.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Bus</th>
-                                <th>Status</th>
-                                <th>Started At</th>
-                                <th>Ended At</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($recentTrips as $trip)
-                                <tr>
-                                    <td>{{ $trip->id }}</td>
-                                    <td>{{ $trip->bus?->bus_name ?? '—' }}</td>
-                                    <td>{{ ucfirst($trip->trip_status) }}</td>
-                                    <td>{{ $trip->started_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                    <td>{{ $trip->ended_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
         </div>
     </div>
     </main>
@@ -1147,13 +1421,47 @@
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Mobile Sidebar - Close offcanvas when clicking links
+        const mobileLinks = document.querySelectorAll('#driverMobileSidebar .driver-nav-link');
+        const offcanvasElement = document.getElementById('driverMobileSidebar');
+        
+        if (offcanvasElement && typeof bootstrap !== 'undefined') {
+            const bsOffcanvas = new bootstrap.Offcanvas(offcanvasElement);
+            
+            mobileLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    const targetId = this.getAttribute('href');
+                    if (targetId && targetId.startsWith('#')) {
+                        const targetElement = document.querySelector(targetId);
+                        if (targetElement) {
+                            // Close offcanvas first
+                            const bootstrapOffcanvas = bootstrap.Offcanvas.getInstance(offcanvasElement);
+                            if (bootstrapOffcanvas) {
+                                bootstrapOffcanvas.hide();
+                            }
+                            
+                            // Then scroll smoothly
+                            setTimeout(() => {
+                                targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 350);
+                            
+                            e.preventDefault();
+                        }
+                    }
+                });
+            });
+        }
+    });
+
+    // Current dashboard constants and state
+    const DRIVER_ALERT_AUTO_HIDE_MS = 5000;
     document.addEventListener('DOMContentLoaded', function () {
         const driverLocationForm = document.getElementById('driverLocationForm');
         const driverLocationStatus = document.getElementById('driverLocationStatus');
         const driverWaitingActionStatus = document.getElementById('driverWaitingActionStatus');
         const driverWaitingActionStatusMessage = document.getElementById('driverWaitingActionStatusMessage');
         const driverWaitingActionStatusClose = document.getElementById('driverWaitingActionStatusClose');
-        const DRIVER_ALERT_AUTO_HIDE_MS = 15000;
         const driverLocationPermissionStatus = document.getElementById('driverLocationPermissionStatus');
         const driverMovementReminderStatus = document.getElementById('driverMovementReminderStatus');
         const driverMovementReminderCardContainer = document.getElementById('driverMovementReminderCardContainer');
@@ -1161,7 +1469,10 @@
         const driverEndTripForm = document.getElementById('driverEndTripForm');
         const driverStartTripButton = document.getElementById('driverStartTripButton');
         const driverStartTripPermissionStatus = document.getElementById('driverStartTripPermissionStatus');
-        const driverSidebarWaitingStatesBadge = document.getElementById('driverSidebarWaitingStatesBadge');
+        const driverRequestLocationPermission = document.getElementById('driverRequestLocationPermission');
+        const driverRequestNotificationPermission = document.getElementById('driverRequestNotificationPermission');
+        const driverLocationSetupStatus = document.getElementById('driverLocationSetupStatus');
+        const driverNotificationPermissionStatus = document.getElementById('driverNotificationPermissionStatus');
         const sendCurrentLocationButton = document.getElementById('sendCurrentLocationButton');
         const startAutoSendButton = document.getElementById('startAutoSendButton');
         const stopAutoSendButton = document.getElementById('stopAutoSendButton');
@@ -1197,6 +1508,7 @@
         let noActiveTripMovementReminderShown = false;
         let lastSentLocationSample = null;
         let driverWaitingActionStatusHideTimer = null;
+        let lastWaitingCount = {{ $activeWaitingStates->count() }};
 
         const DRIVER_AUTO_SEND_INTERVAL_MS = 30000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
@@ -1343,6 +1655,55 @@
             driverStartTripPermissionStatus.textContent = message;
         }
 
+        function setDriverLocationSetupStatus(message, typeClass = 'text-muted') {
+            if (!driverLocationSetupStatus) {
+                return;
+            }
+
+            driverLocationSetupStatus.className = `form-text ${typeClass}`;
+            driverLocationSetupStatus.textContent = message;
+        }
+
+        function setDriverNotificationPermissionStatus(message, typeClass = 'text-muted') {
+            if (!driverNotificationPermissionStatus) {
+                return;
+            }
+
+            driverNotificationPermissionStatus.className = `form-text ${typeClass}`;
+            driverNotificationPermissionStatus.textContent = message;
+        }
+
+        function refreshDriverNotificationPermissionStatus() {
+            if (!('Notification' in window)) {
+                setDriverNotificationPermissionStatus(
+                    'Notifications are not supported by this browser.',
+                    'text-danger'
+                );
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                setDriverNotificationPermissionStatus(
+                    'Notification permission granted. This phone can receive alerts.',
+                    'text-success'
+                );
+                return;
+            }
+
+            if (Notification.permission === 'denied') {
+                setDriverNotificationPermissionStatus(
+                    'Notifications are blocked. Enable them in browser site settings.',
+                    'text-danger'
+                );
+                return;
+            }
+
+            setDriverNotificationPermissionStatus(
+                'Tap Allow Notifications to enable alerts on this phone.',
+                'text-muted'
+            );
+        }
+
         function updateDriverStartTripButtonState() {
             if (!driverStartTripButton) {
                 return;
@@ -1354,10 +1715,18 @@
                     'Location permission granted. You can start the trip.',
                     'text-success'
                 );
+                setDriverLocationSetupStatus(
+                    'Location permission granted. Trip tracking is ready.',
+                    'text-success'
+                );
             } else {
                 driverStartTripButton.disabled = true;
                 setDriverStartTripPermissionStatus(
                     'Location permission is required before starting a trip.',
+                    'text-danger'
+                );
+                setDriverLocationSetupStatus(
+                    'Tap Allow Location before starting the trip.',
                     'text-danger'
                 );
             }
@@ -1685,7 +2054,11 @@
 
             setDriverDashboardText(driverWaitingSummaryCount, waitCount);
             setDriverDashboardText(driverHereSummaryCount, hereCount);
-            setDriverDashboardText(driverSidebarWaitingStatesBadge, waitCount + hereCount);
+            
+            const totalWait = waitCount + hereCount;
+            document.querySelectorAll('.driverSidebarWaitingStatesBadge').forEach(el => {
+                el.textContent = totalWait;
+            });
         }
 
         function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -2115,6 +2488,12 @@
                 if (respondForm) {
                     respondForm.remove();
                 }
+                
+                // Business Logic: Show 'Mark as Done' only after response
+                const doneForm = actionsContainer.querySelector('.driverWaitingDoneForm');
+                if (doneForm) {
+                    doneForm.classList.remove('d-none');
+                }
             }
 
             if (isActive === false) {
@@ -2139,12 +2518,12 @@
 
             const newRow = document.createElement('tr');
             newRow.innerHTML = `
-                <td>${boardingLog.id ?? '—'}</td>
-                <td>${boardingLog.student_name ?? '—'}</td>
-                <td>${boardingLog.pickup_point_name ?? '—'}</td>
-                <td>${boardingLog.boarded_at ?? '—'}</td>
-                <td>${boardingLog.boarding_status ?? '—'}</td>
-                <td>${boardingLog.scan_source ?? '—'}</td>
+                <td data-label="ID">${boardingLog.id ?? '—'}</td>
+                <td data-label="Student">${boardingLog.student_name ?? '—'}</td>
+                <td data-label="Pickup Point">${boardingLog.pickup_point_name ?? '—'}</td>
+                <td data-label="Boarded At">${boardingLog.boarded_at ?? '—'}</td>
+                <td data-label="Status">${boardingLog.boarding_status ?? '—'}</td>
+                <td data-label="Source">${boardingLog.scan_source ?? '—'}</td>
             `;
 
             tableBody.prepend(newRow);
@@ -2173,10 +2552,10 @@
             tableBody.innerHTML = waitingCounts.map(function (item) {
                 return `
                     <tr>
-                        <td>${item.name ?? item.pickup_point_name ?? '—'}</td>
-                        <td>${item.total_active_count ?? item.count ?? 0}</td>
-                        <td>${item.wait_request_count ?? '—'}</td>
-                        <td>${item.im_here_count ?? '—'}</td>
+                        <td data-label="Pickup Point">${item.name ?? item.pickup_point_name ?? '—'}</td>
+                        <td data-label="Active">${item.total_active_count ?? item.count ?? 0}</td>
+                        <td data-label="Waiting">${item.wait_request_count ?? '—'}</td>
+                        <td data-label="Here">${item.im_here_count ?? '—'}</td>
                     </tr>
                 `;
             }).join('');
@@ -2201,14 +2580,18 @@
                 Number(waitingState.bus_id) === Number(driverBusId) &&
                 !hasExistingDriverResponse;
 
+            const showDoneButton = 
+                waitingState.action_type !== 'wait_request' || 
+                hasExistingDriverResponse;
+
             return `
                 <tr id="waitingStateRow${waitingState.id}">
-                    <td>${waitingState.id}</td>
-                    <td>${waitingState.student_name ?? '—'}</td>
-                    <td>${renderWaitingStateActionBadge(waitingState.action_type)}</td>
-                    <td>${waitingState.pickup_point_name ?? '—'}</td>
-                    <td>${waitingState.requested_at ?? '—'}</td>
-                    <td id="waitingStateResponseCell${waitingState.id}">
+                    <td data-label="ID">${waitingState.id}</td>
+                    <td data-label="Student">${waitingState.student_name ?? '—'}</td>
+                    <td data-label="Action">${renderWaitingStateActionBadge(waitingState.action_type)}</td>
+                    <td data-label="Pickup Point">${waitingState.pickup_point_name ?? '—'}</td>
+                    <td data-label="Requested At">${waitingState.requested_at ?? '—'}</td>
+                    <td data-label="Response" id="waitingStateResponseCell${waitingState.id}">
                         ${formatDriverResponseText(waitingState.driver_response)}
                     </td>
                     <td>
@@ -2216,33 +2599,32 @@
                             ${
                                 canRespond
                                     ? `
-                                        <form action="/driver/waiting-states/${waitingState.id}/respond" method="POST" class="d-flex gap-2 flex-wrap driverWaitingRespondForm" data-waiting-state-id="${waitingState.id}">
+                                        <form action="/driver/waiting-states/${waitingState.id}/respond" method="POST" class="d-flex flex-column gap-2 driverWaitingRespondForm" data-waiting-state-id="${waitingState.id}">
                                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                                            <select name="driver_response" class="form-select form-select-sm" style="max-width: 170px;" required>
+                                            <select name="driver_response" class="form-select" required>
                                                 <option value="">Select Response</option>
                                                 <option value="wait_5_minutes">Wait 5 minutes</option>
                                                 <option value="wait_10_minutes">Wait 10 minutes</option>
                                                 <option value="cannot_wait">Cannot wait</option>
                                             </select>
-                                            <button type="submit" class="btn btn-sm btn-primary">
+                                            <button type="submit" class="btn btn-primary w-100">
                                                 Submit Response
                                             </button>
                                         </form>
                                     `
                                     : ''
                             }
-
-                            <form action="/driver/waiting-states/${waitingState.id}/done" method="POST" class="driverWaitingDoneForm" data-waiting-state-id="${waitingState.id}">
+                            <form action="/driver/waiting-states/${waitingState.id}/done" method="POST" class="driverWaitingDoneForm w-100 ${showDoneButton ? '' : 'd-none'}" data-waiting-state-id="${waitingState.id}">
                                 <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-sm btn-success">
+                                <button type="submit" class="btn btn-success w-100">
                                     Mark as Done
                                 </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
 
         function buildActiveWaitingStatesTableRows(waitingStates, driverBusId) {
             const tableBody = document.getElementById('activeWaitingStatesTableBody');
@@ -2295,12 +2677,80 @@
                     boardingCountBadge.textContent = `Students onboard: ${snapshot.active_trip_boarding_count}`;
                 }
 
+                const waitingStates = snapshot.active_waiting_states ?? [];
+                const newCount = waitingStates.length;
+                const stickyBanner = document.getElementById('driverStickyWaitingBanner');
+                const stickyText = document.getElementById('stickyWaitingCountText');
+                const waitingPanels = document.getElementById('driverWaitingPanels');
+                const waitingPanel = document.getElementById('driverWaitingPanel');
+                const waitingCountsColumn = document.getElementById('driverWaitingCountsColumn');
+                const waitingStatesColumn = document.getElementById('driverWaitingStatesColumn');
+                const countBadge = document.getElementById('waitingStatesTableCountBadge');
+
+                // Driver Safety Logic: Transition from 0 to > 0
+                if (lastWaitingCount === 0 && newCount > 0) {
+                    // Play soft sound
+                    const sound = document.getElementById('notificationSound');
+                    if (sound) {
+                        sound.play().catch(e => console.log('Audio play failed:', e));
+                    }
+
+                    // Show Toast (One time alert)
+                    if (window.showAppNotification) {
+                        window.showAppNotification('New Wait Request', 'A student is requesting to wait.', 'warning');
+                    }
+                }
+
+                // Update Sticky Banner
+                if (stickyBanner) {
+                    if (newCount > 0) {
+                        stickyBanner.classList.remove('d-none');
+                        if (stickyText) {
+                            stickyText.textContent = `${newCount} pending waiting request${newCount > 1 ? 's' : ''}`;
+                        }
+                    } else {
+                        stickyBanner.classList.add('d-none');
+                    }
+                }
+
+                // Update UI state
+                const emptyState = document.getElementById('driverWaitingEmptyState');
+                const tableWrapper = document.getElementById('driverWaitingTableWrapper');
+
+                if (newCount > 0) {
+                    if (waitingPanels) waitingPanels.classList.remove('d-none');
+                    if (waitingCountsColumn) waitingCountsColumn.classList.remove('d-none');
+                    if (waitingStatesColumn) {
+                        waitingStatesColumn.classList.remove('col-12');
+                        waitingStatesColumn.classList.add('col-lg-8');
+                    }
+                    if (emptyState) emptyState.classList.add('d-none');
+                    if (tableWrapper) tableWrapper.classList.remove('d-none');
+                    if (countBadge) countBadge.classList.replace('bg-success', 'bg-primary');
+                } else {
+                    if (waitingPanels) waitingPanels.classList.remove('d-none');
+                    if (waitingCountsColumn) waitingCountsColumn.classList.add('d-none');
+                    if (waitingStatesColumn) {
+                        waitingStatesColumn.classList.remove('col-lg-8');
+                        waitingStatesColumn.classList.add('col-12');
+                    }
+                    if (emptyState) emptyState.classList.remove('d-none');
+                    if (tableWrapper) tableWrapper.classList.add('d-none');
+                    if (countBadge) countBadge.classList.replace('bg-primary', 'bg-success');
+                }
+
+                if (countBadge) {
+                    countBadge.textContent = newCount;
+                }
+
+                lastWaitingCount = newCount;
+
                 updateDriverSummaryCounts(
                     snapshot.active_trip_boarding_count,
-                    snapshot.active_waiting_states ?? []
+                    waitingStates
                 );
                 buildActiveWaitingStatesTableRows(
-                    snapshot.active_waiting_states ?? [],
+                    waitingStates,
                     snapshot.driver_bus_id ?? null
                 );
             })
@@ -2893,6 +3343,91 @@
                 } catch (error) {
                     setScanStatus('Unable to read QR from the selected image file.', 'danger');
                 }
+            });
+        }
+
+        if (driverRequestNotificationPermission) {
+            refreshDriverNotificationPermissionStatus();
+
+            driverRequestNotificationPermission.addEventListener('click', function () {
+                setDriverNotificationPermissionStatus('Requesting notification permission...', 'text-muted');
+
+                if (typeof window.requestAppNotificationPermission === 'function') {
+                    window.requestAppNotificationPermission()
+                        .then(function () {
+                            refreshDriverNotificationPermissionStatus();
+                        })
+                        .catch(function () {
+                            setDriverNotificationPermissionStatus(
+                                'Unable to request notifications. Close phone overlays, then try again.',
+                                'text-danger'
+                            );
+                        });
+
+                    return;
+                }
+
+                if ('Notification' in window) {
+                    Notification.requestPermission()
+                        .then(function () {
+                            refreshDriverNotificationPermissionStatus();
+                        })
+                        .catch(function () {
+                            setDriverNotificationPermissionStatus(
+                                'Unable to request notifications. Close phone overlays, then try again.',
+                                'text-danger'
+                            );
+                        });
+                } else {
+                    refreshDriverNotificationPermissionStatus();
+                }
+            });
+        }
+
+        window.addEventListener('app-notification-permission-ready', refreshDriverNotificationPermissionStatus);
+
+        if (driverRequestLocationPermission) {
+            driverRequestLocationPermission.addEventListener('click', function () {
+                if (!navigator.geolocation) {
+                    driverLocationPermissionGranted = false;
+                    setDriverLocationPermissionStatus('Geolocation is not supported by this browser.', 'text-danger');
+                    updateDriverStartTripButtonState();
+                    return;
+                }
+
+                setDriverLocationSetupStatus('Requesting location permission...', 'text-muted');
+
+                navigator.geolocation.getCurrentPosition(
+                    function () {
+                        driverLocationPermissionGranted = true;
+                        setDriverLocationPermissionStatus(
+                            'Location permission granted. Tracking is ready but will only send when trip flow requires it.',
+                            'text-success'
+                        );
+                        updateDriverStartTripButtonState();
+
+                        if (!hasActiveTrip) {
+                            startPassiveMovementWatcher();
+                        }
+                    },
+                    function () {
+                        driverLocationPermissionGranted = false;
+                        setDriverLocationPermissionStatus(
+                            'Location permission not granted yet. Close phone overlays, then tap Allow Location again.',
+                            'text-danger'
+                        );
+                        setDriverLocationSetupStatus(
+                            'Location permission is still blocked or not allowed.',
+                            'text-danger'
+                        );
+                        updateDriverStartTripButtonState();
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    }
+                );
             });
         }
 

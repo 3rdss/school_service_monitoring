@@ -8,8 +8,10 @@ use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentFeedback;
+use App\Models\StudentFeedbackDismissal;
 use App\Models\StudentWaitingState;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -104,6 +106,11 @@ class StudentDashboardController extends Controller
                 ->get();
 
             $recentFeedbackItems = StudentFeedback::where('student_id', $student->id)
+                ->whereDoesntHave('dismissals', function ($query) use ($student) {
+                    $query->where('student_id', $student->id)
+                        ->whereColumn('student_feedback_dismissals.dismissed_status', 'student_feedback.status')
+                        ->whereColumn('student_feedback_dismissals.dismissed_feedback_updated_at', 'student_feedback.updated_at');
+                })
                 ->latest('submitted_at')
                 ->latest('id')
                 ->limit(2)
@@ -127,6 +134,37 @@ class StudentDashboardController extends Controller
             'visibleSchedules',
             'recentFeedbackItems'
         ));
+    }
+
+    public function dismissFeedback(StudentFeedback $feedback): RedirectResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'student') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if ((int) $feedback->student_id !== (int) $student->id) {
+            abort(403, 'You can only dismiss your own feedback updates.');
+        }
+
+        StudentFeedbackDismissal::updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'student_feedback_id' => $feedback->id,
+            ],
+            [
+                'dismissed_status' => $feedback->status,
+                'dismissed_feedback_updated_at' => $feedback->updated_at,
+                'dismissed_at' => now(),
+            ]
+        );
+
+        return redirect()
+            ->back()
+            ->with('success', 'Feedback update hidden.');
     }
 
     public function waitingStateStatus(): JsonResponse

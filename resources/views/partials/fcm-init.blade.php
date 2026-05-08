@@ -52,6 +52,41 @@
                 const app = initializeApp(firebaseConfig);
                 const messaging = getMessaging(app);
 
+                function requestAndRegisterNotificationPermission() {
+                    if (!('Notification' in window)) {
+                        console.warn('[FCM] Notifications not supported in this browser.');
+                        return Promise.resolve('unsupported');
+                    }
+
+                    if (Notification.permission === 'denied') {
+                        console.warn('[FCM] Notification permission was denied by user.');
+                        return Promise.resolve('denied');
+                    }
+
+                    if (Notification.permission === 'granted') {
+                        retrieveAndSendToken(messaging, registration, vapidKey);
+                        return Promise.resolve('granted');
+                    }
+
+                    return Notification.requestPermission().then(function (permission) {
+                        if (permission === 'granted') {
+                            console.log('[FCM] Notification permission granted.');
+                            retrieveAndSendToken(messaging, registration, vapidKey);
+                        } else {
+                            console.warn('[FCM] Notification permission not granted:', permission);
+                        }
+
+                        return permission;
+                    });
+                }
+
+                window.requestAppNotificationPermission = requestAndRegisterNotificationPermission;
+                window.dispatchEvent(new CustomEvent('app-notification-permission-ready', {
+                    detail: {
+                        permission: 'Notification' in window ? Notification.permission : 'unsupported'
+                    }
+                }));
+
                 // 3. Request notification permission
                 if (Notification.permission === 'denied') {
                     console.warn('[FCM] Notification permission was denied by user.');
@@ -59,14 +94,7 @@
                 }
 
                 if (Notification.permission === 'default') {
-                    Notification.requestPermission().then(function (permission) {
-                        if (permission === 'granted') {
-                            console.log('[FCM] Notification permission granted.');
-                            retrieveAndSendToken(messaging, registration, vapidKey);
-                        } else {
-                            console.warn('[FCM] Notification permission not granted:', permission);
-                        }
-                    });
+                    requestAndRegisterNotificationPermission();
                 } else if (Notification.permission === 'granted') {
                     retrieveAndSendToken(messaging, registration, vapidKey);
                 }
@@ -74,8 +102,13 @@
                 // 4. Handle FOREGROUND messages (app is open)
                 onMessage(messaging, function (payload) {
                     console.log('[FCM] Foreground message received:', payload);
-                    // Future: show Bootstrap toast or update counter here.
-                    // For now, just log it.
+                    
+                    const title = payload.notification?.title || 'System Notification';
+                    const body = payload.notification?.body || 'You have a new update.';
+                    
+                    if (window.showAppNotification) {
+                        window.showAppNotification(title, body);
+                    }
                 });
             })
             .catch(function (error) {

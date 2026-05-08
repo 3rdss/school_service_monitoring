@@ -347,6 +347,9 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
             ->name('student.feedback.store');
+
+        Route::post('/student/feedback/{feedback}/dismiss', [StudentDashboardController::class, 'dismissFeedback'])
+            ->name('student.feedback.dismiss');
     });
 
     Route::middleware(['role:parent'])->group(function () {

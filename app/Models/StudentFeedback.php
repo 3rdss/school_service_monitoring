@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class StudentFeedback extends Model
@@ -35,5 +36,10 @@ class StudentFeedback extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function dismissals(): HasMany
+    {
+        return $this->hasMany(StudentFeedbackDismissal::class, 'student_feedback_id');
     }
 }
