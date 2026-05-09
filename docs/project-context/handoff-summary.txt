@@ -150,7 +150,17 @@ DRIVER DASHBOARD CURRENT STATUS:
 - Driver can receive student waiting-state notifications.
 - Driver has wait request response controls.
 - Driver has QR validation and manual boarding flows.
+- Driver waiting-state snapshot polling now has a defensive guard for the abnormal case where a role=driver user has no linked Driver profile record.
 - Driver dashboard still contains some fallback/testing tracking controls that should be cleaned later when the flow is fully final.
+
+RECENT DRIVER DASHBOARD SAFETY PATCH COMPLETED:
+- DriverDashboardController::waitingStateSnapshot now returns a clean 404 JSON response if the authenticated driver-role user has no Driver profile row.
+- This prevents a runtime crash from reading $driver->id when the Driver profile is missing.
+- Normal valid-driver dashboard polling behavior is unchanged.
+- No route, database, Firestore, FCM, waiting-state, trip, QR, dashboard UI, or architecture changes were made for this patch.
+- Verification after patch:
+  - php -l app/Http/Controllers/DriverDashboardController.php passed.
+  - php artisan route:list --except-vendor passed and still listed 139 routes.
 
 EMAIL NOTIFICATION STATUS:
 - Student approval/rejection email is implemented and real Gmail SMTP was manually confirmed working.
@@ -248,6 +258,7 @@ COMPLETED / STABLE ENOUGH:
 - Admin student feedback management
 - Admin trip history
 - Driver dashboard
+- Driver dashboard missing-profile polling guard
 - Driver assigned bus logic
 - Driver trip start/end
 - Driver live location update

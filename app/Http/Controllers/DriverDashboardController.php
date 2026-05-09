@@ -217,6 +217,19 @@ class DriverDashboardController extends Controller
             ->where('user_id', $user->id)
             ->first();
 
+        if (!$driver) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No driver profile was found for this account.',
+                'data' => [
+                    'driver_bus_id' => null,
+                    'active_trip_boarding_count' => 0,
+                    'waiting_counts' => [],
+                    'active_waiting_states' => [],
+                ],
+            ], 404);
+        }
+
         $activeTrip = Trip::where('driver_id', $driver->id)
             ->where('trip_status', 'active')
             ->whereNull('ended_at')
