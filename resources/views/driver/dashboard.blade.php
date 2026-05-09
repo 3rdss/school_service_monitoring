@@ -34,6 +34,7 @@
     $sessionErrorMessage = session('error');
     $isWaitingStateSuccessMessage = $sessionSuccessMessage && str_contains(strtolower($sessionSuccessMessage), 'wait');
     $isWaitingStateErrorMessage = $sessionErrorMessage && str_contains(strtolower($sessionErrorMessage), 'wait');
+    $driverStartTripDirection = old('trip_direction', $suggestedTripDirection ?? 'outbound');
 @endphp
 
 <style>
@@ -838,12 +839,18 @@ body > main.py-4 {
                                 <div class="col-12">
                                     <label for="trip_direction" class="form-label">Trip Direction</label>
                                     <select name="trip_direction" id="trip_direction" class="form-select @error('trip_direction') is-invalid @enderror" required>
-                                        <option value="outbound" {{ old('trip_direction') === 'outbound' ? 'selected' : '' }}>Outbound (Barangay Hall to School)</option>
-                                        <option value="return" {{ old('trip_direction') === 'return' ? 'selected' : '' }}>Return (School to Barangay Hall)</option>
+                                        <option value="outbound" {{ $driverStartTripDirection === 'outbound' ? 'selected' : '' }}>Outbound (Barangay Hall to School)</option>
+                                        <option value="return" {{ $driverStartTripDirection === 'return' ? 'selected' : '' }}>Return (School to Barangay Hall)</option>
                                     </select>
                                     @error('trip_direction')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
+                                    <div class="form-text {{ $suggestedTripDirection ? 'text-success' : 'text-muted' }}">
+                                        @if ($suggestedTripDirectionHighlight)
+                                            Suggested: <span class="fw-semibold">{{ $suggestedTripDirectionHighlight }}</span>.
+                                        @endif
+                                        {{ $tripDirectionSuggestionMessage }}
+                                    </div>
                                 </div>
 
                                 <div class="col-12">

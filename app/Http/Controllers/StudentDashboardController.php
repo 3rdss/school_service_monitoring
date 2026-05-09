@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class StudentDashboardController extends Controller
@@ -37,6 +38,8 @@ class StudentDashboardController extends Controller
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
+        $nextSchedule = null;
+        $nextScheduleDepartureLabel = null;
         $recentFeedbackItems = collect();
 
         if ($student && $student->status === 'approved') {
@@ -100,10 +103,23 @@ class StudentDashboardController extends Controller
                 ->latest('id')
                 ->get();
 
-            $visibleSchedules = Schedule::with('route')
+            $scheduleQuery = Schedule::with('route')
                 ->where('barangay_id', $user->barangay_id)
-                ->orderBy('departure_time')
-                ->get();
+                ->orderBy('departure_time');
+
+            if ($selectedBus) {
+                if ($selectedBus->route_id) {
+                    $scheduleQuery->where('route_model_id', $selectedBus->route_id);
+                } else {
+                    $scheduleQuery->where('route_model_id', 0);
+                }
+            }
+
+            $visibleSchedules = $scheduleQuery->get();
+
+            $nextScheduleCandidate = $this->resolveNextScheduleCandidate($visibleSchedules);
+            $nextSchedule = $nextScheduleCandidate['schedule'] ?? null;
+            $nextScheduleDepartureLabel = $nextScheduleCandidate['departure_label'] ?? null;
 
             $recentFeedbackItems = StudentFeedback::where('student_id', $student->id)
                 ->whereDoesntHave('dismissals', function ($query) use ($student) {
@@ -132,8 +148,45 @@ class StudentDashboardController extends Controller
             'latestClosedCannotWaitState',
             'announcements',
             'visibleSchedules',
+            'nextSchedule',
+            'nextScheduleDepartureLabel',
             'recentFeedbackItems'
         ));
+    }
+
+    private function resolveNextScheduleCandidate($schedules): ?array
+    {
+        $now = Carbon::now();
+        $candidates = collect();
+
+        foreach ($schedules as $schedule) {
+            for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
+                $serviceDate = $now->copy()->addDays($dayOffset);
+                $dayColumn = strtolower($serviceDate->englishDayOfWeek);
+
+                if (!(bool) $schedule->{$dayColumn}) {
+                    continue;
+                }
+
+                $departureAt = $serviceDate->copy()->setTimeFromTimeString($schedule->departure_time);
+
+                if ($departureAt->lessThan($now)) {
+                    continue;
+                }
+
+                $candidates->push([
+                    'schedule' => $schedule,
+                    'departure_at' => $departureAt,
+                    'departure_label' => $departureAt->isToday()
+                        ? $departureAt->format('h:i A')
+                        : $departureAt->format('D h:i A'),
+                ]);
+            }
+        }
+
+        return $candidates
+            ->sortBy('departure_at')
+            ->first();
     }
 
     public function dismissFeedback(StudentFeedback $feedback): RedirectResponse

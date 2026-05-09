@@ -30,6 +30,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Schedule Name</th>
+                                <th>Trip Direction</th>
                                 <th>Route</th>
                                 <th>Days</th>
                                 <th>Departure</th>
@@ -42,6 +43,7 @@
                                 <tr>
                                     <td>{{ $schedule->id }}</td>
                                     <td>{{ $schedule->schedule_name }}</td>
+                                    <td>{{ $schedule->tripDirectionLabel() }}</td>
                                     <td>{{ $schedule->route?->route_name ?? '—' }}</td>
                                     <td>{{ $schedule->activeDaysText() }}</td>
                                     <td>{{ \Carbon\Carbon::createFromFormat('H:i:s', $schedule->departure_time)->format('h:i A') }}</td>
@@ -66,7 +68,7 @@
                                 @if ($schedule->notes)
                                     <tr>
                                         <td></td>
-                                        <td colspan="6">
+                                        <td colspan="7">
                                             <strong>Notes:</strong> {{ $schedule->notes }}
                                         </td>
                                     </tr>
@@ -93,6 +95,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Schedule Name</th>
+                                <th>Trip Direction</th>
                                 <th>Route</th>
                                 <th>Days</th>
                                 <th>Deleted At</th>
@@ -104,6 +107,7 @@
                                 <tr>
                                     <td>{{ $schedule->id }}</td>
                                     <td>{{ $schedule->schedule_name }}</td>
+                                    <td>{{ $schedule->tripDirectionLabel() }}</td>
                                     <td>{{ $schedule->route?->route_name ?? '—' }}</td>
                                     <td>{{ $schedule->activeDaysText() }}</td>
                                     <td>{{ $schedule->deleted_at }}</td>
@@ -130,7 +134,7 @@
                                 @if ($schedule->notes)
                                     <tr>
                                         <td></td>
-                                        <td colspan="5">
+                                        <td colspan="6">
                                             <strong>Notes:</strong> {{ $schedule->notes }}
                                         </td>
                                     </tr>

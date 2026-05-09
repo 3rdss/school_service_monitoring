@@ -121,6 +121,40 @@
             background-color: var(--student-green-soft);
         }
 
+        .student-detail-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .student-detail-value {
+            text-align: right;
+        }
+
+        .student-direction-title {
+            display: block;
+            font-weight: 700;
+        }
+
+        .student-direction-subtitle {
+            display: block;
+            color: #6c757d;
+            font-size: .82rem;
+            font-weight: 500;
+        }
+
+        .student-schedule-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .45rem;
+        }
+
+        .student-soft-badge {
+            background-color: var(--student-green-soft);
+            color: var(--student-green);
+            border: 1px solid rgba(20, 83, 45, 0.14);
+        }
+
         .student-map-frame {
             height: 440px;
             width: 100%;
@@ -274,6 +308,25 @@
                 border-radius: 12px;
             }
 
+            .student-detail-row {
+                flex-direction: column;
+                gap: .25rem;
+            }
+
+            .student-detail-value {
+                text-align: left;
+                max-width: 100%;
+            }
+
+            .student-schedule-badges {
+                width: 100%;
+            }
+
+            .student-schedule-badges .badge {
+                white-space: normal;
+                text-align: left;
+            }
+
             .student-recent-activity-item {
                 padding-right: 1rem !important;
             }
@@ -424,7 +477,29 @@
                                 : '&mdash;';
                             $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? 'No pickup selected yet';
                             $pickupDistanceLabel = '&mdash;';
-                            $nextSchedule = $visibleSchedules->first();
+                            $scheduleDirectionDisplay = function ($schedule) {
+                                return match ($schedule?->trip_direction) {
+                                    'outbound' => [
+                                        'main' => 'Morning Pickup',
+                                        'subtitle' => 'Barangay to School',
+                                        'period' => 'Morning',
+                                        'mode' => 'Outbound',
+                                    ],
+                                    'return' => [
+                                        'main' => 'Afternoon Return',
+                                        'subtitle' => 'School to Barangay',
+                                        'period' => 'Afternoon',
+                                        'mode' => 'Return',
+                                    ],
+                                    default => [
+                                        'main' => 'Not specified',
+                                        'subtitle' => '—',
+                                        'period' => 'Not specified',
+                                        'mode' => '—',
+                                    ],
+                                };
+                            };
+                            $nextScheduleDirection = $scheduleDirectionDisplay($nextSchedule);
 
                             if ($activeWaitingState) {
                                 $statusLabel = match ($activeWaitingState->driver_response) {
@@ -450,7 +525,6 @@
                                 $statusLabel = 'Latest request closed';
                                 $statusBadgeClass = 'bg-warning text-dark';
                                 $busLabel = $latestClosedCannotWaitState->bus?->bus_name ?? $busLabel;
-                                $pickupLabel = $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? $pickupLabel;
                             }
 
                             $initialAlertClass = 'alert alert-secondary mb-3 position-relative pe-5';
@@ -613,19 +687,30 @@
                                         </div>
 
                                         <div class="d-grid gap-3 mb-4">
-                                            <div class="d-flex justify-content-between gap-3">
-                                                <span class="text-muted">Scheduled Time</span>
-                                                <strong>
+                                            <div class="student-detail-row">
+                                                <span class="text-muted">Next Scheduled Departure</span>
+                                                <strong class="student-detail-value">
                                                     @if ($nextSchedule)
-                                                        {{ \Carbon\Carbon::parse($nextSchedule->departure_time)->format('h:i A') }}
+                                                        {{ $nextScheduleDepartureLabel }}
                                                     @else
-                                                        &mdash;
+                                                        No schedule available
                                                     @endif
                                                 </strong>
                                             </div>
-                                            <div class="d-flex justify-content-between gap-3">
+                                            <div class="student-detail-row">
+                                                <span class="text-muted">Scheduled Trip</span>
+                                                <strong class="student-detail-value">{{ $nextSchedule?->schedule_name ?? '—' }}</strong>
+                                            </div>
+                                            <div class="student-detail-row">
+                                                <span class="text-muted">Trip Direction</span>
+                                                <strong class="student-detail-value">
+                                                    <span class="student-direction-title">{{ $nextScheduleDirection['main'] }}</span>
+                                                    <span class="student-direction-subtitle">{{ $nextScheduleDirection['subtitle'] }}</span>
+                                                </strong>
+                                            </div>
+                                            <div class="student-detail-row">
                                                 <span class="text-muted">Route</span>
-                                                <strong class="text-end">{{ $selectedBus?->route?->route_name ?? $nextSchedule?->route?->route_name ?? '—' }}</strong>
+                                                <strong class="student-detail-value">{{ $selectedBus?->route?->route_name ?? $nextSchedule?->route?->route_name ?? '—' }}</strong>
                                             </div>
                                         </div>
 
@@ -869,14 +954,24 @@
                                         @else
                                             <div class="d-grid gap-3">
                                                 @foreach ($visibleSchedules as $schedule)
+                                                    @php
+                                                        $scheduleDirection = $scheduleDirectionDisplay($schedule);
+                                                    @endphp
                                                     <div class="student-activity-item border p-3 bg-white">
-                                                        <div class="d-flex justify-content-between gap-3 mb-1">
-                                                            <strong>{{ $schedule->route?->route_name ?? '—' }}</strong>
+                                                        <div class="fw-semibold mb-1">{{ $schedule->schedule_name }}</div>
+                                                        <div class="student-schedule-badges mb-2">
+                                                            <span class="badge student-soft-badge rounded-pill">{{ $scheduleDirection['period'] }}</span>
+                                                            <span class="badge student-soft-badge rounded-pill">{{ $scheduleDirection['mode'] }}</span>
                                                             <span class="badge student-badge rounded-pill">
                                                                 {{ \Carbon\Carbon::parse($schedule->departure_time)->format('h:i A') }}
                                                             </span>
                                                         </div>
+                                                        <div class="d-flex justify-content-between gap-3 mb-1">
+                                                            <strong>{{ $schedule->route?->route_name ?? '—' }}</strong>
+                                                        </div>
                                                         <div class="text-muted small">
+                                                            {{ $scheduleDirection['main'] }} - {{ $scheduleDirection['subtitle'] }}
+                                                            <br>
                                                             Arrival: {{ \Carbon\Carbon::parse($schedule->arrival_time)->format('h:i A') }}
                                                             <br>
                                                             Days:
@@ -1319,6 +1414,7 @@
                     studentRequestStatusBus.innerHTML = '<strong>Bus:</strong> &mdash;';
                     studentRequestStatusPickupPoint.innerHTML = '<strong>Pickup Point:</strong> &mdash;';
                     studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Waiting for updates.';
+                    setSelectedPickupPointLabel(null);
                     hideDismissButton();
 
                     if (clearCurrentRequestForm) {
@@ -1362,7 +1458,7 @@
                     studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '&mdash;'}`;
                     studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '&mdash;'}`;
                     studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
-                    setSelectedPickupPointLabel(closedState.pickup_point_name ?? null);
+                    setSelectedPickupPointLabel(null);
                     showDismissButton(noticeKey);
 
                     if (clearCurrentRequestForm) {
@@ -1479,6 +1575,8 @@
                         resetManualFallback(form);
 
                         if (payload.active_waiting_state) {
+                            activeWaitingStateData = payload.active_waiting_state;
+                            manualTargetPickupPoint = null;
                             setUnifiedCardActive(payload.active_waiting_state);
                         }
 
@@ -1573,8 +1671,6 @@
                     if (manualSelect && hiddenPickupPointInput) {
                         manualSelect.addEventListener('change', function () {
                             hiddenPickupPointInput.value = manualSelect.value;
-                            const selectedOption = manualSelect.options[manualSelect.selectedIndex];
-                            setSelectedPickupPointLabel(selectedOption?.textContent?.trim() || null);
                         });
                     }
 
@@ -1650,6 +1746,7 @@
                                 resetManualFallback(form);
                             });
 
+                            activeWaitingStateData = null;
                             setUnifiedCardNeutral();
                             showStudentActionFeedback(
                                 payload.message ?? 'Your active waiting state was cleared successfully.',
@@ -1801,10 +1898,10 @@
                     updateStatusBadge('destinationEtaStatus', destResult);
 
                     let target = null;
-                    if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
-                        target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
-                    } else if (manualTargetPickupPoint) {
+                    if (manualTargetPickupPoint) {
                         target = new googleMaps.LatLng(manualTargetPickupPoint.latitude, manualTargetPickupPoint.longitude);
+                    } else if (activeWaitingStateData && activeWaitingStateData.pickup_point_latitude) {
+                        target = new googleMaps.LatLng(activeWaitingStateData.pickup_point_latitude, activeWaitingStateData.pickup_point_longitude);
                     }
 
                     if (target) {
@@ -1821,12 +1918,13 @@
                         const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
                         const pickupResult = getDurationSeconds(targetSnapIndex);
                         const etaPickupMin = Math.round(pickupResult.seconds / 60);
-                        const targetName = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude
-                            ? activeWaitingStateData.pickup_point_name
-                            : manualTargetPickupPoint.name;
-                        const activeLabel = activeWaitingStateData && activeWaitingStateData.pickup_point_latitude ? ' (Active Request)' : '';
+                        const isPreviewTarget = Boolean(manualTargetPickupPoint);
+                        const targetName = isPreviewTarget
+                            ? manualTargetPickupPoint.name
+                            : activeWaitingStateData.pickup_point_name;
+                        const targetLabel = isPreviewTarget ? ' (Preview)' : ' (Active Request)';
 
-                        document.getElementById('pickupEtaLabel').textContent = `${targetName} - ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
+                        document.getElementById('pickupEtaLabel').textContent = `${targetName} - ${formatEtaText(etaPickupMin, isEstimated)}${targetLabel}`;
                         const pickupDistanceText = `${(distToPickup / 1000).toFixed(2)} km`;
                         document.getElementById('pickupDistanceLabel').textContent = pickupDistanceText;
                         updateStatusBadge('pickupEtaStatus', pickupResult);
@@ -2004,8 +2102,6 @@
                                 latitude: pickupPoint.latitude,
                                 longitude: pickupPoint.longitude,
                             };
-                            setSelectedPickupPointLabel(pickupPoint.name);
-
                             if (lastKnownBusData) {
                                 calculateAndDisplayEta(googleMaps, lastKnownBusData);
                             }

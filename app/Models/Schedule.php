@@ -14,6 +14,7 @@ class Schedule extends Model
         'barangay_id',
         'route_model_id',
         'schedule_name',
+        'trip_direction',
         'monday',
         'tuesday',
         'wednesday',
@@ -59,5 +60,14 @@ class Schedule extends Model
         if ($this->sunday) $days[] = 'Sun';
 
         return empty($days) ? '—' : implode(', ', $days);
+    }
+
+    public function tripDirectionLabel(): string
+    {
+        return match ($this->trip_direction) {
+            'outbound' => 'Morning - Barangay Pickup to School',
+            'return' => 'Afternoon - School to Barangay',
+            default => 'Not specified',
+        };
     }
 }

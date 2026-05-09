@@ -49,6 +49,27 @@
                         @enderror
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="trip_direction" class="form-label">Trip Direction</label>
+                        <select
+                            name="trip_direction"
+                            id="trip_direction"
+                            class="form-select @error('trip_direction') is-invalid @enderror"
+                            required
+                        >
+                            <option value="">Select Trip Direction</option>
+                            <option value="outbound" {{ old('trip_direction', $schedule->trip_direction) === 'outbound' ? 'selected' : '' }}>
+                                Morning - Barangay Pickup to School
+                            </option>
+                            <option value="return" {{ old('trip_direction', $schedule->trip_direction) === 'return' ? 'selected' : '' }}>
+                                Afternoon - School to Barangay
+                            </option>
+                        </select>
+                        @error('trip_direction')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="col-12">
                         <label class="form-label d-block">Active Days</label>
 

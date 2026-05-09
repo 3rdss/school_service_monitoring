@@ -83,10 +83,13 @@
                                     id="contact_number"
                                     class="form-control"
                                     value="{{ old('contact_number', $parent->contact_number) }}"
+                                    placeholder="09XXXXXXXXX"
                                     pattern="09[0-9]{9}"
                                     maxlength="11"
                                     inputmode="numeric"
+                                    required
                                 >
+                                <div class="form-text">Must start with 09 and be exactly 11 digits.</div>
                             </div>
 
                             <div class="mb-3">
@@ -97,11 +100,13 @@
                                     id="student_id_number"
                                     class="form-control"
                                     value="{{ old('student_id_number', $parent->student_id_number) }}"
-                                    pattern="[0-9]{9}"
+                                    placeholder="20XXXXXXX"
+                                    pattern="20[0-9]{7}"
                                     maxlength="9"
                                     inputmode="numeric"
                                     required
                                 >
+                                <div class="form-text">Must start with 20 and be exactly 9 digits.</div>
                             </div>
 
                             <div class="mb-3">
@@ -112,6 +117,8 @@
                                     id="relationship"
                                     class="form-control"
                                     value="{{ old('relationship', $parent->relationship) }}"
+                                    placeholder="Mother"
+                                    required
                                 >
                             </div>
 
@@ -132,15 +139,20 @@
                             </div>
 
                             <div class="mb-4">
-                                <label for="proof_document" class="form-label">Replace Proof Document (Optional)</label>
+                                <label for="proof_document" class="form-label">
+                                    {{ $parent->proof_document ? 'Replace Proof Document (Optional)' : 'Proof Document' }}
+                                </label>
                                 <input
                                     type="file"
                                     name="proof_document"
                                     id="proof_document"
                                     class="form-control"
                                     accept=".jpg,.jpeg,.png,.pdf"
+                                    @if (! $parent->proof_document) required @endif
                                 >
-                                <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.</div>
+                                <div class="form-text">
+                                    Upload a new file only if you want to replace the current one. Required if no current file exists. Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.
+                                </div>
                             </div>
 
                             <div class="d-grid gap-2">

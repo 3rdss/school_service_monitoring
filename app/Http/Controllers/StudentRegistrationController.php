@@ -30,14 +30,16 @@ class StudentRegistrationController extends Controller
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email|unique:students,email',
             'password' => 'required|string|min:8|confirmed',
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number'],
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'regex:/^20\d{7}$/', 'unique:students,student_id_number'],
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
-            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ], [
+            'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
+            'student_id_photo.required' => 'Student ID picture is required.',
             'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
             'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
         ]);
@@ -105,18 +107,24 @@ class StudentRegistrationController extends Controller
             abort(403, 'You can only edit your registration while pending or rejected.');
         }
 
+        $studentIdPhotoRule = $student->student_id_photo
+            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
+            : 'required|file|mimes:jpg,jpeg,png,pdf|max:2048';
+
         $validated = $request->validate([
             'barangay_id' => 'required|exists:barangays,id',
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number,' . $student->id],
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+            'student_id_number' => ['required', 'regex:/^20\d{7}$/', 'unique:students,student_id_number,' . $student->id],
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
-            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'student_id_photo' => $studentIdPhotoRule,
         ], [
+            'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
+            'student_id_photo.required' => 'Student ID picture is required because no current file exists.',
             'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
             'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
         ]);

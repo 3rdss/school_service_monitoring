@@ -136,6 +136,103 @@
         .password-toggle.is-visible .icon-visible {
             display: inline-flex;
         }
+
+        @media (max-width: 767.98px) {
+            .registration-shell {
+                padding-top: 1rem !important;
+                padding-bottom: 1.5rem !important;
+            }
+
+            .site-nav,
+            .registration-hero,
+            .registration-card,
+            .section-panel {
+                border-radius: 14px;
+            }
+
+            .site-nav {
+                padding: 1rem !important;
+                align-items: stretch !important;
+            }
+
+            .site-nav .d-flex.align-items-center {
+                align-items: flex-start !important;
+            }
+
+            .site-nav .btn {
+                width: 100%;
+                min-height: 42px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .brand-mark {
+                width: 42px;
+                height: 42px;
+                flex: 0 0 42px;
+            }
+
+            .registration-hero {
+                padding: 1rem !important;
+                border-left-width: 6px;
+                margin-bottom: 1rem !important;
+            }
+
+            .registration-hero .display-6 {
+                font-size: 1.75rem;
+                line-height: 1.15;
+            }
+
+            .registration-card .card-body,
+            .registration-card .card-body.p-4,
+            .registration-card .card-body.p-md-5 {
+                padding: 1rem !important;
+            }
+
+            .section-panel {
+                padding: 1rem !important;
+                margin-bottom: 1rem !important;
+            }
+
+            .row.g-3 {
+                --bs-gutter-y: .9rem;
+                --bs-gutter-x: .9rem;
+            }
+
+            .form-control-lg,
+            .form-select-lg,
+            .input-group-lg > .form-control,
+            .input-group-lg > .btn {
+                min-height: 46px;
+                font-size: 1rem;
+            }
+
+            .password-toggle {
+                min-width: 50px;
+            }
+
+            input[type="file"].form-control-lg {
+                font-size: .95rem;
+                padding-top: .65rem;
+                padding-bottom: .65rem;
+            }
+
+            .form-text,
+            .form-label {
+                overflow-wrap: anywhere;
+            }
+
+            .d-grid .btn {
+                min-height: 46px;
+            }
+
+            h1,
+            .fw-bold,
+            .fw-semibold {
+                overflow-wrap: anywhere;
+            }
+        }
     </style>
 </head>
 <body>
@@ -213,6 +310,7 @@
                                     id="full_name"
                                     class="form-control form-control-lg"
                                     value="{{ old('full_name') }}"
+                                    placeholder="Juan Dela Cruz"
                                     required
                                 >
                             </div>
@@ -225,10 +323,13 @@
                                     id="contact_number"
                                     class="form-control form-control-lg"
                                     value="{{ old('contact_number') }}"
+                                    placeholder="09XXXXXXXXX"
                                     pattern="09[0-9]{9}"
                                     maxlength="11"
                                     inputmode="numeric"
+                                    required
                                 >
+                                <div class="form-text">Must start with 09 and be exactly 11 digits.</div>
                             </div>
                         </div>
                     </section>
@@ -244,6 +345,7 @@
                                     id="email"
                                     class="form-control form-control-lg"
                                     value="{{ old('email') }}"
+                                    placeholder="juan@example.com"
                                     required
                                 >
                             </div>
@@ -331,11 +433,13 @@
                                     id="student_id_number"
                                     class="form-control form-control-lg"
                                     value="{{ old('student_id_number') }}"
-                                    pattern="[0-9]{9}"
+                                    placeholder="20XXXXXXX"
+                                    pattern="20[0-9]{7}"
                                     maxlength="9"
                                     inputmode="numeric"
                                     required
                                 >
+                                <div class="form-text">Must start with 20 and be exactly 9 digits.</div>
                             </div>
 
                             <div class="col-md-6">
@@ -346,6 +450,7 @@
                                     id="course"
                                     class="form-control form-control-lg"
                                     value="{{ old('course') }}"
+                                    placeholder="BSIT"
                                     required
                                 >
                             </div>
@@ -373,6 +478,7 @@
                             id="student_id_photo"
                             class="form-control form-control-lg"
                             accept=".jpg,.jpeg,.png,.pdf"
+                            required
                         >
                         <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.</div>
                     </section>

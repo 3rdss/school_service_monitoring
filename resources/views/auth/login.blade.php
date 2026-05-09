@@ -108,6 +108,79 @@
         .password-toggle.is-visible .icon-visible {
             display: inline-flex;
         }
+
+        @media (max-width: 767.98px) {
+            .auth-shell {
+                min-height: auto;
+                padding-top: 1rem !important;
+                padding-bottom: 1rem !important;
+            }
+
+            .identity-panel,
+            .login-card {
+                border-radius: 14px;
+            }
+
+            .identity-panel {
+                padding: 1rem !important;
+            }
+
+            .identity-panel .display-6 {
+                font-size: 1.75rem;
+                line-height: 1.15;
+            }
+
+            .identity-panel .lead {
+                font-size: 1rem;
+            }
+
+            .system-mark {
+                width: 46px;
+                height: 46px;
+                margin-bottom: 1rem !important;
+            }
+
+            .identity-panel .mt-5 {
+                margin-top: 1.25rem !important;
+            }
+
+            .login-card .card-body {
+                padding: 1rem !important;
+            }
+
+            .login-card h2.h1 {
+                font-size: 1.9rem;
+            }
+
+            .form-control-lg,
+            .input-group-lg > .form-control,
+            .input-group-lg > .btn {
+                min-height: 46px;
+                font-size: 1rem;
+            }
+
+            .password-toggle {
+                min-width: 50px;
+            }
+
+            .d-flex.justify-content-between.align-items-center {
+                align-items: stretch !important;
+                flex-direction: column;
+            }
+
+            .d-flex.justify-content-between.align-items-center .btn {
+                min-height: 42px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            h1,
+            h2,
+            .fw-bold {
+                overflow-wrap: anywhere;
+            }
+        }
     </style>
 </head>
 <body>

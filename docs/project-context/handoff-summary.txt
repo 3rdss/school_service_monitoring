@@ -5,25 +5,28 @@ School Service Monitoring System
 
 CURRENT STACK:
 - Laravel 12
-- Blade
+- Blade web UI
 - Bootstrap only
 - MySQL via XAMPP/phpMyAdmin
 - Firestore for selected live operational bus tracking only
 - Firebase Auth custom token flow for Firestore client reads
+- Firebase Cloud Messaging for push notifications
 - Google Maps JavaScript API
 - Google Routes API service groundwork
-- Laravel session auth for web
-- Laravel Sanctum later for API/mobile
+- Laravel session auth for current web UI
+- Flutter is the current mobile-app direction
+- Laravel Sanctum is still planned later for API/mobile authentication
 
 LOCKED ARCHITECTURE:
 - MySQL is the permanent source of truth.
 - Laravel handles all writes, validation, approvals, logs, and business logic.
 - Firestore is only for selected live bus tracking data.
 - Clients must not write directly to Firestore.
+- Web/mobile clients may direct-read Firestore only for live tracking after Firebase Auth + rules are correct.
 - Sensitive uploads stay in Laravel private/local storage.
 - No Firebase Storage for sensitive documents.
 - No SMS OTP for now.
-- Bootstrap only.
+- Bootstrap only for web UI.
 - Blade only for the current web UI.
 - No Tailwind.
 - No Breeze UI.
@@ -43,114 +46,182 @@ IMPORTANT WORKING RULES:
 - Read other files only for reference unless they are required for the step.
 
 CURRENT REAL PROJECT STATUS:
-The project is much further than older archive/reference notes.
-Older files under docs/project-context/reference or archive are background only.
-The latest real source of truth is the current Laravel codebase plus this handoff file.
-The reference/archive folder should not be treated as implementation truth unless a future step explicitly asks to compare old notes.
+- The project is much further than older archive/reference notes.
+- The latest source of truth is the current Laravel codebase plus this handoff file.
+- The folder docs/project-context/reference or archive is background only.
+- Archive/reference files were reviewed for the mobile direction. The current direction is Flutter, not Android native.
+- If any old note implies Android native, treat it as historical context only.
+- Flutter mobile should use Laravel API endpoints for writes and business logic, plus Firebase SDKs for live Firestore reads and FCM.
 
-RECENT IMPORTANT ADDITIONS:
-- Public welcome page was polished into a real barangay/school transport landing page.
-- Login, student registration, and parent registration pages were polished with Bootstrap only.
-- Password visibility toggles were added to login and registration password fields.
-- Public contact request flow was added:
-  - contact_requests table
-  - ContactRequest model
-  - ContactRequestController
-  - POST contact-requests route
-  - welcome page contact request form
-- Contact request form is hidden until the user clicks Send Contact Request.
-- Super admin contact request inbox was added:
-  - superadmin/contact-requests
-  - unread/read status
-  - mark as read
-- Student course and year level were added:
-  - students.course
-  - students.year_level
-  - model fillable
-  - create/edit registration validation and forms
-  - pending/rejected student dashboard display only
-  - admin student review School Info display
-- Super admin dashboard was upgraded:
-  - system health totals
-  - barangay admin active/inactive counts
-  - contact request count
-  - privacy-safe barangay fleet overview
-  - View Summary per barangay
-- Super admin barangay summary page was added:
-  - aggregated counts
-  - admin active/inactive
-  - driver active/inactive
-  - bus status counts
-  - bus names/status/route/driver/active trip count/last activity
-  - no student names, parent details, uploaded documents, QR logs, or detailed driver behavior
-- Super admin management page was redesigned:
-  - Create Records
-  - Active Records
-  - Deleted Records
-  - Route Maintenance
-  - preserved existing form routes, field names, CSRF, methods, and actions
-- Email notification groundwork was confirmed and extended:
-  - Student approval/rejection email is implemented and real Gmail SMTP sending was tested successfully.
-  - Parent approval/rejection email uses the same Laravel mail pipeline and templates; full manual parent test is still recommended.
-  - Contact request email notification was added for the system owner/super admin.
-  - Contact request emails are intentionally sent to the system owner, not to the visitor.
-  - Local email testing can use MAIL_MAILER=log.
-  - Real Gmail SMTP works with a Google App Password.
-  - Never commit or share the real .env Gmail App Password.
-- FCM / push notification system was implemented and stabilized:
-  - fcm_tokens table, FcmToken model, FcmService, /fcm/token endpoint, FCM partial, and service worker are in place.
-  - notification_events table was added as permanent MySQL-backed notification memory.
-  - NotificationEvent model and NotificationEventService were added.
-  - NotificationEventService sends once by creating the notification_events row first, then calling FcmService.
-  - failed_at and failure_reason are stored when FCM delivery fails.
-  - dedupe_key is unique and prevents repeated sends.
-  - service worker respects payload data click_action and falls back to /dashboard.
-  - service worker uses safe default browser notification behavior with vibration; no custom autoplay sound is used in the worker.
-- Current approved FCM event types:
+RECENT FCM / NOTIFICATION STABILIZATION COMPLETED:
+- fcm:test-send command exists and works.
+- fcm:tokens read-only diagnostics command exists and works.
+- fcm:prune-invalid exists with dry-run first and explicit --delete mode.
+- Invalid/stale FCM token cleanup was tested for user 18.
+- User 18 was cleaned from 3 tokens to 2 valid tokens.
+- After cleanup, php artisan fcm:test-send 18 returned Sent=2, Failed=0.
+- Driver user 28 FCM test also returned Sent=2, Failed=0.
+- Token diagnostics now show safe token previews and short token hashes, never full tokens.
+- FCM service worker foreground and background behavior was inspected.
+- Service worker was made more reliable by loading Firebase config through /firebase-messaging-sw-config.js.
+- Foreground toast behavior was manually observed working.
+- Browser service worker status was manually observed as activated and running.
+- click_action routing is respected by the service worker.
+
+CURRENT FCM COMMANDS:
+- php artisan fcm:test-send {user_id}
+- php artisan fcm:tokens {user_id?}
+- php artisan fcm:prune-invalid {user_id?} --dry-run
+- php artisan fcm:prune-invalid {user_id?} --delete
+
+FCM TOKEN STORAGE STATUS:
+- fcm_tokens table exists.
+- FcmToken model exists.
+- FcmTokenController stores tokens through updateOrCreate(['token' => ...]).
+- fcm_tokens.token has a unique constraint in the migration.
+- Exact duplicate full tokens should update rather than duplicate.
+- Multiple tokens for one user can still be valid if the user has multiple browsers/devices/profiles.
+
+NOTIFICATION EVENT STATUS:
+- notification_events table exists as durable MySQL-backed notification memory.
+- NotificationEvent model exists.
+- NotificationEventService exists.
+- NotificationEventService creates the notification_events row before calling FcmService.
+- failed_at and failure_reason are stored when FCM delivery fails.
+- dedupe_key is unique and prevents repeated sends.
+- Current approved event types include:
   - bus_on_the_way
   - bus_arrived_pickup
   - bus_arrived_destination
   - bus_delayed
-- Implemented FCM triggers:
-  - Driver starts trip -> bus_on_the_way to approved same-barangay students and linked approved parents.
-  - Driver location enters pickup point radius -> bus_arrived_pickup to active waiting/im_here students at that exact pickup point and linked approved parents.
-  - Driver ends trip -> bus_arrived_destination to approved same-barangay students and linked approved parents.
-  - Scheduled/backend command detects stale active trip location -> bus_delayed to approved same-barangay students and linked approved parents.
-  - Student wait request -> driver notification still exists.
-  - Driver wait response -> student notification only; parents do not receive FCM for driver wait response.
-  - Boarding confirmation -> parent notification still exists.
-- Bus Delayed implementation details:
-  - MySQL trips.last_location_at was added as the business-rule source for delay detection.
-  - DriverLocationController updates trips.last_location_at after successful driver location processing.
-  - Firestore timestamps are not used for delay business logic.
-  - Artisan command: php artisan notifications:send-bus-delayed
-  - Command is scheduled every 5 minutes in routes/console.php.
-  - Delay threshold defaults to 10 minutes.
-  - Rule: active trip, started_at exists, ended_at null, latest activity is last_location_at or started_at, and latest activity is older than the threshold.
-  - Duplicate protection uses notification_events dedupe key trip:{trip_id}:user:{user_id}:type:bus_delayed.
-- FCM foreground sound polish:
-  - Student dashboard plays one short foreground sound for important in-page notifications with cooldown.
-  - Parent dashboard plays one short foreground sound for important parent trip/boarding notifications with cooldown.
-  - Parent dashboard does not play sound for driver wait responses because parent does not receive that push.
-  - Browser autoplay blocks are allowed to fail silently.
-- Regression/privacy testing was added:
-  - tests/Feature/PrivacyAndFcmRegressionTest.php
-  - tests/Feature/NotificationEventRegressionTest.php
-  - Coverage includes FCM token endpoint protection, private document access, barangay isolation, privacy-safe super admin summaries, notification dedupe, FCM failure recording, and major notification trigger behavior.
-- Database timezone cleanup was added:
-  - config/database.php now supports DB_TIMEZONE with default +00:00 for MySQL/MariaDB.
-  - .env and .env.example include DB_TIMEZONE=+00:00.
-  - Laravel DB sessions now align MySQL NOW() with Laravel UTC time.
-  - In phpMyAdmin manual timestamp testing, UTC_TIMESTAMP() remains the safest habit because phpMyAdmin may use a separate session timezone.
+  - student_waiting_state
+  - driver_response
+  - boarding_confirmation
+
+IMPLEMENTED FCM TRIGGERS:
+- Driver starts trip -> bus_on_the_way to approved same-barangay students and linked approved parents.
+- Driver location enters pickup point radius -> bus_arrived_pickup to active waiting/im_here students at that exact pickup point and linked approved parents.
+- Driver ends trip -> bus_arrived_destination to approved same-barangay students and linked approved parents.
+- Scheduled/backend command detects stale active trip location -> bus_delayed to approved same-barangay students and linked approved parents.
+- Student wait request / I'm Here -> driver notification now uses NotificationEventService durable memory.
+- Driver wait response -> student notification now uses NotificationEventService durable memory.
+- Parent does not receive FCM for driver wait response by design.
+- Boarding confirmation -> parent notification now uses NotificationEventService durable memory.
+
+BUS DELAYED STATUS:
+- MySQL trips.last_location_at is the business-rule source for delay detection.
+- DriverLocationController updates trips.last_location_at after successful driver location processing.
+- Firestore timestamps are not used for delay business logic.
+- Artisan command: php artisan notifications:send-bus-delayed
+- Scheduler entry exists in routes/console.php.
+- Production deployment must ensure Laravel scheduler is actually running.
+- Delay threshold defaults to 10 minutes.
+- Duplicate protection uses notification_events dedupe keys.
+
+FIRESTORE / LIVE TRACKING STATUS:
+- Laravel service account writes live tracking data to Firestore.
+- Client writes to Firestore remain forbidden.
+- Firestore security rules were moved away from public test-mode direction.
+- Current intended rules allow authenticated Firebase users to read same-barangay live tracking docs and block client writes.
+- Laravel service account writes should continue to bypass Firestore Security Rules through IAM/admin credentials.
+- Live tracking should still be manually retested after any Firebase rules/config change.
+
+STUDENT DASHBOARD CURRENT STATUS:
+- Student dashboard is standalone HTML/Blade, not layout-based.
+- FCM partial is included directly.
+- Toast notifications and foreground sound are present.
+- Pickup Details was cleaned so static pickup context is separate from live ETA/distance.
+- Pickup Details no longer duplicates dynamic distance.
+- Destination ETA shows route destination context.
+- Stop ETA & Distance is the dynamic selected/active pickup point distance.
+- Bus selection should not automatically force the first pickup point as selected.
+- Selected pickup point should follow what the student clicks or the pickup point accepted by wait request/range logic.
+
+PARENT DASHBOARD CURRENT STATUS:
+- Parent dashboard uses layout and FCM partial through the app layout.
+- Parent dashboard has read-only monitoring.
+- Parent waiting-state UI uses light polling, not map reloads.
+- Parent can show exact driver response status such as Driver will wait 10 minutes.
+- Parent does not receive FCM for driver wait responses by design.
+- Parent receives relevant trip/boarding notifications.
+
+DRIVER DASHBOARD CURRENT STATUS:
+- Driver dashboard uses layout and FCM partial through the app layout.
+- Driver can receive student waiting-state notifications.
+- Driver has wait request response controls.
+- Driver has QR validation and manual boarding flows.
+- Driver dashboard still contains some fallback/testing tracking controls that should be cleaned later when the flow is fully final.
+
+EMAIL NOTIFICATION STATUS:
+- Student approval/rejection email is implemented and real Gmail SMTP was manually confirmed working.
+- Parent approval/rejection uses the same mail pipeline and should be manually retested if not recently verified.
+- Contact request email notification to system owner/super admin exists.
+- CONTACT_REQUEST_MAIL_TO can be used to make recipient explicit.
+- Never commit or share real Gmail App Password.
 
 AUTH / REGISTRATION SAFETY:
-- Public default /register routes exist in routes/auth.php, but they only redirect to /.
-- Default RegisteredUserController is not connected to active routes.
-- There is no active auth.register Blade view in resources/views/auth.
-- The real public registration flows are:
+- Real public registration flows:
   - GET/POST /student/register
   - GET/POST /parent/register
-- Approval flow is not bypassed by /register in the current code.
+- Generic /register routes only redirect to role registration choices or do not create an approved account.
+- Approval flow is not bypassed.
+
+MOBILE / FLUTTER DIRECTION:
+- Current mobile direction is Flutter, not Android native.
+- Android / Play Store first is acceptable.
+- iOS deployment can be skipped for now.
+- Flutter code can still be written with iOS compatibility in mind.
+- Flutter itself is free and open source.
+- Google Play Console requires a one-time developer registration fee.
+- Apple Developer Program is only needed later if deploying to App Store/TestFlight, and is normally annual.
+- Backend is not mobile-ready yet because:
+  - routes/api.php does not exist.
+  - laravel/sanctum is not installed in composer.json.
+  - User model does not use HasApiTokens.
+  - Current auth is Laravel web/session auth.
+- Do not build Flutter against Blade pages.
+- Flutter should use JSON API endpoints protected by Sanctum later.
+
+RECOMMENDED MOBILE API FOUNDATION BEFORE FLUTTER UI:
+1. Install/configure Laravel Sanctum.
+2. Add routes/api.php.
+3. Add mobile login/logout/me endpoints.
+4. Return role, approval status, barangay_id, and linked student/parent/driver profile data.
+5. Add role-protected JSON endpoints for:
+   - student dashboard summary
+   - parent dashboard summary
+   - driver dashboard summary
+   - wait request / I'm Here actions
+   - driver response actions
+   - QR token retrieval / QR validation
+   - FCM token registration for mobile
+6. Keep Firestore direct-read only for selected live tracking.
+7. Keep all writes through Laravel API.
+
+SUGGESTED FLUTTER PACKAGES LATER:
+- firebase_core
+- firebase_auth
+- cloud_firestore
+- firebase_messaging
+- google_maps_flutter
+- mobile_scanner
+- flutter_secure_storage
+- http or dio
+- provider / riverpod / bloc depending on preferred state management
+
+CLEANUP / HARDENING SUGGESTIONS:
+1. Before production, reduce or guard verbose browser console logs, especially FCM token logs.
+2. Keep fcm:test-send, fcm:tokens, and fcm:prune-invalid as dev/admin diagnostic tools.
+3. Consider restricting diagnostic commands to non-production or trusted console users only by operational policy.
+4. Add notification history visibility later for barangay admin or super admin if needed.
+5. Configure production scheduler/cron for notifications:send-bus-delayed.
+6. Confirm route:cache compatibility after avoiding closure routes.
+7. Run php artisan route:cache in a deployment rehearsal later.
+8. Retest Firestore rules after deployment domain/config changes.
+9. Remove or hide driver fallback/testing controls before final release if no longer needed.
+10. Do a final Bootstrap consistency pass only after core regression is stable.
+11. Consider retention cleanup for old notification_events later, but not before deployment needs are clear.
+12. Add mobile API tests when Sanctum/API endpoints are introduced.
 
 COMPLETED / STABLE ENOUGH:
 - Authentication
@@ -206,78 +277,48 @@ COMPLETED / STABLE ENOUGH:
 - Public contact request submission
 - Student approval/rejection email notification
 - Parent approval/rejection email notification
-- Contact request email notification to system owner/super admin
+- Contact request email notification
 - FCM token registration endpoint and service worker
+- FCM diagnostic commands
+- FCM invalid token pruning command
 - NotificationEvent duplicate-prevention foundation
 - Bus On The Way FCM
 - Bus Arrived at Pickup Point FCM
-- Bus Arrived at Destination/School FCM via End Trip
-- Bus Delayed FCM via Laravel/MySQL stale-trip command
+- Bus Arrived at Destination/School FCM
+- Bus Delayed FCM
+- Student waiting state FCM to driver through NotificationEventService
+- Driver response FCM to student through NotificationEventService
+- Boarding confirmation FCM to parent through NotificationEventService
 - FCM foreground notification sound on student dashboard
 - FCM foreground notification sound on parent dashboard for parent-relevant trip/boarding alerts
 - Privacy and notification regression tests
 - MySQL/Laravel DB timezone alignment through DB_TIMEZONE=+00:00
 
-EMAIL NOTIFICATION STATUS:
-- Current Laravel mail transport can be tested safely with MAIL_MAILER=log.
-- Real Gmail SMTP was manually confirmed working for student approval and rejection.
-- Gmail SMTP requires 2-Step Verification and a Google App Password, not the normal Gmail password.
-- Contact request emails go to the system owner/super admin email address.
-- CONTACT_REQUEST_MAIL_TO may be added to .env later to make the contact request recipient explicit.
-- If CONTACT_REQUEST_MAIL_TO is not set, the contact request email falls back to MAIL_FROM_ADDRESS.
-- Parent approval/rejection should work through the same mail configuration, but still needs a manual parent test record if not already manually verified.
-
-FCM / PUSH NOTIFICATION STATUS:
-- FCM is implemented using the existing Laravel-first architecture.
-- MySQL notification_events is the durable memory for dedupe and send/failure tracking.
-- FCM is delivery only; Laravel decides all notification business rules.
-- Firestore is not used as the business-rule source for FCM.
-- Student/parent trip notifications use NotificationEventService dedupe.
-- Older one-off notification sends still exist where appropriate for current flows, such as driver wait response to student and boarding confirmation to parent.
-- Bus delayed command can be run manually:
-  - php artisan notifications:send-bus-delayed
-- Scheduler entry exists:
-  - Schedule::command('notifications:send-bus-delayed')->everyFiveMinutes()->withoutOverlapping()
-- Production/server deployment must ensure the Laravel scheduler is actually running, for example through cron or the hosting scheduler.
-- Current manual test status:
-  - Bus Delayed was confirmed to work after setting trips.last_location_at stale using UTC time.
-  - A timezone mismatch was found during phpMyAdmin testing and cleaned up with DB_TIMEZONE=+00:00.
-
-KNOWN CURRENT ISSUE / NEXT STABILIZATION TARGET:
-- Firestore client test-mode rules are expiring/expired and the app has shown "Live tracking failed to connect."
-- This affects browser/client live tracking reads.
-- This is separate from Bus Delayed, which now uses MySQL.
-- Next best step is to replace expiring Firestore test-mode rules with proper Firebase Auth based read rules while keeping client writes blocked.
-- Do not make Firestore public long-term.
-- Laravel service account writes should continue to be the only write path for live tracking data.
-
-DASHBOARD DESIGN DIRECTION:
-- Admin dashboard: white/light gray with green accents; operational barangay management.
-- Student dashboard: soft green/light background; friendly student flow focused on QR, tracking, wait request, and I'm Here.
-- Parent dashboard: light green/gray with soft blue accent; calm read-only guardian monitoring.
-- Driver dashboard: stronger green utility layout; active operational controls.
-- Super admin dashboard: white/light gray with navy/gold accent; system-owner control feeling.
+TEST STATUS:
+- NotificationEvent regression tests have passed.
+- Full test suite has passed.
+- A recurring Pest result-cache warning may appear:
+  vendor/pestphp/pest/.temp/test-results permission denied
+- The warning has not caused test failures.
 
 CURRENT BEST NEXT STEP:
-Firestore security rules and live tracking connection cleanup.
-
-WHY:
-The FCM notification foundation and trip notification triggers are now implemented and regression-tested. The visible remaining blocker is Firestore client live tracking failing because Firebase test-mode rules are expiring/expired. Fix this before adding more features so student/parent/driver live maps remain reliable.
+Manual real-flow FCM and role regression before mobile API work.
 
 RECOMMENDED NEXT STEP ORDER:
-1. Inspect current Firestore document paths written by LiveTrackingFirestoreService.
-2. Inspect Firebase custom token/client auth flow currently used by student/parent/admin live tracking.
-3. Draft Firestore rules that:
-   - allow authenticated Firebase users to read the needed live tracking documents
-   - block all client writes
-   - keep Laravel service account writes working
-4. Apply rules in Firebase console.
-5. Test student live tracking, parent read-only live tracking, admin live monitoring, and driver flow.
-6. Run:
-   - php artisan optimize:clear
-   - php artisan view:cache
-   - php artisan test --filter=NotificationEvent
-   - php artisan test
+1. Manually test real FCM flows:
+   - student wait request -> driver
+   - I'm Here -> driver
+   - driver response -> student
+   - start trip -> students/parents
+   - pickup arrival -> active pickup students/parents
+   - destination arrival -> students/parents
+   - boarding confirmation -> parent
+   - delayed notification through scheduler command
+2. Verify browser/device foreground and background notification display.
+3. Verify click_action opens the correct dashboard.
+4. Confirm Firestore rules/live tracking after current Firebase rules are published.
+5. Do role-based regression on student, parent, driver, admin, and super admin.
+6. Then start Mobile API Foundation with Sanctum.
 
 ROLE-BASED REGRESSION TEST ORDER:
 1. Public pages:
@@ -330,24 +371,14 @@ ROLE-BASED REGRESSION TEST ORDER:
    - tracking panel
    - announcements
 
-NEXT POSSIBLE WORK AFTER REGRESSION:
-1. Fix Firestore security rules/live tracking connection.
-2. Confirm all FCM trip notifications manually on real devices/browsers.
-3. Ensure the Laravel scheduler is configured outside local manual command execution.
-4. Add notification history/admin visibility if needed.
-5. Fix any regression found during role-based testing.
-6. Polish super admin edit pages if needed.
-7. Polish admin CRUD pages for consistency if needed.
-8. Global Bootstrap consistency pass.
-9. Final documentation and deployment checklist.
-
 NOTES FOR FUTURE STEPS:
-- Do not add another large feature before regression testing unless the user explicitly asks.
+- Do not add another large feature before regression testing unless explicitly asked.
 - Do not redesign all dashboards at once.
-- Avoid touching driver, student, parent, admin, or super admin modules unless they are directly required for the current step.
+- Avoid touching driver, student, parent, admin, or super admin modules unless directly required for the current step.
 - Keep public registration approval flow intact.
 - Keep sensitive uploads private/local.
 - Keep Firestore limited to live tracking only.
 - Do not use Firestore as source of truth for notification business rules.
 - Do not add duplicate notification systems; extend NotificationEventService and notification_events.
 - Use DB_TIMEZONE=+00:00 for Laravel/MySQL consistency.
+- Mobile API should come before Flutter UI implementation.

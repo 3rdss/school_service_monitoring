@@ -28,11 +28,11 @@ Hindi mo gagamitin ngayon
 •	Directions API (Legacy)
 Firebase’s pricing page shows App Check as no-cost, Cloud Messaging (FCM) as no-cost, while phone authentication is billed per SMS sent. Firestore has no-cost Spark usage up to 1 GiB stored data, 50K reads/day, 20K writes/day, 20K deletes/day, and 10 GiB/month network egress before pay-as-you-go pricing applies. (firebase.google.com)
 Ano ibig sabihin ng bawat package mo?
-Cloud Firestore Android SDK
-Ito ang Android SDK na gagamitin mo para sa native Android app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa native Android app. (firebase.google.com)
-Firebase Authentication Android SDK
-Ito ang Android SDK para makapag-sign in ang native Android app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa native Android app. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
-Firebase Cloud Messaging Android SDK
+cloud_firestore
+Ito ang Flutter plugin na gagamitin mo para sa mobile app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa Flutter. (pub.dev)
+firebase_auth
+Ito ang Flutter plugin para makapag-sign in ang app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa Flutter. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
+firebase_messaging
 Ito ang para sa push notifications. Since gusto mo ng:
 •	bus on the way
 •	bus arrived
@@ -43,11 +43,11 @@ YES, gagamitin mo ito. (pub.dev)
 App Check
 Ito ay dagdag proteksyon laban sa fake/unauthorized app traffic. Hindi ito kapalit ng auth. Protection layer siya. Kasama siya sa final architecture, pero hindi ko siya gagawing blocker sa first coding milestone. Kapag stable na ang core system, saka mo siya i-on bago public testing or pilot. Firebase’s pricing page lists App Check as no-cost, and Firebase’s App Check docs say it helps ensure only your app can access your project’s Firebase resources. (firebase.google.com) (firebase.google.com)
 Direct ba sa web din?
-Yes, pero hindi gamit ang native Android SDK list sa ibaba.
-Sa native Android app, gagamit ka ng:
-•	Cloud Firestore Android SDK
-•	Firebase Authentication Android SDK
-•	Firebase Cloud Messaging Android SDK
+Yes, pero hindi gamit ang Flutter package.
+Sa Flutter mobile, gagamit ka ng:
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
 Sa Laravel Blade web, ang gagamitin mo ay:
 •	Firebase Web SDK / Firestore JS SDK
 •	Firebase Auth JS for custom-token sign-in sa browser
@@ -77,7 +77,7 @@ Final architecture decision:
 •	Web clients and mobile clients = direct read/listen sa Firestore for live tracking only
 •	All writes = dadaan sa Laravel backend first
 •	Push notifications = FCM
-•	Maps/ETA = Routes API + Maps JS / Android native map SDKs
+•	Maps/ETA = Routes API + Maps JS / Flutter map SDKs
 This setup matches Firebase’s Firestore security model, where client-side access should be protected by Firebase Authentication plus Security Rules, while server-side access uses server credentials and bypasses Security Rules. (firebase.google.com)
 ________________________________________
 1) ROLES NG SYSTEM
@@ -579,10 +579,12 @@ The system will monitor real-time speed data using GPS integration. If the drive
 Data Collected:
 • GPS speed and location
 • Acceleration patterns
+• Sudden braking incidents
 Functionality:
 • Administrator sets a predefined maximum speed limit
 • System automatically detects overspeed events
 • Logs speed violations with time and location
+• Detects harsh braking based on acceleration threshold
 • Generates safety event records per trip
 All incidents are stored and processed for performance evaluation.
 
@@ -620,6 +622,7 @@ Analytics Dashboard
 Ito ang summary / pattern / trends.
 Dapat kasama rito:
 •	speed violation count
+•	harsh braking count
 •	driver safety compliance
 •	wait request fulfillment statistics
 •	missed boarding statistics
@@ -689,7 +692,7 @@ File security
 Student IDs and parent proof documents must be stored in Laravel private/local storage, not public disk. Laravel docs say the public disk is for publicly accessible files and stores them in storage/app/public; Laravel 12’s local disk defaults to storage/app/private unless configured otherwise. (laravel.com) (laravel.com)
 ________________________________________
 ________________________________________
-15) PAANO IDE-DEFEND ANG SPEED, OVERSPEEDING
+15) PAANO IDE-DEFEND ANG SPEED, OVERSPEEDING, AT HARSH BRAKING
 Ito ang simplest explanation para sa panel:
 Speed computation
 Kinukuha ang dalawang GPS points at timestamps/ get two GPS points
@@ -701,6 +704,10 @@ Overspeeding
 Kapag ang computed speed ay lampas sa admin-defined speed limit / If speed > admin-defined threshold:
 •	magla-log ng overspeed incident
 •	save time and location
+Harsh braking
+Kapag biglang bumaba ang speed sa short interval/ If speed drops sharply within a short interval:
+•	compute speed difference/ compute speed delta
+•	kung lampas sa threshold, log as harsh braking/ if above threshold, log harsh braking
 Importante:
 •	pure mathematical computation ito
 •	no external API needed
@@ -712,7 +719,7 @@ Gagamitin
 •	Maps JavaScript API for web map rendering
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	Google Maps SDK for Android for mobile maps
+•	google_maps_flutter for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -733,7 +740,7 @@ ________________________________________
 Yung nasa paper mo ay pwede na:
 •	Laravel
 •	MySQL
-•	Native Android app
+•	Flutter
 •	Firebase / Firestore / FCM
 •	Google Maps Platform
 •	REST API
@@ -757,17 +764,17 @@ Backend
 •	server-side validation
 •	Laravel private/local file storage
 Laravel’s docs describe the public disk as publicly accessible and the local disk as private by default in Laravel 12. (laravel.com) (laravel.com)
-Mobile (Native Android)
-•	Native Android app
-•	Google Maps SDK for Android
+Mobile (Flutter)
+•	Flutter
+•	google_maps_flutter
 •	geolocator
 •	mobile_scanner
-•	Cloud Firestore Android SDK
-•	Firebase Authentication Android SDK
-•	Firebase Cloud Messaging Android SDK
-•	Android secure local storage / Keystore
-•	Retrofit or OkHttp
-Cloud Firestore Android SDK is for Firestore realtime access, Firebase Authentication Android SDK is for Firebase Authentication, and Firebase Cloud Messaging Android SDK is for FCM. (firebase.google.com) (firebase.google.com) (firebase.google.com)
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+•	flutter_secure_storage
+•	http or dio
+cloud_firestore is the Flutter plugin for Firestore realtime access, firebase_auth is for Firebase Authentication, and firebase_messaging is for FCM. (pub.dev) (pub.dev) (pub.dev)
 Firebase services
 •	Firestore
 •	Firebase Authentication
@@ -827,14 +834,14 @@ Current billing facts
 •	Routes API requires billing enabled and is billed by request or by returned elements depending on method used. (developers.google.com)
 
 Mobile Application
-• Native Android app
+• Flutter
 • 1 app and 1 web only for students, drivers, parents, and admin they all access app and web but they log in different role and they have control based on their role 
 🗺 Mapping & Tracking
 •	Google Maps Platform
 •	Maps JavaScript API
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	Google Maps SDK for Android for mobile maps
+•	google_maps_flutter for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -866,12 +873,13 @@ Map Optimization
 • Avoid automatic page refresh.
 • Use controlled refresh intervals.
 ________________________________________
- Overspeeding
+ Overspeeding & Sudden Braking Detection
 • Use GPS coordinates and timestamps.
 • Compute speed using:
 speed = distance ÷ time
 • Detect:
 o Speed exceeding predefined threshold ( overspeeding)
+o Sudden speed drop within short interval ( harsh or sudden braking )
 • No additional external API required.
 ________________________________________
 Geolocation Usage
@@ -891,9 +899,9 @@ Ang pinakaimportanteng tandaan:
 •	YES Firestore
 •	YES direct read
 •	NO direct write
-•	YES Cloud Firestore Android SDK
-•	YES Firebase Authentication Android SDK
-•	YES Firebase Cloud Messaging Android SDK
+•	YES cloud_firestore
+•	YES firebase_auth
+•	YES firebase_messaging
 •	LATER YES App Check
 •	NO SMS OTP
 •	NO Firebase Storage for now
@@ -932,34 +940,6 @@ Ang final system logic ay:
 •	soft delete ang gagamitin para recoverable ang important records
 •	ang Laravel admin panel ay puwedeng gumamit ng Bootstrap para mas mabilis ang frontend styling at mas organized ang UI development
 ________________________________________
-Para sa case mo, ibig sabihin nito:
-puwede kang maglagay ng project instruction gaya ng:
-•	Bootstrap only 
-•	Laravel 12 
-•	MySQL source of truth 
-•	Firestore live-read only later 
-•	no Tailwind 
-•	follow phase order strictly 
-•	avoid rework 
-•	give exact copy-paste code 
-Magandang-maganda ito para hindi ulit maligaw ang bagong chat.
-________________________________________
-Best setup for your next new chat
-Ito ang pinaka-safe para hindi maulit yung “naloko-loko” na new chat:
-Inside the same Project:
-Add these as project sources:
-1.	Project summary / handoff 
-2.	Final architecture decisions 
-3.	Current phase + next step 
-4.	optional: key Laravel files list 
-Then create a new chat inside that same project
-At sa first message mo, i-paste mo pa rin ang summary + sabihin:
-•	current completed step 
-•	exact next step 
-•	Bootstrap only 
-•	follow existing project structure 
-•	give exact copy-paste code only 
-________________________________________
 DETAILED HANDOFF SUMMARY FOR NEW CHAT
 Ito ang pwede mong i-paste sa new chat.
 Ito na ang pinaka-importanteng part.
@@ -978,15 +958,15 @@ Web / Backend
 •	REST API later 
 •	Laravel Sanctum later for API/mobile 
 Mobile later
-•	Native Android app (Android Studio + Kotlin) 
-•	Google Maps SDK for Android 
-•	Fused Location Provider / Android location APIs 
-•	ML Kit Barcode Scanning or Android QR scanner library 
-•	Cloud Firestore Android SDK 
-•	Firebase Authentication Android SDK 
-•	Firebase Cloud Messaging Android SDK 
-•	Android secure local storage / Keystore 
-•	Retrofit or OkHttp 
+•	Flutter 
+•	google_maps_flutter 
+•	geolocator 
+•	mobile_scanner 
+•	cloud_firestore 
+•	firebase_auth 
+•	firebase_messaging 
+•	flutter_secure_storage 
+•	http or dio 
 Firebase later
 •	Firestore = live operational data only 
 •	Firebase Authentication = for client Firestore access 
@@ -1009,722 +989,77 @@ Security / architecture rules
 •	Breeze already removed 
 •	private/local file storage for student IDs and parent proof docs 
 ________________________________________
-IMPORTANT STYLE RULES
-•	Follow the project flow strictly 
-•	Do not jump randomly 
-•	Avoid rework 
-•	Prefer stable forward progress 
-•	Use exact final copy-paste code when possible 
-•	Keep same project structure and naming style 
-•	No Tailwind, no Breeze UI 
-•	Use Bootstrap Blade pages only 
-•	Role-based route groups 
-•	Simple controllers, explicit validation 
-•	Do not redesign unrelated parts during a step 
+PROJECT TITLE
+School Service Monitoring System
+CURRENT STACK AND LOCKED RULES
+Use only this stack and direction:
+Web / Backend
+•	Laravel 12
+•	Blade
+•	Bootstrap only
+•	MySQL via XAMPP/phpMyAdmin
+•	Laravel session authentication for web
+•	Laravel private/local storage for sensitive files
+•	REST API later
+•	Laravel Sanctum later for API/mobile
+Mobile later
+•	Flutter
+•	google_maps_flutter
+•	geolocator
+•	mobile_scanner
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+•	flutter_secure_storage
+•	http or dio
+Firebase later
+•	Firestore = live operational data only
+•	Firebase Authentication = for client Firestore access
+•	custom token flow from Laravel later
+•	Firebase Cloud Messaging later
+•	App Check later
+•	NO direct Firestore write from clients
+•	NO Firebase Storage for sensitive docs
+•	NO SMS OTP for now
+Maps later
+•	Google Maps JavaScript API
+•	Routes API / Routes library
+•	NO legacy Directions API / Distance Matrix API usage in final design
 ________________________________________
 FINAL ARCHITECTURE DECISION
 This is locked:
-•	MySQL = source of truth 
-•	Laravel = all writes/validation/auth/approvals/logs 
-•	Firestore = live bus data only later 
-•	Web/mobile clients = direct Firestore read/listen only later 
-•	All writes = Laravel backend first 
-•	Push = FCM later 
-•	Firestore access later must use Firebase Auth + Security Rules 
-•	API/mobile later uses Sanctum 
-•	Sensitive uploads stay in Laravel private/local storage 
+•	MySQL = permanent records / source of truth
+•	Laravel = all writes, validation, authentication, approvals, logs, and business logic
+•	Firestore = live bus data only later
+•	Web/mobile clients = direct Firestore read/listen only later
+•	All writes = Laravel backend first
+•	Push notifications = FCM later
+•	Firestore access later must use Firebase Auth + Security Rules
+•	API/mobile later uses Sanctum
+•	Sensitive uploads stay in Laravel private/local storage
+•	Bootstrap only, no Tailwind
+•	Breeze already removed and must not be reintroduced
+This matches the project’s locked architecture direction and keeps the backend as the source of truth while reserving Firestore for live operational data later.
 ________________________________________
-ORIGINAL PHASE FLOW TO FOLLOW
-Phase 1 — Foundation
-done
-Phase 2 — Core database design
-partially done
-Phase 3 — Authentication and RBAC
-mostly done
-Phase 4 — Admin management modules
-partially done
-Phase 5 — Student and parent approval flow
-mostly done
-Phase 6 — Driver module
-not started yet
-Phase 7 — Tracking and maps
-not started yet
-Phase 8 — Wait request / I’m here logic
-not started yet
-Phase 9 — QR boarding
-not started yet
-Phase 10 — Analytics / audit logs / safety logic
-not started yet
-Phase 11 — Native Android mobile app
-not started yet
-________________________________________
-WHAT IS ALREADY DONE
-Foundation
-•	Laravel project setup done 
-•	database connected 
-•	migrations working 
-•	git already in use 
-Auth / RBAC
-•	login works 
-•	logout works 
-•	forgot password works 
-•	reset password works 
-•	profile page works 
-•	role-based dashboard redirect works 
-•	roles used in users table: 
-o	super_admin 
-o	admin 
-o	student 
-o	parent 
-Bootstrap migration
-•	Bootstrap is now the web UI direction 
-•	Breeze package removed 
-•	Tailwind removed 
-•	do not reintroduce Tailwind/Breeze 
-Super Admin
-Done:
-•	create barangay 
-•	list barangays 
-•	edit barangay 
-•	soft delete barangay 
-•	restore barangay 
-•	permanent delete barangay 
-•	create barangay admin 
-•	list barangay admins 
-•	edit barangay admin 
-•	soft delete barangay admin 
-•	restore barangay admin 
-•	permanent delete barangay admin 
-Important final rule:
-•	barangay admin does NOT use approval_status 
-•	barangay admin uses active/inactive only 
-Barangay Admin
-Done:
-•	admin dashboard 
-•	student management page 
-•	parent management page 
-•	approve student 
-•	reject student 
-•	approve parent 
-•	reject parent 
-Student registration
-Done:
-•	public student registration form 
-•	fields: 
-o	barangay 
-o	full name 
-o	email 
-o	password 
-o	contact number 
-o	student ID number 
-o	student ID file upload 
-•	creates user with role=student 
-•	creates student record linked by user_id 
-•	pending by default 
-•	can login after register 
-•	student dashboard exists 
-•	pending/rejected/approved status logic exists 
-•	student can edit registration while pending/rejected 
-•	edit resubmission sets status back to pending 
-•	rejection reason now exists 
-•	student dashboard shows rejection reason 
-•	student edit page shows previous rejection reason 
-Student validation
-Done:
-•	contact number must be PH format: 
-o	starts with 09 
-o	exactly 11 digits 
-•	student ID must be exactly 9 digits 
-•	file validation: 
-o	jpg/jpeg/png/pdf 
-o	max 2MB 
-Parent registration
-Done:
-•	public parent registration form 
-•	fields: 
-o	barangay 
-o	full name 
-o	email 
-o	password 
-o	contact number 
-o	student ID number 
-o	relationship 
-o	proof document upload 
-•	creates user with role=parent 
-•	creates parent record linked by user_id 
-•	pending by default 
-•	can login after register 
-•	parent dashboard exists 
-•	pending/rejected/approved status logic exists 
-•	parent can edit registration while pending/rejected 
-•	edit resubmission sets status back to pending 
-•	rejection reason now exists 
-•	parent dashboard shows rejection reason 
-•	parent edit page shows previous rejection reason 
-Parent validation
-Done:
-•	student must exist first 
-•	student ID must match selected barangay 
-•	duplicate parent registration for same student in same barangay is blocked 
-•	same checks apply on parent edit 
-•	contact number PH format validation 
-•	student ID exactly 9 digits 
-•	proof document validation: 
-o	jpg/jpeg/png/pdf 
-o	max 4MB 
-File uploads
-Done:
-•	student ID upload 
-•	parent proof upload 
-•	sensitive files moved to Laravel local/private storage 
-•	no public storage for sensitive files 
-•	secure file access controller exists 
-•	file viewing routes are protected 
-•	access allowed only for: 
-o	super admin 
-o	same-barangay admin 
-o	owner student for own ID file 
-o	owner parent for own proof file 
-Admin review pages
-Done:
-•	admin students page shows uploaded student file with secure view route 
-•	admin parents page shows uploaded proof file with secure view route 
-•	admin pages are Bootstrap-based 
-•	some UI columns were rearranged for readability and that is okay 
-Rejection reason
-Done:
-•	rejection_reason added to students table 
-•	rejection_reason added to parents table 
-•	admin reject saves typed reason 
-•	approve clears rejection reason 
-•	resubmit/edit clears rejection reason and sets status back to pending 
-•	rejection reason shown on dashboard/edit pages 
-Mail notifications
-Done in LOG mode only:
-•	student approved mail logged 
-•	student rejected mail logged 
-•	parent approved mail logged 
-•	parent rejected mail logged 
-Current mail setup:
-•	use MAIL_MAILER=log 
-•	logs appear in: 
-o	storage/logs/laravel.log 
-This is intentional and low-cost for development.
-Real email provider is not needed yet.
-________________________________________
-IMPORTANT CURRENT ISSUES / LATEST STATE
-Latest small UI issue just handled
-•	reject button UI should stay clean: 
-o	approve and reject same size 
-o	rejection textarea hidden until reject clicked 
-•	this was being adjusted with Bootstrap collapse 
-File replace issue
-There was an issue where replacing uploaded file seemed to still show old file.
-Likely cache-related.
-Latest fix direction includes:
-•	no-cache headers in FileAccessController 
-•	cache-busting query param using updated_at in file links 
-•	delete old local file when replacing with new one 
-•	keep current file visible in dashboard/edit page 
-This needs to remain in the project state and should not be accidentally reverted.
-________________________________________
-IMPORTANT PERMISSION RULES
-•	super admin can manage barangays and barangay admins 
-•	barangay admin only sees own barangay data 
-•	student only sees own student dashboard and own file 
-•	parent only sees own parent dashboard and own file 
-•	same-barangay isolation is critical 
-•	no cross-barangay visibility 
-________________________________________
-IMPORTANT FILES CURRENTLY CENTRAL
-Controllers:
-•	DashboardController 
-•	StudentRegistrationController 
-•	ParentRegistrationController 
-•	StudentDashboardController 
-•	ParentDashboardController 
-•	FileAccessController 
-•	Admin\StudentManagementController 
-•	Admin\ParentManagementController 
-•	SuperAdmin\BarangayAdminManagementController 
-•	Auth\AuthenticatedSessionController 
-•	ProfileController 
-Views:
-•	welcome.blade.php 
-•	auth/login.blade.php 
-•	auth/forgot-password.blade.php 
-•	auth/reset-password.blade.php 
-•	profile/edit.blade.php 
-•	student-registration/create.blade.php 
-•	student-registration/edit.blade.php 
-•	parent-registration/create.blade.php 
-•	parent-registration/edit.blade.php 
-•	student/dashboard.blade.php 
-•	parent/dashboard.blade.php 
-•	admin/students/index.blade.php 
-•	admin/parents/index.blade.php 
-•	dashboards/admin.blade.php 
-•	superadmin/management.blade.php 
-•	superadmin/edit-barangay.blade.php 
-•	superadmin/edit-admin.blade.php 
-•	dashboards/super-admin.blade.php 
-Routes:
-•	routes/web.php 
-Models:
-•	User 
-•	Barangay 
-•	Student 
-•	ParentModel 
-Mail:
-•	StudentStatusMail 
-•	ParentStatusMail 
-•	emails/student-status.blade.php 
-•	emails/parent-status.blade.php 
-________________________________________
-WHAT IS NOT DONE YET
-Phase 5 remaining polish
-Optional / can be done later:
-•	registration submitted email log 
-•	filters/search/tabs in admin tables 
-•	richer rejection workflow 
-•	UI polish 
-These are not blockers now.
-Core modules not started yet
-•	driver management 
-•	bus management 
-•	route management 
-•	schedule management 
-•	pickup point management 
-•	announcements 
-•	reports 
-•	analytics 
-•	audit logs 
-•	QR boarding 
-•	wait request / I’m here 
-•	trip logic 
-•	live maps 
-•	Firestore live tracking integration 
-•	Firebase custom token auth flow 
-•	FCM push notifications 
-•	Native Android app integration 
-________________________________________
-EXACT CURRENT STOP POINT
-We are stopping after:
-•	Phase 5 mostly completed 
-•	rejection reason added 
-•	mail log notifications added 
-•	secure private file access in place 
-•	approval flow mostly stable 
-•	Step 31 is intentionally deferred as future improvement 
-________________________________________
-STEP 31 STATUS
-Step 31 is NOT removed.
-It is moved into:
-future improvements / polish
-Possible later items:
-•	registration submitted mail 
-•	search/filter/tabs for student and parent admin tables 
-•	better status summaries 
-•	richer rejection workflow 
-•	UI polish 
-This should stay in the plan as optional improvements, not as the immediate next step.
-________________________________________
-CORRECT NEXT STEP
-STEP 32 — Driver Management Module
-This is the next actual build step.
-Goal of Step 32
-Start the operational/transport side of the system with:
-•	Driver model/table if not yet complete 
-•	Driver account creation by barangay admin 
-•	Driver listing for same barangay only 
-•	Driver edit 
-•	Driver delete/restore if needed 
-•	assign driver to bus later 
-•	role = driver 
-•	driver dashboard later shows assigned bus only 
-Important constraints for Step 32
-•	use Bootstrap only 
-•	follow existing Blade/controller style 
-•	exact copy-paste code preferred 
-•	keep barangay filtering strict 
-•	do not jump yet to maps or Firestore 
-•	do not skip directly to buses/routes before driver structure is stable unless a migration dependency requires coordinated setup 
-________________________________________
-IMPORTANT INSTRUCTION FOR THE NEW CHAT
-Continue from:
-Step 32 — Driver Management Module
-Use:
-•	Bootstrap only 
-•	existing project structure 
-•	same coding style 
-•	exact final copy-paste code 
-•	do not rework completed approval flow 
-•	keep Step 31 as future optional polish 
-•	follow revised architecture decisions already locked 
+IMPORTANT STYLE RULES
+•	Follow the project flow strictly
+•	Do not jump randomly
+•	Avoid rework
+•	Prefer steady forward progress
+•	Use exact final copy-paste code when possible
+•	Keep same project structure and naming style
+•	No Tailwind
+•	No Breeze UI
+•	Use Bootstrap Blade pages only
+•	Use role-based route groups
+•	Use simple controllers and explicit validation
+•	Do not redesign unrelated parts during a step
+•	Always say clearly:
+o	which file to open
+o	whether to replace whole file or only part
+o	what exact code to paste
+o	what terminal commands to run
+These rules match the user’s project preferences for careful planning, avoiding backtracking, and keeping Bootstrap as the long-term UI framework.
 
-
-sample code:
-file:StudentRegistrationController.php
-code:
-<?php
-
-namespace App\Http\Controllers;
-
-use App\Models\Barangay;
-use App\Models\Student;
-use App\Models\User;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
-
-class StudentRegistrationController extends Controller
-{
-    public function create(): View
-    {
-        $barangays = Barangay::where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('student-registration.create', compact('barangays'));
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
-            'full_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email|unique:students,email',
-            'password' => 'required|string|min:8|confirmed',
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number'],
-            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
-        ], [
-            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
-            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
-        ]);
-
-        $studentIdPhotoPath = null;
-
-        if ($request->hasFile('student_id_photo')) {
-            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
-        }
-
-        $user = User::create([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'student',
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'is_active' => true,
-        ]);
-
-        Student::create([
-            'user_id' => $user->id,
-            'barangay_id' => $validated['barangay_id'],
-            'student_id_number' => $validated['student_id_number'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_photo' => $studentIdPhotoPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
-
-        return redirect()
-            ->route('login')
-            ->with('status', 'Student registration submitted successfully. You may now log in and wait for admin approval.');
-    }
-
-    public function edit(): View
-    {
-        $user = Auth::user();
-
-        $student = Student::where('user_id', $user->id)->firstOrFail();
-
-        if (!in_array($student->status, ['pending', 'rejected'])) {
-            abort(403, 'You can only edit your registration while pending or rejected.');
-        }
-
-        $barangays = Barangay::where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('student-registration.edit', compact('student', 'barangays'));
-    }
-
-    public function update(Request $request): RedirectResponse
-    {
-        $user = Auth::user();
-
-        $student = Student::where('user_id', $user->id)->firstOrFail();
-
-        if (!in_array($student->status, ['pending', 'rejected'])) {
-            abort(403, 'You can only edit your registration while pending or rejected.');
-        }
-
-        $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
-            'full_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9', 'unique:students,student_id_number,' . $student->id],
-            'student_id_photo' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
-        ], [
-            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
-            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
-        ]);
-
-        $studentIdPhotoPath = $student->student_id_photo;
-
-        if ($request->hasFile('student_id_photo')) {
-            if ($student->student_id_photo && Storage::disk('local')->exists($student->student_id_photo)) {
-                Storage::disk('local')->delete($student->student_id_photo);
-            }
-
-            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
-        }
-
-        $user->update([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-        ]);
-
-        $student->update([
-            'barangay_id' => $validated['barangay_id'],
-            'student_id_number' => $validated['student_id_number'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_photo' => $studentIdPhotoPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
-
-        return redirect()
-            ->route('student.dashboard')
-            ->with('success', 'Student registration updated successfully. Your status is now pending review.');
-    }
-}
-
-file:ParentRegistrationController.php
-<?php
-
-namespace App\Http\Controllers;
-
-use App\Models\Barangay;
-use App\Models\ParentModel;
-use App\Models\Student;
-use App\Models\User;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
-
-class ParentRegistrationController extends Controller
-{
-    public function create(): View
-    {
-        $barangays = Barangay::where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('parent-registration.create', compact('barangays'));
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
-            'full_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email|unique:parents,email',
-            'password' => 'required|string|min:8|confirmed',
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9'],
-            'relationship' => 'nullable|string|max:255',
-            'proof_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
-        ], [
-            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
-            'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
-            'proof_document.max' => 'Proof document must not exceed 4MB.',
-        ]);
-
-        $student = Student::where('student_id_number', $validated['student_id_number'])
-            ->where('barangay_id', $validated['barangay_id'])
-            ->first();
-
-        if (!$student) {
-            return back()
-                ->withErrors([
-                    'student_id_number' => 'No student record was found with that Student ID Number in the selected barangay.',
-                ])
-                ->withInput();
-        }
-
-        $existingParent = ParentModel::where('student_id_number', $validated['student_id_number'])
-            ->where('barangay_id', $validated['barangay_id'])
-            ->whereNull('deleted_at')
-            ->exists();
-
-        if ($existingParent) {
-            return back()
-                ->withErrors([
-                    'student_id_number' => 'A parent registration already exists for this student in the selected barangay.',
-                ])
-                ->withInput();
-        }
-
-        $proofDocumentPath = null;
-
-        if ($request->hasFile('proof_document')) {
-            $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
-        }
-
-        $user = User::create([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'parent',
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'is_active' => true,
-        ]);
-
-        ParentModel::create([
-            'user_id' => $user->id,
-            'barangay_id' => $validated['barangay_id'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_number' => $validated['student_id_number'],
-            'relationship' => $validated['relationship'] ?? null,
-            'proof_document' => $proofDocumentPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
-
-        return redirect()
-            ->route('login')
-            ->with('status', 'Parent registration submitted successfully. You may now log in and wait for admin approval.');
-    }
-
-    public function edit(): View
-    {
-        $user = Auth::user();
-
-        $parent = ParentModel::where('user_id', $user->id)->firstOrFail();
-
-        if (!in_array($parent->status, ['pending', 'rejected'])) {
-            abort(403, 'You can only edit your registration while pending or rejected.');
-        }
-
-        $barangays = Barangay::where('is_active', true)
-            ->orderBy('name')
-            ->get();
-
-        return view('parent-registration.edit', compact('parent', 'barangays'));
-    }
-
-    public function update(Request $request): RedirectResponse
-    {
-        $user = Auth::user();
-
-        $parent = ParentModel::where('user_id', $user->id)->firstOrFail();
-
-        if (!in_array($parent->status, ['pending', 'rejected'])) {
-            abort(403, 'You can only edit your registration while pending or rejected.');
-        }
-
-        $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
-            'full_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:parents,email,' . $parent->id,
-            'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'digits:9'],
-            'relationship' => 'nullable|string|max:255',
-            'proof_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096',
-        ], [
-            'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
-            'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
-            'proof_document.max' => 'Proof document must not exceed 4MB.',
-        ]);
-
-        $student = Student::where('student_id_number', $validated['student_id_number'])
-            ->where('barangay_id', $validated['barangay_id'])
-            ->first();
-
-        if (!$student) {
-            return back()
-                ->withErrors([
-                    'student_id_number' => 'No student record was found with that Student ID Number in the selected barangay.',
-                ])
-                ->withInput();
-        }
-
-        $existingParent = ParentModel::where('student_id_number', $validated['student_id_number'])
-            ->where('barangay_id', $validated['barangay_id'])
-            ->where('id', '!=', $parent->id)
-            ->whereNull('deleted_at')
-            ->exists();
-
-        if ($existingParent) {
-            return back()
-                ->withErrors([
-                    'student_id_number' => 'A parent registration already exists for this student in the selected barangay.',
-                ])
-                ->withInput();
-        }
-
-        $proofDocumentPath = $parent->proof_document;
-
-        if ($request->hasFile('proof_document')) {
-            if ($parent->proof_document && Storage::disk('local')->exists($parent->proof_document)) {
-                Storage::disk('local')->delete($parent->proof_document);
-            }
-
-            $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
-        }
-
-        $user->update([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-        ]);
-
-        $parent->update([
-            'barangay_id' => $validated['barangay_id'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_number' => $validated['student_id_number'],
-            'relationship' => $validated['relationship'] ?? null,
-            'proof_document' => $proofDocumentPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
-
-        return redirect()
-            ->route('parent.dashboard')
-            ->with('success', 'Parent registration updated successfully. Your status is now pending review.');
-    }
-}
 
 

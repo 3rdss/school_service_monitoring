@@ -265,7 +265,10 @@ class StudentWaitingStateController extends Controller
                         ? 'Wait Request'
                         : 'I’m at the Pick-up Point',
                     'bus_name' => $existingState->bus?->bus_name ?? '—',
+                    'pickup_point_id' => $existingState->pickup_point_id,
                     'pickup_point_name' => $existingState->pickupPoint?->pickup_point_name ?? '—',
+                    'pickup_point_latitude' => $existingState->pickupPoint?->latitude,
+                    'pickup_point_longitude' => $existingState->pickupPoint?->longitude,
                     'driver_response' => $existingState->driver_response,
                     'driver_response_label' => match ($existingState->driver_response) {
                         'wait_5_minutes' => 'Wait 5 minutes',

@@ -8,6 +8,7 @@ use App\Models\Schedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ScheduleManagementController extends Controller
@@ -48,6 +49,7 @@ class ScheduleManagementController extends Controller
         $validated = $request->validate([
             'route_model_id' => 'required|exists:route_models,id',
             'schedule_name' => 'required|string|max:255',
+            'trip_direction' => ['required', Rule::in(['outbound', 'return'])],
             'monday' => 'nullable|boolean',
             'tuesday' => 'nullable|boolean',
             'wednesday' => 'nullable|boolean',
@@ -83,6 +85,7 @@ class ScheduleManagementController extends Controller
             'barangay_id' => $admin->barangay_id,
             'route_model_id' => $route->id,
             'schedule_name' => $validated['schedule_name'],
+            'trip_direction' => $validated['trip_direction'],
             'monday' => $request->boolean('monday'),
             'tuesday' => $request->boolean('tuesday'),
             'wednesday' => $request->boolean('wednesday'),
@@ -126,6 +129,7 @@ class ScheduleManagementController extends Controller
         $validated = $request->validate([
             'route_model_id' => 'required|exists:route_models,id',
             'schedule_name' => 'required|string|max:255',
+            'trip_direction' => ['required', Rule::in(['outbound', 'return'])],
             'monday' => 'nullable|boolean',
             'tuesday' => 'nullable|boolean',
             'wednesday' => 'nullable|boolean',
@@ -160,6 +164,7 @@ class ScheduleManagementController extends Controller
         $schedule->update([
             'route_model_id' => $route->id,
             'schedule_name' => $validated['schedule_name'],
+            'trip_direction' => $validated['trip_direction'],
             'monday' => $request->boolean('monday'),
             'tuesday' => $request->boolean('tuesday'),
             'wednesday' => $request->boolean('wednesday'),

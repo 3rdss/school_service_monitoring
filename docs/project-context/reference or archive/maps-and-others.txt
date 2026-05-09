@@ -28,11 +28,11 @@ Hindi mo gagamitin ngayon
 •	Directions API (Legacy)
 Firebase’s pricing page shows App Check as no-cost, Cloud Messaging (FCM) as no-cost, while phone authentication is billed per SMS sent. Firestore has no-cost Spark usage up to 1 GiB stored data, 50K reads/day, 20K writes/day, 20K deletes/day, and 10 GiB/month network egress before pay-as-you-go pricing applies. (firebase.google.com)
 Ano ibig sabihin ng bawat package mo?
-Cloud Firestore Android SDK
-Ito ang Android SDK na gagamitin mo para sa native Android app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa native Android app. (firebase.google.com)
-Firebase Authentication Android SDK
-Ito ang Android SDK para makapag-sign in ang native Android app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa native Android app. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
-Firebase Cloud Messaging Android SDK
+cloud_firestore
+Ito ang Flutter plugin na gagamitin mo para sa mobile app para makinig sa realtime Firestore documents. Since ang final direction natin ay direct Firestore read on clients, YES, gagamitin mo ito sa Flutter. (pub.dev)
+firebase_auth
+Ito ang Flutter plugin para makapag-sign in ang app sa Firebase gamit ang custom token na manggagaling sa Laravel. Since direct Firestore read ang pinili natin at kailangan ng secure rules, YES, gagamitin mo ito sa Flutter. Firebase’s custom-auth docs explain that your server creates a custom token, then the app signs in with signInWithCustomToken(). (firebase.google.com)
+firebase_messaging
 Ito ang para sa push notifications. Since gusto mo ng:
 •	bus on the way
 •	bus arrived
@@ -43,11 +43,11 @@ YES, gagamitin mo ito. (pub.dev)
 App Check
 Ito ay dagdag proteksyon laban sa fake/unauthorized app traffic. Hindi ito kapalit ng auth. Protection layer siya. Kasama siya sa final architecture, pero hindi ko siya gagawing blocker sa first coding milestone. Kapag stable na ang core system, saka mo siya i-on bago public testing or pilot. Firebase’s pricing page lists App Check as no-cost, and Firebase’s App Check docs say it helps ensure only your app can access your project’s Firebase resources. (firebase.google.com) (firebase.google.com)
 Direct ba sa web din?
-Yes, pero hindi gamit ang native Android SDK list sa ibaba.
-Sa native Android app, gagamit ka ng:
-•	Cloud Firestore Android SDK
-•	Firebase Authentication Android SDK
-•	Firebase Cloud Messaging Android SDK
+Yes, pero hindi gamit ang Flutter package.
+Sa Flutter mobile, gagamit ka ng:
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
 Sa Laravel Blade web, ang gagamitin mo ay:
 •	Firebase Web SDK / Firestore JS SDK
 •	Firebase Auth JS for custom-token sign-in sa browser
@@ -77,7 +77,7 @@ Final architecture decision:
 •	Web clients and mobile clients = direct read/listen sa Firestore for live tracking only
 •	All writes = dadaan sa Laravel backend first
 •	Push notifications = FCM
-•	Maps/ETA = Routes API + Maps JS / Android native map SDKs
+•	Maps/ETA = Routes API + Maps JS / Flutter map SDKs
 This setup matches Firebase’s Firestore security model, where client-side access should be protected by Firebase Authentication plus Security Rules, while server-side access uses server credentials and bypasses Security Rules. (firebase.google.com)
 ________________________________________
 1) ROLES NG SYSTEM
@@ -708,7 +708,7 @@ Gagamitin
 •	Maps JavaScript API for web map rendering
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	Google Maps SDK for Android for mobile maps
+•	google_maps_flutter for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -729,7 +729,7 @@ ________________________________________
 Yung nasa paper mo ay pwede na:
 •	Laravel
 •	MySQL
-•	Native Android app
+•	Flutter
 •	Firebase / Firestore / FCM
 •	Google Maps Platform
 •	REST API
@@ -753,17 +753,17 @@ Backend
 •	server-side validation
 •	Laravel private/local file storage
 Laravel’s docs describe the public disk as publicly accessible and the local disk as private by default in Laravel 12. (laravel.com) (laravel.com)
-Mobile (Native Android)
-•	Native Android app
-•	Google Maps SDK for Android
+Mobile (Flutter)
+•	Flutter
+•	google_maps_flutter
 •	geolocator
 •	mobile_scanner
-•	Cloud Firestore Android SDK
-•	Firebase Authentication Android SDK
-•	Firebase Cloud Messaging Android SDK
-•	Android secure local storage / Keystore
-•	Retrofit or OkHttp
-Cloud Firestore Android SDK is for Firestore realtime access, Firebase Authentication Android SDK is for Firebase Authentication, and Firebase Cloud Messaging Android SDK is for FCM. (firebase.google.com) (firebase.google.com) (firebase.google.com)
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+•	flutter_secure_storage
+•	http or dio
+cloud_firestore is the Flutter plugin for Firestore realtime access, firebase_auth is for Firebase Authentication, and firebase_messaging is for FCM. (pub.dev) (pub.dev) (pub.dev)
 Firebase services
 •	Firestore
 •	Firebase Authentication
@@ -823,14 +823,14 @@ Current billing facts
 •	Routes API requires billing enabled and is billed by request or by returned elements depending on method used. (developers.google.com)
 
 Mobile Application
-• Native Android app
+• Flutter
 • 1 app and 1 web only for students, drivers, parents, and admin they all access app and web but they log in different role and they have control based on their role 
 🗺 Mapping & Tracking
 •	Google Maps Platform
 •	Maps JavaScript API
 •	Routes API – Compute Routes
 •	Routes API – Compute Route Matrix only if kailangan talaga
-•	Google Maps SDK for Android for mobile maps
+•	google_maps_flutter for mobile maps
 Google’s docs explicitly say to migrate apps using Directions API (Legacy) or Distance Matrix API (Legacy) to the Routes API. The new Maps JavaScript Routes library also replaces the legacy DirectionsService and DistanceMatrixService. (developers.google.com) (developers.google.com)
 Final ETA strategy
 •	On trip start, backend computes route using Compute Routes
@@ -887,9 +887,9 @@ Ang pinakaimportanteng tandaan:
 •	YES Firestore
 •	YES direct read
 •	NO direct write
-•	YES Cloud Firestore Android SDK
-•	YES Firebase Authentication Android SDK
-•	YES Firebase Cloud Messaging Android SDK
+•	YES cloud_firestore
+•	YES firebase_auth
+•	YES firebase_messaging
 •	LATER YES App Check
 •	NO SMS OTP
 •	NO Firebase Storage for now
@@ -946,15 +946,15 @@ Web / Backend
 •	REST API later 
 •	Laravel Sanctum later for API/mobile 
 Mobile later
-•	Native Android app (Android Studio + Kotlin) 
-•	Google Maps SDK for Android 
-•	Fused Location Provider / Android location APIs 
-•	ML Kit Barcode Scanning or Android QR scanner library 
-•	Cloud Firestore Android SDK 
-•	Firebase Authentication Android SDK 
-•	Firebase Cloud Messaging Android SDK 
-•	Android secure local storage / Keystore 
-•	Retrofit or OkHttp 
+•	Flutter 
+•	google_maps_flutter 
+•	geolocator 
+•	mobile_scanner 
+•	cloud_firestore 
+•	firebase_auth 
+•	firebase_messaging 
+•	flutter_secure_storage 
+•	http or dio 
 Firebase later
 •	Firestore = live operational data only 
 •	Firebase Authentication = for client Firestore access 
@@ -991,15 +991,15 @@ Web / Backend
 •	REST API later
 •	Laravel Sanctum later for API/mobile
 Mobile later
-•	Native Android app (Android Studio + Kotlin)
-•	Google Maps SDK for Android
-•	Fused Location Provider / Android location APIs
-•	ML Kit Barcode Scanning or Android QR scanner library
-•	Cloud Firestore Android SDK
-•	Firebase Authentication Android SDK
-•	Firebase Cloud Messaging Android SDK
-•	Android secure local storage / Keystore
-•	Retrofit or OkHttp
+•	Flutter
+•	google_maps_flutter
+•	geolocator
+•	mobile_scanner
+•	cloud_firestore
+•	firebase_auth
+•	firebase_messaging
+•	flutter_secure_storage
+•	http or dio
 Firebase later
 •	Firestore = live operational data only
 •	Firebase Authentication = for client Firestore access

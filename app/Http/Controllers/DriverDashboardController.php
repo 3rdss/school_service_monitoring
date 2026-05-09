@@ -11,6 +11,7 @@ use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class DriverDashboardController extends Controller
@@ -38,6 +39,10 @@ class DriverDashboardController extends Controller
         $routeEndLng = null;
         $activeTripDirectionCorrectionAllowed = false;
         $activeTripDirectionCorrectionMessage = null;
+        $suggestedTripDirection = null;
+        $suggestedTripDirectionLabel = null;
+        $suggestedTripDirectionHighlight = null;
+        $tripDirectionSuggestionMessage = 'No matching schedule found today. Please choose manually.';
 
         if ($driver) {
             if ($driver->bus && $driver->bus->route) {
@@ -89,6 +94,12 @@ class DriverDashboardController extends Controller
                 ->orderBy('departure_time')
                 ->get();
 
+            $tripDirectionSuggestion = $this->resolveTripDirectionSuggestion($driver, $user->barangay_id);
+            $suggestedTripDirection = $tripDirectionSuggestion['direction'];
+            $suggestedTripDirectionLabel = $tripDirectionSuggestion['label'];
+            $suggestedTripDirectionHighlight = $tripDirectionSuggestion['highlight'] ?? null;
+            $tripDirectionSuggestionMessage = $tripDirectionSuggestion['message'];
+
             $pickupPointsForMap = $this->buildPickupPointsForMap($driver, $user->barangay_id);
         }
 
@@ -108,8 +119,73 @@ class DriverDashboardController extends Controller
             'routeEndLng',
             'activeTripBoardingCount',
             'activeTripDirectionCorrectionAllowed',
-            'activeTripDirectionCorrectionMessage'
+            'activeTripDirectionCorrectionMessage',
+            'suggestedTripDirection',
+            'suggestedTripDirectionLabel',
+            'suggestedTripDirectionHighlight',
+            'tripDirectionSuggestionMessage'
         ));
+    }
+
+    private function resolveTripDirectionSuggestion(?Driver $driver, int $barangayId): array
+    {
+        if (!$driver?->bus?->route_id) {
+            return [
+                'direction' => null,
+                'label' => null,
+                'highlight' => null,
+                'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $now = Carbon::now();
+        $todayColumn = strtolower($now->englishDayOfWeek);
+
+        $todaySchedules = Schedule::where('barangay_id', $barangayId)
+            ->where('route_model_id', $driver->bus->route_id)
+            ->where($todayColumn, true)
+            ->whereIn('trip_direction', ['outbound', 'return'])
+            ->get();
+
+        if ($todaySchedules->isEmpty()) {
+            return [
+                'direction' => null,
+                'label' => null,
+                'highlight' => null,
+                'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $candidate = $todaySchedules
+            ->map(function (Schedule $schedule) use ($now) {
+                $departureAt = $now->copy()->setTimeFromTimeString($schedule->departure_time);
+
+                return [
+                    'schedule' => $schedule,
+                    'departure_at' => $departureAt,
+                    'is_upcoming' => $departureAt->greaterThanOrEqualTo($now),
+                    'distance_seconds' => abs($departureAt->diffInSeconds($now, false)),
+                ];
+            })
+            ->sortBy([
+                ['is_upcoming', 'desc'],
+                ['distance_seconds', 'asc'],
+            ])
+            ->first();
+
+        $schedule = $candidate['schedule'];
+        $label = match ($schedule->trip_direction) {
+            'outbound' => 'Morning Pickup / Barangay to School',
+            'return' => 'Afternoon Return / School to Barangay',
+            default => 'Not specified',
+        };
+
+        return [
+            'direction' => $schedule->trip_direction,
+            'label' => $label,
+            'message' => 'Please confirm before starting.',
+            'highlight' => $label . ' · ' . $candidate['departure_at']->format('h:i A'),
+        ];
     }
 
     public function pickupPointSummaries(): JsonResponse

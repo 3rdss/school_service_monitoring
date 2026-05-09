@@ -63,12 +63,14 @@
 
                             <div class="mb-3">
                                 <label for="contact_number" class="form-label">Contact Number</label>
-                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number', $student->contact_number) }}" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric">
+                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number', $student->contact_number) }}" placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric" required>
+                                <div class="form-text">Must start with 09 and be exactly 11 digits.</div>
                             </div>
 
                             <div class="mb-3">
                                 <label for="student_id_number" class="form-label">Student ID Number</label>
-                                <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" pattern="[0-9]{9}" maxlength="9" inputmode="numeric" required>
+                                <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" placeholder="20XXXXXXX" pattern="20[0-9]{7}" maxlength="9" inputmode="numeric" required>
+                                <div class="form-text">Must start with 20 and be exactly 9 digits.</div>
                             </div>
 
                             <div class="mb-3">
@@ -105,9 +107,13 @@
                             </div>
 
                             <div class="mb-4">
-                                <label for="student_id_photo" class="form-label">Replace Student ID File (Optional)</label>
-                                <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
-                                <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.</div>
+                                <label for="student_id_photo" class="form-label">
+                                    {{ $student->student_id_photo ? 'Replace Student ID File (Optional)' : 'Student ID File' }}
+                                </label>
+                                <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf" @if (! $student->student_id_photo) required @endif>
+                                <div class="form-text">
+                                    Upload a new file only if you want to replace the current one. Required if no current file exists. Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.
+                                </div>
                             </div>
 
                             <div class="d-grid gap-2">

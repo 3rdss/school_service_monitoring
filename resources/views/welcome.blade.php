@@ -114,6 +114,143 @@
             background: #0f3f23;
             border-color: #0f3f23;
         }
+
+        .feature-card,
+        .step-card,
+        .contact-item,
+        .hero-panel {
+            transition: transform .16s ease, box-shadow .16s ease;
+        }
+
+        .feature-card:hover,
+        .step-card:hover,
+        .contact-item:hover,
+        .hero-panel:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 38px rgba(20, 83, 45, .13);
+        }
+
+        @media (max-width: 767.98px) {
+            .public-nav .container {
+                gap: .75rem;
+            }
+
+            .public-nav .navbar-brand {
+                width: 100%;
+                align-items: flex-start !important;
+            }
+
+            .public-nav .navbar-brand span:last-child {
+                line-height: 1.15;
+                overflow-wrap: anywhere;
+            }
+
+            .public-nav .ms-auto {
+                width: 100%;
+                justify-content: stretch;
+                gap: .5rem !important;
+            }
+
+            .public-nav .ms-auto .btn {
+                flex: 1 1 48%;
+                min-height: 42px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .hero-section {
+                min-height: auto;
+                padding-top: 1rem !important;
+                padding-bottom: 1rem !important;
+            }
+
+            .hero-section .container,
+            main > section .container {
+                padding-top: 1.25rem !important;
+                padding-bottom: 1.25rem !important;
+            }
+
+            main > section {
+                padding-top: 1.25rem !important;
+                padding-bottom: 1.25rem !important;
+            }
+
+            .hero-section .display-4 {
+                font-size: 2rem;
+                line-height: 1.12;
+            }
+
+            .hero-section .lead {
+                font-size: 1.03rem;
+            }
+
+            .hero-section .d-flex.flex-wrap.gap-3 .btn {
+                width: 100%;
+                min-height: 46px;
+            }
+
+            .hero-panel,
+            .office-card,
+            .contact-card,
+            .contact-form-card {
+                padding: 1rem !important;
+                border-radius: 14px;
+            }
+
+            .hero-panel {
+                border-left-width: 6px;
+            }
+
+            .feature-card,
+            .step-card {
+                border-radius: 14px;
+            }
+
+            .feature-card:hover,
+            .step-card:hover,
+            .contact-item:hover,
+            .hero-panel:hover {
+                transform: none;
+            }
+
+            .feature-card .card-body,
+            .step-card .card-body {
+                padding: 1rem !important;
+            }
+
+            .feature-icon,
+            .step-number,
+            .brand-mark {
+                width: 42px;
+                height: 42px;
+                font-size: .78rem;
+                flex: 0 0 42px;
+            }
+
+            .contact-item {
+                padding: 1rem !important;
+                border-radius: 12px;
+            }
+
+            .contact-card .btn,
+            .contact-form-card .btn {
+                width: 100%;
+                min-height: 44px;
+            }
+
+            footer .container {
+                text-align: center;
+                align-items: center;
+            }
+
+            h1,
+            h2,
+            h3,
+            .fw-bold {
+                overflow-wrap: anywhere;
+            }
+        }
     </style>
 </head>
 <body>
