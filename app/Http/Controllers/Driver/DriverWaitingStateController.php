@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Driver;
 use App\Models\StudentWaitingState;
+use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class DriverWaitingStateController extends Controller
 {
@@ -109,34 +111,28 @@ class DriverWaitingStateController extends Controller
             ]);
         }
 
-        // Trigger 2: Notify the student about driver response
+        // Trigger 2: Notify the student about driver response.
         $studentWaitingState->loadMissing('student');
         $studentUserId = $studentWaitingState->student->user_id ?? null;
 
-        if ($studentUserId) {
-            $title = match ($validated['driver_response']) {
-                'wait_5_minutes' => 'Driver will wait 5 minutes',
-                'wait_10_minutes' => 'Driver will wait 10 minutes',
-                'cannot_wait' => 'Driver cannot wait',
-            };
-            $body = "Driver {$driver->full_name} responded: " . 
-                str_replace('_', ' ', $validated['driver_response']) . ".";
+        $title = match ($validated['driver_response']) {
+            'wait_5_minutes' => 'Driver will wait 5 minutes',
+            'wait_10_minutes' => 'Driver will wait 10 minutes',
+            'cannot_wait' => 'Driver cannot wait',
+        };
+        $studentBody = "Driver {$driver->full_name} responded: " .
+            str_replace('_', ' ', $validated['driver_response']) . ".";
 
-            try {
-                app(\App\Services\FcmService::class)->sendToUser(
-                    $studentUserId,
-                    $title,
-                    $body,
-                    [
-                        'type' => 'driver_response',
-                        'waiting_state_id' => (string) $studentWaitingState->id,
-                        'driver_response' => $validated['driver_response'],
-                        'click_action' => '/student/dashboard'
-                    ]
-                );
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify student: " . $e->getMessage());
-            }
+        if ($studentUserId) {
+            $this->sendDriverResponseNotification(
+                userId: (int) $studentUserId,
+                title: $title,
+                body: $studentBody,
+                studentWaitingState: $studentWaitingState,
+                driverResponse: $validated['driver_response'],
+                clickAction: '/student/dashboard',
+                recipientRole: 'student',
+            );
         }
 
         if ($request->expectsJson()) {
@@ -230,5 +226,40 @@ class DriverWaitingStateController extends Controller
         return redirect()
             ->route('driver.dashboard')
             ->with('success', 'Waiting state marked as done successfully.');
+    }
+
+    private function sendDriverResponseNotification(
+        int $userId,
+        string $title,
+        string $body,
+        StudentWaitingState $studentWaitingState,
+        string $driverResponse,
+        string $clickAction,
+        string $recipientRole,
+    ): void {
+        try {
+            app(NotificationEventService::class)->sendOnce(
+                barangayId: (int) $studentWaitingState->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_DRIVER_RESPONSE,
+                title: $title,
+                body: $body,
+                data: [
+                    'type' => NotificationEventService::TYPE_DRIVER_RESPONSE,
+                    'waiting_state_id' => (string) $studentWaitingState->id,
+                    'student_id' => (string) $studentWaitingState->student_id,
+                    'driver_response' => $driverResponse,
+                    'responded_at' => $studentWaitingState->driver_responded_at?->toIso8601String() ?? now()->toIso8601String(),
+                    'click_action' => $clickAction,
+                ],
+                pickupPointId: $studentWaitingState->pickup_point_id,
+                studentId: $studentWaitingState->student_id,
+            );
+        } catch (\Exception $e) {
+            Log::error("[FCM Trigger] Failed to notify {$recipientRole} about driver response: " . $e->getMessage(), [
+                'waiting_state_id' => $studentWaitingState->id,
+                'user_id' => $userId,
+            ]);
+        }
     }
 }

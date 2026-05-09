@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Driver;
+use App\Models\ParentModel;
 use App\Models\StudentQrToken;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class DriverQrValidationController extends Controller
 {
@@ -201,7 +204,7 @@ class DriverQrValidationController extends Controller
         ]);
 
         // Trigger 3: Notify parent about boarding confirmation
-        $parents = \App\Models\ParentModel::where('student_id_number', $student->student_id_number)
+        $parents = ParentModel::where('student_id_number', $student->student_id_number)
             ->where('barangay_id', $student->barangay_id)
             ->where('is_approved', true)
             ->where('status', 'approved')
@@ -212,19 +215,29 @@ class DriverQrValidationController extends Controller
         foreach ($parents as $parentModel) {
             if ($parentModel->user_id) {
                 try {
-                    app(\App\Services\FcmService::class)->sendToUser(
-                        $parentModel->user_id,
-                        'Boarding Confirmation',
-                        "Your child, {$student->full_name}, has boarded {$busName}.",
-                        [
-                            'type' => 'boarding_confirmation',
+                    app(NotificationEventService::class)->sendOnce(
+                        barangayId: (int) $student->barangay_id,
+                        userId: (int) $parentModel->user_id,
+                        type: NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+                        title: 'Boarding Confirmation',
+                        body: "Your child, {$student->full_name}, has boarded {$busName}.",
+                        data: [
+                            'type' => NotificationEventService::TYPE_BOARDING_CONFIRMATION,
                             'boarding_log_id' => (string) $boardingLog->id,
                             'student_id' => (string) $student->id,
-                            'click_action' => '/parent/dashboard'
-                        ]
+                            'click_action' => '/parent/dashboard',
+                        ],
+                        tripId: $activeTrip?->id,
+                        pickupPointId: $existingWaitingState?->pickup_point_id,
+                        studentId: $student->id,
+                        parentId: $parentModel->id,
                     );
                 } catch (\Exception $e) {
-                    \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify parent: " . $e->getMessage());
+                    Log::error("[FCM Trigger] Failed to notify parent: " . $e->getMessage(), [
+                        'boarding_log_id' => $boardingLog->id,
+                        'parent_id' => $parentModel->id,
+                        'user_id' => $parentModel->user_id,
+                    ]);
                 }
             }
         }

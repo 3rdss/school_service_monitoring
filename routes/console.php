@@ -5,6 +5,7 @@ use App\Models\PickupPoint;
 use App\Services\Maps\GoogleRoutesService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Log;
 
 Artisan::command('inspire', function () {
@@ -104,3 +105,7 @@ Artisan::command('routes:backfill-polylines {routeId? : Regenerate one specific 
     $this->newLine();
     $this->info("Route polyline sync complete. Success: {$successCount}. Failed: {$failedCount}.");
 })->purpose('Backfill missing road-following polylines for saved routes with valid coordinates');
+
+Schedule::command('notifications:send-bus-delayed')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

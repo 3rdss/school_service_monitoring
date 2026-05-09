@@ -333,12 +333,26 @@
                     && (int) $lastBoardingTripId === (int) $trackedTrip->id;
                 $childStatus = 'No Active Trip';
                 $childStatusClass = 'bg-secondary';
+                $driverResponseLabel = 'No response yet';
+                $activeWaitPickup = $activeWaitingState?->pickupPoint?->pickup_point_name ?? $latestClosedCannotWaitState?->pickupPoint?->pickup_point_name ?? 'N/A';
 
                 if ($activeWaitingState) {
-                    $childStatus = $activeWaitingState->driver_response
-                        ? 'Waiting - Driver Responded'
-                        : 'Waiting';
-                    $childStatusClass = 'bg-warning text-dark';
+                    $driverResponseLabel = match ($activeWaitingState->driver_response) {
+                        'wait_5_minutes' => 'Driver will wait 5 minutes',
+                        'wait_10_minutes' => 'Driver will wait 10 minutes',
+                        'cannot_wait' => 'Driver cannot wait',
+                        default => 'Waiting for driver response',
+                    };
+                    $childStatus = $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting';
+                    $childStatusClass = match ($activeWaitingState->driver_response) {
+                        'wait_5_minutes', 'wait_10_minutes' => 'bg-success',
+                        'cannot_wait' => 'bg-danger',
+                        default => 'bg-warning text-dark',
+                    };
+                } elseif ($latestClosedCannotWaitState) {
+                    $driverResponseLabel = 'Driver cannot wait';
+                    $childStatus = 'Driver cannot wait';
+                    $childStatusClass = 'bg-danger';
                 } elseif ($trackedTrip?->trip_status === 'active') {
                     if ($lastBoardingMatchesTrackedTrip) {
                         $childStatus = 'Boarded';
@@ -352,9 +366,6 @@
                     $childStatusClass = 'bg-info text-dark';
                 }
 
-                $activeWaitLabel = $activeWaitingState
-                    ? ($activeWaitingState->action_type === 'wait_request' ? 'Wait Request' : 'I am Here')
-                    : 'N/A';
                 $lastBoardingPoint = isset($lastBoardingStop['name'])
                     ? $formatName($lastBoardingStop['name'])
                     : 'N/A';
@@ -379,7 +390,7 @@
                     <div class="text-lg-end">
                         <div class="text-muted small mb-1">Linked Student</div>
                         <div class="h5 fw-bold mb-1">{{ $studentName }}</div>
-                        <span class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
+                        <span id="parentHeroChildStatusBadge" class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
                     </div>
                 </div>
             </section>
@@ -396,7 +407,7 @@
                                         <h2 class="h4 fw-bold mb-0">{{ $studentName }}</h2>
                                     </div>
                                 </div>
-                                <span class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
+                                <span id="parentCardChildStatusBadge" class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
                             </div>
 
                             <div class="row g-3">
@@ -415,13 +426,13 @@
                                 <div class="col-sm-6 col-lg-4">
                                     <div class="parent-mini-card p-3 h-100">
                                         <div class="text-muted small mb-1">Current Status</div>
-                                        <div class="fw-semibold">{{ $childStatus }}</div>
+                                        <div class="fw-semibold" id="parentCurrentStatusValue">{{ $childStatus }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6 col-lg-4">
                                     <div class="parent-mini-card p-3 h-100">
-                                        <div class="text-muted small mb-1">Active Wait Request</div>
-                                        <div class="fw-semibold">{{ $activeWaitLabel }}</div>
+                                        <div class="text-muted small mb-1">Wait Pickup Point</div>
+                                        <div class="fw-semibold" id="parentWaitPickupPointValue">{{ $activeWaitPickup }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6 col-lg-4">
@@ -731,7 +742,7 @@
                 if (busPath.distance > 200) {
                     document.getElementById('parentDestinationEtaLabel').textContent = 'Bus off route';
                     document.getElementById('parentChildStopEtaLabel').textContent = 'ETA unavailable';
-                    document.getElementById('parentChildStopDistanceLabel').textContent = 'Distance > 200m from route';
+                    document.getElementById('parentChildStopDistanceLabel').textContent = 'More than 200 m from saved route';
                     document.getElementById('parentDestinationEtaStatus').innerHTML = '<span class="badge bg-danger">Bus off route</span>';
                     document.getElementById('parentChildStopEtaStatus').innerHTML = '<span class="badge bg-danger">Bus off route</span>';
                     return;
@@ -1013,4 +1024,137 @@
         });
     </script>
 @endif
+@endsection
+
+@section('scripts')
+    @if ($parent && $parent->status === 'approved')
+        <audio id="parentNotificationSound" preload="auto" class="d-none">
+            <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+        </audio>
+
+        <script>
+            (function () {
+                'use strict';
+
+                const originalShowAppNotification = window.showAppNotification;
+                const parentNotificationSound = document.getElementById('parentNotificationSound');
+                const waitingStateStatusUrl = @json(route('parent.waiting-state.status'));
+                const statusBadgeBaseClass = 'badge rounded-pill px-3 py-2';
+                const heroStatusBadge = document.getElementById('parentHeroChildStatusBadge');
+                const cardStatusBadge = document.getElementById('parentCardChildStatusBadge');
+                const currentStatusValue = document.getElementById('parentCurrentStatusValue');
+                const waitPickupPointValue = document.getElementById('parentWaitPickupPointValue');
+                const soundCooldownMs = 4000;
+                let lastSoundPlayedAt = 0;
+                let waitingStatePollInFlight = false;
+
+                const importantTitleKeywords = [
+                    'bus is on the way',
+                    'bus has arrived',
+                    'bus arrived at school',
+                    'bus delay notice',
+                    'boarding confirmation'
+                ];
+
+                const importantBodyKeywords = [
+                    'school service has started the trip',
+                    'school service has arrived',
+                    'school service may be delayed',
+                    'has boarded'
+                ];
+
+                function isImportantParentNotification(title, body) {
+                    const normalizedTitle = String(title || '').toLowerCase();
+                    const normalizedBody = String(body || '').toLowerCase();
+
+                    return importantTitleKeywords.some(function (keyword) {
+                        return normalizedTitle.includes(keyword);
+                    }) || importantBodyKeywords.some(function (keyword) {
+                        return normalizedBody.includes(keyword);
+                    });
+                }
+
+                function playParentNotificationSound() {
+                    if (!parentNotificationSound) {
+                        return;
+                    }
+
+                    const now = Date.now();
+
+                    if (now - lastSoundPlayedAt < soundCooldownMs) {
+                        return;
+                    }
+
+                    lastSoundPlayedAt = now;
+                    parentNotificationSound.currentTime = 0;
+                    parentNotificationSound.play().catch(function () {
+                        // Browsers may block audio until the user interacts with the page.
+                    });
+                }
+
+                window.showAppNotification = function (title, body, type = 'info') {
+                    if (typeof originalShowAppNotification === 'function') {
+                        originalShowAppNotification(title, body, type);
+                    }
+
+                    if (isImportantParentNotification(title, body)) {
+                        playParentNotificationSound();
+                    }
+                };
+
+                function updateStatusBadge(element, label, badgeClass) {
+                    if (!element) {
+                        return;
+                    }
+
+                    element.className = `${statusBadgeBaseClass} ${badgeClass || 'bg-secondary'}`;
+                    element.textContent = label || 'No Active Trip';
+                }
+
+                async function pollParentWaitingStateStatus() {
+                    if (!waitingStateStatusUrl || waitingStatePollInFlight) {
+                        return;
+                    }
+
+                    waitingStatePollInFlight = true;
+
+                    try {
+                        const response = await fetch(waitingStateStatusUrl, {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'application/json',
+                            },
+                            cache: 'no-store',
+                        });
+
+                        if (!response.ok) {
+                            throw new Error('Unable to fetch parent waiting state status.');
+                        }
+
+                        const payload = await response.json();
+                        const childStatus = payload.child_status || 'No Active Trip';
+                        const badgeClass = payload.child_status_class || 'bg-secondary';
+                        const waitPickupPoint = payload.wait_pickup_point || 'N/A';
+
+                        updateStatusBadge(heroStatusBadge, childStatus, badgeClass);
+                        updateStatusBadge(cardStatusBadge, childStatus, badgeClass);
+
+                        if (currentStatusValue) {
+                            currentStatusValue.textContent = childStatus;
+                        }
+
+                        if (waitPickupPointValue) {
+                            waitPickupPointValue.textContent = waitPickupPoint;
+                        }
+                    } catch (error) {
+                    } finally {
+                        waitingStatePollInFlight = false;
+                    }
+                }
+
+                pollParentWaitingStateStatus();
+                setInterval(pollParentWaitingStateStatus, 8000);
+            })();
+        </script>
+    @endif
 @endsection

@@ -42,6 +42,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::get('/firebase-messaging-sw-config.js', [FcmTokenController::class, 'serviceWorkerConfig'])
+    ->name('firebase.messaging.sw-config');
+
 Route::get('/student/register', [StudentRegistrationController::class, 'create'])
     ->name('student.register.create');
 
@@ -356,6 +359,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/parent/dashboard', [ParentDashboardController::class, 'index'])
             ->name('parent.dashboard');
 
+        Route::get('/parent/waiting-state/status', [ParentDashboardController::class, 'waitingStateStatus'])
+            ->name('parent.waiting-state.status');
+
         Route::get('/parent/registration/edit', [ParentRegistrationController::class, 'edit'])
             ->name('parent.registration.edit');
 
@@ -410,6 +416,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/fcm/token', [FcmTokenController::class, 'store'])
         ->name('fcm.token.store');
+
+    Route::delete('/fcm/token', [FcmTokenController::class, 'destroy'])
+        ->name('fcm.token.destroy');
 });
 
 require __DIR__.'/auth.php';

@@ -1,24 +1,26 @@
 // firebase-messaging-sw.js
-// This service worker handles BACKGROUND push notifications (app closed / tab in background).
-// It uses Firebase compat SDK because service workers do not support ES modules natively.
+// Handles background push notifications and notification clicks.
 
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+importScripts('/firebase-messaging-sw-config.js');
 
-// Firebase config is injected at service worker registration time via postMessage.
 let messaging = null;
+let backgroundHandlerRegistered = false;
 
-self.addEventListener('message', function (event) {
-    if (event.data && event.data.type === 'FIREBASE_CONFIG') {
-        const firebaseConfig = event.data.config;
+function initializeFirebaseMessaging(firebaseConfig) {
+    if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.messagingSenderId || !firebaseConfig.appId) {
+        console.warn('[firebase-messaging-sw.js] Firebase config is incomplete.');
+        return;
+    }
 
-        if (!firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-        }
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
 
-        messaging = firebase.messaging();
+    messaging = firebase.messaging();
 
-        // Handle background push messages.
+    if (!backgroundHandlerRegistered) {
         messaging.onBackgroundMessage(function (payload) {
             console.log('[firebase-messaging-sw.js] Background message received:', payload);
 
@@ -27,32 +29,46 @@ self.addEventListener('message', function (event) {
                 body: payload.notification?.body || 'You have a new notification.',
                 icon: '/favicon.ico',
                 badge: '/favicon.ico',
+                vibrate: [200, 100, 200],
                 data: payload.data || {}
             };
 
             self.registration.showNotification(notificationTitle, notificationOptions);
         });
 
-        console.log('[firebase-messaging-sw.js] Firebase initialized in service worker.');
+        backgroundHandlerRegistered = true;
+    }
+
+    console.log('[firebase-messaging-sw.js] Firebase initialized in service worker.');
+}
+
+// Initialize immediately so background pushes still work after the service worker restarts.
+initializeFirebaseMessaging(self.firebaseMessagingConfig);
+
+// Keep the existing page-to-worker config path as a fallback for already-open pages.
+self.addEventListener('message', function (event) {
+    if (event.data && event.data.type === 'FIREBASE_CONFIG') {
+        initializeFirebaseMessaging(event.data.config);
     }
 });
 
-// Handle notification click — focus or open the app window.
+// Handle notification click: focus or open the app window.
 self.addEventListener('notificationclick', function (event) {
     event.notification.close();
 
+    const targetUrl = event.notification.data?.click_action || '/dashboard';
+
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
-            // If a window/tab is already open, focus it.
             for (var i = 0; i < clientList.length; i++) {
                 var client = clientList[i];
-                if (client.url && 'focus' in client) {
+                if (client.url && client.url.includes(targetUrl) && 'focus' in client) {
                     return client.focus();
                 }
             }
-            // Otherwise, open a new window to the dashboard.
+
             if (clients.openWindow) {
-                return clients.openWindow('/dashboard');
+                return clients.openWindow(targetUrl);
             }
         })
     );

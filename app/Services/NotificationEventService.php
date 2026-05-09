@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\NotificationEvent;
+use Illuminate\Database\QueryException;
+use InvalidArgumentException;
+use Throwable;
+
+class NotificationEventService
+{
+    public const TYPE_BUS_ON_THE_WAY = 'bus_on_the_way';
+    public const TYPE_BUS_ARRIVED_PICKUP = 'bus_arrived_pickup';
+    public const TYPE_BUS_ARRIVED_DESTINATION = 'bus_arrived_destination';
+    public const TYPE_BUS_DELAYED = 'bus_delayed';
+    public const TYPE_STUDENT_WAITING_STATE = 'student_waiting_state';
+    public const TYPE_DRIVER_RESPONSE = 'driver_response';
+    public const TYPE_BOARDING_CONFIRMATION = 'boarding_confirmation';
+
+    public const STATUS_SENT = 'sent';
+    public const STATUS_SKIPPED = 'skipped';
+    public const STATUS_FAILED = 'failed';
+
+    private const TYPES_REQUIRING_TRIP = [
+        self::TYPE_BUS_ON_THE_WAY,
+        self::TYPE_BUS_ARRIVED_PICKUP,
+        self::TYPE_BUS_ARRIVED_DESTINATION,
+        self::TYPE_BUS_DELAYED,
+    ];
+
+    public function __construct(
+        private FcmService $fcmService
+    ) {
+    }
+
+    /**
+     * Create a notification memory row first, then send through the existing FCM service.
+     *
+     * @return array{status:string,event:?NotificationEvent,result:?array,reason:?string}
+     */
+    public function sendOnce(
+        int $barangayId,
+        int $userId,
+        string $type,
+        string $title,
+        string $body,
+        array $data = [],
+        ?int $tripId = null,
+        ?int $pickupPointId = null,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): array {
+        $dedupeKey = $this->buildDedupeKey($type, $userId, $tripId, $pickupPointId, $data);
+
+        try {
+            $event = NotificationEvent::create([
+                'barangay_id' => $barangayId,
+                'trip_id' => $tripId,
+                'pickup_point_id' => $pickupPointId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'user_id' => $userId,
+                'type' => $type,
+                'dedupe_key' => $dedupeKey,
+                'title' => $title,
+                'body' => $body,
+                'data' => $data ?: null,
+            ]);
+        } catch (QueryException $exception) {
+            if ($this->isUniqueConstraintViolation($exception)) {
+                return [
+                    'status' => self::STATUS_SKIPPED,
+                    'event' => NotificationEvent::where('dedupe_key', $dedupeKey)->first(),
+                    'result' => null,
+                    'reason' => 'duplicate',
+                ];
+            }
+
+            throw $exception;
+        }
+
+        try {
+            $result = $this->fcmService->sendToUser($userId, $title, $body, $data);
+        } catch (Throwable $exception) {
+            $event->update([
+                'failed_at' => now(),
+                'failure_reason' => $exception->getMessage(),
+            ]);
+
+            return [
+                'status' => self::STATUS_FAILED,
+                'event' => $event->fresh(),
+                'result' => null,
+                'reason' => $exception->getMessage(),
+            ];
+        }
+
+        $sent = (int) ($result['sent'] ?? 0);
+        $failed = (int) ($result['failed'] ?? 0);
+        $skippedReason = $result['skipped_reason'] ?? null;
+
+        if ($sent > 0) {
+            $updates = ['sent_at' => now()];
+
+            if ($failed > 0) {
+                $updates['failed_at'] = now();
+                $updates['failure_reason'] = "Partial FCM failure. Sent {$sent}, failed {$failed}.";
+            }
+
+            $event->update($updates);
+
+            return [
+                'status' => self::STATUS_SENT,
+                'event' => $event->fresh(),
+                'result' => $result,
+                'reason' => null,
+            ];
+        }
+
+        $reason = $skippedReason
+            ? "FCM skipped: {$skippedReason}"
+            : "FCM failed. Sent {$sent}, failed {$failed}.";
+
+        $event->update([
+            'failed_at' => now(),
+            'failure_reason' => $reason,
+        ]);
+
+        return [
+            'status' => self::STATUS_FAILED,
+            'event' => $event->fresh(),
+            'result' => $result,
+            'reason' => $reason,
+        ];
+    }
+
+    public function buildDedupeKey(
+        string $type,
+        int $userId,
+        ?int $tripId = null,
+        ?int $pickupPointId = null,
+        array $data = []
+    ): string {
+        $this->assertApprovedType($type);
+
+        if (in_array($type, self::TYPES_REQUIRING_TRIP, true) && $tripId === null) {
+            throw new InvalidArgumentException("Notification type [{$type}] requires a trip_id.");
+        }
+
+        return match ($type) {
+            self::TYPE_BUS_ON_THE_WAY => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_ON_THE_WAY,
+            self::TYPE_BUS_ARRIVED_PICKUP => $this->buildBusArrivedPickupDedupeKey($tripId, $pickupPointId, $userId),
+            self::TYPE_BUS_ARRIVED_DESTINATION => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_ARRIVED_DESTINATION,
+            self::TYPE_BUS_DELAYED => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DELAYED,
+            self::TYPE_STUDENT_WAITING_STATE => $this->buildStudentWaitingStateDedupeKey($data, $userId),
+            self::TYPE_DRIVER_RESPONSE => $this->buildDriverResponseDedupeKey($data, $userId),
+            self::TYPE_BOARDING_CONFIRMATION => $this->buildBoardingConfirmationDedupeKey($data, $userId),
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function approvedTypes(): array
+    {
+        return [
+            self::TYPE_BUS_ON_THE_WAY,
+            self::TYPE_BUS_ARRIVED_PICKUP,
+            self::TYPE_BUS_ARRIVED_DESTINATION,
+            self::TYPE_BUS_DELAYED,
+            self::TYPE_STUDENT_WAITING_STATE,
+            self::TYPE_DRIVER_RESPONSE,
+            self::TYPE_BOARDING_CONFIRMATION,
+        ];
+    }
+
+    private function buildBusArrivedPickupDedupeKey(?int $tripId, ?int $pickupPointId, int $userId): string
+    {
+        if ($pickupPointId === null) {
+            throw new InvalidArgumentException('Notification type [bus_arrived_pickup] requires a pickup_point_id.');
+        }
+
+        return "trip:{$tripId}:pickup:{$pickupPointId}:user:{$userId}:type:" . self::TYPE_BUS_ARRIVED_PICKUP;
+    }
+
+    private function buildStudentWaitingStateDedupeKey(array $data, int $userId): string
+    {
+        $stateId = $this->requiredDataValue($data, 'state_id', self::TYPE_STUDENT_WAITING_STATE);
+        $actionType = $this->requiredDataValue($data, 'action_type', self::TYPE_STUDENT_WAITING_STATE);
+        $submittedAt = $this->requiredDataValue($data, 'submitted_at', self::TYPE_STUDENT_WAITING_STATE);
+
+        return "state:{$stateId}:action:{$actionType}:submitted:{$submittedAt}:user:{$userId}:type:" . self::TYPE_STUDENT_WAITING_STATE;
+    }
+
+    private function buildDriverResponseDedupeKey(array $data, int $userId): string
+    {
+        $waitingStateId = $this->requiredDataValue($data, 'waiting_state_id', self::TYPE_DRIVER_RESPONSE);
+        $driverResponse = $this->requiredDataValue($data, 'driver_response', self::TYPE_DRIVER_RESPONSE);
+        $respondedAt = $this->requiredDataValue($data, 'responded_at', self::TYPE_DRIVER_RESPONSE);
+
+        return "state:{$waitingStateId}:response:{$driverResponse}:responded:{$respondedAt}:user:{$userId}:type:" . self::TYPE_DRIVER_RESPONSE;
+    }
+
+    private function buildBoardingConfirmationDedupeKey(array $data, int $userId): string
+    {
+        $boardingLogId = $this->requiredDataValue($data, 'boarding_log_id', self::TYPE_BOARDING_CONFIRMATION);
+
+        return "boarding:{$boardingLogId}:user:{$userId}:type:" . self::TYPE_BOARDING_CONFIRMATION;
+    }
+
+    private function requiredDataValue(array $data, string $key, string $type): string
+    {
+        $value = $data[$key] ?? null;
+
+        if ($value === null || $value === '') {
+            throw new InvalidArgumentException("Notification type [{$type}] requires data.{$key}.");
+        }
+
+        return (string) $value;
+    }
+
+    private function assertApprovedType(string $type): void
+    {
+        if (!in_array($type, $this->approvedTypes(), true)) {
+            throw new InvalidArgumentException("Unsupported notification type [{$type}].");
+        }
+    }
+
+    private function isUniqueConstraintViolation(QueryException $exception): bool
+    {
+        $sqlState = $exception->errorInfo[0] ?? null;
+        $driverCode = (string) ($exception->errorInfo[1] ?? '');
+        $message = $exception->getMessage();
+
+        return $sqlState === '23000'
+            || $sqlState === '23505'
+            || in_array($driverCode, ['1062', '1555', '2067'], true)
+            || str_contains($message, 'notification_events_dedupe_key_unique');
+    }
+}

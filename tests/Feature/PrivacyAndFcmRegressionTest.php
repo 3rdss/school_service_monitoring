@@ -1,0 +1,342 @@
+<?php
+
+use App\Models\Barangay;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\FcmToken;
+use App\Models\ParentModel;
+use App\Models\RouteModel;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+
+uses(RefreshDatabase::class);
+
+it('requires authenticated login before saving an fcm token', function () {
+    $this->post(route('fcm.token.store'), [
+        'token' => 'guest-token',
+        'device_type' => 'web',
+    ])->assertRedirect(route('login'));
+
+    expect(FcmToken::query()->count())->toBe(0);
+});
+
+it('saves an fcm token only to the authenticated user', function () {
+    $barangay = createBarangay('FCM Barangay', 'FCM');
+    $currentUser = createUser('student', $barangay->id, 'current-fcm@example.test');
+    $otherUser = createUser('parent', $barangay->id, 'other-fcm@example.test');
+
+    $this->actingAs($currentUser)
+        ->postJson(route('fcm.token.store'), [
+            'token' => 'web-token-owned-by-current-user',
+            'device_type' => 'web',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.user_id', $currentUser->id);
+
+    $this->assertDatabaseHas('fcm_tokens', [
+        'token' => 'web-token-owned-by-current-user',
+        'user_id' => $currentUser->id,
+        'device_type' => 'web',
+    ]);
+
+    $this->assertDatabaseMissing('fcm_tokens', [
+        'token' => 'web-token-owned-by-current-user',
+        'user_id' => $otherUser->id,
+    ]);
+});
+
+it('removes only the current browser fcm token on logout', function () {
+    $barangay = createBarangay('FCM Logout Barangay', 'FCL');
+    $user = createUser('student', $barangay->id, 'logout-fcm@example.test');
+
+    FcmToken::create([
+        'user_id' => $user->id,
+        'token' => 'other-device-token-kept',
+        'device_type' => 'web',
+        'last_used_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->postJson(route('fcm.token.store'), [
+            'token' => 'current-browser-token-removed-on-logout',
+            'device_type' => 'web',
+        ])
+        ->assertOk();
+
+    $this->assertDatabaseHas('fcm_tokens', [
+        'token' => 'current-browser-token-removed-on-logout',
+        'user_id' => $user->id,
+    ]);
+
+    $this->post(route('logout'))->assertRedirect('/');
+
+    $this->assertDatabaseMissing('fcm_tokens', [
+        'token' => 'current-browser-token-removed-on-logout',
+        'user_id' => $user->id,
+    ]);
+
+    $this->assertDatabaseHas('fcm_tokens', [
+        'token' => 'other-device-token-kept',
+        'user_id' => $user->id,
+    ]);
+});
+
+it('allows the current browser fcm token to be removed directly', function () {
+    $barangay = createBarangay('FCM Delete Barangay', 'FCD');
+    $user = createUser('driver', $barangay->id, 'delete-fcm@example.test');
+
+    $this->actingAs($user)
+        ->postJson(route('fcm.token.store'), [
+            'token' => 'direct-delete-token',
+            'device_type' => 'web',
+        ])
+        ->assertOk();
+
+    $this->deleteJson(route('fcm.token.destroy'), [
+        'token' => 'direct-delete-token',
+    ])->assertOk();
+
+    $this->assertDatabaseMissing('fcm_tokens', [
+        'token' => 'direct-delete-token',
+        'user_id' => $user->id,
+    ]);
+});
+
+it('prevents wrong users from accessing private student and parent uploaded documents', function () {
+    Storage::fake('local');
+
+    $barangayA = createBarangay('Private Files A', 'PFA');
+    $barangayB = createBarangay('Private Files B', 'PFB');
+
+    $studentOwner = createUser('student', $barangayA->id, 'student-owner@example.test');
+    $otherStudentUser = createUser('student', $barangayA->id, 'other-student@example.test');
+    $otherBarangayAdmin = createUser('admin', $barangayB->id, 'other-admin@example.test');
+
+    $parentOwner = createUser('parent', $barangayA->id, 'parent-owner@example.test');
+    $otherParentUser = createUser('parent', $barangayA->id, 'other-parent@example.test');
+
+    Storage::disk('local')->put('student_id_photos/private-student-id.txt', 'student id');
+    Storage::disk('local')->put('parent_proof_documents/private-parent-proof.txt', 'parent proof');
+
+    $student = createStudent($barangayA->id, $studentOwner->id, [
+        'student_id_number' => 'PRIVATE-STUDENT-ID-001',
+        'student_id_photo' => 'student_id_photos/private-student-id.txt',
+    ]);
+
+    $parent = createParent($barangayA->id, $parentOwner->id, [
+        'student_id_number' => $student->student_id_number,
+        'proof_document' => 'parent_proof_documents/private-parent-proof.txt',
+    ]);
+
+    $this->actingAs($studentOwner)
+        ->get(route('files.student-id', $student))
+        ->assertOk();
+
+    $this->actingAs($parentOwner)
+        ->get(route('files.parent-proof', $parent))
+        ->assertOk();
+
+    $this->actingAs($otherStudentUser)
+        ->get(route('files.student-id', $student))
+        ->assertForbidden();
+
+    $this->actingAs($otherParentUser)
+        ->get(route('files.parent-proof', $parent))
+        ->assertForbidden();
+
+    $this->actingAs($otherBarangayAdmin)
+        ->get(route('files.student-id', $student))
+        ->assertForbidden();
+
+    $this->actingAs($otherBarangayAdmin)
+        ->get(route('files.parent-proof', $parent))
+        ->assertForbidden();
+});
+
+it('keeps barangay admin protected pages and actions isolated to their barangay', function () {
+    $barangayA = createBarangay('Barangay Isolation A', 'BIA');
+    $barangayB = createBarangay('Barangay Isolation B', 'BIB');
+
+    $adminA = createUser('admin', $barangayA->id, 'admin-a@example.test');
+
+    $studentA = createStudent($barangayA->id, null, [
+        'full_name' => 'Visible Same Barangay Student',
+        'email' => 'same-student@example.test',
+        'student_id_number' => 'SAME-BRGY-STUDENT',
+    ]);
+
+    $studentB = createStudent($barangayB->id, null, [
+        'full_name' => 'Hidden Other Barangay Student',
+        'email' => 'other-student-hidden@example.test',
+        'student_id_number' => 'OTHER-BRGY-STUDENT',
+    ]);
+
+    $parentA = createParent($barangayA->id, null, [
+        'full_name' => 'Visible Same Barangay Parent',
+        'email' => 'same-parent@example.test',
+        'student_id_number' => $studentA->student_id_number,
+    ]);
+
+    $parentB = createParent($barangayB->id, null, [
+        'full_name' => 'Hidden Other Barangay Parent',
+        'email' => 'other-parent-hidden@example.test',
+        'student_id_number' => $studentB->student_id_number,
+    ]);
+
+    $this->actingAs($adminA)
+        ->get(route('admin.students.index'))
+        ->assertOk()
+        ->assertSee('Visible Same Barangay Student')
+        ->assertDontSee('Hidden Other Barangay Student')
+        ->assertDontSee('other-student-hidden@example.test');
+
+    $this->actingAs($adminA)
+        ->get(route('admin.parents.index'))
+        ->assertOk()
+        ->assertSee('Visible Same Barangay Parent')
+        ->assertDontSee('Hidden Other Barangay Parent')
+        ->assertDontSee('other-parent-hidden@example.test');
+
+    $this->actingAs($adminA)
+        ->post(route('admin.students.approve', $studentB))
+        ->assertForbidden();
+
+    $this->actingAs($adminA)
+        ->post(route('admin.parents.approve', $parentB))
+        ->assertForbidden();
+
+    expect($studentB->fresh()->status)->toBe('pending');
+    expect($parentB->fresh()->status)->toBe('pending');
+});
+
+it('keeps super admin barangay summary aggregate and free of sensitive student and parent details', function () {
+    $barangay = createBarangay('Privacy Summary Barangay', 'PSB');
+    $superAdmin = createUser('super_admin', null, 'owner@example.test');
+    $driverUser = createUser('driver', $barangay->id, 'driver-summary@example.test');
+
+    $student = createStudent($barangay->id, null, [
+        'full_name' => 'Sensitive Student Name',
+        'email' => 'sensitive.student@example.test',
+        'contact_number' => '09170000001',
+        'student_id_number' => 'SECRET-STUDENT-ID-777',
+        'student_id_photo' => 'student_id_photos/secret-student-document.pdf',
+    ]);
+
+    createParent($barangay->id, null, [
+        'full_name' => 'Sensitive Parent Name',
+        'email' => 'sensitive.parent@example.test',
+        'contact_number' => '09170000002',
+        'student_id_number' => $student->student_id_number,
+        'proof_document' => 'parent_proof_documents/secret-parent-proof.pdf',
+    ]);
+
+    $route = RouteModel::create([
+        'barangay_id' => $barangay->id,
+        'route_name' => 'Privacy Safe Route',
+        'route_description' => 'Summary-safe route record',
+    ]);
+
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Summary Bus 1',
+        'plate_number' => 'PSB-001',
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+
+    Driver::create([
+        'user_id' => $driverUser->id,
+        'barangay_id' => $barangay->id,
+        'bus_id' => $bus->id,
+        'full_name' => 'Visible Assigned Driver',
+        'email' => 'visible.driver@example.test',
+        'contact_number' => '09170000003',
+        'license_number' => 'DRV-001',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($superAdmin)
+        ->get(route('superadmin.barangays.summary', $barangay))
+        ->assertOk()
+        ->assertSee('Privacy-safe operational summary')
+        ->assertSee('Aggregated records only')
+        ->assertSee('Summary Bus 1')
+        ->assertSee('Privacy Safe Route')
+        ->assertSee('Visible Assigned Driver')
+        ->assertDontSee('Sensitive Student Name')
+        ->assertDontSee('sensitive.student@example.test')
+        ->assertDontSee('09170000001')
+        ->assertDontSee('SECRET-STUDENT-ID-777')
+        ->assertDontSee('secret-student-document.pdf')
+        ->assertDontSee('Sensitive Parent Name')
+        ->assertDontSee('sensitive.parent@example.test')
+        ->assertDontSee('09170000002')
+        ->assertDontSee('secret-parent-proof.pdf');
+});
+
+it('keeps firebase messaging service worker click action fallback intact', function () {
+    $serviceWorker = file_get_contents(public_path('firebase-messaging-sw.js'));
+
+    expect($serviceWorker)->toContain(
+        "const targetUrl = event.notification.data?.click_action || '/dashboard';"
+    )
+        ->and($serviceWorker)->toContain('vibrate: [200, 100, 200]');
+});
+
+function createBarangay(string $name, string $code): Barangay
+{
+    return Barangay::create([
+        'name' => $name,
+        'code' => $code,
+        'is_active' => true,
+    ]);
+}
+
+function createUser(string $role, ?int $barangayId, string $email): User
+{
+    return User::factory()->create([
+        'name' => ucwords(str_replace(['-', '@example.test'], [' ', ''], $email)),
+        'email' => $email,
+        'role' => $role,
+        'barangay_id' => $barangayId,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+}
+
+function createStudent(int $barangayId, ?int $userId = null, array $overrides = []): Student
+{
+    return Student::create(array_merge([
+        'user_id' => $userId,
+        'barangay_id' => $barangayId,
+        'student_id_number' => 'STUDENT-' . fake()->unique()->numberBetween(10000, 99999),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Test Student',
+        'email' => 'student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171234567',
+        'student_id_photo' => null,
+        'status' => 'pending',
+        'is_approved' => false,
+    ], $overrides));
+}
+
+function createParent(int $barangayId, ?int $userId = null, array $overrides = []): ParentModel
+{
+    return ParentModel::create(array_merge([
+        'user_id' => $userId,
+        'barangay_id' => $barangayId,
+        'full_name' => 'Test Parent',
+        'email' => 'parent-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09179876543',
+        'student_id_number' => 'STUDENT-' . fake()->unique()->numberBetween(10000, 99999),
+        'relationship' => 'Guardian',
+        'proof_document' => null,
+        'status' => 'pending',
+        'is_approved' => false,
+    ], $overrides));
+}

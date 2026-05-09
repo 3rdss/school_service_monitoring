@@ -8,10 +8,12 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class StudentWaitingStateController extends Controller
 {
@@ -204,7 +206,7 @@ class StudentWaitingStateController extends Controller
             'logged_at' => now(),
         ]);
 
-        // Trigger 1: Notify assigned driver via FCM (Phased Implementation)
+        // Trigger 1: Notify assigned driver via durable notification memory.
         $driver = $bus->driver;
         if ($driver && $driver->user_id) {
             $notificationTitle = $validated['action_type'] === 'wait_request'
@@ -216,19 +218,28 @@ class StudentWaitingStateController extends Controller
                 : "{$student->full_name} has arrived at {$resolvedPickupPoint->pickup_point_name}.";
 
             try {
-                app(\App\Services\FcmService::class)->sendToUser(
-                    $driver->user_id,
-                    $notificationTitle,
-                    $notificationBody,
-                    [
-                        'type' => 'student_waiting_state',
+                app(NotificationEventService::class)->sendOnce(
+                    barangayId: (int) $user->barangay_id,
+                    userId: (int) $driver->user_id,
+                    type: NotificationEventService::TYPE_STUDENT_WAITING_STATE,
+                    title: $notificationTitle,
+                    body: $notificationBody,
+                    data: [
+                        'type' => NotificationEventService::TYPE_STUDENT_WAITING_STATE,
                         'state_id' => (string) $existingState->id,
                         'action_type' => $validated['action_type'],
-                        'click_action' => '/driver/dashboard' // Hint for foreground logic
-                    ]
+                        'submitted_at' => $existingState->requested_at?->toIso8601String() ?? now()->toIso8601String(),
+                        'click_action' => '/driver/dashboard',
+                    ],
+                    pickupPointId: $resolvedPickupPoint->id,
+                    studentId: $student->id,
                 );
             } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("[FCM Trigger] Failed to notify driver: " . $e->getMessage());
+                Log::error("[FCM Trigger] Failed to notify driver: " . $e->getMessage(), [
+                    'waiting_state_id' => $existingState->id,
+                    'driver_id' => $driver->id,
+                    'user_id' => $driver->user_id,
+                ]);
             }
         }
 

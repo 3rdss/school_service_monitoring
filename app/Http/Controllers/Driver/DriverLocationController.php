@@ -6,8 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
+use App\Models\ParentModel;
+use App\Models\PickupPoint;
+use App\Models\Student;
+use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\Firestore\LiveTrackingFirestoreService;
+use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +23,8 @@ use Throwable;
 class DriverLocationController extends Controller
 {
     public function __construct(
-        private LiveTrackingFirestoreService $liveTrackingFirestoreService
+        private LiveTrackingFirestoreService $liveTrackingFirestoreService,
+        private NotificationEventService $notificationEventService
     ) {
     }
 
@@ -104,6 +110,20 @@ class DriverLocationController extends Controller
                 ->with('error', 'Location update failed during Firestore sync.');
         }
 
+        $activeTrip->update([
+            'last_location_at' => now(),
+        ]);
+
+        $arrivedPickupPoint = $this->findArrivedPickupPoint(
+            $activeTrip,
+            (float) $validated['latitude'],
+            (float) $validated['longitude']
+        );
+
+        if ($arrivedPickupPoint) {
+            $this->notifyBusArrivedAtPickup($activeTrip, $arrivedPickupPoint);
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
@@ -117,6 +137,7 @@ class DriverLocationController extends Controller
                     'speed_kmh' => $speedKmh,
                     'overspeed_event_logged' => $overspeedEventLogged,
                     'speed_limit_kmh' => $speedLimitKmh,
+                    'arrived_pickup_point_id' => $arrivedPickupPoint?->id,
                 ],
             ]);
         }
@@ -124,6 +145,157 @@ class DriverLocationController extends Controller
         return redirect()
             ->route('driver.dashboard')
             ->with('success', 'Driver live location updated successfully.');
+    }
+
+    private function findArrivedPickupPoint(Trip $activeTrip, float $latitude, float $longitude): ?PickupPoint
+    {
+        $pickupPoints = PickupPoint::where('barangay_id', $activeTrip->barangay_id)
+            ->where('route_model_id', $activeTrip->route_model_id)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->whereNotNull('radius_meters')
+            ->get();
+
+        $nearestPickupPoint = null;
+        $nearestDistanceMeters = null;
+
+        foreach ($pickupPoints as $pickupPoint) {
+            $distanceMeters = $this->calculateDistanceMeters(
+                $latitude,
+                $longitude,
+                (float) $pickupPoint->latitude,
+                (float) $pickupPoint->longitude
+            );
+
+            if ($distanceMeters <= (int) $pickupPoint->radius_meters) {
+                if ($nearestPickupPoint === null || $distanceMeters < $nearestDistanceMeters) {
+                    $nearestPickupPoint = $pickupPoint;
+                    $nearestDistanceMeters = $distanceMeters;
+                }
+            }
+        }
+
+        return $nearestPickupPoint;
+    }
+
+    private function notifyBusArrivedAtPickup(Trip $activeTrip, PickupPoint $pickupPoint): void
+    {
+        $waitingStates = StudentWaitingState::with('student')
+            ->where('barangay_id', $activeTrip->barangay_id)
+            ->where('bus_id', $activeTrip->bus_id)
+            ->where('route_model_id', $activeTrip->route_model_id)
+            ->where('pickup_point_id', $pickupPoint->id)
+            ->where('is_active', true)
+            ->get();
+
+        foreach ($waitingStates as $waitingState) {
+            $student = $waitingState->student;
+
+            if (!$this->isApprovedStudentNotificationRecipient($student, $activeTrip)) {
+                continue;
+            }
+
+            $this->sendBusArrivedPickupNotification(
+                activeTrip: $activeTrip,
+                pickupPoint: $pickupPoint,
+                userId: (int) $student->user_id,
+                clickAction: '/student/dashboard',
+                studentId: $student->id,
+            );
+
+            $parents = ParentModel::where('barangay_id', $activeTrip->barangay_id)
+                ->where('student_id_number', $student->student_id_number)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->whereHas('user')
+                ->get();
+
+            foreach ($parents as $parent) {
+                $this->sendBusArrivedPickupNotification(
+                    activeTrip: $activeTrip,
+                    pickupPoint: $pickupPoint,
+                    userId: (int) $parent->user_id,
+                    clickAction: '/parent/dashboard',
+                    studentId: $student->id,
+                    parentId: $parent->id,
+                );
+            }
+        }
+    }
+
+    private function isApprovedStudentNotificationRecipient(?Student $student, Trip $activeTrip): bool
+    {
+        return $student !== null
+            && (int) $student->barangay_id === (int) $activeTrip->barangay_id
+            && $student->status === 'approved'
+            && $student->is_approved
+            && $student->user_id !== null
+            && $student->user !== null;
+    }
+
+    private function sendBusArrivedPickupNotification(
+        Trip $activeTrip,
+        PickupPoint $pickupPoint,
+        int $userId,
+        string $clickAction,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): void {
+        try {
+            $this->notificationEventService->sendOnce(
+                barangayId: $activeTrip->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+                title: 'Bus has arrived',
+                body: 'Your school service has arrived at your pickup point.',
+                data: [
+                    'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+                    'trip_id' => (string) $activeTrip->id,
+                    'bus_id' => (string) $activeTrip->bus_id,
+                    'route_model_id' => (string) $activeTrip->route_model_id,
+                    'pickup_point_id' => (string) $pickupPoint->id,
+                    'click_action' => $clickAction,
+                ],
+                tripId: $activeTrip->id,
+                pickupPointId: $pickupPoint->id,
+                studentId: $studentId,
+                parentId: $parentId,
+            );
+        } catch (Throwable $exception) {
+            Log::error('Bus arrived pickup notification failed unexpectedly.', [
+                'trip_id' => $activeTrip->id,
+                'pickup_point_id' => $pickupPoint->id,
+                'user_id' => $userId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function calculateDistanceMeters(
+        float $lat1,
+        float $lon1,
+        float $lat2,
+        float $lon2
+    ): float {
+        $earthRadius = 6371000;
+
+        $latFrom = deg2rad($lat1);
+        $lonFrom = deg2rad($lon1);
+        $latTo = deg2rad($lat2);
+        $lonTo = deg2rad($lon2);
+
+        $latDelta = $latTo - $latFrom;
+        $lonDelta = $lonTo - $lonFrom;
+
+        $angle = 2 * asin(sqrt(
+            pow(sin($latDelta / 2), 2) +
+            cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)
+        ));
+
+        return $earthRadius * $angle;
     }
 
     private function logOverspeedEventIfNeeded(

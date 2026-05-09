@@ -10,6 +10,7 @@ use App\Models\PickupPoint;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -34,6 +35,7 @@ class ParentDashboardController extends Controller
         $routeEndLng = null;
 
         $activeWaitingState = null;
+        $latestClosedCannotWaitState = null;
         $lastBoardingStop = null;
         $trackedTrip = null;
 
@@ -61,10 +63,17 @@ class ParentDashboardController extends Controller
                 $assignedBus?->loadMissing(['route', 'driver']);
 
                 // Fetch context for ETA
-                $activeWaitingState = StudentWaitingState::with('pickupPoint')
+                $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
                     ->where('student_id', $linkedStudent->id)
                     ->where('is_active', true)
                     ->latest('requested_at')
+                    ->first();
+
+                $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
+                    ->where('student_id', $linkedStudent->id)
+                    ->where('driver_response', 'cannot_wait')
+                    ->where('is_active', false)
+                    ->latest('driver_responded_at')
                     ->first();
 
                 $latestBoardLog = BoardingLog::with('pickupPoint')
@@ -138,9 +147,118 @@ class ParentDashboardController extends Controller
             'routeEndLng',
             'parentTrackingMessage',
             'activeWaitingState',
+            'latestClosedCannotWaitState',
             'lastBoardingStop',
             'trackedTrip'
         ));
+    }
+
+    public function waitingStateStatus(): JsonResponse
+    {
+        $user = Auth::user();
+
+        $parent = ParentModel::where('user_id', $user->id)->firstOrFail();
+
+        abort_unless($parent->status === 'approved', 403, 'Parent approval is required.');
+
+        $linkedStudent = Student::where('student_id_number', $parent->student_id_number)
+            ->where('barangay_id', $user->barangay_id)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->first();
+
+        if (!$linkedStudent) {
+            return response()->json([
+                'child_status' => 'No linked student',
+                'child_status_class' => 'bg-secondary',
+                'driver_response_label' => 'No response yet',
+            ]);
+        }
+
+        $activeWaitingState = StudentWaitingState::with('pickupPoint')
+            ->where('student_id', $linkedStudent->id)
+            ->where('is_active', true)
+            ->latest('requested_at')
+            ->first();
+
+        $latestClosedCannotWaitState = StudentWaitingState::with('pickupPoint')
+            ->where('student_id', $linkedStudent->id)
+            ->where('driver_response', 'cannot_wait')
+            ->where('is_active', false)
+            ->latest('driver_responded_at')
+            ->first();
+
+        if ($activeWaitingState) {
+            $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
+
+            return response()->json([
+                'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
+                'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
+                'driver_response_label' => $driverResponseLabel,
+                'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
+            ]);
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return response()->json([
+                'child_status' => 'Driver cannot wait',
+                'child_status_class' => 'bg-danger',
+                'driver_response_label' => 'Driver cannot wait',
+                'wait_pickup_point' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? 'N/A',
+            ]);
+        }
+
+        $assignedBus = $this->resolveParentTrackedBus($linkedStudent->id, $user->barangay_id);
+        $trackedTrip = null;
+        $lastBoardingStop = null;
+
+        if ($assignedBus) {
+            $trackedTrip = Trip::where('barangay_id', $user->barangay_id)
+                ->where('bus_id', $assignedBus->id)
+                ->latest('id')
+                ->first();
+        }
+
+        $latestBoardLog = BoardingLog::where('student_id', $linkedStudent->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->latest('boarded_at')
+            ->first();
+
+        if ($latestBoardLog) {
+            $lastBoardingStop = [
+                'trip_id' => $latestBoardLog->trip_id,
+            ];
+        }
+
+        $lastBoardingTripId = $lastBoardingStop['trip_id'] ?? null;
+        $lastBoardingMatchesTrackedTrip = $trackedTrip
+            && $lastBoardingTripId
+            && (int) $lastBoardingTripId === (int) $trackedTrip->id;
+
+        if ($trackedTrip?->trip_status === 'active') {
+            return response()->json([
+                'child_status' => $lastBoardingMatchesTrackedTrip ? 'Boarded' : 'Bus Active',
+                'child_status_class' => $lastBoardingMatchesTrackedTrip ? 'bg-primary' : 'bg-success',
+                'driver_response_label' => 'No response yet',
+                'wait_pickup_point' => 'N/A',
+            ]);
+        }
+
+        if ($trackedTrip?->trip_status === 'ended' && $lastBoardingMatchesTrackedTrip) {
+            return response()->json([
+                'child_status' => 'Last Trip Boarded',
+                'child_status_class' => 'bg-info text-dark',
+                'driver_response_label' => 'No response yet',
+                'wait_pickup_point' => 'N/A',
+            ]);
+        }
+
+        return response()->json([
+            'child_status' => 'No Active Trip',
+            'child_status_class' => 'bg-secondary',
+            'driver_response_label' => 'No response yet',
+            'wait_pickup_point' => 'N/A',
+        ]);
     }
 
     private function resolveParentTrackedBus(int $studentId, int $barangayId): ?Bus
@@ -171,5 +289,24 @@ class ParentDashboardController extends Controller
             ->where('status', 'available')
             ->orderBy('bus_name')
             ->first();
+    }
+
+    private function driverResponseLabel(?string $driverResponse): string
+    {
+        return match ($driverResponse) {
+            'wait_5_minutes' => 'Driver will wait 5 minutes',
+            'wait_10_minutes' => 'Driver will wait 10 minutes',
+            'cannot_wait' => 'Driver cannot wait',
+            default => 'Waiting for driver response',
+        };
+    }
+
+    private function driverResponseBadgeClass(?string $driverResponse): string
+    {
+        return match ($driverResponse) {
+            'wait_5_minutes', 'wait_10_minutes' => 'bg-success',
+            'cannot_wait' => 'bg-danger',
+            default => 'bg-warning text-dark',
+        };
     }
 }

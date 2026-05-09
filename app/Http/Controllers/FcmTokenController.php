@@ -9,6 +9,21 @@ use Illuminate\Support\Facades\Auth;
 
 class FcmTokenController extends Controller
 {
+    public function serviceWorkerConfig()
+    {
+        $config = [
+            'apiKey' => config('firebase.web.api_key'),
+            'authDomain' => config('firebase.web.auth_domain'),
+            'projectId' => config('firebase.project_id'),
+            'messagingSenderId' => config('firebase.web.messaging_sender_id'),
+            'appId' => config('firebase.web.app_id'),
+        ];
+
+        return response('self.firebaseMessagingConfig = ' . json_encode($config, JSON_UNESCAPED_SLASHES) . ';', 200)
+            ->header('Content-Type', 'application/javascript; charset=UTF-8')
+            ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+
     /**
      * Store or update an FCM token for the authenticated user.
      *
@@ -33,6 +48,8 @@ class FcmTokenController extends Controller
             ]
         );
 
+        $request->session()->put('fcm_token', $request->token);
+
         return response()->json([
             'message' => 'Token saved successfully',
             'data' => $fcmToken
@@ -51,6 +68,10 @@ class FcmTokenController extends Controller
         FcmToken::where('token', $request->token)
             ->where('user_id', Auth::id())
             ->delete();
+
+        if ($request->session()->get('fcm_token') === $request->token) {
+            $request->session()->forget('fcm_token');
+        }
 
         return response()->json([
             'message' => 'Token removed successfully'

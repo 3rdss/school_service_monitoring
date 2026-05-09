@@ -422,7 +422,7 @@
                             $driverLabel = $selectedBus?->driver?->full_name
                                 ? \Illuminate\Support\Str::title($selectedBus->driver->full_name)
                                 : '&mdash;';
-                            $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? $pickupPoints->first()?->pickup_point_name ?? 'Select a bus route';
+                            $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? 'No pickup selected yet';
                             $pickupDistanceLabel = '&mdash;';
                             $nextSchedule = $visibleSchedules->first();
 
@@ -607,7 +607,8 @@
                                             <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">PIN</div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Pickup Details</p>
-                                                <h2 class="h5 fw-bold mb-0">{{ $pickupLabel }}</h2>
+                                                <div class="text-muted small">Selected Pickup Point</div>
+                                                <h2 class="h5 fw-bold mb-0" id="selectedPickupPointLabel">{{ $pickupLabel }}</h2>
                                             </div>
                                         </div>
 
@@ -625,10 +626,6 @@
                                             <div class="d-flex justify-content-between gap-3">
                                                 <span class="text-muted">Route</span>
                                                 <strong class="text-end">{{ $selectedBus?->route?->route_name ?? $nextSchedule?->route?->route_name ?? '—' }}</strong>
-                                            </div>
-                                            <div class="d-flex justify-content-between gap-3">
-                                                <span class="text-muted">Distance</span>
-                                                <strong id="pickupDistanceSummary">{!! $pickupDistanceLabel !!}</strong>
                                             </div>
                                         </div>
 
@@ -702,6 +699,7 @@
                                             <div class="student-soft-panel p-3 h-100" id="destinationEtaCard">
                                                 <div class="text-muted small" id="destinationEtaTitle">Destination ETA (School)</div>
                                                 <div class="fw-semibold" id="destinationEtaLabel">Waiting for trip...</div>
+                                                <div class="text-muted" id="destinationDistanceLabel" style="font-size: 0.75rem;">&mdash;</div>
                                                 <div class="text-muted" id="destinationEtaSubtitle" style="font-size: 0.75rem;">Automatic to Route End (Outbound)</div>
                                                 <div id="destinationEtaStatus" class="mt-2"></div>
                                             </div>
@@ -1140,7 +1138,6 @@
                 const studentRequestStatusExtra = document.getElementById('studentRequestStatusExtra');
                 const todayStatusBadge = document.getElementById('todayStatusBadge');
                 const todayEtaSummary = document.getElementById('todayEtaSummary');
-                const pickupDistanceSummary = document.getElementById('pickupDistanceSummary');
                 const driverNameSummary = document.getElementById('driverNameSummary');
                 const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
                 const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
@@ -1157,6 +1154,7 @@
                 const liveLatitude = document.getElementById('liveLatitude');
                 const liveLongitude = document.getElementById('liveLongitude');
                 const liveSpeed = document.getElementById('liveSpeed');
+                const selectedPickupPointLabel = document.getElementById('selectedPickupPointLabel');
                 const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
                 const mapContainer = document.getElementById('studentLiveMap');
                 const initialDriverNameSummary = driverNameSummary?.textContent?.trim() || '—';
@@ -1271,17 +1269,19 @@
                     }
                 }
 
-                function setPickupDistanceSummary(value) {
-                    if (pickupDistanceSummary) {
-                        pickupDistanceSummary.textContent = value || '—';
-                    }
-                }
-
                 function setDriverNameSummary(value) {
                     if (driverNameSummary) {
                         driverNameSummary.textContent = hasDisplayValue(value)
                             ? value
                             : getSummaryFallback(driverNameSummary, initialDriverNameSummary);
+                    }
+                }
+
+                function setSelectedPickupPointLabel(value) {
+                    if (selectedPickupPointLabel) {
+                        selectedPickupPointLabel.textContent = hasDisplayValue(value)
+                            ? value
+                            : 'No pickup selected yet';
                     }
                 }
 
@@ -1336,6 +1336,7 @@
                     studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${activeState.bus_name ?? '&mdash;'}`;
                     studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${activeState.pickup_point_name ?? '&mdash;'}`;
                     studentRequestStatusExtra.innerHTML = `<strong>Driver Response:</strong> ${activeState.driver_response_label ?? 'No response yet'}`;
+                    setSelectedPickupPointLabel(activeState.pickup_point_name ?? null);
                     hideDismissButton();
 
                     if (clearCurrentRequestForm) {
@@ -1361,6 +1362,7 @@
                     studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '&mdash;'}`;
                     studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '&mdash;'}`;
                     studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
+                    setSelectedPickupPointLabel(closedState.pickup_point_name ?? null);
                     showDismissButton(noticeKey);
 
                     if (clearCurrentRequestForm) {
@@ -1571,6 +1573,8 @@
                     if (manualSelect && hiddenPickupPointInput) {
                         manualSelect.addEventListener('change', function () {
                             hiddenPickupPointInput.value = manualSelect.value;
+                            const selectedOption = manualSelect.options[manualSelect.selectedIndex];
+                            setSelectedPickupPointLabel(selectedOption?.textContent?.trim() || null);
                         });
                     }
 
@@ -1740,10 +1744,10 @@
 
                     if (minDistance > 200) {
                         document.getElementById('destinationEtaLabel').textContent = 'Bus off route';
+                        document.getElementById('destinationDistanceLabel').textContent = 'More than 200 m from saved route';
                         document.getElementById('pickupEtaLabel').textContent = 'ETA unavailable';
-                        document.getElementById('pickupDistanceLabel').textContent = 'Distance > 200m from route';
+                        document.getElementById('pickupDistanceLabel').textContent = 'More than 200 m from saved route';
                         setTodayEta('Bus off route');
-                        setPickupDistanceSummary('Distance > 200m from route');
                         const statusHtml = '<span class="badge bg-danger">Bus off route</span>';
                         document.getElementById('destinationEtaStatus').innerHTML = statusHtml;
                         document.getElementById('pickupEtaStatus').innerHTML = statusHtml;
@@ -1787,10 +1791,12 @@
                     };
 
                     const destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;
+                    const destinationDistance = calculateRemainingDist(googleMaps, busPos, busSnapIndex, destinationTargetIndex, path);
                     const destResult = getDurationSeconds(destinationTargetIndex);
                     const etaDestMin = Math.round(destResult.seconds / 60);
                     const destinationEtaText = formatEtaText(etaDestMin, isEstimated);
                     document.getElementById('destinationEtaLabel').textContent = destinationEtaText;
+                    document.getElementById('destinationDistanceLabel').textContent = `${(destinationDistance / 1000).toFixed(2)} km to destination`;
                     setTodayEta(destinationEtaText);
                     updateStatusBadge('destinationEtaStatus', destResult);
 
@@ -1823,12 +1829,10 @@
                         document.getElementById('pickupEtaLabel').textContent = `${targetName} - ${formatEtaText(etaPickupMin, isEstimated)}${activeLabel}`;
                         const pickupDistanceText = `${(distToPickup / 1000).toFixed(2)} km`;
                         document.getElementById('pickupDistanceLabel').textContent = pickupDistanceText;
-                        setPickupDistanceSummary(pickupDistanceText);
                         updateStatusBadge('pickupEtaStatus', pickupResult);
                     } else {
                         document.getElementById('pickupEtaLabel').textContent = 'Select marker for ETA';
                         document.getElementById('pickupDistanceLabel').textContent = '—';
-                        setPickupDistanceSummary('—');
                         document.getElementById('pickupEtaStatus').innerHTML = '';
                     }
                 }
@@ -2000,6 +2004,7 @@
                                 latitude: pickupPoint.latitude,
                                 longitude: pickupPoint.longitude,
                             };
+                            setSelectedPickupPointLabel(pickupPoint.name);
 
                             if (lastKnownBusData) {
                                 calculateAndDisplayEta(googleMaps, lastKnownBusData);
@@ -2143,12 +2148,12 @@
                             liveTripStatus.textContent = 'No live trip data yet';
                             setTodayStatusFromTrip(null);
                             setTodayEta(null);
-                            setPickupDistanceSummary('—');
                             setDriverNameSummary(null);
                             liveLatitude.textContent = '—';
                             liveLongitude.textContent = '—';
                             liveSpeed.textContent = '—';
                             document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';
+                            document.getElementById('destinationDistanceLabel').textContent = '—';
                             document.getElementById('pickupEtaLabel').textContent = '—';
                             document.getElementById('pickupDistanceLabel').textContent = '—';
 
@@ -2178,6 +2183,7 @@
                             calculateAndDisplayEta(googleMaps, data);
                         } else {
                             document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';
+                            document.getElementById('destinationDistanceLabel').textContent = '—';
                             setTodayEta(null);
                         }
 
@@ -2197,6 +2203,77 @@
     @endif
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     @include('partials.toast-notifications')
+    @if ($student && $student->status === 'approved')
+        <audio id="studentNotificationSound" preload="auto" class="d-none">
+            <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+        </audio>
+
+        <script>
+            (function () {
+                'use strict';
+
+                const originalShowAppNotification = window.showAppNotification;
+                const studentNotificationSound = document.getElementById('studentNotificationSound');
+                const soundCooldownMs = 4000;
+                let lastSoundPlayedAt = 0;
+
+                const importantTitleKeywords = [
+                    'bus is on the way',
+                    'bus has arrived',
+                    'bus arrived at school',
+                    'bus delay notice',
+                    'driver will wait',
+                    'driver cannot wait'
+                ];
+
+                const importantBodyKeywords = [
+                    'school service has started the trip',
+                    'school service has arrived',
+                    'school service may be delayed',
+                    'driver responded'
+                ];
+
+                function isImportantStudentNotification(title, body) {
+                    const normalizedTitle = String(title || '').toLowerCase();
+                    const normalizedBody = String(body || '').toLowerCase();
+
+                    return importantTitleKeywords.some(function (keyword) {
+                        return normalizedTitle.includes(keyword);
+                    }) || importantBodyKeywords.some(function (keyword) {
+                        return normalizedBody.includes(keyword);
+                    });
+                }
+
+                function playStudentNotificationSound() {
+                    if (!studentNotificationSound) {
+                        return;
+                    }
+
+                    const now = Date.now();
+
+                    if (now - lastSoundPlayedAt < soundCooldownMs) {
+                        return;
+                    }
+
+                    lastSoundPlayedAt = now;
+                    studentNotificationSound.currentTime = 0;
+                    studentNotificationSound.play().catch(function () {
+                        // Browsers may block audio until the user interacts with the page.
+                    });
+                }
+
+                window.showAppNotification = function (title, body, type = 'info') {
+                    if (typeof originalShowAppNotification === 'function') {
+                        originalShowAppNotification(title, body, type);
+                    }
+
+                    if (isImportantStudentNotification(title, body)) {
+                        playStudentNotificationSound();
+                    }
+                };
+            })();
+        </script>
+    @endif
     @include('partials.fcm-init')
 </body>
 </html>

@@ -16,12 +16,14 @@ class Trip extends Model
         'trip_status',
         'trip_direction',
         'started_at',
+        'last_location_at',
         'ended_at',
         'notes',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
+        'last_location_at' => 'datetime',
         'ended_at' => 'datetime',
     ];
 

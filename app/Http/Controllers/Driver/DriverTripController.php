@@ -7,9 +7,12 @@ use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\ParentModel;
+use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\Firestore\LiveTrackingFirestoreService;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +22,8 @@ use Throwable;
 class DriverTripController extends Controller
 {
     public function __construct(
-        private LiveTrackingFirestoreService $liveTrackingFirestoreService
+        private LiveTrackingFirestoreService $liveTrackingFirestoreService,
+        private NotificationEventService $notificationEventService
     ) {
     }
 
@@ -133,9 +137,90 @@ class DriverTripController extends Controller
             $successMessage .= ' Local trip start succeeded, but Firestore sync failed. Check Firebase configuration.';
         }
 
+        $this->notifyBusOnTheWay($trip);
+
         return redirect()
             ->route('driver.dashboard')
             ->with('success', $successMessage);
+    }
+
+    private function notifyBusOnTheWay(Trip $trip): void
+    {
+        foreach ($this->approvedTripAudienceStudents($trip) as $student) {
+            $this->sendBusOnTheWayNotification(
+                trip: $trip,
+                userId: (int) $student->user_id,
+                clickAction: '/student/dashboard',
+                studentId: $student->id,
+            );
+
+            foreach ($this->approvedLinkedParentsForStudent($trip, $student) as $parent) {
+                $this->sendBusOnTheWayNotification(
+                    trip: $trip,
+                    userId: (int) $parent->user_id,
+                    clickAction: '/parent/dashboard',
+                    studentId: $student->id,
+                    parentId: $parent->id,
+                );
+            }
+        }
+    }
+
+    private function approvedTripAudienceStudents(Trip $trip)
+    {
+        return Student::where('barangay_id', $trip->barangay_id)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->whereNotNull('user_id')
+            ->whereHas('user')
+            ->get();
+    }
+
+    private function approvedLinkedParentsForStudent(Trip $trip, Student $student)
+    {
+        return ParentModel::where('barangay_id', $trip->barangay_id)
+            ->where('student_id_number', $student->student_id_number)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->whereNotNull('user_id')
+            ->whereHas('user')
+            ->get();
+    }
+
+    private function sendBusOnTheWayNotification(
+        Trip $trip,
+        int $userId,
+        string $clickAction,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): void {
+        try {
+            $this->notificationEventService->sendOnce(
+                barangayId: $trip->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_BUS_ON_THE_WAY,
+                title: 'Bus is on the way',
+                body: 'Your school service has started the trip.',
+                data: [
+                    'type' => NotificationEventService::TYPE_BUS_ON_THE_WAY,
+                    'trip_id' => (string) $trip->id,
+                    'bus_id' => (string) $trip->bus_id,
+                    'route_model_id' => (string) $trip->route_model_id,
+                    'click_action' => $clickAction,
+                ],
+                tripId: $trip->id,
+                studentId: $studentId,
+                parentId: $parentId,
+            );
+        } catch (Throwable $exception) {
+            Log::error('Bus on the way notification failed unexpectedly.', [
+                'trip_id' => $trip->id,
+                'user_id' => $userId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function correctDirection(Request $request, Driver $driver, Bus $bus): RedirectResponse
@@ -294,8 +379,76 @@ class DriverTripController extends Controller
             $successMessage .= ' Local trip end succeeded, but Firestore sync failed. Check Firebase configuration.';
         }
 
+        $this->notifyBusArrivedAtDestination($trip->fresh());
+
         return redirect()
             ->route('driver.dashboard')
             ->with('success', $successMessage);
+    }
+
+    private function notifyBusArrivedAtDestination(Trip $trip): void
+    {
+        $notifiedParentUserIds = [];
+
+        foreach ($this->approvedTripAudienceStudents($trip) as $student) {
+            $this->sendBusArrivedDestinationNotification(
+                trip: $trip,
+                userId: (int) $student->user_id,
+                clickAction: '/student/dashboard',
+                studentId: $student->id,
+            );
+
+            foreach ($this->approvedLinkedParentsForStudent($trip, $student) as $parent) {
+                if (in_array((int) $parent->user_id, $notifiedParentUserIds, true)) {
+                    continue;
+                }
+
+                $notifiedParentUserIds[] = (int) $parent->user_id;
+
+                $this->sendBusArrivedDestinationNotification(
+                    trip: $trip,
+                    userId: (int) $parent->user_id,
+                    clickAction: '/parent/dashboard',
+                    studentId: $student->id,
+                    parentId: $parent->id,
+                );
+            }
+        }
+    }
+
+    private function sendBusArrivedDestinationNotification(
+        Trip $trip,
+        int $userId,
+        string $clickAction,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): void {
+        try {
+            $this->notificationEventService->sendOnce(
+                barangayId: $trip->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION,
+                title: 'Bus arrived at school',
+                body: 'Your school service has arrived at the destination.',
+                data: [
+                    'type' => NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION,
+                    'trip_id' => (string) $trip->id,
+                    'bus_id' => (string) $trip->bus_id,
+                    'route_model_id' => (string) $trip->route_model_id,
+                    'click_action' => $clickAction,
+                ],
+                tripId: $trip->id,
+                studentId: $studentId,
+                parentId: $parentId,
+            );
+        } catch (Throwable $exception) {
+            Log::error('Bus arrived destination notification failed unexpectedly.', [
+                'trip_id' => $trip->id,
+                'user_id' => $userId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 }

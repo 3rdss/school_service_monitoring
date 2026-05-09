@@ -43,7 +43,7 @@ class FcmService
      * @param  array  $data    Optional key-value data payload.
      * @return array  Summary with 'sent' and 'failed' counts.
      */
-    public function sendToUser(int $userId, string $title, string $body, array $data = []): array
+    public function sendToUser(int $userId, string $title, string $body, array $data = [], bool $deleteInvalidTokens = true): array
     {
         $tokens = FcmToken::where('user_id', $userId)->pluck('token')->all();
 
@@ -53,7 +53,7 @@ class FcmService
             return ['sent' => 0, 'failed' => 0, 'skipped_reason' => 'no_tokens'];
         }
 
-        return $this->sendToTokens($tokens, $title, $body, $data, $userId);
+        return $this->sendToTokens($tokens, $title, $body, $data, $userId, $deleteInvalidTokens);
     }
 
     /**
@@ -64,9 +64,10 @@ class FcmService
      * @param  string      $body    Notification body text.
      * @param  array       $data    Optional key-value data payload.
      * @param  int|null    $userId  User ID for cleanup context (optional).
+     * @param  bool        $deleteInvalidTokens  Remove permanently invalid tokens after send failures.
      * @return array       Summary with 'sent' and 'failed' counts.
      */
-    public function sendToTokens(array $tokens, string $title, string $body, array $data = [], ?int $userId = null): array
+    public function sendToTokens(array $tokens, string $title, string $body, array $data = [], ?int $userId = null, bool $deleteInvalidTokens = true): array
     {
         $accessToken = $this->getAccessToken();
         $projectId = config('firebase.project_id');
@@ -117,10 +118,12 @@ class FcmService
                     'error' => $errorBody,
                 ]);
 
-                // Remove invalid/expired tokens from the database.
-                if ($this->isTokenInvalid($errorBody)) {
+                // Remove invalid/expired tokens from the database unless a diagnostics command opts out.
+                if ($deleteInvalidTokens && $this->isTokenInvalid($errorBody)) {
                     FcmToken::where('token', $token)->delete();
                     Log::info("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
+                } elseif (!$deleteInvalidTokens && $this->isTokenInvalid($errorBody)) {
+                    Log::info("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
                 }
             }
         }
@@ -128,6 +131,96 @@ class FcmService
         Log::info("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
 
         return ['sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * Send to token model rows and return safe per-token diagnostics.
+     *
+     * @param  iterable<FcmToken> $tokenRecords
+     * @return array{sent:int,failed:int,details:array<int,array<string,mixed>>}
+     */
+    public function sendToTokenRecords(iterable $tokenRecords, string $title, string $body, array $data = [], ?int $userId = null, bool $deleteInvalidTokens = true): array
+    {
+        $accessToken = $this->getAccessToken();
+        $projectId = config('firebase.project_id');
+        $url = sprintf(self::FCM_URL, $projectId);
+
+        $client = new Client(['timeout' => 10]);
+
+        $sent = 0;
+        $failed = 0;
+        $details = [];
+
+        foreach ($tokenRecords as $tokenRecord) {
+            $token = (string) $tokenRecord->token;
+            $detail = [
+                'token_id' => $tokenRecord->id,
+                'token_preview' => substr($token, 0, 20) . '...',
+                'token_hash' => substr(hash('sha256', $token), 0, 12),
+                'sent' => false,
+                'failed' => false,
+                'invalid' => false,
+                'error_summary' => null,
+            ];
+
+            $message = [
+                'message' => [
+                    'token' => $token,
+                    'notification' => [
+                        'title' => $title,
+                        'body' => $body,
+                    ],
+                ],
+            ];
+
+            if (!empty($data)) {
+                $message['message']['data'] = array_map('strval', $data);
+            }
+
+            try {
+                $response = $client->post($url, [
+                    'headers' => [
+                        'Authorization' => 'Bearer ' . $accessToken,
+                        'Content-Type' => 'application/json',
+                    ],
+                    'json' => $message,
+                ]);
+
+                if ($response->getStatusCode() === 200) {
+                    $sent++;
+                    $detail['sent'] = true;
+                    Log::info("[FCM] Sent to token: " . substr($token, 0, 20) . '...');
+                }
+            } catch (RequestException $e) {
+                $failed++;
+                $errorBody = $e->hasResponse()
+                    ? $e->getResponse()->getBody()->getContents()
+                    : $e->getMessage();
+
+                $isInvalid = $this->isTokenInvalid($errorBody);
+
+                $detail['failed'] = true;
+                $detail['invalid'] = $isInvalid;
+                $detail['error_summary'] = $this->summarizeFcmError($errorBody);
+
+                Log::warning("[FCM] Failed to send to token: " . substr($token, 0, 20) . '...', [
+                    'error' => $errorBody,
+                ]);
+
+                if ($deleteInvalidTokens && $isInvalid) {
+                    FcmToken::whereKey($tokenRecord->id)->delete();
+                    Log::info("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
+                } elseif (!$deleteInvalidTokens && $isInvalid) {
+                    Log::info("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
+                }
+            }
+
+            $details[] = $detail;
+        }
+
+        Log::info("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
+
+        return ['sent' => $sent, 'failed' => $failed, 'details' => $details];
     }
 
     /**
@@ -190,5 +283,23 @@ class FcmService
         }
 
         return false;
+    }
+
+    private function summarizeFcmError(string $errorBody): string
+    {
+        $decoded = json_decode($errorBody, true);
+
+        if (is_array($decoded)) {
+            $message = data_get($decoded, 'error.message');
+            $status = data_get($decoded, 'error.status');
+            $errorCode = data_get($decoded, 'error.details.0.errorCode');
+
+            return collect([$message, $status, $errorCode])
+                ->filter()
+                ->unique()
+                ->implode(' | ') ?: 'FCM request failed';
+        }
+
+        return str($errorBody)->limit(160)->toString();
     }
 }

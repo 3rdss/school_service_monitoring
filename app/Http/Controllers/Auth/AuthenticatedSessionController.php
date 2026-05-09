@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\FcmToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,15 @@ class AuthenticatedSessionController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        $fcmToken = $request->session()->pull('fcm_token');
+        $userId = Auth::id();
+
+        if ($fcmToken && $userId) {
+            FcmToken::where('token', $fcmToken)
+                ->where('user_id', $userId)
+                ->delete();
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

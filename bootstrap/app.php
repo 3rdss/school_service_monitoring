@@ -3,6 +3,10 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Console\Commands\FcmPruneInvalidCommand;
+use App\Console\Commands\FcmTestSend;
+use App\Console\Commands\FcmTokensCommand;
+use App\Console\Commands\SendBusDelayedNotifications;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -10,6 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        FcmPruneInvalidCommand::class,
+        FcmTestSend::class,
+        FcmTokensCommand::class,
+        SendBusDelayedNotifications::class,
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
