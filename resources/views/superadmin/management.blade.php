@@ -23,6 +23,143 @@
             border-bottom: 1px solid rgba(244, 197, 66, .22);
         }
 
+        .owner-mobile-header {
+            display: none;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: .85rem 1rem;
+            color: #ffffff;
+            background: linear-gradient(135deg, #0f172a, #172033);
+            box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .22);
+        }
+
+        .owner-mobile-menu-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            color: #ffffff;
+            border: 0;
+            background: transparent;
+        }
+
+        .owner-mobile-menu-toggle:hover,
+        .owner-mobile-menu-toggle:focus {
+            color: #ffffff;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .owner-mobile-title {
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .owner-mobile-subtitle {
+            color: rgba(255, 255, 255, .74);
+            font-size: .82rem;
+            line-height: 1.1;
+        }
+
+        .owner-mobile-avatar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
+            color: #111827;
+            background: var(--owner-gold);
+            font-weight: 800;
+        }
+
+        .owner-menu-offcanvas {
+            width: 300px !important;
+            color: #ffffff;
+            background: #0f172a;
+            background-image: linear-gradient(180deg, #0f172a, #172033);
+        }
+
+        .owner-menu-offcanvas .offcanvas-header,
+        .owner-menu-offcanvas .offcanvas-body {
+            background: transparent;
+        }
+
+        .owner-menu-brand {
+            display: flex;
+            align-items: center;
+            gap: .85rem;
+        }
+
+        .owner-menu-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            flex: 0 0 44px;
+            border: 2px solid rgba(244, 197, 66, .68);
+            border-radius: 50%;
+            font-weight: 800;
+        }
+
+        .owner-menu-muted {
+            color: rgba(255, 255, 255, .72);
+        }
+
+        .owner-menu-link,
+        .owner-menu-button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            min-height: 48px;
+            padding: .8rem 1rem;
+            border: 0;
+            border-radius: .75rem;
+            color: #ffffff;
+            background: transparent;
+            font-weight: 700;
+            text-align: left;
+            text-decoration: none;
+        }
+
+        .owner-menu-link:hover,
+        .owner-menu-link:focus,
+        .owner-menu-button:hover,
+        .owner-menu-button:focus {
+            color: #ffffff;
+            background: rgba(255, 255, 255, .12);
+        }
+
+        .owner-menu-link.active {
+            background: rgba(244, 197, 66, .18);
+        }
+
+        .owner-menu-section-label {
+            margin: .85rem 0 .35rem;
+            color: rgba(255, 255, 255, .58);
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        #ownerManagementTop,
+        #createRecords,
+        #ownerBarangayManagement,
+        #ownerBarangayAdminManagement,
+        #activeRecords,
+        #deletedRecords,
+        #routeMaintenance {
+            scroll-margin-top: 92px;
+        }
+
         .owner-panel {
             border: 1px solid rgba(216, 222, 232, .78);
             border-radius: 1rem;
@@ -69,6 +206,26 @@
             display: inline-block;
             padding: .45rem .6rem;
         }
+
+        @media (max-width: 767.98px) {
+            .owner-nav {
+                display: none !important;
+            }
+
+            .owner-mobile-header {
+                display: flex;
+            }
+
+            #ownerManagementTop,
+            #createRecords,
+            #ownerBarangayManagement,
+            #ownerBarangayAdminManagement,
+            #activeRecords,
+            #deletedRecords,
+            #routeMaintenance {
+                scroll-margin-top: 78px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -88,7 +245,79 @@
         </div>
     </nav>
 
-    <main class="container py-5">
+    <header class="owner-mobile-header">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <button
+                class="btn owner-mobile-menu-toggle p-0"
+                type="button"
+                data-bs-toggle="offcanvas"
+                data-bs-target="#ownerManagementMobileMenu"
+                aria-controls="ownerManagementMobileMenu"
+                aria-label="Open super admin menu"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
+                </svg>
+            </button>
+            <div class="min-w-0">
+                <div class="owner-mobile-title text-truncate">School Service</div>
+                <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
+            </div>
+        </div>
+        <div class="owner-mobile-avatar" aria-hidden="true">
+            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+        </div>
+    </header>
+
+    <div
+        class="offcanvas offcanvas-start owner-menu-offcanvas"
+        tabindex="-1"
+        id="ownerManagementMobileMenu"
+        aria-labelledby="ownerManagementMobileMenuLabel"
+    >
+        <div class="offcanvas-header align-items-start">
+            <div class="owner-menu-brand">
+                <span class="owner-menu-mark">SS</span>
+                <div>
+                    <h2 class="h5 fw-bold mb-1" id="ownerManagementMobileMenuLabel">School Service</h2>
+                    <div class="owner-menu-muted small">Super Admin Console</div>
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+
+        <div class="offcanvas-body d-flex flex-column pt-3">
+            <nav class="d-grid gap-2" aria-label="Super admin mobile navigation">
+                <div class="owner-menu-section-label">Management</div>
+                <a href="#ownerBarangayManagement" class="owner-menu-link">Create Barangay</a>
+                <a href="#ownerBarangayAdminManagement" class="owner-menu-link">Create Barangay Admin</a>
+                <a href="#activeRecords" class="owner-menu-link">Active Barangays & Admins</a>
+                <a href="#deletedRecords" class="owner-menu-link">Deleted / Restore</a>
+                <a href="#routeMaintenance" class="owner-menu-link">Route Maintenance</a>
+
+                <div class="owner-menu-section-label">Modules</div>
+                <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link">Dashboard</a>
+                <a href="{{ route('superadmin.management') }}" class="owner-menu-link active">Management</a>
+                <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link">Contact Requests</a>
+
+                <div class="owner-menu-section-label">Account</div>
+                <a href="{{ route('profile.edit') }}" class="owner-menu-link">Profile</a>
+                @if (Route::has('privacy.agreement'))
+                    <a href="{{ route('privacy.agreement') }}" class="owner-menu-link">Privacy Notice & User Agreement</a>
+                @endif
+            </nav>
+
+            <div class="mt-auto pt-4">
+                <hr class="border-light opacity-25">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="owner-menu-button">Log Out</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <main class="container py-5" id="ownerManagementTop">
         @if (session('success'))
             <div class="alert alert-success">
                 {{ session('success') }}
@@ -144,7 +373,7 @@
             </div>
 
             <div class="row g-4">
-                <div class="col-lg-6">
+                <div class="col-lg-6" id="ownerBarangayManagement">
                     <div class="border rounded-4 p-4 h-100">
                         <h3 class="h5 fw-bold mb-4">Create Barangay</h3>
 
@@ -178,7 +407,7 @@
                     </div>
                 </div>
 
-                <div class="col-lg-6">
+                <div class="col-lg-6" id="ownerBarangayAdminManagement">
                     <div class="border rounded-4 p-4 h-100">
                         <h3 class="h5 fw-bold mb-4">Create Barangay Admin</h3>
 
@@ -532,6 +761,51 @@
             </a>
         </div>
     </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const offcanvasElement = document.getElementById('ownerManagementMobileMenu');
+            const sectionLinks = document.querySelectorAll('#ownerManagementMobileMenu .owner-menu-link[href^="#"]');
+
+            if (!offcanvasElement) {
+                return;
+            }
+
+            sectionLinks.forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+
+                    if (!targetElement) {
+                        return;
+                    }
+
+                    event.preventDefault();
+
+                    const scrollToTarget = function () {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                        });
+                    };
+
+                    if (!offcanvasElement.classList.contains('show')) {
+                        scrollToTarget();
+                        return;
+                    }
+
+                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
+
+                    if (window.bootstrap && window.bootstrap.Offcanvas) {
+                        window.bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement).hide();
+                        return;
+                    }
+
+                    offcanvasElement.querySelector('[data-bs-dismiss="offcanvas"]')?.click();
+                });
+            });
+        });
+    </script>
 
 </body>
 </html>

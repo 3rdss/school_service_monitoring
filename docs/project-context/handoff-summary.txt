@@ -53,6 +53,30 @@ CURRENT REAL PROJECT STATUS:
 - If any old note implies Android native, treat it as historical context only.
 - Flutter mobile should use Laravel API endpoints for writes and business logic, plus Firebase SDKs for live Firestore reads and FCM.
 
+LATEST READ-ONLY PROJECT SCAN - 2026-05-10:
+- Scope of this scan was read-only except this handoff-summary update.
+- php -l passed for 206 PHP/Blade files under app, config, routes, database, and resources/views.
+- php artisan route:list --except-vendor completed successfully and currently shows 142 routes.
+- composer.json confirms Laravel 12, PHP ^8.2, google/auth, and no Laravel Sanctum yet.
+- package.json confirms Bootstrap 5.3.8, Vite, Axios, and no Tailwind.
+- bootstrap/app.php registers role and privacy.terms middleware aliases plus FCM/notification artisan commands.
+- routes/web.php protects main app routes with auth + privacy.terms, while privacy notice, registration, contact request, and FCM service-worker config remain public as intended.
+- routes/auth.php still redirects generic /register to the public landing flow and keeps real student/parent registration separate.
+- Login throttling is currently 5 failed attempts with a 120-second failed-attempt window in App\Http\Requests\Auth\LoginRequest.
+- No syntax errors were found in the read-only scan.
+- Full PHPUnit/Pest suite and npm build were not run during this scan to honor the request to avoid touching files other than this handoff summary.
+- Current git worktree has many existing modified/untracked files from prior work; this scan did not revert or modify them.
+
+LATEST SCAN FINDINGS / HONEST RISK NOTES:
+- No obvious route-list or PHP syntax failure was detected.
+- FCM/browser scripts still contain development console.log statements in public/firebase-messaging-sw.js, resources/views/partials/fcm-init.blade.php, and some dashboard scripts; reduce or guard these before production.
+- Driver dashboard still has fallback/testing-oriented controls and verbose live-location logging; keep them for testing if needed, but clean or guard before release.
+- Login failed-attempt hardening has been applied as 5 attempts with a 120-second window; profile password change throttling was intentionally not changed.
+- Mobile API is still not implemented because Sanctum/routes/api.php/mobile JSON endpoints are not present yet.
+- Production scheduler/cron still must be configured for notifications:send-bus-delayed.
+- Firebase/Firestore security rules and FCM foreground/background behavior still need real-device/domain retesting before production.
+- Route cache/deployment rehearsal is still recommended later, but was not run in this read-only scan.
+
 RECENT FCM / NOTIFICATION STABILIZATION COMPLETED:
 - fcm:test-send command exists and works.
 - fcm:tokens read-only diagnostics command exists and works.
@@ -136,6 +160,7 @@ STUDENT DASHBOARD CURRENT STATUS:
 - Stop ETA & Distance is the dynamic selected/active pickup point distance.
 - Bus selection should not automatically force the first pickup point as selected.
 - Selected pickup point should follow what the student clicks or the pickup point accepted by wait request/range logic.
+- Student QR page has been UI-polished to match the Student dashboard shell style while preserving QR token generation logic, QR element IDs, countdown script, routes, and forms.
 
 PARENT DASHBOARD CURRENT STATUS:
 - Parent dashboard uses layout and FCM partial through the app layout.
@@ -152,6 +177,14 @@ DRIVER DASHBOARD CURRENT STATUS:
 - Driver has QR validation and manual boarding flows.
 - Driver waiting-state snapshot polling now has a defensive guard for the abnormal case where a role=driver user has no linked Driver profile record.
 - Driver dashboard still contains some fallback/testing tracking controls that should be cleaned later when the flow is fully final.
+- Driver desktop shell/header/content width and card UI have been polished for consistency with other dashboards while preserving trip, map, QR, waiting request, boarding log, Firestore, FCM, and script behavior.
+
+SHARED PROFILE PAGE CURRENT STATUS:
+- Profile page is a shared neutral standalone Blade page used by all roles through /profile.
+- Profile UI has been polished with neutral spacing, 1180px shell alignment, cleaner cards, subtle shadows, rounded controls, and responsive mobile layout.
+- Password section has lightweight show/hide eye toggles for current password, new password, and confirmation fields.
+- Profile/password form actions, methods, CSRF directives, input names/IDs, autocomplete attributes, validation error bags, status messages, and controller logic were preserved.
+- No role-specific colors or role-specific behavior were added to the shared Profile page.
 
 RECENT DRIVER DASHBOARD SAFETY PATCH COMPLETED:
 - DriverDashboardController::waitingStateSnapshot now returns a clean 404 JSON response if the authenticated driver-role user has no Driver profile row.
@@ -175,6 +208,9 @@ AUTH / REGISTRATION SAFETY:
   - GET/POST /parent/register
 - Generic /register routes only redirect to role registration choices or do not create an approved account.
 - Approval flow is not bypassed.
+- Login and registration password visibility toggles exist as UI-only helpers in relevant pages.
+- Login throttling currently keeps 5 failed attempts and uses a 120-second failed-attempt window.
+- Profile password change remains unchanged; only normal current-password validation applies there.
 
 MOBILE / FLUTTER DIRECTION:
 - Current mobile direction is Flutter, not Android native.
@@ -232,6 +268,7 @@ CLEANUP / HARDENING SUGGESTIONS:
 10. Do a final Bootstrap consistency pass only after core regression is stable.
 11. Consider retention cleanup for old notification_events later, but not before deployment needs are clear.
 12. Add mobile API tests when Sanctum/API endpoints are introduced.
+13. Keep login throttling documented as 5 failed attempts with a 120-second failed-attempt window unless a stricter future policy is explicitly requested.
 
 COMPLETED / STABLE ENOUGH:
 - Authentication
@@ -258,6 +295,7 @@ COMPLETED / STABLE ENOUGH:
 - Admin student feedback management
 - Admin trip history
 - Driver dashboard
+- Driver dashboard desktop shell/header/card UI polish
 - Driver dashboard missing-profile polling guard
 - Driver assigned bus logic
 - Driver trip start/end
@@ -275,6 +313,7 @@ COMPLETED / STABLE ENOUGH:
 - Driver wait responses
 - Cannot wait auto-close behavior
 - QR token generation
+- Student QR page UI polish
 - Driver QR validation
 - Boarding logs
 - Trip logs
@@ -303,6 +342,10 @@ COMPLETED / STABLE ENOUGH:
 - FCM foreground notification sound on student dashboard
 - FCM foreground notification sound on parent dashboard for parent-relevant trip/boarding alerts
 - Privacy and notification regression tests
+- Shared Profile page neutral UI polish
+- Shared Profile password eye toggle UI
+- Login helper text for temporary failed-attempt limiting
+- Login throttling hardening to 5 attempts with a 120-second failed-attempt window
 - MySQL/Laravel DB timezone alignment through DB_TIMEZONE=+00:00
 
 TEST STATUS:
@@ -311,9 +354,13 @@ TEST STATUS:
 - A recurring Pest result-cache warning may appear:
   vendor/pestphp/pest/.temp/test-results permission denied
 - The warning has not caused test failures.
+- Latest 2026-05-10 read-only scan did not rerun the full test suite because the user requested that only this handoff summary be touched.
+- Latest 2026-05-10 read-only syntax/route checks passed:
+  - php -l passed for 206 PHP/Blade files under app, config, routes, database, and resources/views.
+  - php artisan route:list --except-vendor completed and showed 142 routes.
 
 CURRENT BEST NEXT STEP:
-Manual real-flow FCM and role regression before mobile API work.
+Manual real-flow FCM and role regression before mobile API work. Login throttling is already set to 5 failed attempts with a 120-second failed-attempt window, so the next auth-related work is only manual verification unless a stricter policy is requested later.
 
 RECOMMENDED NEXT STEP ORDER:
 1. Manually test real FCM flows:
@@ -329,7 +376,12 @@ RECOMMENDED NEXT STEP ORDER:
 3. Verify click_action opens the correct dashboard.
 4. Confirm Firestore rules/live tracking after current Firebase rules are published.
 5. Do role-based regression on student, parent, driver, admin, and super admin.
-6. Then start Mobile API Foundation with Sanctum.
+6. Manually verify login throttling:
+   - Current behavior: 5 failed attempts in LoginRequest.
+   - Failed-attempt window: 120 seconds.
+   - Profile password change was intentionally not changed.
+   - Confirm authentication flow, validation messages, remember-me behavior, and lockout event behavior still work.
+7. Then start Mobile API Foundation with Sanctum.
 
 ROLE-BASED REGRESSION TEST ORDER:
 1. Public pages:
@@ -337,6 +389,7 @@ ROLE-BASED REGRESSION TEST ORDER:
    - student registration
    - parent registration
    - login
+   - login throttling / failed attempt behavior
    - contact request form
    - contact request email notification
    - password visibility toggles
@@ -393,3 +446,6 @@ NOTES FOR FUTURE STEPS:
 - Do not add duplicate notification systems; extend NotificationEventService and notification_events.
 - Use DB_TIMEZONE=+00:00 for Laravel/MySQL consistency.
 - Mobile API should come before Flutter UI implementation.
+-add notif to student if nag board na sya kuwnari na scxan na sya or successful na boarding nya either manual or qr pagsuccess namag notif din sa kanya 
+-notif if thedriver overspeeding ?
+-suggest where to add notif that needed 

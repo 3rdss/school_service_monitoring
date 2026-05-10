@@ -483,6 +483,26 @@
                         <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 2MB.</div>
                     </section>
 
+                    <section class="section-panel p-4 mb-4">
+                        <div class="form-check">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                name="privacy_terms_agreed"
+                                id="privacy_terms_agreed"
+                                value="1"
+                                {{ old('privacy_terms_agreed') ? 'checked' : '' }}
+                                required
+                            >
+                            <label class="form-check-label" for="privacy_terms_agreed">
+                                I have read and agree to the
+                                <a href="{{ route('privacy.agreement') }}" target="_blank" rel="noopener">
+                                    Privacy Notice & User Agreement
+                                </a>.
+                            </label>
+                        </div>
+                    </section>
+
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-system-green btn-lg">
                             Submit Registration

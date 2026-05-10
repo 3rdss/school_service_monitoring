@@ -170,6 +170,19 @@
         --psau-yellow: #f4c542;
     }
 
+    body > nav.admin-topbar > .container,
+    .admin-dashboard.container {
+        max-width: 1180px;
+    }
+
+    body > main.py-4 {
+        padding-top: 0 !important;
+    }
+
+    .admin-dashboard {
+        padding-top: 2rem !important;
+    }
+
     .admin-hero {
         background:
             linear-gradient(135deg, rgba(232, 243, 236, 0.98), rgba(255, 255, 255, 0.98)),

@@ -283,6 +283,9 @@
                                             </span>
                                         </button>
                                     </div>
+                                    <div class="form-text">
+                                        For security, repeated failed login attempts are temporarily limited.
+                                    </div>
                                 </div>
 
                                 <div class="form-check mb-4">

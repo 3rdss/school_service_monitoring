@@ -2,12 +2,12 @@
 
 @section('content')
 <div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h1 class="mb-1">Bus Management</h1>
             <p class="text-muted mb-0">Manage buses for your barangay only.</p>
         </div>
-        <a href="{{ route('admin.buses.create') }}" class="btn btn-success">
+        <a href="{{ route('admin.buses.create') }}" class="btn btn-success ms-auto">
             Create Bus
         </a>
     </div>

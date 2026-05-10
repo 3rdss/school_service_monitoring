@@ -614,6 +614,16 @@
                                                 Submit Contact Request
                                             </button>
                                         </div>
+
+                                        <div class="col-12">
+                                            <p class="small text-muted mb-0">
+                                                By submitting this form, you understand that your contact details and message will be used only to respond to your request.
+                                                See
+                                                <a href="{{ route('privacy.agreement') }}">
+                                                    Privacy Notice & User Agreement
+                                                </a>.
+                                            </p>
+                                        </div>
                                     </div>
                                 </form>
                             </div>

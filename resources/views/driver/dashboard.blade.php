@@ -59,6 +59,45 @@ body > main.py-4 {
     padding: 0 !important;
 }
 
+.driver-desktop-header {
+    display: none;
+    color: #ffffff;
+    background: linear-gradient(135deg, var(--driver-green), var(--driver-green-dark));
+    box-shadow: 0 .75rem 1.5rem rgba(7, 92, 54, .18);
+}
+
+.driver-desktop-header-inner {
+    max-width: 1180px;
+    min-height: 56px;
+}
+
+.driver-desktop-brand {
+    color: #ffffff;
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-decoration: none;
+}
+
+.driver-desktop-brand:hover,
+.driver-desktop-brand:focus {
+    color: #ffffff;
+}
+
+.driver-desktop-role-pill {
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .12);
+    color: #ffffff;
+    padding: .35rem .75rem;
+}
+
+.driver-desktop-nav-btn {
+    border-radius: 999px;
+    padding-left: .95rem;
+    padding-right: .95rem;
+}
+
 .driver-dashboard-shell {
     display: grid;
     grid-template-columns: 250px minmax(0, 1fr);
@@ -189,9 +228,9 @@ body > main.py-4 {
     .driver-summary-card,
     .driver-dashboard-main .card {
         border: 1px solid var(--driver-line);
-        border-radius: 8px;
+        border-radius: 16px;
         background: #fff;
-        box-shadow: 0 10px 28px rgba(14, 51, 33, .08);
+        box-shadow: 0 12px 30px rgba(14, 51, 33, .08);
     }
 
     .driver-date-chip,
@@ -201,6 +240,7 @@ body > main.py-4 {
         gap: 10px;
         min-height: 52px;
         padding: 10px 14px;
+        border-radius: 999px;
     }
 
     .driver-avatar,
@@ -230,6 +270,13 @@ body > main.py-4 {
         gap: 14px;
         height: 100%;
         padding: 18px;
+        transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+
+    .driver-summary-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(7, 92, 54, .20);
+        box-shadow: 0 .85rem 1.5rem rgba(14, 51, 33, .10);
     }
 
     .driver-summary-mark {
@@ -238,6 +285,7 @@ body > main.py-4 {
         color: var(--driver-green);
         background: var(--driver-green-soft);
         font-size: .78rem;
+        border-radius: 14px;
     }
 
     .driver-summary-label {
@@ -265,26 +313,54 @@ body > main.py-4 {
     .driver-dashboard-main .card {
         margin-bottom: 0 !important;
         overflow: hidden;
+        border-color: rgba(7, 92, 54, .10);
     }
 
     .driver-dashboard-main .card-header {
-        padding: 16px 18px;
+        padding: 18px 20px;
         border-bottom: 1px solid var(--driver-line);
-        background: #fff !important;
+        background: linear-gradient(180deg, #ffffff, #f8fbf9) !important;
         font-size: 1rem;
     }
 
+    .driver-dashboard-main .card-header strong {
+        color: var(--driver-text);
+        font-size: 1.03rem;
+        letter-spacing: 0;
+    }
+
     .driver-dashboard-main .card-body {
-        padding: 18px;
+        padding: 20px;
     }
 
     .driver-dashboard-main .border.rounded {
         border-color: #e5ede8 !important;
-        border-radius: 8px !important;
+        border-radius: 14px !important;
+        background-color: #f8fbf9 !important;
+    }
+
+    .driver-dashboard-main .alert {
+        border-radius: 14px;
+    }
+
+    .driver-dashboard-main .form-control,
+    .driver-dashboard-main .form-select {
+        border-radius: 10px;
+    }
+
+    .driver-dashboard-main .badge {
+        font-weight: 700;
     }
 
     .driver-dashboard-main .table {
         margin-bottom: 0;
+        vertical-align: middle;
+    }
+
+    .driver-dashboard-main .table-responsive {
+        border: 1px solid var(--driver-line);
+        border-radius: 14px;
+        overflow: hidden;
     }
 
     .driver-dashboard-main .table thead th {
@@ -292,12 +368,37 @@ body > main.py-4 {
         background: #f5f8f6;
         border-bottom: 1px solid var(--driver-line);
         font-size: .78rem;
+        letter-spacing: .03em;
         text-transform: uppercase;
     }
 
+    .driver-dashboard-main .table td,
+    .driver-dashboard-main .table th {
+        padding: .85rem .95rem;
+    }
+
+    .driver-dashboard-main .table tbody tr {
+        transition: background-color .16s ease;
+    }
+
+    .driver-dashboard-main .table tbody tr:hover {
+        background-color: #f8fbf9;
+    }
+
+    .driver-dashboard-main .table td[colspan] {
+        padding: 1.35rem;
+        text-align: center;
+        color: var(--driver-muted);
+        background: #fbfdfc;
+    }
+
     .driver-dashboard-main .btn {
-        border-radius: 8px;
+        border-radius: 999px;
         font-weight: 700;
+    }
+
+    .driver-dashboard-main .btn-lg {
+        min-height: 52px;
     }
 
     .driver-dashboard-main > [id] {
@@ -347,12 +448,46 @@ body > main.py-4 {
         height: 560px !important;
     }
 
+    .driver-map-panel #driverMap {
+        background: var(--driver-green-soft);
+    }
+
     #driverMovementReminderCardContainer:empty {
         display: none;
     }
 
     #qr-reader {
         overflow: hidden;
+        border-color: rgba(7, 92, 54, .16) !important;
+        border-radius: 14px !important;
+        background-color: #ffffff !important;
+    }
+
+    @media (min-width: 1200px) {
+        .driver-desktop-header {
+            display: block;
+        }
+
+        .driver-dashboard-shell {
+            display: block;
+            min-height: calc(100vh - 56px);
+        }
+
+        .driver-sidebar {
+            display: none !important;
+        }
+
+        .driver-dashboard-main {
+            width: 100%;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 2rem .75rem 2.5rem;
+            gap: 1.25rem;
+        }
+
+        .driver-dashboard-main > [id] {
+            scroll-margin-top: 92px;
+        }
     }
 
         .driver-mobile-header {
@@ -575,6 +710,37 @@ body > main.py-4 {
     </div>
 </header>
 
+<!-- Desktop Header -->
+<header class="driver-desktop-header">
+    <div class="container driver-desktop-header-inner d-flex align-items-center justify-content-between gap-3">
+        <a class="driver-desktop-brand" href="{{ route('driver.dashboard') }}">
+            School Service Monitoring
+        </a>
+
+        <div class="d-flex align-items-center justify-content-end gap-2 flex-wrap">
+            <span class="driver-desktop-role-pill small d-inline-flex align-items-center gap-2">
+                <span class="fw-semibold">{{ auth()->user()->name }}</span>
+                <span class="opacity-75">Driver</span>
+            </span>
+
+            <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-light driver-desktop-nav-btn">
+                Profile
+            </a>
+
+            <a href="{{ route('privacy.agreement') }}" class="btn btn-sm btn-outline-light driver-desktop-nav-btn">
+                Privacy
+            </a>
+
+            <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-outline-light driver-desktop-nav-btn">
+                    Logout
+                </button>
+            </form>
+        </div>
+    </div>
+</header>
+
 <div class="driver-dashboard-shell">
 
     <!-- Desktop Sidebar -->
@@ -608,6 +774,7 @@ body > main.py-4 {
                 @endif
             </a>
             <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
+            <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
             <form method="POST" action="{{ route('logout') }}" class="m-0">
                 @csrf
                 <button type="submit" class="driver-nav-button">Logout</button>
@@ -645,6 +812,7 @@ body > main.py-4 {
                 <a href="#driverBoardingLogsPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Boarding Logs</a>
                 <a href="#driverUpdatesPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Updates</a>
                 <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
+                <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
                 <hr class="text-white-50">
                 <form method="POST" action="{{ route('logout') }}" class="m-0">
                     @csrf

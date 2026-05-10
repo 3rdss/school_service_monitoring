@@ -44,10 +44,17 @@
 
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-body p-4">
-                <h1 class="h3 fw-bold mb-3">Parent Management</h1>
-                <p class="text-muted mb-0">
-                    Review parent registration requests in your barangay.
-                </p>
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+                    <div>
+                        <h1 class="h3 fw-bold mb-3">Parent Management</h1>
+                        <p class="text-muted mb-0">
+                            Review parent registration requests in your barangay.
+                        </p>
+                    </div>
+                    <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary ms-md-auto">
+                        Back to Dashboard
+                    </a>
+                </div>
             </div>
         </div>
 

@@ -32,6 +32,8 @@ class User extends Authenticatable
         'approval_status',
         'is_approved',
         'is_active',
+        'privacy_terms_accepted_at',
+        'privacy_terms_version',
     ];
 
     /**
@@ -56,6 +58,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_approved' => 'boolean',
             'is_active' => 'boolean',
+            'privacy_terms_accepted_at' => 'datetime',
         ];
     }
 

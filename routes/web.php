@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\StudentManagementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ParentDashboardController;
 use App\Http\Controllers\ParentRegistrationController;
+use App\Http\Controllers\PrivacyAgreementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentDashboardController;
 use App\Http\Controllers\StudentRegistrationController;
@@ -42,6 +43,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::get('/privacy-notice-user-agreement', [PrivacyAgreementController::class, 'show'])
+    ->name('privacy.agreement');
+
 Route::get('/firebase-messaging-sw-config.js', [FcmTokenController::class, 'serviceWorkerConfig'])
     ->name('firebase.messaging.sw-config');
 
@@ -61,6 +65,14 @@ Route::post('/contact-requests', [ContactRequestController::class, 'store'])
     ->name('contact-requests.store');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/privacy-notice-user-agreement/accept', [PrivacyAgreementController::class, 'accept'])
+        ->name('privacy.accept');
+
+    Route::post('/privacy-notice-user-agreement/accept', [PrivacyAgreementController::class, 'store'])
+        ->name('privacy.accept.store');
+});
+
+Route::middleware(['auth', 'privacy.terms'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirect'])->name('dashboard');
 
     Route::get('/files/student-id/{student}', [FileAccessController::class, 'studentId'])

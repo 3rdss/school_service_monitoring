@@ -20,6 +20,148 @@
         max-width: 1180px;
     }
 
+    body > nav.parent-topbar > .container {
+        max-width: 1180px;
+    }
+
+    body > main.py-4 {
+        padding-top: 0 !important;
+    }
+
+    .parent-dashboard.py-5 {
+        padding-top: 2rem !important;
+    }
+
+    .parent-mobile-header {
+        display: none;
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: .85rem 1rem;
+        color: #ffffff;
+        background: linear-gradient(135deg, #14532d, #1f6b43);
+        box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, .16);
+    }
+
+    .parent-mobile-menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        color: #ffffff;
+        border: 0;
+        background: transparent;
+    }
+
+    .parent-mobile-menu-toggle:hover,
+    .parent-mobile-menu-toggle:focus {
+        color: #ffffff;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .parent-mobile-title {
+        font-weight: 800;
+        line-height: 1.1;
+    }
+
+    .parent-mobile-subtitle {
+        color: rgba(255, 255, 255, .74);
+        font-size: .82rem;
+        line-height: 1.1;
+    }
+
+    .parent-mobile-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        border-radius: 50%;
+        color: #0f2f22;
+        background: #dbeafe;
+        font-weight: 800;
+    }
+
+    .parent-menu-offcanvas {
+        width: 280px !important;
+        color: #ffffff;
+        background: #14532d;
+        background-image: linear-gradient(180deg, #14532d, #0f3f23);
+    }
+
+    .parent-menu-offcanvas .offcanvas-header,
+    .parent-menu-offcanvas .offcanvas-body {
+        background: transparent;
+    }
+
+    .parent-menu-brand {
+        display: flex;
+        align-items: center;
+        gap: .85rem;
+    }
+
+    .parent-menu-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+        border: 2px solid rgba(255, 255, 255, .52);
+        border-radius: 50%;
+        font-weight: 800;
+    }
+
+    .parent-menu-muted {
+        color: rgba(255, 255, 255, .72);
+    }
+
+    .parent-menu-link,
+    .parent-menu-button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 48px;
+        padding: .8rem 1rem;
+        border: 0;
+        border-radius: .75rem;
+        color: #ffffff;
+        background: transparent;
+        font-weight: 700;
+        text-align: left;
+        text-decoration: none;
+    }
+
+    .parent-menu-link:hover,
+    .parent-menu-link:focus,
+    .parent-menu-button:hover,
+    .parent-menu-button:focus {
+        color: #ffffff;
+        background: rgba(255, 255, 255, .12);
+    }
+
+    .parent-menu-section-label {
+        margin: .85rem 0 .35rem;
+        color: rgba(255, 255, 255, .58);
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    #parentDashboardTop,
+    #parentChildStatusSection,
+    #parentLiveTrackingSection,
+    #parentAnnouncementsSection {
+        scroll-margin-top: 92px;
+    }
+
     .parent-hero,
     .parent-card {
         border: 0;
@@ -76,6 +218,25 @@
     }
 
     @media (max-width: 767.98px) {
+        body > nav.parent-topbar {
+            display: none !important;
+        }
+
+        body > main.py-4 {
+            padding-top: 0 !important;
+        }
+
+        .parent-mobile-header {
+            display: flex;
+        }
+
+        #parentDashboardTop,
+        #parentChildStatusSection,
+        #parentLiveTrackingSection,
+        #parentAnnouncementsSection {
+            scroll-margin-top: 78px;
+        }
+
         .parent-dashboard {
             min-height: calc(100vh - 56px);
         }
@@ -224,7 +385,77 @@
     }
 </style>
 
-<div class="parent-dashboard py-5">
+<header class="parent-mobile-header">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <button
+            class="btn parent-mobile-menu-toggle p-0"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#parentDashboardMobileMenu"
+            aria-controls="parentDashboardMobileMenu"
+            aria-label="Open parent menu"
+        >
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
+            </svg>
+        </button>
+        <div class="min-w-0">
+            <div class="parent-mobile-title text-truncate">School Service</div>
+            <div class="parent-mobile-subtitle text-truncate">Parent Dashboard</div>
+        </div>
+    </div>
+    <div class="parent-mobile-avatar" aria-hidden="true">
+        {{ strtoupper(substr(auth()->user()->name ?? 'P', 0, 1)) }}
+    </div>
+</header>
+
+<div
+    class="offcanvas offcanvas-start parent-menu-offcanvas"
+    tabindex="-1"
+    id="parentDashboardMobileMenu"
+    aria-labelledby="parentDashboardMobileMenuLabel"
+>
+    <div class="offcanvas-header align-items-start">
+        <div class="parent-menu-brand">
+            <span class="parent-menu-mark">SS</span>
+            <div>
+                <h2 class="h5 fw-bold mb-1" id="parentDashboardMobileMenuLabel">School Service</h2>
+                <div class="parent-menu-muted small">Parent Dashboard</div>
+            </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+
+    <div class="offcanvas-body d-flex flex-column pt-3">
+        <nav class="d-grid gap-2" aria-label="Parent mobile dashboard navigation">
+            <div class="parent-menu-section-label">Dashboard</div>
+            <a href="#parentDashboardTop" class="parent-menu-link">Overview</a>
+            @if ($parent && $parent->status === 'approved')
+                <a href="#parentChildStatusSection" class="parent-menu-link">Child Status</a>
+                @if ($canUseParentTracking && $linkedStudent && $assignedBus)
+                    <a href="#parentLiveTrackingSection" class="parent-menu-link">Live Tracking</a>
+                @endif
+                <a href="#parentAnnouncementsSection" class="parent-menu-link">Announcements</a>
+            @endif
+
+            <div class="parent-menu-section-label">Account</div>
+            <a href="{{ route('profile.edit') }}" class="parent-menu-link">Profile</a>
+            @if (Route::has('privacy.agreement'))
+                <a href="{{ route('privacy.agreement') }}" class="parent-menu-link">Privacy Notice & User Agreement</a>
+            @endif
+        </nav>
+
+        <div class="mt-auto pt-4">
+            <hr class="border-light opacity-25">
+            <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                @csrf
+                <button type="submit" class="parent-menu-button">Logout</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="parent-dashboard py-5" id="parentDashboardTop">
     <div class="container parent-shell">
         @if (!$parent)
             <div class="card parent-card">
@@ -395,7 +626,7 @@
                 </div>
             </section>
 
-            <div class="row g-4 mb-4">
+            <div class="row g-4 mb-4" id="parentChildStatusSection">
                 <div class="col-xl-7">
                     <div class="card parent-card parent-status-card h-100">
                         <div class="card-body p-4">
@@ -499,7 +730,7 @@
             @endif
 
             @if ($canUseParentTracking && $linkedStudent && $assignedBus)
-                <div class="card parent-card mb-4 overflow-hidden">
+                <div class="card parent-card mb-4 overflow-hidden" id="parentLiveTrackingSection">
                     <div class="card-body p-4">
                         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-4">
                             <div>
@@ -558,7 +789,7 @@
                 </div>
             @endif
 
-            <div class="row g-4 mb-4">
+            <div class="row g-4 mb-4" id="parentAnnouncementsSection">
                 <div class="col-12">
                     <div class="card parent-card h-100">
                         <div class="card-body p-4">
@@ -1027,6 +1258,47 @@
 @endsection
 
 @section('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const offcanvasElement = document.getElementById('parentDashboardMobileMenu');
+            const sectionLinks = document.querySelectorAll('#parentDashboardMobileMenu .parent-menu-link[href^="#"]');
+
+            if (!offcanvasElement || typeof bootstrap === 'undefined') {
+                return;
+            }
+
+            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
+
+            sectionLinks.forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+
+                    if (!targetElement) {
+                        return;
+                    }
+
+                    event.preventDefault();
+
+                    const scrollToTarget = function () {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                        });
+                    };
+
+                    if (!offcanvasElement.classList.contains('show')) {
+                        scrollToTarget();
+                        return;
+                    }
+
+                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
+                    offcanvas.hide();
+                });
+            });
+        });
+    </script>
+
     @if ($parent && $parent->status === 'approved')
         <audio id="parentNotificationSound" preload="auto" class="d-none">
             <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">

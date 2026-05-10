@@ -35,6 +35,7 @@ class StudentRegistrationController extends Controller
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
             'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'privacy_terms_agreed' => 'accepted',
         ], [
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
@@ -42,6 +43,7 @@ class StudentRegistrationController extends Controller
             'student_id_photo.required' => 'Student ID picture is required.',
             'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
             'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+            'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
         $studentIdPhotoPath = null;
@@ -58,6 +60,8 @@ class StudentRegistrationController extends Controller
             'barangay_id' => $validated['barangay_id'],
             'contact_number' => $validated['contact_number'] ?? null,
             'is_active' => true,
+            'privacy_terms_accepted_at' => now(),
+            'privacy_terms_version' => config('privacy.terms_version'),
         ]);
 
         Student::create([

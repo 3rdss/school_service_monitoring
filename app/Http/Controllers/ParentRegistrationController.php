@@ -35,6 +35,7 @@ class ParentRegistrationController extends Controller
             'student_id_number' => ['required', 'regex:/^20\d{7}$/'],
             'relationship' => 'required|string|max:255',
             'proof_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:4096',
+            'privacy_terms_agreed' => 'accepted',
         ], [
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
@@ -43,6 +44,7 @@ class ParentRegistrationController extends Controller
             'proof_document.required' => 'Proof document is required.',
             'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
             'proof_document.max' => 'Proof document must not exceed 4MB.',
+            'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])
@@ -84,6 +86,8 @@ class ParentRegistrationController extends Controller
             'barangay_id' => $validated['barangay_id'],
             'contact_number' => $validated['contact_number'] ?? null,
             'is_active' => true,
+            'privacy_terms_accepted_at' => now(),
+            'privacy_terms_version' => config('privacy.terms_version'),
         ]);
 
         ParentModel::create([

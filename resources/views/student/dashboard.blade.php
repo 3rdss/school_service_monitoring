@@ -19,8 +19,169 @@
             background: linear-gradient(135deg, #14532d, #1f6b43);
         }
 
+        .student-navbar-inner {
+            max-width: 1180px;
+        }
+
+        .student-mobile-header {
+            display: none;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: .85rem 1rem;
+            background: linear-gradient(135deg, #14532d, #1f6b43);
+            color: #ffffff;
+            box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, .18);
+        }
+
+        .student-mobile-menu-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            border: 0;
+            background: transparent;
+            flex: 0 0 auto;
+        }
+
+        .student-mobile-menu-toggle:hover,
+        .student-mobile-menu-toggle:focus {
+            color: #ffffff;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .student-mobile-title {
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .student-mobile-subtitle {
+            color: rgba(255, 255, 255, .72);
+            font-size: .82rem;
+            line-height: 1.1;
+        }
+
+        .student-mobile-avatar {
+            width: 42px;
+            height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: var(--student-yellow);
+            color: #17211b;
+            font-weight: 800;
+            flex: 0 0 42px;
+        }
+
+        .student-navbar-subtitle {
+            color: rgba(255, 255, 255, .74);
+            font-size: .78rem;
+            line-height: 1;
+        }
+
+        .student-mobile-menu-btn {
+            border-color: rgba(255, 255, 255, .72);
+            color: #ffffff;
+            min-height: 40px;
+        }
+
+        .student-mobile-menu-btn:hover,
+        .student-mobile-menu-btn:focus {
+            background-color: rgba(255, 255, 255, .12);
+            border-color: #ffffff;
+            color: #ffffff;
+            box-shadow: none;
+        }
+
+        .student-menu-offcanvas {
+            background: linear-gradient(180deg, #14532d, #0f3f23);
+            color: #ffffff;
+            width: 280px !important;
+        }
+
+        .student-menu-mark {
+            width: 44px;
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, .55);
+            color: #ffffff;
+            font-weight: 800;
+            flex: 0 0 44px;
+        }
+
+        .student-menu-brand {
+            display: flex;
+            align-items: center;
+            gap: .9rem;
+        }
+
+        .student-menu-link,
+        .student-menu-button {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            min-height: 50px;
+            padding: .85rem 1rem;
+            border: 0;
+            border-radius: .75rem;
+            color: #ffffff;
+            background: transparent;
+            font-weight: 700;
+            text-align: left;
+            text-decoration: none;
+        }
+
+        .student-menu-link:hover,
+        .student-menu-link:focus,
+        .student-menu-button:hover,
+        .student-menu-button:focus {
+            color: #ffffff;
+            background-color: rgba(255, 255, 255, .12);
+        }
+
+        .student-menu-muted {
+            color: rgba(255, 255, 255, .70);
+        }
+
+        .student-menu-account {
+            border: 1px solid rgba(255, 255, 255, .16);
+            border-radius: .9rem;
+            background: rgba(255, 255, 255, .08);
+            padding: .9rem 1rem;
+        }
+
+        .student-menu-section-label {
+            color: rgba(255, 255, 255, .58);
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            margin: .85rem 0 .35rem;
+        }
+
         .student-shell {
             max-width: 1180px;
+        }
+
+        .student-dashboard main.container {
+            padding-top: 2rem !important;
+        }
+
+        #studentRequestStatusCardWrapper,
+        #studentLiveTracking,
+        #studentSchedules,
+        #studentAnnouncements,
+        #studentFeedback {
+            scroll-margin-top: 92px;
         }
 
         .student-hero {
@@ -169,31 +330,16 @@
         }
 
         @media (max-width: 767.98px) {
-            .student-navbar {
-                padding-top: .55rem;
-                padding-bottom: .55rem;
+            .student-mobile-header {
+                display: flex;
             }
 
-            .student-navbar .container {
-                align-items: center;
-                gap: .65rem;
-            }
-
-            .student-navbar .navbar-brand {
-                max-width: 55vw;
-                white-space: normal;
-                line-height: 1.1;
-                font-size: 1.16rem;
-            }
-
-            .student-navbar .ms-auto {
-                flex-shrink: 0;
-                gap: .4rem !important;
-            }
-
-            .student-navbar .btn {
-                padding: .32rem .75rem !important;
-                font-size: .82rem;
+            #studentRequestStatusCardWrapper,
+            #studentLiveTracking,
+            #studentSchedules,
+            #studentAnnouncements,
+            #studentFeedback {
+                scroll-margin-top: 78px;
             }
 
             .student-dashboard main.container {
@@ -360,12 +506,17 @@
     </style>
 </head>
 <body class="bg-light student-dashboard">
-    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ route('student.dashboard') }}">School Service Monitoring</a>
+    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm d-none d-md-block">
+        <div class="container student-navbar-inner">
+            <a class="navbar-brand fw-bold d-flex flex-column" href="{{ route('student.dashboard') }}">
+                <span>School Service Monitoring</span>
+                <span class="student-navbar-subtitle">Student Dashboard</span>
+            </a>
 
-            <div class="ms-auto d-flex gap-2">
+            <div class="student-desktop-actions ms-auto d-none d-md-flex gap-2">
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Profile</a>
+
+                <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
                     @csrf
@@ -375,7 +526,90 @@
         </div>
     </nav>
 
-    <main class="container py-5">
+    <header class="student-mobile-header">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <button
+                class="btn student-mobile-menu-toggle p-0"
+                type="button"
+                aria-controls="studentDashboardMobileMenu"
+                aria-expanded="false"
+                aria-label="Open student menu"
+                id="studentDashboardMobileMenuToggle"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
+                </svg>
+            </button>
+            <div class="min-w-0">
+                <div class="student-mobile-title text-truncate">School Service</div>
+                <div class="student-mobile-subtitle text-truncate">Student Dashboard</div>
+            </div>
+        </div>
+        <div class="student-mobile-avatar" aria-hidden="true">
+            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+        </div>
+    </header>
+
+    <div
+        class="offcanvas offcanvas-start student-menu-offcanvas"
+        tabindex="-1"
+        id="studentDashboardMobileMenu"
+        aria-labelledby="studentDashboardMobileMenuLabel"
+    >
+        <div class="offcanvas-header align-items-start">
+            <div class="student-menu-brand">
+                <span class="student-menu-mark">SS</span>
+                <div>
+                    <h2 class="h5 fw-bold mb-1" id="studentDashboardMobileMenuLabel">School Service</h2>
+                    <div class="student-menu-muted small">Student Dashboard</div>
+                </div>
+            </div>
+            <button type="button" class="btn-close btn-close-white" aria-label="Close" id="studentDashboardMobileMenuClose"></button>
+        </div>
+
+        <div class="offcanvas-body d-flex flex-column pt-3">
+            @if ($student)
+                <div class="student-menu-account mb-3">
+                    <div class="fw-bold text-truncate">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
+                    <div class="student-menu-muted small">
+                        Student
+                        @if ($student->status)
+                            - {{ \Illuminate\Support\Str::title($student->status) }}
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            <nav class="d-grid gap-2" aria-label="Student mobile dashboard navigation">
+                <div class="student-menu-section-label">Dashboard</div>
+                <a href="#studentDashboardTop" class="student-menu-link">Overview</a>
+                @if ($student && $student->status === 'approved')
+                    <a href="#studentRequestStatusCardWrapper" class="student-menu-link">Today Status</a>
+                    @if ($selectedBus && $selectedBusHasRoute)
+                        <a href="#studentLiveTracking" class="student-menu-link">Live Bus Tracking</a>
+                    @endif
+                    <a href="#studentSchedules" class="student-menu-link">Schedules</a>
+                    <a href="#studentAnnouncements" class="student-menu-link">Announcements</a>
+                    <a href="#studentFeedback" class="student-menu-link">Feedback / Reports</a>
+                @endif
+
+                <div class="student-menu-section-label">Account</div>
+                <a href="{{ route('student.qr.index') }}" class="student-menu-link">My QR</a>
+                <a href="{{ route('profile.edit') }}" class="student-menu-link">Profile</a>
+                <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
+            </nav>
+
+            <div class="mt-auto pt-4">
+                <hr class="border-light opacity-25">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="student-menu-button">Log Out</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <main class="container py-5" id="studentDashboardTop">
         <div class="row justify-content-center">
             <div class="col-12 student-shell">
                 @if (session('success'))
@@ -739,7 +973,7 @@
                         </div>
 
                         @if ($selectedBus && $selectedBusHasRoute)
-                            <div class="card student-card student-main-feature border-0 my-5">
+                            <div class="card student-card student-main-feature border-0 my-5" id="studentLiveTracking">
                                 <div class="card-body p-4">
                                     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
                                         <div class="d-flex align-items-center gap-3">
@@ -993,7 +1227,7 @@
                                 </div>
                             </div>
 
-                            <div class="col-lg-6 order-2">
+                            <div class="col-lg-6 order-2" id="studentAnnouncements">
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
@@ -1027,7 +1261,7 @@
                         </div>
 
                         <div class="row mt-4 g-4 align-items-start">
-                            <div class="col-12 col-lg-7">
+                            <div class="col-12 col-lg-7" id="studentFeedback">
                                 <div class="card student-card student-feedback-card shadow-sm border-0 mb-4">
                                     <div class="card-body p-4">
                                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
@@ -2298,6 +2532,74 @@
         </script>
     @endif
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const mobileMenuToggle = document.getElementById('studentDashboardMobileMenuToggle');
+            const mobileMenuClose = document.getElementById('studentDashboardMobileMenuClose');
+            const offcanvasElement = document.getElementById('studentDashboardMobileMenu');
+            const sectionLinks = document.querySelectorAll('#studentDashboardMobileMenu .student-menu-link[href^="#"]');
+
+            if (!offcanvasElement || typeof bootstrap === 'undefined') {
+                return;
+            }
+
+            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
+
+            const setMenuExpanded = function (isExpanded) {
+                if (mobileMenuToggle) {
+                    mobileMenuToggle.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+                }
+            };
+
+            offcanvasElement.addEventListener('shown.bs.offcanvas', function () {
+                setMenuExpanded(true);
+            });
+
+            offcanvasElement.addEventListener('hidden.bs.offcanvas', function () {
+                setMenuExpanded(false);
+            });
+
+            if (mobileMenuToggle) {
+                mobileMenuToggle.addEventListener('click', function () {
+                    offcanvas.show();
+                });
+            }
+
+            if (mobileMenuClose) {
+                mobileMenuClose.addEventListener('click', function () {
+                    offcanvas.hide();
+                });
+            }
+
+            sectionLinks.forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+
+                    if (!targetElement) {
+                        return;
+                    }
+
+                    event.preventDefault();
+
+                    const scrollToTarget = function () {
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                        });
+                    };
+
+                    if (!offcanvasElement.classList.contains('show')) {
+                        scrollToTarget();
+                        return;
+                    }
+
+                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
+                    offcanvas.hide();
+                });
+            });
+        });
+    </script>
     @include('partials.toast-notifications')
     @if ($student && $student->status === 'approved')
         <audio id="studentNotificationSound" preload="auto" class="d-none">
