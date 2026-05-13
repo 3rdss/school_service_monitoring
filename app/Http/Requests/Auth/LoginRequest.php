@@ -6,6 +6,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -51,6 +52,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        Cache::forget($this->throttleKey() . ':boosted');
     }
 
     /**
@@ -67,6 +69,17 @@ class LoginRequest extends FormRequest
         event(new Lockout($this));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $boostKey = $this->throttleKey() . ':boosted';
+
+        // Boost the timer to exactly 120 seconds once per lockout cycle using Cache for fairness
+        if ($seconds < 120 && !Cache::has($boostKey)) {
+            RateLimiter::clear($this->throttleKey());
+            for ($i = 0; $i < 5; $i++) {
+                RateLimiter::hit($this->throttleKey(), 120);
+            }
+            Cache::put($boostKey, true, 120);
+            $seconds = 120;
+        }
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [

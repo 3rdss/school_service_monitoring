@@ -301,7 +301,7 @@
                                 </div>
 
                                 <div class="d-grid gap-2 mb-3">
-                                    <button type="submit" class="btn btn-system-green btn-lg">
+                                    <button type="submit" id="login-submit-btn" class="btn btn-system-green btn-lg">
                                         Log In
                                     </button>
                                 </div>
@@ -325,6 +325,7 @@
         </div>
     </main>
     <script>
+        /* ── Password visibility toggle (existing) ── */
         document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
             button.addEventListener('click', function () {
                 var input = document.getElementById(button.getAttribute('data-password-toggle'));
@@ -338,6 +339,57 @@
                 button.classList.toggle('is-visible', showPassword);
             });
         });
+
+        /* ── Live lockout countdown + button disable ── */
+        (function () {
+            var alertEl = document.querySelector('.alert-danger');
+            if (!alertEl) return;
+
+            var alertText = alertEl.textContent || '';
+            var match = alertText.match(/try again in (\d+) seconds/i);
+            if (!match) return;
+
+            var remaining = parseInt(match[1], 10);
+            if (isNaN(remaining) || remaining <= 0) return;
+
+            // Find the <li> that contains the throttle message
+            var targetLi = null;
+            var items = alertEl.querySelectorAll('li');
+            items.forEach(function (li) {
+                if (/try again in \d+ seconds/i.test(li.textContent)) {
+                    targetLi = li;
+                }
+            });
+            if (!targetLi) return;
+
+            var submitBtn = document.getElementById('login-submit-btn');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+
+            var timer = setInterval(function () {
+                remaining--;
+
+                if (remaining > 0) {
+                    targetLi.textContent = 'Too many login attempts. Please try again in ' + remaining + ' second' + (remaining === 1 ? '' : 's') + '.';
+                } else {
+                    clearInterval(timer);
+                    targetLi.textContent = 'The waiting period has ended. You may now attempt to log in.';
+                    alertEl.classList.remove('alert-danger');
+                    alertEl.classList.add('alert-info');
+                    
+                    // Clean up the "Please fix..." header
+                    var header = alertEl.querySelector('strong');
+                    if (header) {
+                        header.style.display = 'none';
+                    }
+
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                    }
+                }
+            }, 1000);
+        })();
     </script>
 </body>
 </html>
