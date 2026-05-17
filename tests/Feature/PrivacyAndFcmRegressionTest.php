@@ -8,6 +8,7 @@ use App\Models\ParentModel;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Firebase\FirebaseCustomTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 
@@ -284,6 +285,83 @@ it('keeps firebase messaging service worker click action fallback intact', funct
         "const targetUrl = event.notification.data?.click_action || '/dashboard';"
     )
         ->and($serviceWorker)->toContain('vibrate: [200, 100, 200]');
+});
+
+it('includes active and approval state in firebase custom token claims', function () {
+    $barangay = createBarangay('Firebase Claims Barangay', 'FCB');
+    $user = createUser('student', $barangay->id, 'firebase-claims@example.test');
+
+    $this->mock(FirebaseCustomTokenService::class, function ($mock) use ($user, $barangay) {
+        $mock->shouldReceive('createToken')
+            ->once()
+            ->with('web_user_' . $user->id, [
+                'user_id' => $user->id,
+                'role' => 'student',
+                'barangay_id' => $barangay->id,
+                'is_active' => true,
+                'is_approved' => true,
+                'approval_status' => 'approved',
+            ])
+            ->andReturn('mock-firebase-custom-token');
+    });
+
+    $this->actingAs($user)
+        ->postJson(route('firebase.custom-token'))
+        ->assertOk()
+        ->assertJsonPath('custom_token', 'mock-firebase-custom-token');
+});
+
+it('marks system-created barangay admin users as approved', function () {
+    $barangay = createBarangay('System Admin Barangay', 'SAB');
+    $superAdmin = createUser('super_admin', null, 'superadmin-create-admin@example.test');
+
+    $this->actingAs($superAdmin)
+        ->post(route('superadmin.admins.store'), [
+            'name' => 'Created Barangay Admin',
+            'email' => 'created-admin@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'barangay_id' => $barangay->id,
+            'contact_number' => '09171234567',
+        ])
+        ->assertRedirect(route('superadmin.management'));
+
+    $this->assertDatabaseHas('users', [
+        'email' => 'created-admin@example.test',
+        'role' => 'admin',
+        'barangay_id' => $barangay->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+});
+
+it('marks system-created driver users as approved', function () {
+    $barangay = createBarangay('System Driver Barangay', 'SDB');
+    $admin = createUser('admin', $barangay->id, 'admin-create-driver@example.test');
+
+    $this->actingAs($admin)
+        ->post(route('admin.drivers.store'), [
+            'full_name' => 'Created Driver User',
+            'email' => 'created-driver@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'contact_number' => '09179876543',
+            'license_number' => 'A01-00-ABC123',
+            'bus_id' => null,
+            'notes' => null,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('admin.drivers.index'));
+
+    $this->assertDatabaseHas('users', [
+        'email' => 'created-driver@example.test',
+        'role' => 'driver',
+        'barangay_id' => $barangay->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
 });
 
 function createBarangay(string $name, string $code): Barangay

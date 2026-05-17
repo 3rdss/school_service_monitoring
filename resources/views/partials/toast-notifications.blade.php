@@ -33,10 +33,19 @@
         toastEl.querySelector('.toast-body').textContent = body;
         
         container.appendChild(toastEl);
-        
-        const bsToast = new bootstrap.Toast(toastEl);
-        bsToast.show();
-        
+
+        if (window.bootstrap && typeof window.bootstrap.Toast === 'function') {
+            const bsToast = new window.bootstrap.Toast(toastEl);
+            bsToast.show();
+        } else {
+            toastEl.classList.add('show');
+            toastEl.style.display = 'block';
+            setTimeout(function () {
+                toastEl.classList.remove('show');
+                toastEl.remove();
+            }, 10000);
+        }
+
         // Auto-remove from DOM after hidden to keep layout clean
         toastEl.addEventListener('hidden.bs.toast', () => {
             toastEl.remove();

@@ -53,26 +53,33 @@ CURRENT REAL PROJECT STATUS:
 - If any old note implies Android native, treat it as historical context only.
 - Flutter mobile should use Laravel API endpoints for writes and business logic, plus Firebase SDKs for live Firestore reads and FCM.
 
-LATEST READ-ONLY PROJECT SCAN - 2026-05-10:
+LATEST READ-ONLY PROJECT SCAN - 2026-05-18:
 - Scope of this scan was read-only except this handoff-summary update.
-- php -l passed for 206 PHP/Blade files under app, config, routes, database, and resources/views.
+- php -l passed for PHP/Blade files under app, config, routes, database, and resources/views.
 - php artisan route:list --except-vendor completed successfully and currently shows 142 routes.
+- php artisan migrate:status completed successfully; app migrations are reachable and marked Ran.
+- composer validate --no-check-publish passed.
 - composer.json confirms Laravel 12, PHP ^8.2, google/auth, and no Laravel Sanctum yet.
 - package.json confirms Bootstrap 5.3.8, Vite, Axios, and no Tailwind.
-- bootstrap/app.php registers role and privacy.terms middleware aliases plus FCM/notification artisan commands.
-- routes/web.php protects main app routes with auth + privacy.terms, while privacy notice, registration, contact request, and FCM service-worker config remain public as intended.
+- bootstrap/app.php registers role, privacy.terms, and auth.nocache middleware aliases plus FCM/notification artisan commands.
+- routes/web.php protects main app routes with auth + auth.nocache + privacy.terms, while privacy notice, registration, contact request, and FCM service-worker config remain public as intended.
 - routes/auth.php still redirects generic /register to the public landing flow and keeps real student/parent registration separate.
-- Login throttling is currently 5 failed attempts with a 120-second failed-attempt window in App\Http\Requests\Auth\LoginRequest.
-- No syntax errors were found in the read-only scan.
-- Full PHPUnit/Pest suite and npm build were not run during this scan to honor the request to avoid touching files other than this handoff summary.
+- Login throttling is currently 5 failed attempts with a 120-second cooldown in App\Http\Requests\Auth\LoginRequest.
+- Full test suite passed: 93 tests, 467 assertions.
+- No syntax, route-list, migration-status, or test failure was found in the scan.
 - Current git worktree has many existing modified/untracked files from prior work; this scan did not revert or modify them.
 
 LATEST SCAN FINDINGS / HONEST RISK NOTES:
-- No obvious route-list or PHP syntax failure was detected.
+- No obvious route-list, migration, test, or PHP syntax failure was detected.
 - FCM/browser scripts still contain development console.log statements in public/firebase-messaging-sw.js, resources/views/partials/fcm-init.blade.php, and some dashboard scripts; reduce or guard these before production.
 - Driver dashboard still has fallback/testing-oriented controls and verbose live-location logging; keep them for testing if needed, but clean or guard before release.
 - Login failed-attempt hardening has been applied as 5 attempts with a 120-second window; profile password change throttling was intentionally not changed.
 - Mobile API is still not implemented because Sanctum/routes/api.php/mobile JSON endpoints are not present yet.
+- routes/api.php does not exist yet.
+- laravel/sanctum is not installed in composer.json yet.
+- User model does not use HasApiTokens yet.
+- Current auth is still Laravel web/session auth.
+- FCM token diagnostics currently show student, parent, and admin tokens; driver token should be registered again by logging in as a driver and allowing notifications before final real-device FCM regression.
 - Production scheduler/cron still must be configured for notifications:send-bus-delayed.
 - Firebase/Firestore security rules and FCM foreground/background behavior still need real-device/domain retesting before production.
 - Route cache/deployment rehearsal is still recommended later, but was not run in this read-only scan.
@@ -106,6 +113,17 @@ FCM TOKEN STORAGE STATUS:
 - Exact duplicate full tokens should update rather than duplicate.
 - Multiple tokens for one user can still be valid if the user has multiple browsers/devices/profiles.
 
+FCM STALE TOKEN CLEANUP NOTE - DO NOT REMOVE:
+- Keep this note even when updating this handoff summary with new completed/not-yet-completed work.
+- Old web FCM tokens can remain when users close browsers, clear sessions, switch accounts, use incognito/private windows, or do not log out from the same browser session that registered the token.
+- This is expected web-push/session behavior and does not automatically mean FCM is broken.
+- Stale tokens can be reviewed safely with: php artisan fcm:tokens
+- Full FCM tokens must never be printed or shared. Use token IDs, previews, and hashes only.
+- Manual cleanup is safe when a token is clearly stale, for example: DELETE FROM fcm_tokens WHERE id = {token_id} AND user_id = {user_id};
+- Deleting a stale token does not break the user account. If the browser/device is still valid, it can register a new token when the user visits the dashboard and allows notifications again.
+- If a stale-token pruning command is added later, always run dry-run first before delete.
+- Recommended future pruning policy: development can use 7 days unused; production should use 30 to 60 days unused so occasional users do not miss notifications too aggressively.
+
 NOTIFICATION EVENT STATUS:
 - notification_events table exists as durable MySQL-backed notification memory.
 - NotificationEvent model exists.
@@ -121,6 +139,12 @@ NOTIFICATION EVENT STATUS:
   - student_waiting_state
   - driver_response
   - boarding_confirmation
+  - overspeed_alert
+  - student_boarding_confirmation
+  - student_feedback_alert
+  - student_feedback_status_update
+  - announcement_alert
+  - schedule_change_alert
 
 IMPLEMENTED FCM TRIGGERS:
 - Driver starts trip -> bus_on_the_way to approved same-barangay students and linked approved parents.
@@ -131,6 +155,13 @@ IMPLEMENTED FCM TRIGGERS:
 - Driver wait response -> student notification now uses NotificationEventService durable memory.
 - Parent does not receive FCM for driver wait response by design.
 - Boarding confirmation -> parent notification now uses NotificationEventService durable memory.
+- Boarding confirmation -> boarded student notification now uses NotificationEventService durable memory.
+- Overspeed event creation -> involved driver and same-barangay admin notification now uses NotificationEventService durable memory.
+- Student safety feedback submission -> same-barangay admin notification now uses NotificationEventService durable memory.
+- Admin feedback status update -> submitting student notification now uses NotificationEventService durable memory.
+- Announcement creation -> approved same-barangay students and approved linked parents notification now uses NotificationEventService durable memory.
+- Schedule create/update/delete/restore -> approved same-barangay students and approved linked parents notification now uses NotificationEventService durable memory.
+- Schedule force delete intentionally does not notify.
 
 BUS DELAYED STATUS:
 - MySQL trips.last_location_at is the business-rule source for delay detection.
@@ -161,6 +192,10 @@ STUDENT DASHBOARD CURRENT STATUS:
 - Bus selection should not automatically force the first pickup point as selected.
 - Selected pickup point should follow what the student clicks or the pickup point accepted by wait request/range logic.
 - Student QR page has been UI-polished to match the Student dashboard shell style while preserving QR token generation logic, QR element IDs, countdown script, routes, and forms.
+- Student QR page includes FCM foreground toast/sound support directly because it is standalone and does not inherit the app layout.
+- Student dashboard stale old closed Cannot wait responses from ended/old trips are hidden from current live status.
+- Student action fallback UI isolates Wait Request and I'm Here manual pickup fallback state so one action's selected pickup point does not visually leak into the other action.
+- Visible Trips now labels route names as "Route: {route name}" for clearer mobile display.
 
 PARENT DASHBOARD CURRENT STATUS:
 - Parent dashboard uses layout and FCM partial through the app layout.
@@ -169,6 +204,7 @@ PARENT DASHBOARD CURRENT STATUS:
 - Parent can show exact driver response status such as Driver will wait 10 minutes.
 - Parent does not receive FCM for driver wait responses by design.
 - Parent receives relevant trip/boarding notifications.
+- Parent dashboard no longer lets old ended-trip Driver cannot wait state override the neutral No Active Trip state.
 
 DRIVER DASHBOARD CURRENT STATUS:
 - Driver dashboard uses layout and FCM partial through the app layout.
@@ -210,6 +246,13 @@ AUTH / REGISTRATION SAFETY:
 - Approval flow is not bypassed.
 - Login and registration password visibility toggles exist as UI-only helpers in relevant pages.
 - Login throttling currently keeps 5 failed attempts and uses a 120-second failed-attempt window.
+- Auth freshness/no-cache hardening has been added for authenticated private pages to reduce stale Back-button/BFCache dashboard exposure after logout.
+- Logout preserves existing session invalidation and FCM cleanup behavior while adding freshness headers/Firebase client sign-out guard.
+- Login page freshness handling was hardened without changing form fields, route names, or role redirects.
+- Pre-Sanctum auth/permission hardening has been applied:
+  - Firebase custom token claims now include is_active, is_approved, and approval_status.
+  - System-created barangay admin users are automatically marked approval_status=approved and is_approved=true.
+  - System-created driver users are automatically marked approval_status=approved and is_approved=true.
 - Profile password change remains unchanged; only normal current-password validation applies there.
 
 MOBILE / FLUTTER DIRECTION:
@@ -340,7 +383,20 @@ COMPLETED / STABLE ENOUGH:
 - Driver response FCM to student through NotificationEventService
 - Boarding confirmation FCM to parent through NotificationEventService
 - FCM foreground notification sound on student dashboard
+- FCM foreground notification sound on student QR page
 - FCM foreground notification sound on parent dashboard for parent-relevant trip/boarding alerts
+- Overspeed FCM to involved driver and same-barangay admin
+- Student boarding confirmation FCM
+- Student feedback FCM to same-barangay admin
+- Student feedback status update FCM to submitting student
+- Announcement FCM to approved same-barangay students and approved linked parents
+- Schedule change FCM to approved same-barangay students and approved linked parents
+- Auth no-cache/freshness hardening for login/logout/private pages
+- Firebase custom token approval/active claims hardening
+- System-created admin/driver approval flag hardening
+- Student stale cannot-wait display freshness fix
+- Parent stale cannot-wait display freshness fix
+- Student Wait Request / I'm Here fallback UI isolation
 - Privacy and notification regression tests
 - Shared Profile page neutral UI polish
 - Shared Profile password eye toggle UI
@@ -350,27 +406,40 @@ COMPLETED / STABLE ENOUGH:
 
 TEST STATUS:
 - NotificationEvent regression tests have passed.
-- Full test suite has passed.
+- Full test suite has passed: 93 tests, 467 assertions.
 - A recurring Pest result-cache warning may appear:
   vendor/pestphp/pest/.temp/test-results permission denied
 - The warning has not caused test failures.
-- Latest 2026-05-10 read-only scan did not rerun the full test suite because the user requested that only this handoff summary be touched.
-- Latest 2026-05-10 read-only syntax/route checks passed:
-  - php -l passed for 206 PHP/Blade files under app, config, routes, database, and resources/views.
+- Latest 2026-05-18 read-only syntax/route/migration/test checks passed:
+  - php -l passed under app, config, routes, database, and resources/views.
   - php artisan route:list --except-vendor completed and showed 142 routes.
+  - php artisan migrate:status completed successfully.
+  - composer validate --no-check-publish passed.
+  - php artisan test completed successfully.
 
 CURRENT BEST NEXT STEP:
-Manual real-flow FCM and role regression before mobile API work. Login throttling is already set to 5 failed attempts with a 120-second failed-attempt window, so the next auth-related work is only manual verification unless a stricter policy is requested later.
+Start Mobile API Foundation with Sanctum.
+
+Why:
+- The current web system passes syntax, route-list, migration-status, and full test checks.
+- Core web auth, role dashboards, private files, Firestore live tracking boundaries, and FCM flows are stable enough to move forward.
+- Sanctum/API work is still missing and is required before Flutter should connect to the Laravel backend.
+- Do not build Flutter against Blade pages.
 
 RECOMMENDED NEXT STEP ORDER:
-1. Manually test real FCM flows:
+1. If desired before Sanctum, do one final manual real-role smoke test:
    - student wait request -> driver
    - I'm Here -> driver
    - driver response -> student
    - start trip -> students/parents
    - pickup arrival -> active pickup students/parents
    - destination arrival -> students/parents
-   - boarding confirmation -> parent
+   - boarding confirmation -> parent and student
+   - overspeed -> involved driver and same-barangay admin
+   - student feedback -> same-barangay admin
+   - feedback status update -> student
+   - announcement -> students/parents
+   - schedule change -> students/parents
    - delayed notification through scheduler command
 2. Verify browser/device foreground and background notification display.
 3. Verify click_action opens the correct dashboard.
@@ -378,7 +447,7 @@ RECOMMENDED NEXT STEP ORDER:
 5. Do role-based regression on student, parent, driver, admin, and super admin.
 6. Manually verify login throttling:
    - Current behavior: 5 failed attempts in LoginRequest.
-   - Failed-attempt window: 120 seconds.
+   - Cooldown: 120 seconds.
    - Profile password change was intentionally not changed.
    - Confirm authentication flow, validation messages, remember-me behavior, and lockout event behavior still work.
 7. Then start Mobile API Foundation with Sanctum.
@@ -446,6 +515,15 @@ NOTES FOR FUTURE STEPS:
 - Do not add duplicate notification systems; extend NotificationEventService and notification_events.
 - Use DB_TIMEZONE=+00:00 for Laravel/MySQL consistency.
 - Mobile API should come before Flutter UI implementation.
--add notif to student if nag board na sya kuwnari na scxan na sya or successful na boarding nya either manual or qr pagsuccess namag notif din sa kanya 
--notif if thedriver overspeeding ?
--suggest where to add notif that needed 
+
+NEW CHAT STARTER - READY TO PASTE:
+We are working on the School Service Monitoring System in c:\xampp\htdocs\school_service_monitoring.
+Read AGENTS.md and docs/project-context/handoff-summary.txt first.
+Current stack is Laravel 12, Blade, Bootstrap, MySQL/XAMPP, Firebase Auth for Firestore reads, Firestore only for selected live tracking, FCM for push notifications.
+Do not touch Firestore architecture, FCM architecture, dashboards, database, approval flow, QR, boarding, trip lifecycle, wait request logic, or registration unless the current step explicitly requires it.
+The web system has passed latest read-only scan: PHP syntax, route list, migration status, composer validation, and full tests passed.
+Current completed work includes auth freshness/no-cache, login throttle 5 attempts/120 seconds, Firebase custom-token claims hardening, system-created admin/driver approval flags, overspeed FCM, student boarding FCM, safety feedback FCM, feedback status FCM, announcement FCM, schedule change FCM, parent/student stale waiting-state fixes, QR-page FCM toast/sound, and student fallback UI isolation.
+Next best step is Mobile API Foundation with Laravel Sanctum, not Flutter UI yet.
+Sanctum is not installed yet: routes/api.php does not exist, laravel/sanctum is not in composer.json, and User model does not use HasApiTokens.
+Before coding Sanctum, inspect composer.json, bootstrap/app.php, app/Models/User.php, routes/web.php, current auth controllers, FcmTokenController, FirebaseTokenController, and the dashboard controllers for student/parent/driver summary data.
+Implement Sanctum minimally and safely: install/configure Sanctum, add routes/api.php, add mobile login/logout/me endpoints, return role/approval/barangay/profile data, keep web auth unchanged, keep all writes through Laravel API, and add tests.

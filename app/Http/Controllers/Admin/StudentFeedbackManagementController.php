@@ -4,13 +4,21 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\StudentFeedback;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 class StudentFeedbackManagementController extends Controller
 {
+    public function __construct(
+        private NotificationEventService $notificationEventService
+    ) {
+    }
+
     public function index(Request $request): View
     {
         $admin = Auth::user();
@@ -54,11 +62,18 @@ class StudentFeedbackManagementController extends Controller
         ]);
 
         $feedback = StudentFeedback::where('barangay_id', $admin->barangay_id)
+            ->with('student.user')
             ->findOrFail($id);
+
+        $oldStatus = $feedback->status;
 
         $feedback->update([
             'status' => $validated['status'],
         ]);
+
+        if ($oldStatus !== $feedback->status) {
+            $this->notifyStudentOfStatusUpdate($feedback->fresh('student.user'));
+        }
 
         return redirect()
             ->route('admin.feedback.index')
@@ -107,5 +122,55 @@ class StudentFeedbackManagementController extends Controller
         return redirect()
             ->route('admin.feedback.index')
             ->with('success', 'Feedback permanently deleted successfully.');
+    }
+
+    private function notifyStudentOfStatusUpdate(StudentFeedback $feedback): void
+    {
+        $student = $feedback->student;
+        $studentUser = $student?->user;
+
+        if (
+            $studentUser === null
+            || $studentUser->role !== 'student'
+            || $studentUser->barangay_id !== $feedback->barangay_id
+            || !$studentUser->is_active
+        ) {
+            return;
+        }
+
+        try {
+            $this->notificationEventService->sendOnce(
+                barangayId: $feedback->barangay_id,
+                userId: $studentUser->id,
+                type: NotificationEventService::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
+                title: 'Feedback Status Updated',
+                body: $this->buildStatusUpdateNotificationBody($feedback),
+                data: [
+                    'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
+                    'feedback_id' => (string) $feedback->id,
+                    'status' => $feedback->status,
+                    'updated_at' => $feedback->updated_at?->toISOString() ?? now()->toISOString(),
+                    'click_action' => '/student/dashboard',
+                ],
+                studentId: $student?->id,
+            );
+        } catch (Throwable $exception) {
+            Log::warning('Student feedback status FCM notification failed without blocking admin update.', [
+                'feedback_id' => $feedback->id,
+                'barangay_id' => $feedback->barangay_id,
+                'status' => $feedback->status,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function buildStatusUpdateNotificationBody(StudentFeedback $feedback): string
+    {
+        $status = str($feedback->status)
+            ->replace('_', ' ')
+            ->title()
+            ->toString();
+
+        return "Your feedback \"{$feedback->subject}\" is now {$status}. Refresh your dashboard to view the update.";
     }
 }

@@ -565,9 +565,12 @@
                 $childStatus = 'No Active Trip';
                 $childStatusClass = 'bg-secondary';
                 $driverResponseLabel = 'No response yet';
-                $activeWaitPickup = $activeWaitingState?->pickupPoint?->pickup_point_name ?? $latestClosedCannotWaitState?->pickupPoint?->pickup_point_name ?? 'N/A';
+                $hasActiveTrackedTrip = $trackedTrip?->trip_status === 'active' && $trackedTrip?->ended_at === null;
+                $activeWaitPickup = $hasActiveTrackedTrip
+                    ? ($activeWaitingState?->pickupPoint?->pickup_point_name ?? $latestClosedCannotWaitState?->pickupPoint?->pickup_point_name ?? 'N/A')
+                    : 'N/A';
 
-                if ($activeWaitingState) {
+                if ($hasActiveTrackedTrip && $activeWaitingState) {
                     $driverResponseLabel = match ($activeWaitingState->driver_response) {
                         'wait_5_minutes' => 'Driver will wait 5 minutes',
                         'wait_10_minutes' => 'Driver will wait 10 minutes',
@@ -580,11 +583,11 @@
                         'cannot_wait' => 'bg-danger',
                         default => 'bg-warning text-dark',
                     };
-                } elseif ($latestClosedCannotWaitState) {
+                } elseif ($hasActiveTrackedTrip && $latestClosedCannotWaitState) {
                     $driverResponseLabel = 'Driver cannot wait';
                     $childStatus = 'Driver cannot wait';
                     $childStatusClass = 'bg-danger';
-                } elseif ($trackedTrip?->trip_status === 'active') {
+                } elseif ($hasActiveTrackedTrip) {
                     if ($lastBoardingMatchesTrackedTrip) {
                         $childStatus = 'Boarded';
                         $childStatusClass = 'bg-primary';

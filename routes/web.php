@@ -64,7 +64,7 @@ Route::post('/parent/register', [ParentRegistrationController::class, 'store'])
 Route::post('/contact-requests', [ContactRequestController::class, 'store'])
     ->name('contact-requests.store');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'auth.nocache'])->group(function () {
     Route::get('/privacy-notice-user-agreement/accept', [PrivacyAgreementController::class, 'accept'])
         ->name('privacy.accept');
 
@@ -72,7 +72,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('privacy.accept.store');
 });
 
-Route::middleware(['auth', 'privacy.terms'])->group(function () {
+Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirect'])->name('dashboard');
 
     Route::get('/files/student-id/{student}', [FileAccessController::class, 'studentId'])

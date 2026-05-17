@@ -293,7 +293,7 @@
                 <a href="#ownerBarangayAdminManagement" class="owner-menu-link">Create Barangay Admin</a>
                 <a href="#activeRecords" class="owner-menu-link">Active Barangays & Admins</a>
                 <a href="#deletedRecords" class="owner-menu-link">Deleted / Restore</a>
-                <a href="#routeMaintenance" class="owner-menu-link">Route Maintenance</a>
+                <a href="#routeMaintenance" class="owner-menu-link"> Maintenance</a>
 
                 <div class="owner-menu-section-label">Modules</div>
                 <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link">Dashboard</a>
@@ -708,6 +708,52 @@
         </section>
 
         <section id="routeMaintenance" class="owner-panel bg-white p-4 p-lg-5 mb-4">
+            <div class="mb-4">
+                <div class="owner-section-title mb-2">Maintenance</div>
+                <h2 class="h4 fw-bold mb-1">FCM Token Maintenance</h2>
+                <p class="text-muted mb-0">
+                    These notes are for safe system-level web notification token review. Barangay admins do not need database access for normal notification use.
+                </p>
+            </div>
+
+            <div class="alert alert-secondary mb-4">
+                <div><strong>Why stale tokens happen:</strong> old web FCM tokens can remain after closed browsers, cleared sessions, incognito/private windows, account switching, or logout from a different browser session.</div>
+                <div class="mt-2"><strong>How to review safely:</strong> run <code>php artisan fcm:tokens</code>. Full tokens must never be printed or shared; use token IDs, previews, and hashes only.</div>
+                <div class="mt-2"><strong>Manual cleanup:</strong> if a token is clearly stale, remove only that token ID. Deleting a stale token does not break the user account; a valid browser can register again when the user visits the dashboard.</div>
+            </div>
+
+            <div class="row g-3 mb-5">
+                <div class="col-lg-4">
+                    <div class="border rounded-4 p-3 h-100 bg-light">
+                        <div class="fw-semibold mb-2">Review Current Tokens</div>
+                        <div class="small text-muted mb-2">
+                            Use this to inspect token counts and safe token diagnostics.
+                        </div>
+                        <code>php artisan fcm:tokens</code>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="border rounded-4 p-3 h-100 bg-light">
+                        <div class="fw-semibold mb-2">Review One User</div>
+                        <div class="small text-muted mb-2">
+                            Use this when one account has suspicious or old tokens.
+                        </div>
+                        <code>php artisan fcm:tokens 18</code>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="border rounded-4 p-3 h-100 bg-light">
+                        <div class="fw-semibold mb-2">Future Pruning Rule</div>
+                        <div class="small text-muted mb-2">
+                            If a stale-token prune command is added later, always run dry-run first. Use 7 days for development and 30 to 60 days for production.
+                        </div>
+                        <code>dry-run first, then delete</code>
+                    </div>
+                </div>
+            </div>
+
             <div class="mb-4">
                 <div class="owner-section-title mb-2">Maintenance</div>
                 <h2 class="h4 fw-bold mb-1">Route Path Maintenance</h2>

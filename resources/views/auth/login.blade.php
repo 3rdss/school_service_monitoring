@@ -325,6 +325,12 @@
         </div>
     </main>
     <script>
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+
         /* ── Password visibility toggle (existing) ── */
         document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
             button.addEventListener('click', function () {
@@ -346,7 +352,7 @@
             if (!alertEl) return;
 
             var alertText = alertEl.textContent || '';
-            var match = alertText.match(/try again in (\d+) seconds/i);
+            var match = alertText.match(/try again in (\d+) second/i);
             if (!match) return;
 
             var remaining = parseInt(match[1], 10);
@@ -357,6 +363,8 @@
             var items = alertEl.querySelectorAll('li');
             items.forEach(function (li) {
                 if (/try again in \d+ seconds/i.test(li.textContent)) {
+                    targetLi = li;
+                } else if (/try again in \d+ second/i.test(li.textContent)) {
                     targetLi = li;
                 }
             });

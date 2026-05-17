@@ -1,0 +1,231 @@
+<?php
+
+use App\Models\Barangay;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\PickupPoint;
+use App\Models\RouteModel;
+use App\Models\Student;
+use App\Models\StudentWaitingState;
+use App\Models\Trip;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('keeps active waiting state visible without changing wait request behavior', function () {
+    $context = studentDashboardStatusContext();
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => null,
+        'requested_at' => now(),
+        'driver_responded_at' => null,
+        'completed_at' => null,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state.action_type', 'wait_request')
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('hides old closed cannot wait when no active trip is running', function () {
+    $context = studentDashboardStatusContext();
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => now()->subMinutes(30),
+        'driver_responded_at' => now()->subMinutes(25),
+        'completed_at' => now()->subMinutes(25),
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('shows closed cannot wait when it belongs to the current active trip', function () {
+    $context = studentDashboardStatusContext();
+    $startedAt = now()->subMinutes(10);
+
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'started_at' => $startedAt,
+        'ended_at' => null,
+    ]);
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => $startedAt->copy()->addMinutes(2),
+        'driver_responded_at' => $startedAt->copy()->addMinutes(4),
+        'completed_at' => $startedAt->copy()->addMinutes(4),
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Student Status Pickup');
+});
+
+it('hides closed cannot wait from an older trip after a new trip starts', function () {
+    $context = studentDashboardStatusContext();
+    $oldStartedAt = now()->subHour();
+    $oldEndedAt = now()->subMinutes(30);
+    $newStartedAt = now()->subMinutes(5);
+
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'ended',
+        'started_at' => $oldStartedAt,
+        'ended_at' => $oldEndedAt,
+    ]);
+
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'started_at' => $newStartedAt,
+        'ended_at' => null,
+    ]);
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => $oldStartedAt->copy()->addMinutes(5),
+        'driver_responded_at' => $oldStartedAt->copy()->addMinutes(8),
+        'completed_at' => $oldStartedAt->copy()->addMinutes(8),
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+function studentDashboardStatusContext(): array
+{
+    $barangay = Barangay::create([
+        'name' => 'Student Status Barangay ' . fake()->unique()->numberBetween(10000, 99999),
+        'code' => 'SS' . fake()->unique()->numberBetween(10000, 99999),
+        'is_active' => true,
+    ]);
+
+    $route = RouteModel::create([
+        'barangay_id' => $barangay->id,
+        'route_name' => 'Student Status Route',
+        'route_description' => 'Route for student status tests',
+    ]);
+
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Student Status Bus',
+        'plate_number' => 'SS-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+
+    $driverUser = User::factory()->create([
+        'name' => 'Student Status Driver User',
+        'role' => 'driver',
+        'barangay_id' => $barangay->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+
+    $driver = Driver::create([
+        'user_id' => $driverUser->id,
+        'barangay_id' => $barangay->id,
+        'bus_id' => $bus->id,
+        'full_name' => 'Student Status Driver',
+        'email' => 'student-status-driver-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09170000000',
+        'license_number' => 'SS-DL-' . fake()->unique()->numberBetween(10000, 99999),
+        'is_active' => true,
+    ]);
+
+    $studentUser = User::factory()->create([
+        'name' => 'Student Status Student User',
+        'role' => 'student',
+        'barangay_id' => $barangay->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $barangay->id,
+        'student_id_number' => '8' . fake()->unique()->numerify('########'),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Student Status Student',
+        'email' => 'student-status-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171234567',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $barangay->id,
+        'route_model_id' => $route->id,
+        'pickup_point_name' => 'Student Status Pickup',
+        'pickup_point_description' => 'Pickup point for student status tests',
+        'latitude' => 14.6000000,
+        'longitude' => 121.0000000,
+        'radius_meters' => 100,
+    ]);
+
+    return compact(
+        'barangay',
+        'route',
+        'bus',
+        'driverUser',
+        'driver',
+        'studentUser',
+        'student',
+        'pickupPoint'
+    );
+}

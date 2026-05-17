@@ -3,16 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ParentModel;
 use App\Models\RouteModel;
 use App\Models\Schedule;
+use App\Models\Student;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class ScheduleManagementController extends Controller
 {
+    public function __construct(
+        private NotificationEventService $notificationEventService
+    ) {
+    }
+
     public function index(): View
     {
         $admin = Auth::user();
@@ -81,7 +91,7 @@ class ScheduleManagementController extends Controller
                 ->withInput();
         }
 
-        Schedule::create([
+        $schedule = Schedule::create([
             'barangay_id' => $admin->barangay_id,
             'route_model_id' => $route->id,
             'schedule_name' => $validated['schedule_name'],
@@ -97,6 +107,8 @@ class ScheduleManagementController extends Controller
             'arrival_time' => $validated['arrival_time'],
             'notes' => $validated['notes'] ?? null,
         ]);
+
+        $this->notifyStudentsAndParentsOfScheduleChange($schedule, 'created');
 
         return redirect()
             ->route('admin.schedules.index')
@@ -161,7 +173,9 @@ class ScheduleManagementController extends Controller
                 ->withInput();
         }
 
-        $schedule->update([
+        $notifiableBefore = $this->scheduleNotificationSnapshot($schedule);
+
+        $schedule->fill([
             'route_model_id' => $route->id,
             'schedule_name' => $validated['schedule_name'],
             'trip_direction' => $validated['trip_direction'],
@@ -177,6 +191,14 @@ class ScheduleManagementController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
+        $shouldNotify = $notifiableBefore !== $this->scheduleNotificationSnapshot($schedule);
+
+        $schedule->save();
+
+        if ($shouldNotify) {
+            $this->notifyStudentsAndParentsOfScheduleChange($schedule->fresh(), 'updated');
+        }
+
         return redirect()
             ->route('admin.schedules.index')
             ->with('success', 'Schedule updated successfully.');
@@ -191,6 +213,8 @@ class ScheduleManagementController extends Controller
         }
 
         $schedule->delete();
+
+        $this->notifyStudentsAndParentsOfScheduleChange($schedule, 'deleted');
 
         return redirect()
             ->route('admin.schedules.index')
@@ -208,6 +232,8 @@ class ScheduleManagementController extends Controller
         }
 
         $schedule->restore();
+
+        $this->notifyStudentsAndParentsOfScheduleChange($schedule->fresh(), 'restored');
 
         return redirect()
             ->route('admin.schedules.index')
@@ -229,5 +255,122 @@ class ScheduleManagementController extends Controller
         return redirect()
             ->route('admin.schedules.index')
             ->with('success', 'Schedule permanently deleted successfully.');
+    }
+
+    private function notifyStudentsAndParentsOfScheduleChange(?Schedule $schedule, string $action): void
+    {
+        if ($schedule === null) {
+            return;
+        }
+
+        try {
+            $students = Student::with('user')
+                ->where('barangay_id', $schedule->barangay_id)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get();
+
+            foreach ($students as $student) {
+                $user = $student->user;
+
+                if ($user === null || $user->role !== 'student' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $schedule->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+                    title: 'Schedule Update',
+                    body: $this->buildScheduleChangeNotificationBody($schedule, $action),
+                    data: $this->scheduleChangeNotificationData($schedule, $action, '/student/dashboard'),
+                    studentId: $student->id,
+                );
+            }
+
+            $parents = ParentModel::with('user')
+                ->where('barangay_id', $schedule->barangay_id)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get()
+                ->unique('user_id');
+
+            foreach ($parents as $parent) {
+                $user = $parent->user;
+
+                if ($user === null || $user->role !== 'parent' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $schedule->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+                    title: 'Schedule Update',
+                    body: $this->buildScheduleChangeNotificationBody($schedule, $action),
+                    data: $this->scheduleChangeNotificationData($schedule, $action, '/parent/dashboard'),
+                    parentId: $parent->id,
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Schedule change FCM notification failed without blocking schedule management.', [
+                'schedule_id' => $schedule->id,
+                'barangay_id' => $schedule->barangay_id,
+                'action' => $action,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function scheduleChangeNotificationData(Schedule $schedule, string $action, string $clickAction): array
+    {
+        return [
+            'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+            'schedule_id' => (string) $schedule->id,
+            'action' => $action,
+            'changed_at' => $schedule->updated_at?->toISOString() ?? now()->toISOString(),
+            'click_action' => $clickAction,
+        ];
+    }
+
+    private function buildScheduleChangeNotificationBody(Schedule $schedule, string $action): string
+    {
+        $directionLabel = $this->scheduleDirectionNotificationLabel($schedule);
+
+        return match ($action) {
+            'created' => "The {$directionLabel} schedule is now available. Refresh your dashboard to see the latest schedule.",
+            'deleted' => "The {$directionLabel} schedule is no longer active. Refresh your dashboard to see the latest schedule.",
+            'restored' => "The {$directionLabel} schedule is available again. Refresh your dashboard to see the latest schedule.",
+            default => "The {$directionLabel} schedule has changed. Refresh your dashboard to see the latest schedule.",
+        };
+    }
+
+    private function scheduleDirectionNotificationLabel(Schedule $schedule): string
+    {
+        return match ($schedule->trip_direction) {
+            'outbound' => 'Morning Trip',
+            'return' => 'Afternoon Trip',
+            default => 'school service',
+        };
+    }
+
+    private function scheduleNotificationSnapshot(Schedule $schedule): array
+    {
+        return [
+            'route_model_id' => (int) $schedule->route_model_id,
+            'schedule_name' => (string) $schedule->schedule_name,
+            'trip_direction' => (string) $schedule->trip_direction,
+            'monday' => (bool) $schedule->monday,
+            'tuesday' => (bool) $schedule->tuesday,
+            'wednesday' => (bool) $schedule->wednesday,
+            'thursday' => (bool) $schedule->thursday,
+            'friday' => (bool) $schedule->friday,
+            'saturday' => (bool) $schedule->saturday,
+            'sunday' => (bool) $schedule->sunday,
+            'departure_time' => substr((string) $schedule->departure_time, 0, 5),
+            'arrival_time' => substr((string) $schedule->arrival_time, 0, 5),
+        ];
     }
 }

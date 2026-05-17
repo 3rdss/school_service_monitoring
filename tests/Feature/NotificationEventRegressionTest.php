@@ -1,15 +1,19 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\Announcement;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\NotificationEvent;
+use App\Models\OverspeedEvent;
 use App\Models\ParentModel;
 use App\Models\PickupPoint;
 use App\Models\RouteModel;
+use App\Models\Schedule;
 use App\Models\Trip;
 use App\Models\Student;
+use App\Models\StudentFeedback;
 use App\Models\StudentQrToken;
 use App\Models\StudentWaitingState;
 use App\Models\User;
@@ -1321,15 +1325,20 @@ it('stores manual boarding confirmations as durable parent notification events',
         'is_approved' => true,
     ]);
 
-    $this->mock(FcmService::class, function ($mock) use ($parentUser) {
+    $expectedRecipients = collect([$studentUser->id, $parentUser->id]);
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients) {
         $mock->shouldReceive('sendToUser')
-            ->once()
+            ->twice()
             ->withArgs(fn ($userId, $title, $body, $data) =>
-                $userId === $parentUser->id
-                && $title === 'Boarding Confirmation'
-                && $data['type'] === NotificationEventService::TYPE_BOARDING_CONFIRMATION
+                $expectedRecipients->contains($userId)
+                && in_array($title, ['Boarding Confirmed', 'Boarding Confirmation'], true)
+                && in_array($data['type'], [
+                    NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                    NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+                ], true)
                 && $data['boarding_log_id'] !== ''
-                && $data['click_action'] === '/parent/dashboard'
+                && in_array($data['click_action'], ['/student/dashboard', '/parent/dashboard'], true)
             )
             ->andReturn(['sent' => 1, 'failed' => 0]);
     });
@@ -1341,6 +1350,16 @@ it('stores manual boarding confirmations as durable parent notification events',
         ->assertRedirect(route('driver.dashboard'));
 
     $boardingLog = BoardingLog::where('student_id', $student->id)->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'trip_id' => $context['trip']->id,
+        'student_id' => $student->id,
+        'parent_id' => null,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+        'dedupe_key' => "boarding:{$boardingLog->id}:user:{$studentUser->id}:type:student_boarding_confirmation",
+    ]);
 
     $this->assertDatabaseHas('notification_events', [
         'barangay_id' => $context['barangay']->id,
@@ -1379,15 +1398,20 @@ it('stores qr boarding confirmations as durable parent notification events', fun
         'is_active' => true,
     ]);
 
-    $this->mock(FcmService::class, function ($mock) use ($parentUser) {
+    $expectedRecipients = collect([$studentUser->id, $parentUser->id]);
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients) {
         $mock->shouldReceive('sendToUser')
-            ->once()
+            ->twice()
             ->withArgs(fn ($userId, $title, $body, $data) =>
-                $userId === $parentUser->id
-                && $title === 'Boarding Confirmation'
-                && $data['type'] === NotificationEventService::TYPE_BOARDING_CONFIRMATION
+                $expectedRecipients->contains($userId)
+                && in_array($title, ['Boarding Confirmed', 'Boarding Confirmation'], true)
+                && in_array($data['type'], [
+                    NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                    NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+                ], true)
                 && $data['boarding_log_id'] !== ''
-                && $data['click_action'] === '/parent/dashboard'
+                && in_array($data['click_action'], ['/student/dashboard', '/parent/dashboard'], true)
             )
             ->andReturn(['sent' => 1, 'failed' => 0]);
     });
@@ -1405,11 +1429,951 @@ it('stores qr boarding confirmations as durable parent notification events', fun
         'barangay_id' => $context['barangay']->id,
         'trip_id' => $context['trip']->id,
         'student_id' => $student->id,
+        'parent_id' => null,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+        'dedupe_key' => "boarding:{$boardingLog->id}:user:{$studentUser->id}:type:student_boarding_confirmation",
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'trip_id' => $context['trip']->id,
+        'student_id' => $student->id,
         'parent_id' => $parent->id,
         'user_id' => $parentUser->id,
         'type' => NotificationEventService::TYPE_BOARDING_CONFIRMATION,
         'dedupe_key' => "boarding:{$boardingLog->id}:user:{$parentUser->id}:type:boarding_confirmation",
     ]);
+});
+
+it('does not send overspeed notifications when speed is within the limit', function () {
+    $context = notificationEventTripContext();
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
+        $mock->shouldReceive('syncDriverLocation')->once();
+    });
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->never();
+    });
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), [
+            'latitude' => 14.6000000,
+            'longitude' => 121.0000000,
+            'speed_kmh' => 40,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', false);
+
+    expect(OverspeedEvent::query()->count())->toBe(0)
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_OVERSPEED_ALERT)->count())->toBe(0);
+});
+
+it('sends overspeed alerts only to the involved driver and same barangay admins', function () {
+    $context = notificationEventTripContext();
+    $sameBarangayAdmin = notificationEventUser('admin', $context['barangay']->id, 'overspeed-admin@example.test');
+    $otherBarangay = Barangay::create([
+        'name' => 'Other Overspeed Barangay',
+        'code' => 'OOB',
+        'is_active' => true,
+    ]);
+    $otherBarangayAdmin = notificationEventUser('admin', $otherBarangay->id, 'other-overspeed-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'overspeed-student@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'overspeed-parent@example.test');
+
+    $expectedRecipients = collect([$context['driverUser']->id, $sameBarangayAdmin->id]);
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
+        $mock->shouldReceive('syncDriverLocation')->once();
+    });
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients, $otherBarangayAdmin, $studentUser, $parentUser): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $expectedRecipients->contains($userId)
+                && $title === 'Overspeed Alert'
+                && $data['type'] === NotificationEventService::TYPE_OVERSPEED_ALERT
+                && $data['overspeed_event_id'] !== ''
+                && in_array($data['click_action'], ['/driver/dashboard', '/admin/overspeed'], true)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [$otherBarangayAdmin->id, $studentUser->id, $parentUser->id], true))
+            ->never();
+    });
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), [
+            'latitude' => 14.6000000,
+            'longitude' => 121.0000000,
+            'speed_kmh' => 55,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', true);
+
+    $overspeedEvent = OverspeedEvent::firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'trip_id' => $context['trip']->id,
+        'user_id' => $context['driverUser']->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+        'dedupe_key' => "overspeed:{$overspeedEvent->id}:user:{$context['driverUser']->id}:type:overspeed_alert",
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'trip_id' => $context['trip']->id,
+        'user_id' => $sameBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+        'dedupe_key' => "overspeed:{$overspeedEvent->id}:user:{$sameBarangayAdmin->id}:type:overspeed_alert",
+    ]);
+
+    $this->assertDatabaseMissing('notification_events', [
+        'user_id' => $otherBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+    ]);
+    $this->assertDatabaseMissing('notification_events', [
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+    ]);
+    $this->assertDatabaseMissing('notification_events', [
+        'user_id' => $parentUser->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+    ]);
+});
+
+it('does not send repeated overspeed alerts while the overspeed cooldown prevents a new event', function () {
+    $context = notificationEventTripContext();
+    $sameBarangayAdmin = notificationEventUser('admin', $context['barangay']->id, 'overspeed-cooldown-admin@example.test');
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
+        $mock->shouldReceive('syncDriverLocation')->twice();
+    });
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), [
+            'latitude' => 14.6000000,
+            'longitude' => 121.0000000,
+            'speed_kmh' => 55,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', true);
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), [
+            'latitude' => 14.6000001,
+            'longitude' => 121.0000001,
+            'speed_kmh' => 58,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', false);
+
+    expect(OverspeedEvent::query()->count())->toBe(1)
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_OVERSPEED_ALERT)->count())->toBe(2);
+
+    $this->assertDatabaseHas('notification_events', [
+        'user_id' => $context['driverUser']->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+    ]);
+    $this->assertDatabaseHas('notification_events', [
+        'user_id' => $sameBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+    ]);
+});
+
+it('dedupes overspeed alerts per overspeed event and user', function () {
+    $context = notificationEventTripContext();
+    $user = notificationEventUser('admin', $context['barangay']->id, 'overspeed-dedupe-admin@example.test');
+
+    $overspeedEvent = OverspeedEvent::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'route_model_id' => $context['route']->id,
+        'detected_speed_kmh' => 55,
+        'speed_limit_kmh' => 40,
+        'latitude' => 14.6000000,
+        'longitude' => 121.0000000,
+        'detected_at' => now(),
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $service = app(NotificationEventService::class);
+
+    $first = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $user->id,
+        type: NotificationEventService::TYPE_OVERSPEED_ALERT,
+        title: 'Overspeed Alert',
+        body: 'Driver exceeded the speed limit.',
+        data: [
+            'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+            'overspeed_event_id' => (string) $overspeedEvent->id,
+        ],
+        tripId: $context['trip']->id,
+    );
+
+    $second = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $user->id,
+        type: NotificationEventService::TYPE_OVERSPEED_ALERT,
+        title: 'Overspeed Alert',
+        body: 'Driver exceeded the speed limit.',
+        data: [
+            'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+            'overspeed_event_id' => (string) $overspeedEvent->id,
+        ],
+        tripId: $context['trip']->id,
+    );
+
+    expect($first['status'])->toBe(NotificationEventService::STATUS_SENT)
+        ->and($second['status'])->toBe(NotificationEventService::STATUS_SKIPPED)
+        ->and($first['event']->dedupe_key)->toBe(
+            "overspeed:{$overspeedEvent->id}:user:{$user->id}:type:overspeed_alert"
+        )
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_OVERSPEED_ALERT)->count())->toBe(1);
+});
+
+it('dedupes student boarding confirmations per boarding log and user', function () {
+    $context = notificationEventTripContext();
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'student-boarding-dedupe@example.test');
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000065',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $boardingLog = BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => now(),
+        'boarding_status' => 'boarded',
+        'scan_source' => 'manual',
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $service = app(NotificationEventService::class);
+
+    $first = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+        title: 'Boarding Confirmed',
+        body: 'Your boarding has been confirmed.',
+        data: [
+            'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+            'boarding_log_id' => (string) $boardingLog->id,
+        ],
+        tripId: $context['trip']->id,
+        pickupPointId: $context['pickupPoint']->id,
+        studentId: $student->id,
+    );
+
+    $second = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+        title: 'Boarding Confirmed',
+        body: 'Your boarding has been confirmed.',
+        data: [
+            'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+            'boarding_log_id' => (string) $boardingLog->id,
+        ],
+        tripId: $context['trip']->id,
+        pickupPointId: $context['pickupPoint']->id,
+        studentId: $student->id,
+    );
+
+    expect($first['status'])->toBe(NotificationEventService::STATUS_SENT)
+        ->and($second['status'])->toBe(NotificationEventService::STATUS_SKIPPED)
+        ->and($first['event']->dedupe_key)->toBe(
+            "boarding:{$boardingLog->id}:user:{$studentUser->id}:type:student_boarding_confirmation"
+        )
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION)->count())->toBe(1);
+});
+
+it('sends student feedback alerts only to active same barangay admins', function () {
+    $context = notificationEventTripContext();
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'feedback-student@example.test');
+    $sameBarangayAdmin = notificationEventUser('admin', $context['barangay']->id, 'feedback-admin@example.test');
+    $inactiveAdmin = User::factory()->create([
+        'name' => 'Inactive Feedback Admin',
+        'email' => 'inactive-feedback-admin@example.test',
+        'role' => 'admin',
+        'barangay_id' => $context['barangay']->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => false,
+    ]);
+    $otherBarangay = Barangay::create([
+        'name' => 'Other Feedback Barangay',
+        'code' => 'OFB',
+        'is_active' => true,
+    ]);
+    $otherBarangayAdmin = notificationEventUser('admin', $otherBarangay->id, 'other-feedback-admin@example.test');
+    $superAdmin = notificationEventUser('super_admin', null, 'feedback-superadmin@example.test');
+    $driverUser = notificationEventUser('driver', $context['barangay']->id, 'feedback-driver@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'feedback-parent@example.test');
+
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000066',
+        'full_name' => 'Feedback Student',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $this->mock(FcmService::class, function ($mock) use ($sameBarangayAdmin, $inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driverUser, $parentUser): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $sameBarangayAdmin->id
+                && $title === 'New Student Feedback'
+                && $body === 'Safety Concern: Broken bus seatbelt'
+                && $data['type'] === NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT
+                && $data['feedback_id'] !== ''
+                && $data['category'] === 'safety_concern'
+                && $data['click_action'] === '/admin/student-feedback'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [
+                $inactiveAdmin->id,
+                $otherBarangayAdmin->id,
+                $superAdmin->id,
+                $driverUser->id,
+                $parentUser->id,
+                $studentUser->id,
+            ], true))
+            ->never();
+    });
+
+    $this->actingAs($studentUser)
+        ->post(route('student.feedback.store'), [
+            'category' => 'safety_concern',
+            'subject' => 'Broken bus seatbelt',
+            'message' => 'The seatbelt in the middle row is not working.',
+        ])
+        ->assertRedirect(route('student.dashboard'));
+
+    $feedback = StudentFeedback::where('student_id', $student->id)->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'user_id' => $sameBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+        'dedupe_key' => "feedback:{$feedback->id}:user:{$sameBarangayAdmin->id}:type:student_feedback_alert",
+    ]);
+
+    foreach ([$inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driverUser, $parentUser, $studentUser] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+        ]);
+    }
+});
+
+it('dedupes student feedback alerts per feedback and admin user', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'feedback-dedupe-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'feedback-dedupe-student@example.test');
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000067',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $feedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'category' => 'safety_concern',
+        'subject' => 'Unsafe stop',
+        'message' => 'The pickup point is hard to see at night.',
+        'status' => 'submitted',
+        'submitted_at' => now(),
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $service = app(NotificationEventService::class);
+
+    $first = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $admin->id,
+        type: NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+        title: 'New Student Feedback',
+        body: 'Safety Concern: Unsafe stop',
+        data: [
+            'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+            'feedback_id' => (string) $feedback->id,
+        ],
+        studentId: $student->id,
+    );
+
+    $second = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $admin->id,
+        type: NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+        title: 'New Student Feedback',
+        body: 'Safety Concern: Unsafe stop',
+        data: [
+            'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT,
+            'feedback_id' => (string) $feedback->id,
+        ],
+        studentId: $student->id,
+    );
+
+    expect($first['status'])->toBe(NotificationEventService::STATUS_SENT)
+        ->and($second['status'])->toBe(NotificationEventService::STATUS_SKIPPED)
+        ->and($first['event']->dedupe_key)->toBe(
+            "feedback:{$feedback->id}:user:{$admin->id}:type:student_feedback_alert"
+        )
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_STUDENT_FEEDBACK_ALERT)->count())->toBe(1);
+});
+
+it('notifies the student when an admin updates feedback status', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'feedback-status-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'feedback-status-student@example.test');
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000068',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $feedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'category' => 'safety_concern',
+        'subject' => 'Loose handrail',
+        'message' => 'The handrail near the door is loose.',
+        'status' => 'submitted',
+        'submitted_at' => now(),
+    ]);
+
+    $this->mock(FcmService::class, function ($mock) use ($studentUser): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $studentUser->id
+                && $title === 'Feedback Status Updated'
+                && $body === 'Your feedback "Loose handrail" is now In Progress. Refresh your dashboard to view the update.'
+                && $data['type'] === NotificationEventService::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE
+                && $data['feedback_id'] !== ''
+                && $data['status'] === 'in_progress'
+                && $data['updated_at'] !== ''
+                && $data['click_action'] === '/student/dashboard'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.feedback.updateStatus', $feedback->id), [
+            'status' => 'in_progress',
+        ])
+        ->assertRedirect(route('admin.feedback.index'));
+
+    $feedback->refresh();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
+        'dedupe_key' => 'feedback:' . $feedback->id . ':status:in_progress:updated:' . $feedback->updated_at->toISOString() . ':user:' . $studentUser->id . ':type:student_feedback_status_update',
+    ]);
+});
+
+it('does not notify the student when feedback status is unchanged', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'feedback-unchanged-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'feedback-unchanged-student@example.test');
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000069',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $feedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'category' => 'safety_concern',
+        'subject' => 'Already reviewed',
+        'message' => 'This feedback already has this status.',
+        'status' => 'in_progress',
+        'submitted_at' => now(),
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->never();
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.feedback.updateStatus', $feedback->id), [
+            'status' => 'in_progress',
+        ])
+        ->assertRedirect(route('admin.feedback.index'));
+
+    $this->assertDatabaseMissing('notification_events', [
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
+    ]);
+});
+
+it('sends announcement alerts only to approved same barangay students and parents', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'announcement-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'announcement-student@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'announcement-parent@example.test');
+    $driverUser = notificationEventUser('driver', $context['barangay']->id, 'announcement-driver@example.test');
+    $superAdmin = notificationEventUser('super_admin', null, 'announcement-superadmin@example.test');
+    $otherBarangay = Barangay::create([
+        'name' => 'Other Announcement Barangay',
+        'code' => 'OAB',
+        'is_active' => true,
+    ]);
+    $otherStudentUser = notificationEventUser('student', $otherBarangay->id, 'other-announcement-student@example.test');
+    $pendingStudentUser = notificationEventUser('student', $context['barangay']->id, 'pending-announcement-student@example.test');
+    $pendingParentUser = notificationEventUser('parent', $context['barangay']->id, 'pending-announcement-parent@example.test');
+
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000070',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $parent = notificationEventParent($context['barangay']->id, $parentUser->id, [
+        'student_id_number' => $student->student_id_number,
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    notificationEventStudent($otherBarangay->id, $otherStudentUser->id, [
+        'student_id_number' => '900000071',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    notificationEventStudent($context['barangay']->id, $pendingStudentUser->id, [
+        'student_id_number' => '900000072',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    notificationEventParent($context['barangay']->id, $pendingParentUser->id, [
+        'student_id_number' => $student->student_id_number,
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $expectedRecipients = collect([$studentUser->id, $parentUser->id]);
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients, $driverUser, $superAdmin, $otherStudentUser, $pendingStudentUser, $pendingParentUser, $admin): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $expectedRecipients->contains($userId)
+                && $title === 'New Announcement'
+                && $body === 'Class schedule reminder. Refresh your dashboard to view it.'
+                && $data['type'] === NotificationEventService::TYPE_ANNOUNCEMENT_ALERT
+                && $data['announcement_id'] !== ''
+                && in_array($data['click_action'], ['/student/dashboard', '/parent/dashboard'], true)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [
+                $driverUser->id,
+                $superAdmin->id,
+                $otherStudentUser->id,
+                $pendingStudentUser->id,
+                $pendingParentUser->id,
+                $admin->id,
+            ], true))
+            ->never();
+    });
+
+    $this->actingAs($admin)
+        ->post(route('admin.announcements.store'), [
+            'title' => 'Class schedule reminder',
+            'message' => 'Please check your pickup time before tomorrow morning.',
+        ])
+        ->assertRedirect(route('admin.announcements.index'));
+
+    $announcement = Announcement::where('title', 'Class schedule reminder')->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'parent_id' => null,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+        'dedupe_key' => "announcement:{$announcement->id}:user:{$studentUser->id}:type:announcement_alert",
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => null,
+        'parent_id' => $parent->id,
+        'user_id' => $parentUser->id,
+        'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+        'dedupe_key' => "announcement:{$announcement->id}:user:{$parentUser->id}:type:announcement_alert",
+    ]);
+
+    foreach ([$driverUser, $superAdmin, $otherStudentUser, $pendingStudentUser, $pendingParentUser, $admin] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+        ]);
+    }
+});
+
+it('dedupes announcement alerts per announcement and user', function () {
+    $context = notificationEventTripContext();
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'announcement-dedupe-student@example.test');
+
+    $announcement = Announcement::create([
+        'barangay_id' => $context['barangay']->id,
+        'created_by' => $context['driverUser']->id,
+        'title' => 'Dedupe announcement',
+        'message' => 'This announcement should send once per user.',
+        'is_active' => true,
+        'published_at' => now(),
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $service = app(NotificationEventService::class);
+
+    $first = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+        title: 'New Announcement',
+        body: 'Dedupe announcement',
+        data: [
+            'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+            'announcement_id' => (string) $announcement->id,
+        ],
+    );
+
+    $second = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+        title: 'New Announcement',
+        body: 'Dedupe announcement',
+        data: [
+            'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+            'announcement_id' => (string) $announcement->id,
+        ],
+    );
+
+    expect($first['status'])->toBe(NotificationEventService::STATUS_SENT)
+        ->and($second['status'])->toBe(NotificationEventService::STATUS_SKIPPED)
+        ->and($first['event']->dedupe_key)->toBe(
+            "announcement:{$announcement->id}:user:{$studentUser->id}:type:announcement_alert"
+        )
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_ANNOUNCEMENT_ALERT)->count())->toBe(1);
+});
+
+it('sends schedule change alerts to approved same barangay students and linked parents only', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'schedule-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'schedule-student@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'schedule-parent@example.test');
+    $otherBarangay = Barangay::create([
+        'name' => 'Other Schedule Barangay',
+        'code' => 'OSB',
+        'is_active' => true,
+    ]);
+    $otherStudentUser = notificationEventUser('student', $otherBarangay->id, 'schedule-other-student@example.test');
+    $driverUser = notificationEventUser('driver', $context['barangay']->id, 'schedule-driver@example.test');
+    $superAdmin = notificationEventUser('super_admin', null, 'schedule-super-admin@example.test');
+    $pendingStudentUser = notificationEventUser('student', $context['barangay']->id, 'schedule-pending-student@example.test');
+
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000091',
+    ]);
+    $parent = notificationEventParent($context['barangay']->id, $parentUser->id, [
+        'student_id_number' => $student->student_id_number,
+    ]);
+    notificationEventStudent($otherBarangay->id, $otherStudentUser->id, [
+        'student_id_number' => '900000092',
+    ]);
+    notificationEventStudent($context['barangay']->id, $pendingStudentUser->id, [
+        'student_id_number' => '900000093',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $expectedRecipients = collect([$studentUser->id, $parentUser->id]);
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients, $otherStudentUser, $driverUser, $superAdmin, $pendingStudentUser, $admin): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $expectedRecipients->contains($userId)
+                && $title === 'Schedule Update'
+                && $body === 'The Morning Trip schedule is now available. Refresh your dashboard to see the latest schedule.'
+                && $data['type'] === NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT
+                && $data['schedule_id'] !== ''
+                && $data['action'] === 'created'
+                && $data['changed_at'] !== ''
+                && in_array($data['click_action'], ['/student/dashboard', '/parent/dashboard'], true)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [
+                $otherStudentUser->id,
+                $driverUser->id,
+                $superAdmin->id,
+                $pendingStudentUser->id,
+                $admin->id,
+            ], true))
+            ->never();
+    });
+
+    $this->actingAs($admin)
+        ->post(route('admin.schedules.store'), [
+            'route_model_id' => $context['route']->id,
+            'schedule_name' => 'Morning Schedule',
+            'trip_direction' => 'outbound',
+            'monday' => '1',
+            'departure_time' => '07:00',
+            'arrival_time' => '08:00',
+            'notes' => 'Initial schedule.',
+        ])
+        ->assertRedirect(route('admin.schedules.index'));
+
+    $schedule = Schedule::where('schedule_name', 'Morning Schedule')->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'parent_id' => null,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => null,
+        'parent_id' => $parent->id,
+        'user_id' => $parentUser->id,
+        'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+    ]);
+
+    foreach ([$otherStudentUser, $driverUser, $superAdmin, $pendingStudentUser, $admin] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+        ]);
+    }
+
+    expect(NotificationEvent::where('type', NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT)
+        ->where('dedupe_key', 'like', "schedule:{$schedule->id}:action:created:%")
+        ->count())->toBe(2);
+});
+
+it('sends schedule update alerts only for meaningful schedule changes', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'schedule-update-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'schedule-update-student@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'schedule-update-parent@example.test');
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000094',
+    ]);
+    notificationEventParent($context['barangay']->id, $parentUser->id, [
+        'student_id_number' => $student->student_id_number,
+    ]);
+
+    $schedule = Schedule::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'schedule_name' => 'Original Schedule',
+        'trip_direction' => 'outbound',
+        'monday' => true,
+        'tuesday' => false,
+        'wednesday' => false,
+        'thursday' => false,
+        'friday' => false,
+        'saturday' => false,
+        'sunday' => false,
+        'departure_time' => '07:00',
+        'arrival_time' => '08:00',
+        'notes' => 'Original notes.',
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $title === 'Schedule Update'
+                && $body === 'The Morning Trip schedule has changed. Refresh your dashboard to see the latest schedule.'
+                && $data['type'] === NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT
+                && $data['action'] === 'updated'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.schedules.update', $schedule), [
+            'route_model_id' => $context['route']->id,
+            'schedule_name' => 'Updated Schedule',
+            'trip_direction' => 'outbound',
+            'monday' => '1',
+            'departure_time' => '07:30',
+            'arrival_time' => '08:30',
+            'notes' => 'Original notes.',
+        ])
+        ->assertRedirect(route('admin.schedules.index'));
+
+    expect(NotificationEvent::where('type', NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT)
+        ->where('dedupe_key', 'like', "schedule:{$schedule->id}:action:updated:%")
+        ->count())->toBe(2);
+});
+
+it('does not send schedule alerts for note only updates or force deletes', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'schedule-quiet-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'schedule-quiet-student@example.test');
+    notificationEventStudent($context['barangay']->id, $studentUser->id);
+
+    $schedule = Schedule::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'schedule_name' => 'Quiet Schedule',
+        'trip_direction' => 'outbound',
+        'monday' => true,
+        'tuesday' => false,
+        'wednesday' => false,
+        'thursday' => false,
+        'friday' => false,
+        'saturday' => false,
+        'sunday' => false,
+        'departure_time' => '07:00',
+        'arrival_time' => '08:00',
+        'notes' => 'Original notes.',
+    ]);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->never();
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.schedules.update', $schedule), [
+            'route_model_id' => $context['route']->id,
+            'schedule_name' => 'Quiet Schedule',
+            'trip_direction' => 'outbound',
+            'monday' => '1',
+            'departure_time' => '07:00',
+            'arrival_time' => '08:00',
+            'notes' => 'Changed notes only.',
+        ])
+        ->assertRedirect(route('admin.schedules.index'));
+
+    $schedule->delete();
+
+    $this->actingAs($admin)
+        ->delete(route('admin.schedules.forceDelete', $schedule->id))
+        ->assertRedirect(route('admin.schedules.index'));
+
+    expect(NotificationEvent::where('type', NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT)->count())->toBe(0);
+});
+
+it('dedupes schedule change alerts per schedule action timestamp and user', function () {
+    $context = notificationEventTripContext();
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'schedule-dedupe-student@example.test');
+    $schedule = Schedule::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'schedule_name' => 'Dedupe Schedule',
+        'trip_direction' => 'outbound',
+        'monday' => true,
+        'departure_time' => '07:00',
+        'arrival_time' => '08:00',
+    ]);
+    $changedAt = now()->toISOString();
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $service = app(NotificationEventService::class);
+
+    $first = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+        title: 'Schedule Update',
+        body: 'Schedule changed.',
+        data: [
+            'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+            'schedule_id' => (string) $schedule->id,
+            'action' => 'updated',
+            'changed_at' => $changedAt,
+        ],
+    );
+
+    $second = $service->sendOnce(
+        barangayId: $context['barangay']->id,
+        userId: $studentUser->id,
+        type: NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+        title: 'Schedule Update',
+        body: 'Schedule changed.',
+        data: [
+            'type' => NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT,
+            'schedule_id' => (string) $schedule->id,
+            'action' => 'updated',
+            'changed_at' => $changedAt,
+        ],
+    );
+
+    expect($first['status'])->toBe(NotificationEventService::STATUS_SENT)
+        ->and($second['status'])->toBe(NotificationEventService::STATUS_SKIPPED)
+        ->and($first['event']->dedupe_key)->toBe(
+            "schedule:{$schedule->id}:action:updated:changed:{$changedAt}:user:{$studentUser->id}:type:schedule_change_alert"
+        )
+        ->and(NotificationEvent::where('type', NotificationEventService::TYPE_SCHEDULE_CHANGE_ALERT)->count())->toBe(1);
 });
 
 function notificationEventTripContext(): array

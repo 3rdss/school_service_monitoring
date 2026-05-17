@@ -212,6 +212,33 @@ class DriverQrValidationController extends Controller
 
         $busName = $driver->bus?->bus_name ?? 'the bus';
 
+        if ($student->user_id) {
+            try {
+                app(NotificationEventService::class)->sendOnce(
+                    barangayId: (int) $student->barangay_id,
+                    userId: (int) $student->user_id,
+                    type: NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                    title: 'Boarding Confirmed',
+                    body: "Your boarding has been confirmed for {$busName}.",
+                    data: [
+                        'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                        'boarding_log_id' => (string) $boardingLog->id,
+                        'student_id' => (string) $student->id,
+                        'click_action' => '/student/dashboard',
+                    ],
+                    tripId: $activeTrip?->id,
+                    pickupPointId: $existingWaitingState?->pickup_point_id,
+                    studentId: $student->id,
+                );
+            } catch (\Exception $e) {
+                Log::error("[FCM Trigger] Failed to notify student about boarding: " . $e->getMessage(), [
+                    'boarding_log_id' => $boardingLog->id,
+                    'student_id' => $student->id,
+                    'user_id' => $student->user_id,
+                ]);
+            }
+        }
+
         foreach ($parents as $parentModel) {
             if ($parentModel->user_id) {
                 try {

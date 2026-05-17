@@ -11,6 +11,7 @@ use App\Models\PickupPoint;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Models\User;
 use App\Services\Firestore\LiveTrackingFirestoreService;
 use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
@@ -319,7 +320,7 @@ class DriverLocationController extends Controller
             return false;
         }
 
-        OverspeedEvent::create([
+        $overspeedEvent = OverspeedEvent::create([
             'barangay_id' => $activeTrip->barangay_id,
             'driver_id' => $driver->id,
             'bus_id' => $activeTrip->bus_id,
@@ -346,6 +347,67 @@ class DriverLocationController extends Controller
             'logged_at' => now(),
         ]);
 
+        $this->notifyOverspeedAlert($overspeedEvent, $driver, $activeTrip);
+
         return true;
+    }
+
+    private function notifyOverspeedAlert(OverspeedEvent $overspeedEvent, Driver $driver, Trip $activeTrip): void
+    {
+        $busName = $activeTrip->bus?->bus_name ?? 'the assigned bus';
+
+        $recipients = collect();
+
+        if ($driver->user_id) {
+            $recipients->push([
+                'user_id' => (int) $driver->user_id,
+                'title' => 'Overspeed Alert',
+                'body' => 'Overspeed detected. Please slow down and drive safely.',
+                'click_action' => '/driver/dashboard',
+            ]);
+        }
+
+        User::where('role', 'admin')
+            ->where('barangay_id', $activeTrip->barangay_id)
+            ->where('is_active', true)
+            ->get(['id'])
+            ->each(function (User $admin) use ($recipients, $driver, $busName): void {
+                $recipients->push([
+                    'user_id' => (int) $admin->id,
+                    'title' => 'Overspeed Alert',
+                    'body' => "Driver {$driver->full_name} exceeded the speed limit on {$busName}.",
+                    'click_action' => '/admin/overspeed',
+                ]);
+            });
+
+        $recipients->unique('user_id')->each(function (array $recipient) use ($overspeedEvent, $activeTrip): void {
+            try {
+                $this->notificationEventService->sendOnce(
+                    barangayId: (int) $activeTrip->barangay_id,
+                    userId: $recipient['user_id'],
+                    type: NotificationEventService::TYPE_OVERSPEED_ALERT,
+                    title: $recipient['title'],
+                    body: $recipient['body'],
+                    data: [
+                        'type' => NotificationEventService::TYPE_OVERSPEED_ALERT,
+                        'overspeed_event_id' => (string) $overspeedEvent->id,
+                        'trip_id' => (string) $activeTrip->id,
+                        'driver_id' => (string) $overspeedEvent->driver_id,
+                        'bus_id' => (string) $overspeedEvent->bus_id,
+                        'detected_speed_kmh' => (string) $overspeedEvent->detected_speed_kmh,
+                        'speed_limit_kmh' => (string) $overspeedEvent->speed_limit_kmh,
+                        'click_action' => $recipient['click_action'],
+                    ],
+                    tripId: $activeTrip->id,
+                );
+            } catch (Throwable $exception) {
+                Log::error('Overspeed notification failed unexpectedly.', [
+                    'overspeed_event_id' => $overspeedEvent->id,
+                    'trip_id' => $activeTrip->id,
+                    'user_id' => $recipient['user_id'],
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+        });
     }
 }

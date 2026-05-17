@@ -99,6 +99,19 @@ class ParentDashboardController extends Controller
                         ->first();
                 }
 
+                if (!$this->isActiveTrackedTrip($trackedTrip)) {
+                    $activeWaitingState = null;
+                    $latestClosedCannotWaitState = null;
+                } else {
+                    if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
+                        $activeWaitingState = null;
+                    }
+
+                    if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
+                        $latestClosedCannotWaitState = null;
+                    }
+                }
+
                 if (!$assignedBus) {
                     $parentTrackingMessage = 'No readable bus context is available yet for this linked student.';
                 } elseif ($assignedBus->status !== 'available') {
@@ -188,26 +201,6 @@ class ParentDashboardController extends Controller
             ->latest('driver_responded_at')
             ->first();
 
-        if ($activeWaitingState) {
-            $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
-
-            return response()->json([
-                'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
-                'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
-                'driver_response_label' => $driverResponseLabel,
-                'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
-            ]);
-        }
-
-        if ($latestClosedCannotWaitState) {
-            return response()->json([
-                'child_status' => 'Driver cannot wait',
-                'child_status_class' => 'bg-danger',
-                'driver_response_label' => 'Driver cannot wait',
-                'wait_pickup_point' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? 'N/A',
-            ]);
-        }
-
         $assignedBus = $this->resolveParentTrackedBus($linkedStudent->id, $user->barangay_id);
         $trackedTrip = null;
         $lastBoardingStop = null;
@@ -230,12 +223,42 @@ class ParentDashboardController extends Controller
             ];
         }
 
+        if ($this->isActiveTrackedTrip($trackedTrip)) {
+            if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
+                $activeWaitingState = null;
+            }
+
+            if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
+                $latestClosedCannotWaitState = null;
+            }
+
+            if ($activeWaitingState) {
+                $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
+
+                return response()->json([
+                    'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
+                    'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
+                    'driver_response_label' => $driverResponseLabel,
+                    'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
+                ]);
+            }
+
+            if ($latestClosedCannotWaitState) {
+                return response()->json([
+                    'child_status' => 'Driver cannot wait',
+                    'child_status_class' => 'bg-danger',
+                    'driver_response_label' => 'Driver cannot wait',
+                    'wait_pickup_point' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? 'N/A',
+                ]);
+            }
+        }
+
         $lastBoardingTripId = $lastBoardingStop['trip_id'] ?? null;
         $lastBoardingMatchesTrackedTrip = $trackedTrip
             && $lastBoardingTripId
             && (int) $lastBoardingTripId === (int) $trackedTrip->id;
 
-        if ($trackedTrip?->trip_status === 'active') {
+        if ($this->isActiveTrackedTrip($trackedTrip)) {
             return response()->json([
                 'child_status' => $lastBoardingMatchesTrackedTrip ? 'Boarded' : 'Bus Active',
                 'child_status_class' => $lastBoardingMatchesTrackedTrip ? 'bg-primary' : 'bg-success',
@@ -308,5 +331,33 @@ class ParentDashboardController extends Controller
             'cannot_wait' => 'bg-danger',
             default => 'bg-warning text-dark',
         };
+    }
+
+    private function isActiveTrackedTrip(?Trip $trip): bool
+    {
+        return $trip !== null
+            && $trip->trip_status === 'active'
+            && $trip->ended_at === null;
+    }
+
+    private function waitingStateBelongsToActiveTrip(?StudentWaitingState $waitingState, ?Trip $trip): bool
+    {
+        if (!$waitingState || !$this->isActiveTrackedTrip($trip)) {
+            return false;
+        }
+
+        if (
+            (int) $waitingState->barangay_id !== (int) $trip->barangay_id ||
+            (int) $waitingState->bus_id !== (int) $trip->bus_id ||
+            (int) $waitingState->route_model_id !== (int) $trip->route_model_id
+        ) {
+            return false;
+        }
+
+        if ($waitingState->requested_at && $trip->started_at) {
+            return $waitingState->requested_at->greaterThanOrEqualTo($trip->started_at);
+        }
+
+        return true;
     }
 }

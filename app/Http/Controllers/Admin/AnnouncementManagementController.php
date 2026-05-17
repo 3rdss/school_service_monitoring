@@ -4,13 +4,23 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Models\ParentModel;
+use App\Models\Student;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 class AnnouncementManagementController extends Controller
 {
+    public function __construct(
+        private NotificationEventService $notificationEventService
+    ) {
+    }
+
     public function index(): View
     {
         $admin = Auth::user();
@@ -38,7 +48,7 @@ class AnnouncementManagementController extends Controller
             'message' => 'required|string|max:5000',
         ]);
 
-        Announcement::create([
+        $announcement = Announcement::create([
             'barangay_id' => $admin->barangay_id,
             'created_by' => $admin->id,
             'title' => $validated['title'],
@@ -46,6 +56,8 @@ class AnnouncementManagementController extends Controller
             'is_active' => true,
             'published_at' => now(),
         ]);
+
+        $this->notifyStudentsAndParentsOfAnnouncement($announcement);
 
         return redirect()
             ->route('admin.announcements.index')
@@ -133,5 +145,80 @@ class AnnouncementManagementController extends Controller
         return redirect()
             ->route('admin.announcements.index')
             ->with('success', 'Announcement permanently deleted successfully.');
+    }
+
+    private function notifyStudentsAndParentsOfAnnouncement(Announcement $announcement): void
+    {
+        try {
+            $students = Student::with('user')
+                ->where('barangay_id', $announcement->barangay_id)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get();
+
+            foreach ($students as $student) {
+                $user = $student->user;
+
+                if ($user === null || $user->role !== 'student' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $announcement->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+                    title: 'New Announcement',
+                    body: $this->buildAnnouncementNotificationBody($announcement),
+                    data: [
+                        'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+                        'announcement_id' => (string) $announcement->id,
+                        'click_action' => '/student/dashboard',
+                    ],
+                    studentId: $student->id,
+                );
+            }
+
+            $parents = ParentModel::with('user')
+                ->where('barangay_id', $announcement->barangay_id)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get()
+                ->unique('user_id');
+
+            foreach ($parents as $parent) {
+                $user = $parent->user;
+
+                if ($user === null || $user->role !== 'parent' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $announcement->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+                    title: 'New Announcement',
+                    body: $this->buildAnnouncementNotificationBody($announcement),
+                    data: [
+                        'type' => NotificationEventService::TYPE_ANNOUNCEMENT_ALERT,
+                        'announcement_id' => (string) $announcement->id,
+                        'click_action' => '/parent/dashboard',
+                    ],
+                    parentId: $parent->id,
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Announcement FCM notification failed without blocking announcement posting.', [
+                'announcement_id' => $announcement->id,
+                'barangay_id' => $announcement->barangay_id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function buildAnnouncementNotificationBody(Announcement $announcement): string
+    {
+        return "{$announcement->title}. Refresh your dashboard to view it.";
     }
 }

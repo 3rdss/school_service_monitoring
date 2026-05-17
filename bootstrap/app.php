@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'privacy.terms' => \App\Http\Middleware\EnsurePrivacyTermsAccepted::class,
+            'auth.nocache' => \App\Http\Middleware\PreventAuthenticatedPageCache::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

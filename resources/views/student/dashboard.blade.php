@@ -1201,7 +1201,9 @@
                                                             </span>
                                                         </div>
                                                         <div class="d-flex justify-content-between gap-3 mb-1">
-                                                            <strong>{{ $schedule->route?->route_name ?? '—' }}</strong>
+                                                            <div class="text-muted small">
+                                                                Route: <strong class="text-dark">{{ $schedule->route?->route_name ?? '—' }}</strong>
+                                                            </div>
                                                         </div>
                                                         <div class="text-muted small">
                                                             {{ $scheduleDirection['main'] }} - {{ $scheduleDirection['subtitle'] }}
@@ -1741,6 +1743,8 @@
                 }
 
                 function showManualFallback(form) {
+                    resetOtherActionFallbacks(form);
+
                     const wrapper = form.querySelector('.manual-fallback-wrapper');
                     const select = form.querySelector('.manual-pickup-point-select');
 
@@ -1770,6 +1774,14 @@
                     if (hiddenPickupPointInput) {
                         hiddenPickupPointInput.value = '';
                     }
+                }
+
+                function resetOtherActionFallbacks(activeForm) {
+                    studentActionForms.forEach(function (form) {
+                        if (form !== activeForm) {
+                            resetManualFallback(form);
+                        }
+                    });
                 }
 
                 async function submitStudentActionForm(form) {
@@ -1910,6 +1922,7 @@
 
                     form.addEventListener('submit', function (event) {
                         event.preventDefault();
+                        resetOtherActionFallbacks(form);
 
                         if (!navigator.geolocation) {
                             showStudentActionFeedback('Geolocation is not supported by your browser.', 'danger');
@@ -2673,5 +2686,6 @@
         </script>
     @endif
     @include('partials.fcm-init')
+    @include('partials.logout-freshness')
 </body>
 </html>

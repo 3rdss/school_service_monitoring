@@ -16,6 +16,12 @@ class NotificationEventService
     public const TYPE_STUDENT_WAITING_STATE = 'student_waiting_state';
     public const TYPE_DRIVER_RESPONSE = 'driver_response';
     public const TYPE_BOARDING_CONFIRMATION = 'boarding_confirmation';
+    public const TYPE_OVERSPEED_ALERT = 'overspeed_alert';
+    public const TYPE_STUDENT_BOARDING_CONFIRMATION = 'student_boarding_confirmation';
+    public const TYPE_STUDENT_FEEDBACK_ALERT = 'student_feedback_alert';
+    public const TYPE_STUDENT_FEEDBACK_STATUS_UPDATE = 'student_feedback_status_update';
+    public const TYPE_ANNOUNCEMENT_ALERT = 'announcement_alert';
+    public const TYPE_SCHEDULE_CHANGE_ALERT = 'schedule_change_alert';
 
     public const STATUS_SENT = 'sent';
     public const STATUS_SKIPPED = 'skipped';
@@ -155,6 +161,12 @@ class NotificationEventService
             self::TYPE_STUDENT_WAITING_STATE => $this->buildStudentWaitingStateDedupeKey($data, $userId),
             self::TYPE_DRIVER_RESPONSE => $this->buildDriverResponseDedupeKey($data, $userId),
             self::TYPE_BOARDING_CONFIRMATION => $this->buildBoardingConfirmationDedupeKey($data, $userId),
+            self::TYPE_OVERSPEED_ALERT => $this->buildOverspeedAlertDedupeKey($data, $userId),
+            self::TYPE_STUDENT_BOARDING_CONFIRMATION => $this->buildStudentBoardingConfirmationDedupeKey($data, $userId),
+            self::TYPE_STUDENT_FEEDBACK_ALERT => $this->buildStudentFeedbackAlertDedupeKey($data, $userId),
+            self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE => $this->buildStudentFeedbackStatusUpdateDedupeKey($data, $userId),
+            self::TYPE_ANNOUNCEMENT_ALERT => $this->buildAnnouncementAlertDedupeKey($data, $userId),
+            self::TYPE_SCHEDULE_CHANGE_ALERT => $this->buildScheduleChangeAlertDedupeKey($data, $userId),
         };
     }
 
@@ -171,6 +183,12 @@ class NotificationEventService
             self::TYPE_STUDENT_WAITING_STATE,
             self::TYPE_DRIVER_RESPONSE,
             self::TYPE_BOARDING_CONFIRMATION,
+            self::TYPE_OVERSPEED_ALERT,
+            self::TYPE_STUDENT_BOARDING_CONFIRMATION,
+            self::TYPE_STUDENT_FEEDBACK_ALERT,
+            self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
+            self::TYPE_ANNOUNCEMENT_ALERT,
+            self::TYPE_SCHEDULE_CHANGE_ALERT,
         ];
     }
 
@@ -206,6 +224,52 @@ class NotificationEventService
         $boardingLogId = $this->requiredDataValue($data, 'boarding_log_id', self::TYPE_BOARDING_CONFIRMATION);
 
         return "boarding:{$boardingLogId}:user:{$userId}:type:" . self::TYPE_BOARDING_CONFIRMATION;
+    }
+
+    private function buildOverspeedAlertDedupeKey(array $data, int $userId): string
+    {
+        $overspeedEventId = $this->requiredDataValue($data, 'overspeed_event_id', self::TYPE_OVERSPEED_ALERT);
+
+        return "overspeed:{$overspeedEventId}:user:{$userId}:type:" . self::TYPE_OVERSPEED_ALERT;
+    }
+
+    private function buildStudentBoardingConfirmationDedupeKey(array $data, int $userId): string
+    {
+        $boardingLogId = $this->requiredDataValue($data, 'boarding_log_id', self::TYPE_STUDENT_BOARDING_CONFIRMATION);
+
+        return "boarding:{$boardingLogId}:user:{$userId}:type:" . self::TYPE_STUDENT_BOARDING_CONFIRMATION;
+    }
+
+    private function buildStudentFeedbackAlertDedupeKey(array $data, int $userId): string
+    {
+        $feedbackId = $this->requiredDataValue($data, 'feedback_id', self::TYPE_STUDENT_FEEDBACK_ALERT);
+
+        return "feedback:{$feedbackId}:user:{$userId}:type:" . self::TYPE_STUDENT_FEEDBACK_ALERT;
+    }
+
+    private function buildStudentFeedbackStatusUpdateDedupeKey(array $data, int $userId): string
+    {
+        $feedbackId = $this->requiredDataValue($data, 'feedback_id', self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE);
+        $status = $this->requiredDataValue($data, 'status', self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE);
+        $updatedAt = $this->requiredDataValue($data, 'updated_at', self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE);
+
+        return "feedback:{$feedbackId}:status:{$status}:updated:{$updatedAt}:user:{$userId}:type:" . self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE;
+    }
+
+    private function buildAnnouncementAlertDedupeKey(array $data, int $userId): string
+    {
+        $announcementId = $this->requiredDataValue($data, 'announcement_id', self::TYPE_ANNOUNCEMENT_ALERT);
+
+        return "announcement:{$announcementId}:user:{$userId}:type:" . self::TYPE_ANNOUNCEMENT_ALERT;
+    }
+
+    private function buildScheduleChangeAlertDedupeKey(array $data, int $userId): string
+    {
+        $scheduleId = $this->requiredDataValue($data, 'schedule_id', self::TYPE_SCHEDULE_CHANGE_ALERT);
+        $action = $this->requiredDataValue($data, 'action', self::TYPE_SCHEDULE_CHANGE_ALERT);
+        $changedAt = $this->requiredDataValue($data, 'changed_at', self::TYPE_SCHEDULE_CHANGE_ALERT);
+
+        return "schedule:{$scheduleId}:action:{$action}:changed:{$changedAt}:user:{$userId}:type:" . self::TYPE_SCHEDULE_CHANGE_ALERT;
     }
 
     private function requiredDataValue(array $data, string $key, string $type): string

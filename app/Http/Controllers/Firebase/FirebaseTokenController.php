@@ -26,6 +26,9 @@ class FirebaseTokenController extends Controller
                 'user_id' => $user->id,
                 'role' => $user->role,
                 'barangay_id' => $user->barangay_id,
+                'is_active' => (bool) $user->is_active,
+                'is_approved' => (bool) $user->is_approved,
+                'approval_status' => $user->approval_status,
             ]
         );
 

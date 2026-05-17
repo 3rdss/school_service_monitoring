@@ -438,6 +438,7 @@
 
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
+    @include('partials.logout-freshness')
 
     @yield('scripts')
 </body>

@@ -93,6 +93,8 @@ class DriverManagementController extends Controller
             'role' => 'driver',
             'barangay_id' => $admin->barangay_id,
             'contact_number' => $validated['contact_number'],
+            'approval_status' => 'approved',
+            'is_approved' => true,
             'is_active' => $validated['is_active'],
         ]);
 

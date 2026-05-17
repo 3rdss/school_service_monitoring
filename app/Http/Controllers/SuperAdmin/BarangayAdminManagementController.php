@@ -153,6 +153,8 @@ class BarangayAdminManagementController extends Controller
             'role' => 'admin',
             'barangay_id' => $validated['barangay_id'],
             'contact_number' => $validated['contact_number'] ?? null,
+            'approval_status' => 'approved',
+            'is_approved' => true,
             'is_active' => true,
         ]);
 
