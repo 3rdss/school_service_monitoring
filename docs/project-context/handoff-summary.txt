@@ -15,7 +15,7 @@ CURRENT STACK:
 - Google Routes API service groundwork
 - Laravel session auth for current web UI
 - Flutter is the current mobile-app direction
-- Laravel Sanctum is still planned later for API/mobile authentication
+- Laravel Sanctum is installed for mobile API token authentication
 
 LOCKED ARCHITECTURE:
 - MySQL is the permanent source of truth.
@@ -59,13 +59,13 @@ LATEST READ-ONLY PROJECT SCAN - 2026-05-18:
 - php artisan route:list --except-vendor completed successfully and currently shows 142 routes.
 - php artisan migrate:status completed successfully; app migrations are reachable and marked Ran.
 - composer validate --no-check-publish passed.
-- composer.json confirms Laravel 12, PHP ^8.2, google/auth, and no Laravel Sanctum yet.
+- composer.json confirms Laravel 12, PHP ^8.2, google/auth, and laravel/sanctum ^4.3.
 - package.json confirms Bootstrap 5.3.8, Vite, Axios, and no Tailwind.
 - bootstrap/app.php registers role, privacy.terms, and auth.nocache middleware aliases plus FCM/notification artisan commands.
 - routes/web.php protects main app routes with auth + auth.nocache + privacy.terms, while privacy notice, registration, contact request, and FCM service-worker config remain public as intended.
 - routes/auth.php still redirects generic /register to the public landing flow and keeps real student/parent registration separate.
 - Login throttling is currently 5 failed attempts with a 120-second cooldown in App\Http\Requests\Auth\LoginRequest.
-- Full test suite passed: 93 tests, 467 assertions.
+- Full test suite passed: 101 tests, 516 assertions.
 - No syntax, route-list, migration-status, or test failure was found in the scan.
 - Current git worktree has many existing modified/untracked files from prior work; this scan did not revert or modify them.
 
@@ -74,11 +74,12 @@ LATEST SCAN FINDINGS / HONEST RISK NOTES:
 - FCM/browser scripts still contain development console.log statements in public/firebase-messaging-sw.js, resources/views/partials/fcm-init.blade.php, and some dashboard scripts; reduce or guard these before production.
 - Driver dashboard still has fallback/testing-oriented controls and verbose live-location logging; keep them for testing if needed, but clean or guard before release.
 - Login failed-attempt hardening has been applied as 5 attempts with a 120-second window; profile password change throttling was intentionally not changed.
-- Mobile API is still not implemented because Sanctum/routes/api.php/mobile JSON endpoints are not present yet.
-- routes/api.php does not exist yet.
-- laravel/sanctum is not installed in composer.json yet.
-- User model does not use HasApiTokens yet.
-- Current auth is still Laravel web/session auth.
+- Mobile API foundation is implemented with Sanctum token auth.
+- routes/api.php exists and currently exposes only POST /api/mobile/login, POST /api/mobile/logout, and GET /api/mobile/me.
+- laravel/sanctum is installed in composer.json.
+- User model uses HasApiTokens.
+- Current web auth remains Laravel web/session auth.
+- Real XAMPP MySQL migration for personal_access_tokens is still pending if MySQL is not running; start MySQL and run php artisan migrate before using mobile tokens against the real app database.
 - FCM token diagnostics currently show student, parent, and admin tokens; driver token should be registered again by logging in as a driver and allowing notifications before final real-device FCM regression.
 - Production scheduler/cron still must be configured for notifications:send-bus-delayed.
 - Firebase/Firestore security rules and FCM foreground/background behavior still need real-device/domain retesting before production.
@@ -263,20 +264,21 @@ MOBILE / FLUTTER DIRECTION:
 - Flutter itself is free and open source.
 - Google Play Console requires a one-time developer registration fee.
 - Apple Developer Program is only needed later if deploying to App Store/TestFlight, and is normally annual.
-- Backend is not mobile-ready yet because:
-  - routes/api.php does not exist.
-  - laravel/sanctum is not installed in composer.json.
-  - User model does not use HasApiTokens.
-  - Current auth is Laravel web/session auth.
+- Mobile API foundation is now started:
+  - routes/api.php exists.
+  - laravel/sanctum is installed in composer.json.
+  - User model uses HasApiTokens.
+  - POST /api/mobile/login issues Sanctum API tokens.
+  - POST /api/mobile/logout revokes only the current mobile token.
+  - GET /api/mobile/me returns the authenticated mobile user/profile payload.
+  - Current web auth remains Laravel web/session auth.
 - Do not build Flutter against Blade pages.
 - Flutter should use JSON API endpoints protected by Sanctum later.
 
 RECOMMENDED MOBILE API FOUNDATION BEFORE FLUTTER UI:
-1. Install/configure Laravel Sanctum.
-2. Add routes/api.php.
-3. Add mobile login/logout/me endpoints.
-4. Return role, approval status, barangay_id, and linked student/parent/driver profile data.
-5. Add role-protected JSON endpoints for:
+1. Ensure XAMPP MySQL is running, then run php artisan migrate so the personal_access_tokens table exists in the real app database.
+2. Manually test POST /api/mobile/login, GET /api/mobile/me, and POST /api/mobile/logout with a Bearer token.
+3. Add role-protected JSON endpoints for:
    - student dashboard summary
    - parent dashboard summary
    - driver dashboard summary
@@ -284,8 +286,8 @@ RECOMMENDED MOBILE API FOUNDATION BEFORE FLUTTER UI:
    - driver response actions
    - QR token retrieval / QR validation
    - FCM token registration for mobile
-6. Keep Firestore direct-read only for selected live tracking.
-7. Keep all writes through Laravel API.
+4. Keep Firestore direct-read only for selected live tracking.
+5. Keep all writes through Laravel API.
 
 SUGGESTED FLUTTER PACKAGES LATER:
 - firebase_core
@@ -394,6 +396,8 @@ COMPLETED / STABLE ENOUGH:
 - Auth no-cache/freshness hardening for login/logout/private pages
 - Firebase custom token approval/active claims hardening
 - System-created admin/driver approval flag hardening
+- Sanctum mobile API token authentication foundation
+- Mobile login/logout/me JSON endpoints
 - Student stale cannot-wait display freshness fix
 - Parent stale cannot-wait display freshness fix
 - Student Wait Request / I'm Here fallback UI isolation
@@ -406,7 +410,7 @@ COMPLETED / STABLE ENOUGH:
 
 TEST STATUS:
 - NotificationEvent regression tests have passed.
-- Full test suite has passed: 93 tests, 467 assertions.
+- Full test suite has passed: 101 tests, 516 assertions.
 - A recurring Pest result-cache warning may appear:
   vendor/pestphp/pest/.temp/test-results permission denied
 - The warning has not caused test failures.
@@ -416,18 +420,30 @@ TEST STATUS:
   - php artisan migrate:status completed successfully.
   - composer validate --no-check-publish passed.
   - php artisan test completed successfully.
+- Latest mobile API foundation verification:
+  - composer validate --no-check-publish passed.
+  - php artisan route:list --except-vendor completed and showed 145 routes.
+  - php artisan test completed successfully with 101 tests and 516 assertions.
+  - php artisan migrate could not run against the real XAMPP MySQL database because MySQL refused the connection at 127.0.0.1:3306.
+  - Start XAMPP MySQL and run php artisan migrate before using Sanctum tokens against the real database.
 
 CURRENT BEST NEXT STEP:
-Start Mobile API Foundation with Sanctum.
+Start mobile role summary endpoints after running the real database migration.
 
 Why:
-- The current web system passes syntax, route-list, migration-status, and full test checks.
-- Core web auth, role dashboards, private files, Firestore live tracking boundaries, and FCM flows are stable enough to move forward.
-- Sanctum/API work is still missing and is required before Flutter should connect to the Laravel backend.
+- The current web system and initial mobile auth foundation pass tests.
+- Sanctum login/logout/me now exist.
+- The real database still needs the personal_access_tokens migration after MySQL is running.
 - Do not build Flutter against Blade pages.
 
 RECOMMENDED NEXT STEP ORDER:
-1. If desired before Sanctum, do one final manual real-role smoke test:
+1. Start XAMPP MySQL and run php artisan migrate so personal_access_tokens exists in the real app database.
+2. Manually test Sanctum mobile auth:
+   - POST /api/mobile/login
+   - GET /api/mobile/me with Authorization: Bearer token
+   - POST /api/mobile/logout
+   - Confirm old token no longer works after logout.
+3. If desired before adding more mobile endpoints, do one final manual real-role smoke test:
    - student wait request -> driver
    - I'm Here -> driver
    - driver response -> student
@@ -441,16 +457,16 @@ RECOMMENDED NEXT STEP ORDER:
    - announcement -> students/parents
    - schedule change -> students/parents
    - delayed notification through scheduler command
-2. Verify browser/device foreground and background notification display.
-3. Verify click_action opens the correct dashboard.
-4. Confirm Firestore rules/live tracking after current Firebase rules are published.
-5. Do role-based regression on student, parent, driver, admin, and super admin.
-6. Manually verify login throttling:
+4. Verify browser/device foreground and background notification display.
+5. Verify click_action opens the correct dashboard.
+6. Confirm Firestore rules/live tracking after current Firebase rules are published.
+7. Do role-based regression on student, parent, driver, admin, and super admin.
+8. Manually verify login throttling:
    - Current behavior: 5 failed attempts in LoginRequest.
    - Cooldown: 120 seconds.
    - Profile password change was intentionally not changed.
    - Confirm authentication flow, validation messages, remember-me behavior, and lockout event behavior still work.
-7. Then start Mobile API Foundation with Sanctum.
+9. Then start role-specific mobile JSON endpoints.
 
 ROLE-BASED REGRESSION TEST ORDER:
 1. Public pages:
@@ -519,11 +535,12 @@ NOTES FOR FUTURE STEPS:
 NEW CHAT STARTER - READY TO PASTE:
 We are working on the School Service Monitoring System in c:\xampp\htdocs\school_service_monitoring.
 Read AGENTS.md and docs/project-context/handoff-summary.txt first.
-Current stack is Laravel 12, Blade, Bootstrap, MySQL/XAMPP, Firebase Auth for Firestore reads, Firestore only for selected live tracking, FCM for push notifications.
-Do not touch Firestore architecture, FCM architecture, dashboards, database, approval flow, QR, boarding, trip lifecycle, wait request logic, or registration unless the current step explicitly requires it.
-The web system has passed latest read-only scan: PHP syntax, route list, migration status, composer validation, and full tests passed.
-Current completed work includes auth freshness/no-cache, login throttle 5 attempts/120 seconds, Firebase custom-token claims hardening, system-created admin/driver approval flags, overspeed FCM, student boarding FCM, safety feedback FCM, feedback status FCM, announcement FCM, schedule change FCM, parent/student stale waiting-state fixes, QR-page FCM toast/sound, and student fallback UI isolation.
-Next best step is Mobile API Foundation with Laravel Sanctum, not Flutter UI yet.
-Sanctum is not installed yet: routes/api.php does not exist, laravel/sanctum is not in composer.json, and User model does not use HasApiTokens.
-Before coding Sanctum, inspect composer.json, bootstrap/app.php, app/Models/User.php, routes/web.php, current auth controllers, FcmTokenController, FirebaseTokenController, and the dashboard controllers for student/parent/driver summary data.
-Implement Sanctum minimally and safely: install/configure Sanctum, add routes/api.php, add mobile login/logout/me endpoints, return role/approval/barangay/profile data, keep web auth unchanged, keep all writes through Laravel API, and add tests.
+Current stack is Laravel 12, Blade, Bootstrap, MySQL/XAMPP, Firebase Auth for Firestore reads, Firestore only for selected live tracking, FCM for push notifications, and Laravel Sanctum for mobile API token auth.
+Do not touch Firestore architecture, FCM architecture, dashboards, database business tables, approval flow, QR, boarding, trip lifecycle, wait request logic, or registration unless the current step explicitly requires it.
+The web system and initial Sanctum mobile auth foundation pass tests.
+Current completed work includes auth freshness/no-cache, login throttle 5 attempts/120 seconds, Firebase custom-token claims hardening, system-created admin/driver approval flags, overspeed FCM, student boarding FCM, safety feedback FCM, feedback status FCM, announcement FCM, schedule change FCM, parent/student stale waiting-state fixes, QR-page FCM toast/sound, student fallback UI isolation, and Sanctum mobile login/logout/me.
+Sanctum is installed: routes/api.php exists, laravel/sanctum is in composer.json, User model uses HasApiTokens, and MobileAuthController exists.
+Important: php artisan migrate could not run against real XAMPP MySQL because MySQL refused 127.0.0.1:3306. Start XAMPP MySQL and run php artisan migrate before testing mobile tokens on the real app database.
+Next best step after migration is role-specific mobile JSON foundation, starting with student/parent/driver dashboard summary endpoints.
+Before coding role endpoints, inspect routes/api.php, MobileAuthController, StudentDashboardController, ParentDashboardController, DriverDashboardController, StudentWaitingStateController, DriverWaitingStateController, StudentQrController, DriverQrValidationController, and FcmTokenController.
+Keep Flutter writes through Laravel API only; Firestore remains read-only live tracking for clients.
