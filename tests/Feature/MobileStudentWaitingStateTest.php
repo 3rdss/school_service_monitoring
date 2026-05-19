@@ -1,0 +1,317 @@
+<?php
+
+use App\Models\Barangay;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\NotificationEvent;
+use App\Models\PickupPoint;
+use App\Models\RouteModel;
+use App\Models\Student;
+use App\Models\StudentWaitingState;
+use App\Models\User;
+use App\Services\FcmService;
+use App\Services\NotificationEventService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('requires a bearer token for mobile student waiting state actions', function () {
+    $this->postJson('/api/mobile/student/waiting-state')
+        ->assertUnauthorized();
+
+    $this->postJson('/api/mobile/student/waiting-state/clear')
+        ->assertUnauthorized();
+});
+
+it('rejects non-student tokens for mobile student waiting state actions', function () {
+    $context = mobileStudentWaitingStateContext();
+    $parentUser = mobileStudentWaitingStateUser('parent', $context['barangay']->id);
+    $token = $parentUser->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertForbidden();
+});
+
+it('blocks pending students from submitting mobile waiting state actions', function () {
+    $context = mobileStudentWaitingStateContext([
+        'student_user' => [
+            'approval_status' => 'pending',
+            'is_approved' => false,
+        ],
+        'student' => [
+            'status' => 'pending',
+            'is_approved' => false,
+        ],
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertForbidden()
+        ->assertJsonPath('success', false);
+});
+
+it('lets an approved student submit a mobile wait request with automatic pickup detection', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) use ($context) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $context['driverUser']->id
+                && $title === 'New Wait Request'
+                && $data['type'] === NotificationEventService::TYPE_STUDENT_WAITING_STATE
+                && $data['action_type'] === 'wait_request'
+                && $data['click_action'] === '/driver/dashboard'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('detection_mode', 'auto_detected')
+        ->assertJsonPath('detected_pickup_point.id', $context['pickupPoint']->id)
+        ->assertJsonPath('active_waiting_state.action_type', 'wait_request')
+        ->assertJsonPath('active_waiting_state.pickup_point_name', 'Mobile Waiting Pickup');
+
+    $this->assertDatabaseHas('student_waiting_states', [
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'is_active' => true,
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'user_id' => $context['driverUser']->id,
+        'student_id' => $context['student']->id,
+        'type' => NotificationEventService::TYPE_STUDENT_WAITING_STATE,
+    ]);
+});
+
+it('lets an approved student submit mobile im here with manual fallback pickup', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) use ($context) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $context['driverUser']->id
+                && $title === 'Student at Pickup Point'
+                && $data['action_type'] === 'im_here'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $payload = mobileStudentWaitingStatePayload($context, 'im_here') + [
+        'pickup_point_id' => $context['pickupPoint']->id,
+    ];
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('detection_mode', 'manual_fallback')
+        ->assertJsonPath('active_waiting_state.action_type', 'im_here');
+
+    $this->assertDatabaseHas('student_waiting_states', [
+        'student_id' => $context['student']->id,
+        'action_type' => 'im_here',
+        'is_active' => true,
+    ]);
+});
+
+it('returns manual fallback guidance when mobile pickup detection fails', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request', [
+        'current_latitude' => 16.0000000,
+        'current_longitude' => 121.0000000,
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('error_code', 'pickup_point_detection_failed')
+        ->assertJsonPath('manual_fallback_available', true);
+
+    expect(StudentWaitingState::query()->count())->toBe(0)
+        ->and(NotificationEvent::query()->count())->toBe(0);
+});
+
+it('blocks pickup points from another route or barangay on mobile manual fallback', function () {
+    $context = mobileStudentWaitingStateContext();
+    $otherBarangay = mobileStudentWaitingStateBarangay();
+    $otherRoute = RouteModel::create([
+        'barangay_id' => $otherBarangay->id,
+        'route_name' => 'Wrong Route',
+    ]);
+    $wrongPickupPoint = PickupPoint::create([
+        'barangay_id' => $otherBarangay->id,
+        'route_model_id' => $otherRoute->id,
+        'pickup_point_name' => 'Wrong Pickup',
+        'latitude' => $context['pickupPoint']->latitude,
+        'longitude' => $context['pickupPoint']->longitude,
+        'radius_meters' => 100,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request') + [
+        'pickup_point_id' => $wrongPickupPoint->id,
+    ];
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false);
+
+    expect(StudentWaitingState::query()->count())->toBe(0);
+});
+
+it('keeps latest action wins behavior for mobile waiting state submissions', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertOk();
+
+    $this->travel(1)->seconds();
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'im_here'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state.action_type', 'im_here');
+
+    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(1);
+
+    $this->assertDatabaseHas('student_waiting_states', [
+        'student_id' => $context['student']->id,
+        'action_type' => 'im_here',
+        'is_active' => true,
+    ]);
+});
+
+it('clears the current mobile student waiting state', function () {
+    $context = mobileStudentWaitingStateContext();
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'requested_at' => now(),
+        'is_active' => true,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state/clear')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('cleared_bus_id', $context['bus']->id);
+
+    expect($waitingState->fresh()->is_active)->toBeFalse();
+});
+
+function mobileStudentWaitingStateContext(array $overrides = []): array
+{
+    $barangay = mobileStudentWaitingStateBarangay();
+    $route = RouteModel::create([
+        'barangay_id' => $barangay->id,
+        'route_name' => 'Mobile Waiting Route',
+        'route_description' => 'Route for mobile waiting state tests.',
+    ]);
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Mobile Waiting Bus',
+        'plate_number' => 'MW-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+    $driverUser = mobileStudentWaitingStateUser('driver', $barangay->id);
+    $driver = Driver::create([
+        'user_id' => $driverUser->id,
+        'barangay_id' => $barangay->id,
+        'bus_id' => $bus->id,
+        'full_name' => 'Mobile Waiting Driver',
+        'email' => 'mobile-waiting-driver-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09170000000',
+        'license_number' => 'MW-DL-' . fake()->unique()->numberBetween(10000, 99999),
+        'is_active' => true,
+    ]);
+    $studentUser = mobileStudentWaitingStateUser('student', $barangay->id, $overrides['student_user'] ?? []);
+    $student = Student::create(array_merge([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $barangay->id,
+        'student_id_number' => 'MWS-' . fake()->unique()->numberBetween(10000, 99999),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Mobile Waiting Student',
+        'email' => 'mobile-waiting-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171111111',
+        'student_id_photo' => 'private/student-id.jpg',
+        'status' => 'approved',
+        'is_approved' => true,
+    ], $overrides['student'] ?? []));
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $barangay->id,
+        'route_model_id' => $route->id,
+        'pickup_point_name' => 'Mobile Waiting Pickup',
+        'pickup_point_description' => 'Pickup point for mobile waiting state tests.',
+        'latitude' => 14.6000000,
+        'longitude' => 121.0000000,
+        'radius_meters' => 100,
+    ]);
+
+    return compact('barangay', 'route', 'bus', 'driverUser', 'driver', 'studentUser', 'student', 'pickupPoint');
+}
+
+function mobileStudentWaitingStateBarangay(): Barangay
+{
+    return Barangay::create([
+        'name' => 'Mobile Student Waiting Barangay ' . fake()->unique()->numberBetween(1000, 9999),
+        'code' => 'MSW' . fake()->unique()->numberBetween(1000, 9999),
+        'is_active' => true,
+    ]);
+}
+
+function mobileStudentWaitingStateUser(string $role, ?int $barangayId, array $overrides = []): User
+{
+    return User::factory()->create(array_merge([
+        'name' => 'Mobile Student Waiting User',
+        'email' => 'mobile-student-waiting-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'password' => 'password',
+        'role' => $role,
+        'barangay_id' => $barangayId,
+        'contact_number' => '09170000000',
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ], $overrides));
+}
+
+function mobileStudentWaitingStatePayload(array $context, string $actionType, array $overrides = []): array
+{
+    return array_merge([
+        'bus_id' => $context['bus']->id,
+        'action_type' => $actionType,
+        'current_latitude' => $context['pickupPoint']->latitude,
+        'current_longitude' => $context['pickupPoint']->longitude,
+    ], $overrides);
+}

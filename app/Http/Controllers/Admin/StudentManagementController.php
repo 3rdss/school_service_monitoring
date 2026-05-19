@@ -38,6 +38,11 @@ class StudentManagementController extends Controller
             'rejection_reason' => null,
         ]);
 
+        $student->user?->update([
+            'approval_status' => 'approved',
+            'is_approved' => true,
+        ]);
+
         if ($student->email) {
             Mail::to($student->email)->send(new StudentStatusMail($student, 'approved'));
         }
@@ -65,6 +70,11 @@ class StudentManagementController extends Controller
             'status' => 'rejected',
             'is_approved' => false,
             'rejection_reason' => $validated['rejection_reason'],
+        ]);
+
+        $student->user?->update([
+            'approval_status' => 'rejected',
+            'is_approved' => false,
         ]);
 
         if ($student->email) {

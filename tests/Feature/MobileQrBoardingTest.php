@@ -1,0 +1,318 @@
+<?php
+
+use App\Models\Barangay;
+use App\Models\BoardingLog;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\ParentModel;
+use App\Models\PickupPoint;
+use App\Models\RouteModel;
+use App\Models\Student;
+use App\Models\StudentQrToken;
+use App\Models\StudentWaitingState;
+use App\Models\Trip;
+use App\Models\User;
+use App\Services\FcmService;
+use App\Services\NotificationEventService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('requires a bearer token for the mobile student qr token endpoint', function () {
+    $this->getJson('/api/mobile/student/qr-token')
+        ->assertUnauthorized();
+});
+
+it('rejects non-student users from the mobile student qr token endpoint', function () {
+    $context = mobileQrBoardingContext();
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($driverToken)
+        ->getJson('/api/mobile/student/qr-token')
+        ->assertForbidden();
+});
+
+it('returns a limited qr response for a pending student', function () {
+    $barangay = mobileQrBoardingBarangay();
+    $studentUser = mobileQrBoardingUser('student', $barangay->id);
+    Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $barangay->id,
+        'student_id_number' => 'MQB' . fake()->unique()->numerify('######'),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Pending Mobile QR Student',
+        'email' => 'pending-mobile-qr-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171111111',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $token = $studentUser->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/qr-token')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('can_generate', false)
+        ->assertJsonPath('active_qr_token', null);
+});
+
+it('lets an approved student refresh and view a mobile qr token', function () {
+    $context = mobileQrBoardingContext();
+    $oldToken = StudentQrToken::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'token' => str_repeat('a', 64),
+        'expires_at' => now()->addMinute(),
+        'used_at' => null,
+        'is_active' => true,
+    ]);
+    $studentToken = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($studentToken)
+        ->postJson('/api/mobile/student/qr-token/refresh')
+        ->assertCreated()
+        ->assertJsonPath('success', true)
+        ->assertJsonStructure([
+            'active_qr_token' => [
+                'id',
+                'token',
+                'expires_at',
+                'expires_in_seconds',
+                'is_active',
+            ],
+        ]);
+
+    expect($oldToken->fresh()->is_active)->toBeFalse();
+
+    $activeToken = StudentQrToken::where('student_id', $context['student']->id)
+        ->where('is_active', true)
+        ->firstOrFail();
+
+    $this->withToken($studentToken)
+        ->getJson('/api/mobile/student/qr-token')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('can_generate', true)
+        ->assertJsonPath('active_qr_token.id', $activeToken->id)
+        ->assertJsonPath('active_qr_token.token', $activeToken->token);
+});
+
+it('lets an assigned mobile driver validate a student qr token and create a boarding log', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) use ($context) {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                in_array($userId, [$context['studentUser']->id, $context['parentUser']->id], true)
+                && in_array($title, ['Boarding Confirmed', 'Boarding Confirmation'], true)
+                && in_array($data['type'], [
+                    NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                    NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+                ], true)
+                && $data['student_id'] === (string) $context['student']->id
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_log.student_name', 'Mobile QR Boarding Student')
+        ->assertJsonPath('data.boarding_log.scan_source', 'qr')
+        ->assertJsonPath('data.closed_waiting_state_id', $context['waitingState']->id);
+
+    $boardingLog = BoardingLog::where('student_id', $context['student']->id)->firstOrFail();
+
+    $this->assertDatabaseHas('boarding_logs', [
+        'id' => $boardingLog->id,
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'boarding_status' => 'boarded',
+        'scan_source' => 'qr',
+    ]);
+
+    expect($qrToken->fresh()->used_at)->not->toBeNull()
+        ->and($qrToken->fresh()->is_active)->toBeFalse()
+        ->and($context['waitingState']->fresh()->is_active)->toBeFalse();
+
+    $this->assertDatabaseHas('notification_events', [
+        'user_id' => $context['studentUser']->id,
+        'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+        'student_id' => $context['student']->id,
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'user_id' => $context['parentUser']->id,
+        'type' => NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+        'student_id' => $context['student']->id,
+        'parent_id' => $context['parent']->id,
+    ]);
+});
+
+it('returns a clear error when a mobile driver without a bus validates qr', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverUser = mobileQrBoardingUser('driver', $context['barangay']->id);
+    mobileQrBoardingDriver($context['barangay']->id, $driverUser->id, null);
+    $driverToken = $driverUser->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'No bus is assigned to your account.');
+});
+
+it('rejects a reused mobile qr token', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $qrToken->update([
+        'used_at' => now(),
+        'is_active' => false,
+    ]);
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'QR token has already been used.');
+});
+
+function mobileQrBoardingContext(): array
+{
+    $barangay = mobileQrBoardingBarangay();
+    $route = RouteModel::create([
+        'barangay_id' => $barangay->id,
+        'route_name' => 'Mobile QR Boarding Route',
+    ]);
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Mobile QR Boarding Bus',
+        'plate_number' => 'MQB-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+    ]);
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $barangay->id,
+        'route_model_id' => $route->id,
+        'pickup_point_name' => 'Mobile QR Boarding Pickup',
+        'latitude' => 14.6000000,
+        'longitude' => 121.0000000,
+        'radius_meters' => 100,
+    ]);
+    $driverUser = mobileQrBoardingUser('driver', $barangay->id);
+    $driver = mobileQrBoardingDriver($barangay->id, $driverUser->id, $bus->id);
+    $studentUser = mobileQrBoardingUser('student', $barangay->id);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $barangay->id,
+        'student_id_number' => fake()->unique()->numerify('#########'),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Mobile QR Boarding Student',
+        'email' => 'mobile-qr-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171111111',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $parentUser = mobileQrBoardingUser('parent', $barangay->id);
+    $parent = ParentModel::create([
+        'user_id' => $parentUser->id,
+        'barangay_id' => $barangay->id,
+        'full_name' => 'Mobile QR Boarding Parent',
+        'email' => 'mobile-qr-parent-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09172222222',
+        'student_id_number' => $student->student_id_number,
+        'relationship' => 'Guardian',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $trip = Trip::create([
+        'barangay_id' => $barangay->id,
+        'driver_id' => $driver->id,
+        'bus_id' => $bus->id,
+        'route_model_id' => $route->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'last_location_at' => now(),
+        'ended_at' => null,
+    ]);
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $barangay->id,
+        'student_id' => $student->id,
+        'bus_id' => $bus->id,
+        'route_model_id' => $route->id,
+        'pickup_point_id' => $pickupPoint->id,
+        'action_type' => 'im_here',
+        'requested_at' => now()->subMinutes(2),
+        'is_active' => true,
+    ]);
+
+    return compact('barangay', 'route', 'bus', 'pickupPoint', 'driverUser', 'driver', 'studentUser', 'student', 'parentUser', 'parent', 'trip', 'waitingState');
+}
+
+function mobileQrBoardingBarangay(): Barangay
+{
+    return Barangay::create([
+        'name' => 'Mobile QR Boarding Barangay ' . fake()->unique()->numberBetween(1000, 9999),
+        'code' => 'MQB' . fake()->unique()->numberBetween(1000, 9999),
+        'is_active' => true,
+    ]);
+}
+
+function mobileQrBoardingUser(string $role, ?int $barangayId): User
+{
+    return User::factory()->create([
+        'name' => 'Mobile QR Boarding User',
+        'email' => 'mobile-qr-user-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'role' => $role,
+        'barangay_id' => $barangayId,
+        'contact_number' => '09170000000',
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+}
+
+function mobileQrBoardingDriver(int $barangayId, int $userId, ?int $busId): Driver
+{
+    return Driver::create([
+        'user_id' => $userId,
+        'barangay_id' => $barangayId,
+        'bus_id' => $busId,
+        'full_name' => 'Mobile QR Boarding Driver',
+        'email' => 'mobile-qr-driver-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09173333333',
+        'license_number' => 'MQB-DL-' . fake()->unique()->numberBetween(10000, 99999),
+        'is_active' => true,
+    ]);
+}
+
+function mobileQrBoardingToken(int $barangayId, int $studentId): StudentQrToken
+{
+    return StudentQrToken::create([
+        'barangay_id' => $barangayId,
+        'student_id' => $studentId,
+        'token' => hash('sha256', 'mobile-qr-boarding-' . $studentId . '-' . fake()->unique()->uuid()),
+        'expires_at' => now()->addMinutes(2),
+        'used_at' => null,
+        'is_active' => true,
+    ]);
+}

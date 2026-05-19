@@ -1,0 +1,437 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Announcement;
+use App\Models\BoardingLog;
+use App\Models\Driver;
+use App\Models\PickupPoint;
+use App\Models\Schedule;
+use App\Models\StudentWaitingState;
+use App\Models\Trip;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+class MobileDriverDashboardController extends Controller
+{
+    public function show(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Only driver accounts can access this mobile endpoint.');
+        }
+
+        $driver = Driver::with(['bus.route'])
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$driver) {
+            return response()->json([
+                'message' => 'No driver profile was found for this account.',
+                'driver' => null,
+                'dashboard' => [
+                    'can_operate' => false,
+                    'current_status' => 'No Driver Profile',
+                    'status_message' => 'No driver profile was found for this account.',
+                ],
+            ], 404);
+        }
+
+        $activeTrip = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        $recentTrips = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->latest('id')
+            ->take(10)
+            ->get();
+
+        $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id, $driver, $activeTrip);
+        $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id, $driver, $activeTrip);
+
+        $activeTripBoardingCount = $activeTrip
+            ? BoardingLog::where('trip_id', $activeTrip->id)->count()
+            : 0;
+
+        $recentBoardingLogs = BoardingLog::with(['student', 'bus', 'pickupPoint'])
+            ->where('barangay_id', $user->barangay_id)
+            ->latest('boarded_at')
+            ->take(10)
+            ->get();
+
+        $announcements = Announcement::where('barangay_id', $user->barangay_id)
+            ->where('is_active', true)
+            ->latest('published_at')
+            ->latest('id')
+            ->get();
+
+        $visibleSchedules = Schedule::with('route')
+            ->where('barangay_id', $user->barangay_id)
+            ->orderBy('departure_time')
+            ->get();
+
+        $tripDirectionSuggestion = $this->resolveTripDirectionSuggestion($driver, $user->barangay_id);
+        $activeTripDirectionCorrectionAllowed = $activeTrip
+            ? $activeTripBoardingCount === 0 && !$this->hasWaitingActionsAfterTripStart($activeTrip)
+            : false;
+
+        return response()->json([
+            'driver' => $this->driverPayload($driver),
+            'dashboard' => [
+                'can_operate' => (bool) ($driver->is_active && $driver->bus),
+                'current_status' => $activeTrip ? 'Trip Active' : 'No Active Trip',
+                'status_message' => $this->statusMessage($driver, $activeTrip),
+            ],
+            'assigned_bus' => $this->busPayload($driver->bus),
+            'active_trip' => $this->tripPayload($activeTrip),
+            'active_trip_boarding_count' => $activeTripBoardingCount,
+            'active_trip_direction_correction' => [
+                'allowed' => (bool) $activeTripDirectionCorrectionAllowed,
+                'message' => $activeTrip
+                    ? ($activeTripDirectionCorrectionAllowed
+                        ? null
+                        : 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.')
+                    : null,
+            ],
+            'trip_direction_suggestion' => $tripDirectionSuggestion,
+            'recent_trips' => $recentTrips->map(fn (Trip $trip): array => $this->tripPayload($trip))->values()->all(),
+            'active_waiting_states' => $activeWaitingStates->map(fn (StudentWaitingState $state): array => $this->waitingStatePayload($state))->values()->all(),
+            'waiting_counts' => $waitingCountsByPickupPoint->map(function ($count, $pickupPointName): array {
+                return [
+                    'pickup_point_name' => $pickupPointName,
+                    'count' => $count,
+                ];
+            })->values()->all(),
+            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id),
+            'recent_boarding_logs' => $recentBoardingLogs->map(fn (BoardingLog $boardingLog): array => $this->boardingLogPayload($boardingLog))->values()->all(),
+            'visible_schedules' => $visibleSchedules->map(fn (Schedule $schedule): array => $this->schedulePayload($schedule))->values()->all(),
+            'announcements' => $announcements->map(fn (Announcement $announcement): array => $this->announcementPayload($announcement))->values()->all(),
+        ]);
+    }
+
+    private function driverPayload(Driver $driver): array
+    {
+        return [
+            'id' => $driver->id,
+            'user_id' => $driver->user_id,
+            'full_name' => $driver->full_name,
+            'email' => $driver->email,
+            'contact_number' => $driver->contact_number,
+            'license_number' => $driver->license_number,
+            'barangay_id' => $driver->barangay_id,
+            'bus_id' => $driver->bus_id,
+            'is_active' => (bool) $driver->is_active,
+        ];
+    }
+
+    private function busPayload($bus): ?array
+    {
+        if (!$bus) {
+            return null;
+        }
+
+        return [
+            'id' => $bus->id,
+            'bus_name' => $bus->bus_name,
+            'plate_number' => $bus->plate_number,
+            'status' => $bus->status,
+            'capacity' => $bus->capacity,
+            'route' => $bus->route ? [
+                'id' => $bus->route->id,
+                'route_name' => $bus->route->route_name,
+                'start_latitude' => $bus->route->start_latitude,
+                'start_longitude' => $bus->route->start_longitude,
+                'end_latitude' => $bus->route->end_latitude,
+                'end_longitude' => $bus->route->end_longitude,
+            ] : null,
+        ];
+    }
+
+    private function tripPayload(?Trip $trip): ?array
+    {
+        if (!$trip) {
+            return null;
+        }
+
+        return [
+            'id' => $trip->id,
+            'barangay_id' => $trip->barangay_id,
+            'driver_id' => $trip->driver_id,
+            'bus_id' => $trip->bus_id,
+            'route_model_id' => $trip->route_model_id,
+            'trip_status' => $trip->trip_status,
+            'trip_direction' => $trip->trip_direction,
+            'started_at' => optional($trip->started_at)?->toIso8601String(),
+            'last_location_at' => optional($trip->last_location_at)?->toIso8601String(),
+            'ended_at' => optional($trip->ended_at)?->toIso8601String(),
+            'bus_name' => $trip->bus?->bus_name,
+            'route_name' => $trip->route?->route_name,
+        ];
+    }
+
+    private function waitingStatePayload(StudentWaitingState $waitingState): array
+    {
+        return [
+            'id' => $waitingState->id,
+            'student' => $waitingState->student ? [
+                'id' => $waitingState->student->id,
+                'full_name' => $waitingState->student->full_name,
+                'student_id_number' => $waitingState->student->student_id_number,
+            ] : null,
+            'action_type' => $waitingState->action_type,
+            'action_label' => $waitingState->action_type === 'wait_request'
+                ? 'Wait Request'
+                : "I'm at the Pick-up Point",
+            'pickup_point' => $waitingState->pickupPoint ? [
+                'id' => $waitingState->pickupPoint->id,
+                'pickup_point_name' => $waitingState->pickupPoint->pickup_point_name,
+                'latitude' => $waitingState->pickupPoint->latitude,
+                'longitude' => $waitingState->pickupPoint->longitude,
+            ] : null,
+            'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
+            'driver_response' => $waitingState->driver_response,
+            'is_active' => (bool) $waitingState->is_active,
+            'bus_id' => $waitingState->bus_id,
+        ];
+    }
+
+    private function boardingLogPayload(BoardingLog $boardingLog): array
+    {
+        return [
+            'id' => $boardingLog->id,
+            'trip_id' => $boardingLog->trip_id,
+            'boarding_status' => $boardingLog->boarding_status,
+            'scan_source' => $boardingLog->scan_source,
+            'boarded_at' => optional($boardingLog->boarded_at)?->toIso8601String(),
+            'boarded_at_label' => optional($boardingLog->boarded_at)?->format('M d, Y h:i A'),
+            'student' => $boardingLog->student ? [
+                'id' => $boardingLog->student->id,
+                'full_name' => $boardingLog->student->full_name,
+                'student_id_number' => $boardingLog->student->student_id_number,
+            ] : null,
+            'bus_name' => $boardingLog->bus?->bus_name,
+            'pickup_point_name' => $boardingLog->pickupPoint?->pickup_point_name,
+        ];
+    }
+
+    private function schedulePayload(Schedule $schedule): array
+    {
+        return [
+            'id' => $schedule->id,
+            'schedule_name' => $schedule->schedule_name,
+            'trip_direction' => $schedule->trip_direction,
+            'departure_time' => Carbon::parse($schedule->departure_time)->format('H:i:s'),
+            'departure_time_label' => Carbon::parse($schedule->departure_time)->format('h:i A'),
+            'arrival_time' => Carbon::parse($schedule->arrival_time)->format('H:i:s'),
+            'arrival_time_label' => Carbon::parse($schedule->arrival_time)->format('h:i A'),
+            'days' => $this->activeDays($schedule),
+            'route' => $schedule->route ? [
+                'id' => $schedule->route->id,
+                'route_name' => $schedule->route->route_name,
+            ] : null,
+        ];
+    }
+
+    private function announcementPayload(Announcement $announcement): array
+    {
+        return [
+            'id' => $announcement->id,
+            'title' => $announcement->title,
+            'message' => $announcement->message,
+            'published_at' => optional($announcement->published_at)?->toIso8601String(),
+            'published_date_label' => optional($announcement->published_at)?->format('M d'),
+        ];
+    }
+
+    private function statusMessage(Driver $driver, ?Trip $activeTrip): ?string
+    {
+        if (!$driver->is_active) {
+            return 'Driver account is inactive.';
+        }
+
+        if (!$driver->bus) {
+            return 'No assigned bus is available for this driver.';
+        }
+
+        if (!$driver->bus->route) {
+            return 'Assigned bus has no route yet.';
+        }
+
+        return $activeTrip ? 'Active trip is running.' : 'No active trip is running.';
+    }
+
+    private function resolveTripDirectionSuggestion(?Driver $driver, int $barangayId): array
+    {
+        if (!$driver?->bus?->route_id) {
+            return [
+                'direction' => null,
+                'label' => null,
+                'highlight' => null,
+                'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $now = Carbon::now();
+        $todayColumn = strtolower($now->englishDayOfWeek);
+
+        $todaySchedules = Schedule::where('barangay_id', $barangayId)
+            ->where('route_model_id', $driver->bus->route_id)
+            ->where($todayColumn, true)
+            ->whereIn('trip_direction', ['outbound', 'return'])
+            ->get();
+
+        if ($todaySchedules->isEmpty()) {
+            return [
+                'direction' => null,
+                'label' => null,
+                'highlight' => null,
+                'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $candidate = $todaySchedules
+            ->map(function (Schedule $schedule) use ($now): array {
+                $departureAt = $now->copy()->setTimeFromTimeString($schedule->departure_time);
+
+                return [
+                    'schedule' => $schedule,
+                    'departure_at' => $departureAt,
+                    'is_upcoming' => $departureAt->greaterThanOrEqualTo($now),
+                    'distance_seconds' => abs($departureAt->diffInSeconds($now, false)),
+                ];
+            })
+            ->sortBy([
+                ['is_upcoming', 'desc'],
+                ['distance_seconds', 'asc'],
+            ])
+            ->first();
+
+        $schedule = $candidate['schedule'];
+        $label = match ($schedule->trip_direction) {
+            'outbound' => 'Morning Pickup / Barangay to School',
+            'return' => 'Afternoon Return / School to Barangay',
+            default => 'Not specified',
+        };
+
+        return [
+            'direction' => $schedule->trip_direction,
+            'label' => $label,
+            'message' => 'Please confirm before starting.',
+            'highlight' => $label . ' - ' . $candidate['departure_at']->format('h:i A'),
+        ];
+    }
+
+    private function buildActiveWaitingStates(int $barangayId, ?Driver $driver = null, ?Trip $activeTrip = null)
+    {
+        $query = StudentWaitingState::with(['student', 'bus', 'pickupPoint'])
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->whereIn('action_type', ['wait_request', 'im_here']);
+
+        if ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
+        }
+
+        if ($activeTrip) {
+            $query->where('route_model_id', $activeTrip->route_model_id);
+        }
+
+        return $query->latest('requested_at')->get();
+    }
+
+    private function buildWaitingCountsByPickupPoint(int $barangayId, ?Driver $driver = null, ?Trip $activeTrip = null)
+    {
+        $query = StudentWaitingState::with('pickupPoint')
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->whereIn('action_type', ['wait_request', 'im_here']);
+
+        if ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
+        }
+
+        if ($activeTrip) {
+            $query->where('route_model_id', $activeTrip->route_model_id);
+        }
+
+        return $query->get()
+            ->groupBy(function ($state): string {
+                return $state->pickupPoint?->pickup_point_name ?? 'Unknown Pickup Point';
+            })
+            ->map(function ($group): int {
+                return $group->count();
+            });
+    }
+
+    private function hasWaitingActionsAfterTripStart(Trip $trip): bool
+    {
+        return StudentWaitingState::where('barangay_id', $trip->barangay_id)
+            ->where('bus_id', $trip->bus_id)
+            ->where('route_model_id', $trip->route_model_id)
+            ->whereIn('action_type', ['wait_request', 'im_here'])
+            ->where('requested_at', '>=', $trip->started_at)
+            ->exists();
+    }
+
+    private function buildPickupPointsForMap(Driver $driver, int $barangayId): array
+    {
+        if (!$driver->bus || !$driver->bus->route_id) {
+            return [];
+        }
+
+        $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
+            ->where('route_model_id', $driver->bus->route_id)
+            ->orderBy('stop_order')
+            ->orderBy('pickup_point_name')
+            ->get();
+
+        $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
+            ->where('barangay_id', $barangayId)
+            ->where('is_active', true)
+            ->where('bus_id', $driver->bus_id)
+            ->whereIn('action_type', ['wait_request', 'im_here'])
+            ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
+            ->get()
+            ->groupBy('pickup_point_id');
+
+        return $pickupPoints->map(function (PickupPoint $pickupPoint) use ($activeStatesByPickupPointId): array {
+            $states = $activeStatesByPickupPointId->get($pickupPoint->id, collect());
+
+            return [
+                'id' => $pickupPoint->id,
+                'name' => $pickupPoint->pickup_point_name,
+                'latitude' => $pickupPoint->latitude,
+                'longitude' => $pickupPoint->longitude,
+                'radius_meters' => $pickupPoint->radius_meters,
+                'stop_order' => $pickupPoint->stop_order,
+                'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
+                'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
+                'total_active_count' => $states->count(),
+                'wait_request_count' => $states->where('action_type', 'wait_request')->count(),
+                'im_here_count' => $states->where('action_type', 'im_here')->count(),
+            ];
+        })->values()->toArray();
+    }
+
+    private function activeDays(Schedule $schedule): array
+    {
+        return collect([
+            'monday' => 'Mon',
+            'tuesday' => 'Tue',
+            'wednesday' => 'Wed',
+            'thursday' => 'Thu',
+            'friday' => 'Fri',
+            'saturday' => 'Sat',
+            'sunday' => 'Sun',
+        ])->filter(fn (string $label, string $column): bool => (bool) $schedule->{$column})
+            ->values()
+            ->all();
+    }
+}

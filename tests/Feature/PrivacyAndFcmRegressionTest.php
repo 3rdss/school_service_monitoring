@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Firebase\FirebaseCustomTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -361,6 +362,114 @@ it('marks system-created driver users as approved', function () {
         'approval_status' => 'approved',
         'is_approved' => true,
         'is_active' => true,
+    ]);
+});
+
+it('syncs student approval and rejection to the linked user account', function () {
+    Mail::fake();
+
+    $barangay = createBarangay('Student Approval Sync Barangay', 'SAS');
+    $admin = createUser('admin', $barangay->id, 'student-sync-admin@example.test');
+    $studentUser = createUser('student', $barangay->id, 'student-sync@example.test');
+    $studentUser->update([
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $student = createStudent($barangay->id, $studentUser->id, [
+        'email' => 'student-sync@example.test',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.students.approve', $student))
+        ->assertRedirect(route('admin.students.index'));
+
+    $this->assertDatabaseHas('students', [
+        'id' => $student->id,
+        'status' => 'approved',
+        'is_approved' => true,
+        'rejection_reason' => null,
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $studentUser->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.students.reject', $student), [
+            'rejection_reason' => 'Missing requirement.',
+        ])
+        ->assertRedirect(route('admin.students.index'));
+
+    $this->assertDatabaseHas('students', [
+        'id' => $student->id,
+        'status' => 'rejected',
+        'is_approved' => false,
+        'rejection_reason' => 'Missing requirement.',
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $studentUser->id,
+        'approval_status' => 'rejected',
+        'is_approved' => false,
+    ]);
+});
+
+it('syncs parent approval and rejection to the linked user account', function () {
+    Mail::fake();
+
+    $barangay = createBarangay('Parent Approval Sync Barangay', 'PAS');
+    $admin = createUser('admin', $barangay->id, 'parent-sync-admin@example.test');
+    $parentUser = createUser('parent', $barangay->id, 'parent-sync@example.test');
+    $parentUser->update([
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $parent = createParent($barangay->id, $parentUser->id, [
+        'email' => 'parent-sync@example.test',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.parents.approve', $parent))
+        ->assertRedirect(route('admin.parents.index'));
+
+    $this->assertDatabaseHas('parents', [
+        'id' => $parent->id,
+        'status' => 'approved',
+        'is_approved' => true,
+        'rejection_reason' => null,
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $parentUser->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.parents.reject', $parent), [
+            'rejection_reason' => 'Document mismatch.',
+        ])
+        ->assertRedirect(route('admin.parents.index'));
+
+    $this->assertDatabaseHas('parents', [
+        'id' => $parent->id,
+        'status' => 'rejected',
+        'is_approved' => false,
+        'rejection_reason' => 'Document mismatch.',
+    ]);
+
+    $this->assertDatabaseHas('users', [
+        'id' => $parentUser->id,
+        'approval_status' => 'rejected',
+        'is_approved' => false,
     ]);
 });
 

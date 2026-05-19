@@ -38,6 +38,11 @@ class ParentManagementController extends Controller
             'rejection_reason' => null,
         ]);
 
+        $parent->user?->update([
+            'approval_status' => 'approved',
+            'is_approved' => true,
+        ]);
+
         if ($parent->email) {
             Mail::to($parent->email)->send(new ParentStatusMail($parent, 'approved'));
         }
@@ -65,6 +70,11 @@ class ParentManagementController extends Controller
             'status' => 'rejected',
             'is_approved' => false,
             'rejection_reason' => $validated['rejection_reason'],
+        ]);
+
+        $parent->user?->update([
+            'approval_status' => 'rejected',
+            'is_approved' => false,
         ]);
 
         if ($parent->email) {

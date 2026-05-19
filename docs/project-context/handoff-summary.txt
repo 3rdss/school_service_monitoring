@@ -272,6 +272,19 @@ MOBILE / FLUTTER DIRECTION:
   - POST /api/mobile/logout revokes only the current mobile token.
   - GET /api/mobile/me returns the authenticated mobile user/profile payload.
   - Current web auth remains Laravel web/session auth.
+- Mobile role summary/action endpoints now started:
+  - GET /api/mobile/student/dashboard returns student dashboard summary JSON.
+  - GET /api/mobile/parent/dashboard returns parent dashboard summary JSON.
+  - GET /api/mobile/driver/dashboard returns driver dashboard summary JSON.
+  - POST /api/mobile/student/waiting-state reuses StudentWaitingStateController for mobile Wait Request / I'm Here actions.
+  - POST /api/mobile/student/waiting-state/clear reuses StudentWaitingStateController for clearing active student waiting state.
+  - POST /api/mobile/driver/waiting-states/{studentWaitingState}/respond reuses DriverWaitingStateController for mobile driver wait responses.
+  - POST /api/mobile/driver/waiting-states/{studentWaitingState}/done reuses DriverWaitingStateController for mobile mark-done behavior.
+  - GET /api/mobile/student/qr-token returns the approved student's active mobile QR token, if one exists.
+  - POST /api/mobile/student/qr-token/refresh creates a fresh mobile QR token for an approved student.
+  - POST /api/mobile/driver/qr-validation reuses DriverQrValidationController for mobile driver QR validation and boarding log creation.
+  - POST /api/mobile/fcm-token saves/updates the authenticated mobile user's FCM token.
+  - DELETE /api/mobile/fcm-token removes only the authenticated mobile user's matching FCM token.
 - Do not build Flutter against Blade pages.
 - Flutter should use JSON API endpoints protected by Sanctum later.
 
@@ -284,8 +297,6 @@ RECOMMENDED MOBILE API FOUNDATION BEFORE FLUTTER UI:
    - driver dashboard summary
    - wait request / I'm Here actions
    - driver response actions
-   - QR token retrieval / QR validation
-   - FCM token registration for mobile
 4. Keep Firestore direct-read only for selected live tracking.
 5. Keep all writes through Laravel API.
 
@@ -398,6 +409,9 @@ COMPLETED / STABLE ENOUGH:
 - System-created admin/driver approval flag hardening
 - Sanctum mobile API token authentication foundation
 - Mobile login/logout/me JSON endpoints
+- Mobile FCM token registration/removal JSON endpoints
+- Mobile student QR token retrieval/refresh JSON endpoints
+- Mobile driver QR validation JSON endpoint
 - Student stale cannot-wait display freshness fix
 - Parent stale cannot-wait display freshness fix
 - Student Wait Request / I'm Here fallback UI isolation
@@ -426,24 +440,259 @@ TEST STATUS:
   - php artisan test completed successfully with 101 tests and 516 assertions.
   - php artisan migrate could not run against the real XAMPP MySQL database because MySQL refused the connection at 127.0.0.1:3306.
   - Start XAMPP MySQL and run php artisan migrate before using Sanctum tokens against the real database.
+- Latest mobile API endpoint verification after student/parent/driver summary endpoints and student waiting-state API:
+  - PHP lint passed for routes/api.php, mobile API controllers, and mobile API tests.
+  - php artisan route:list --except-vendor completed and showed 150 routes.
+  - php artisan test --filter=MobileStudentWaitingStateTest passed: 9 tests, 39 assertions.
+  - php artisan test --filter=MobileStudentDashboardTest passed: 6 tests, 34 assertions.
+  - php artisan test passed: 129 tests, 661 assertions.
+  - Recurring Pest result-cache warning remains non-fatal: vendor/pestphp/pest/.temp/test-results permission denied.
+- Latest mobile QR/boarding foundation verification:
+  - php -l app/Http/Controllers/Api/MobileStudentQrController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileQrBoardingTest.php passed.
+  - php artisan test --filter=MobileQrBoardingTest passed: 7 tests, 38 assertions.
+  - php artisan route:list --except-vendor completed and showed 155 routes.
+  - php artisan test passed: 146 tests, 750 assertions.
+  - Recurring Pest result-cache warning remains non-fatal: vendor/pestphp/pest/.temp/test-results permission denied.
+- Latest mobile FCM token registration verification:
+  - php -l app/Http/Controllers/Api/MobileFcmTokenController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileFcmTokenTest.php passed.
+  - php artisan test --filter=MobileFcmTokenTest passed: 5 tests, 22 assertions.
+  - php artisan route:list --except-vendor completed and showed 157 routes.
+  - php artisan test passed: 151 tests, 772 assertions.
+  - Recurring Pest result-cache warning remains non-fatal: vendor/pestphp/pest/.temp/test-results permission denied.
+
+RECENT MANUAL DATABASE REPAIR NOTE:
+- thirds@gmail.com had a Student row but the linked User row was missing.
+- A one-time database repair was intentionally performed after user approval.
+- Recreated/relinked User id 39 to Student id 15.
+- thirds@gmail.com is now role=student, barangay_id=1, is_active=true, approval_status=approved, is_approved=true.
+- students.id=15 now has user_id=39, status=approved, is_approved=true.
+- No code files were changed for this repair.
+
+APPROVAL SYNC HARDENING COMPLETED - 2026-05-18:
+- Student/parent approval-state mismatch between profile tables and users table was found and fixed.
+- Cause was:
+  - Admin\StudentManagementController approve/reject updated students.status and students.is_approved only.
+  - Admin\ParentManagementController approve/reject updated parents.status and parents.is_approved only.
+  - Linked users.approval_status and users.is_approved were not synced.
+- Code fix completed:
+  - Student approve now syncs linked user approval_status=approved and is_approved=true.
+  - Student reject now syncs linked user approval_status=rejected and is_approved=false.
+  - Parent approve now syncs linked user approval_status=approved and is_approved=true.
+  - Parent reject now syncs linked user approval_status=rejected and is_approved=false.
+- Existing data sync completed:
+  - 6 linked student users synced.
+  - 2 linked parent users synced.
+  - 2 active driver users approved.
+  - After sync, student_mismatch_count=0, parent_mismatch_count=0, and no driver users remain pending.
+  - Confirmed approved now: gekko@gmail.com, clove@gmail.com, viseyoru@gmail.com, arman@gmail.com, cholo@gmail.com.
+- Tests added:
+  - PrivacyAndFcmRegressionTest covers student approval/rejection user sync.
+  - PrivacyAndFcmRegressionTest covers parent approval/rejection user sync.
+- Verification:
+  - php -l passed for StudentManagementController, ParentManagementController, and PrivacyAndFcmRegressionTest.
+  - php artisan test --filter=PrivacyAndFcmRegressionTest passed: 13 tests, 76 assertions.
+  - php artisan route:list --except-vendor passed and showed 150 routes.
+  - php artisan test passed: 131 tests, 677 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+DRIVER MOBILE WAIT RESPONSE API COMPLETED - 2026-05-18:
+- Added Sanctum-protected mobile driver waiting-state response routes:
+  - POST /api/mobile/driver/waiting-states/{studentWaitingState}/respond
+  - POST /api/mobile/driver/waiting-states/{studentWaitingState}/done
+- These routes reuse the existing Driver\DriverWaitingStateController methods:
+  - respond()
+  - markDone()
+- No duplicate driver response system was created.
+- Existing web driver routes and Blade dashboard behavior were not changed.
+- Existing NotificationEventService driver_response behavior was preserved.
+- Mobile driver response behavior:
+  - requires auth:sanctum token.
+  - rejects non-driver users.
+  - returns a clear 422 JSON error if the driver has no assigned bus.
+  - only the assigned driver/bus can respond to that waiting state.
+  - wait_5_minutes and wait_10_minutes keep the waiting state active.
+  - cannot_wait saves the response and closes the waiting state.
+  - im_here states cannot receive wait-minute/cannot-wait responses.
+  - mark done closes an active waiting state.
+- Tests added in MobileDriverWaitingStateTest:
+  - requires token.
+  - rejects non-driver token.
+  - handles driver with no assigned bus.
+  - assigned driver can respond to active wait request.
+  - cannot_wait closes the wait request.
+  - wrong bus driver is forbidden.
+  - im_here response is rejected.
+  - assigned driver can mark waiting state done.
+- Verification:
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileDriverWaitingStateTest.php passed.
+  - php artisan test --filter=MobileDriverWaitingStateTest passed: 8 tests, 35 assertions.
+  - php artisan route:list --except-vendor passed and showed 152 routes.
+  - php artisan test passed: 139 tests, 712 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+- Manual Thunder Client verification was also completed by the user:
+  - student mobile login worked.
+  - student mobile Wait Request submission worked.
+  - driver mobile login worked.
+  - driver mobile dashboard showed the active waiting state.
+  - driver mobile wait response worked.
+  - driver mobile mark-done/close behavior worked.
+
+MOBILE QR / BOARDING FOUNDATION COMPLETED - 2026-05-19:
+- Added a mobile student QR controller:
+  - app/Http/Controllers/Api/MobileStudentQrController.php
+- Added Sanctum-protected student QR routes:
+  - GET /api/mobile/student/qr-token
+  - POST /api/mobile/student/qr-token/refresh
+- Added Sanctum-protected driver QR validation route:
+  - POST /api/mobile/driver/qr-validation
+- The mobile driver QR validation route reuses existing Driver\DriverQrValidationController@store.
+- No duplicate QR validation or boarding system was created.
+- Existing web StudentQrController, driver QR validation route, driver manual boarding route, Blade dashboards, FCM architecture, NotificationEventService, Firestore architecture, trip lifecycle, and database structure were not changed.
+- Mobile QR behavior:
+  - requires auth:sanctum token.
+  - student QR endpoints reject non-student users.
+  - pending/unapproved students receive a limited response and cannot generate QR tokens.
+  - approved students can refresh a QR token.
+  - old active QR tokens are deactivated when a new token is generated.
+  - QR tokens expire in 2 minutes, matching the existing web QR behavior.
+- Mobile driver QR validation behavior:
+  - requires auth:sanctum token.
+  - reuses existing driver QR validation rules and boarding-log creation.
+  - driver without an assigned bus receives a clear JSON validation error.
+  - successful validation creates a BoardingLog through the existing controller flow.
+  - existing student and parent boarding notification events remain preserved through the existing backend trigger.
+  - reused QR tokens are rejected.
+- Tests added in MobileQrBoardingTest:
+  - requires bearer token for student QR token endpoint.
+  - rejects non-student users.
+  - returns limited response for pending student.
+  - lets approved student refresh/view QR token and deactivates the old token.
+  - lets assigned driver validate QR token and create a boarding log.
+  - handles driver with no assigned bus.
+  - rejects reused QR token.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileStudentQrController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileQrBoardingTest.php passed.
+  - php artisan test --filter=MobileQrBoardingTest passed: 7 tests, 38 assertions.
+  - php artisan route:list --except-vendor passed and showed 155 routes.
+  - php artisan test passed: 146 tests, 750 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE FCM TOKEN REGISTRATION COMPLETED - 2026-05-19:
+- Added a mobile FCM token controller:
+  - app/Http/Controllers/Api/MobileFcmTokenController.php
+- Added Sanctum-protected mobile FCM token routes:
+  - POST /api/mobile/fcm-token
+  - DELETE /api/mobile/fcm-token
+- No new FCM table, notification system, or sending architecture was created.
+- Existing web FCM token routes and web session logout cleanup remain unchanged.
+- Existing FcmToken model and fcm_tokens table are reused.
+- Mobile FCM behavior:
+  - requires auth:sanctum token.
+  - saves the token to the authenticated mobile user.
+  - defaults device_type to mobile when not provided.
+  - accepts optional device_type such as android or ios.
+  - updateOrCreate by token prevents duplicate token rows.
+  - if the same device token is later submitted by another authenticated user, ownership moves to the current user.
+  - response does not echo the raw FCM token back.
+  - DELETE removes only the current user's matching token.
+  - DELETE cannot remove another user's token.
+- Tests added in MobileFcmTokenTest:
+  - requires bearer token before saving.
+  - saves token to authenticated Sanctum user.
+  - updates ownership when the same mobile token switches users.
+  - removes only the authenticated user's matching token.
+  - does not remove another user's token.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileFcmTokenController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileFcmTokenTest.php passed.
+  - php artisan test --filter=MobileFcmTokenTest passed: 5 tests, 22 assertions.
+  - php artisan route:list --except-vendor passed and showed 157 routes.
+  - php artisan test passed: 151 tests, 772 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE CONVERSION DIRECTION NOTE:
+- Do not convert every web feature into separate mobile endpoints immediately.
+- The mobile app should only get endpoints for screens/actions that the Flutter app actually needs.
+- Student/parent/driver mobile app needs are priority.
+- Admin and super admin mobile can stay later unless explicitly needed.
+- Current final structure direction for now:
+  - Build the main mobile app first for student/parent/driver.
+  - Add admin/super admin light mobile views later.
+  - If heavy admin mobile is needed later, add endpoints one by one.
+  - No back to zero; the Laravel/MySQL/Sanctum foundation supports incremental expansion.
+- Announcements and schedules already appear in existing mobile dashboard summary payloads where relevant.
+- Do not build mobile CRUD for announcements, schedules, buses, routes, pickup points, analytics, or admin management unless the user explicitly asks for admin/super-admin mobile screens.
+- This avoids a large unnecessary endpoint explosion.
+- Practical rule:
+  - If Flutter only needs to display data, include it in a dashboard/summary endpoint.
+  - If Flutter needs to submit an action, add one small action endpoint.
+  - If the feature is admin web-only, keep it web-only for now.
+- Final mobile backend direction for daily student/parent/driver app use:
+  - Do not be overly stingy with endpoints for student/parent/driver because they are the daily mobile users.
+  - Add all endpoints needed for daily student/parent/driver mobile flows.
+  - Do not convert admin/super-admin heavy CRUD yet.
+  - Admin/super-admin can receive light mobile views later if needed.
+  - Heavy admin mobile tasks can be added one endpoint at a time later, without going back to zero.
+- Remaining recommended student/parent/driver daily-use mobile endpoints before full Flutter build:
+  1. Mobile Firebase custom token endpoint for Firebase Auth / Firestore live tracking reads.
+  2. Driver trip start/end API.
+  3. Driver location update API.
+  4. Driver manual boarding API as fallback when QR scanning fails.
+  5. Student feedback submit API.
+  6. Notification history API, optional but useful because FCM can be missed.
+- Testing direction:
+  - Prefer backend automated tests for API correctness and regression.
+  - The assistant should run focused Laravel tests and full/route tests when implementing endpoints.
+  - Thunder Client/manual testing is optional and should be reserved for real-request confidence checks or user walkthroughs.
+  - The user does not need to manually test every endpoint in Thunder if automated tests cover the behavior.
 
 CURRENT BEST NEXT STEP:
-Start mobile role summary endpoints after running the real database migration.
+Mobile Firebase custom token API is the best next backend step before full Flutter app work.
 
 Why:
-- The current web system and initial mobile auth foundation pass tests.
-- Sanctum login/logout/me now exist.
-- The real database still needs the personal_access_tokens migration after MySQL is running.
-- Do not build Flutter against Blade pages.
+- Student/parent/driver mobile dashboard summaries, student waiting-state API, driver wait-response API, mobile QR/boarding foundation, and mobile FCM token registration now exist and tests pass.
+- Student/parent/driver approval state is now synced enough to continue mobile work safely.
+- The mobile request-response, QR boarding, and mobile push-token registration loops now exist through Laravel.
+- The next missing foundation for live mobile tracking is a mobile-safe Firebase custom token endpoint.
+- Flutter should still write through Laravel only; Firebase is for authenticated live tracking reads.
 
 RECOMMENDED NEXT STEP ORDER:
-1. Start XAMPP MySQL and run php artisan migrate so personal_access_tokens exists in the real app database.
-2. Manually test Sanctum mobile auth:
+1. Manually test Sanctum mobile auth and role endpoints:
    - POST /api/mobile/login
    - GET /api/mobile/me with Authorization: Bearer token
    - POST /api/mobile/logout
    - Confirm old token no longer works after logout.
-3. If desired before adding more mobile endpoints, do one final manual real-role smoke test:
+2. Manually test mobile waiting flow:
+   - student token -> POST /api/mobile/student/waiting-state
+   - driver token -> GET /api/mobile/driver/dashboard
+   - driver token -> POST /api/mobile/driver/waiting-states/{id}/respond
+   - driver token -> POST /api/mobile/driver/waiting-states/{id}/done
+3. Manually test mobile QR/boarding flow:
+   - student token -> GET /api/mobile/student/qr-token
+   - student token -> POST /api/mobile/student/qr-token/refresh
+   - driver token -> POST /api/mobile/driver/qr-validation
+   - confirm the same QR token cannot be reused.
+4. Manually test mobile FCM token registration:
+   - any mobile token -> POST /api/mobile/fcm-token
+   - same token -> DELETE /api/mobile/fcm-token
+   - confirm only the current user's token is removed.
+5. Add remaining student/parent/driver daily-use mobile endpoints one by one:
+   - Mobile Firebase custom token API.
+   - Driver trip start/end API.
+   - Driver location update API.
+   - Driver manual boarding API.
+   - Student feedback submit API.
+   - Notification history API if desired.
+6. Start Flutter app foundation when daily-use mobile endpoints are ready enough.
+7. If desired before Flutter, do one final manual real-role smoke test:
    - student wait request -> driver
    - I'm Here -> driver
    - driver response -> student
@@ -457,16 +706,16 @@ RECOMMENDED NEXT STEP ORDER:
    - announcement -> students/parents
    - schedule change -> students/parents
    - delayed notification through scheduler command
-4. Verify browser/device foreground and background notification display.
-5. Verify click_action opens the correct dashboard.
-6. Confirm Firestore rules/live tracking after current Firebase rules are published.
-7. Do role-based regression on student, parent, driver, admin, and super admin.
-8. Manually verify login throttling:
+8. Verify browser/device foreground and background notification display.
+9. Verify click_action opens the correct dashboard.
+10. Confirm Firestore rules/live tracking after current Firebase rules are published.
+11. Do role-based regression on student, parent, driver, admin, and super admin.
+12. Manually verify login throttling:
    - Current behavior: 5 failed attempts in LoginRequest.
    - Cooldown: 120 seconds.
    - Profile password change was intentionally not changed.
    - Confirm authentication flow, validation messages, remember-me behavior, and lockout event behavior still work.
-9. Then start role-specific mobile JSON endpoints.
+13. Then continue Flutter UI or add only the next mobile endpoint that Flutter truly needs.
 
 ROLE-BASED REGRESSION TEST ORDER:
 1. Public pages:
@@ -540,7 +789,15 @@ Do not touch Firestore architecture, FCM architecture, dashboards, database busi
 The web system and initial Sanctum mobile auth foundation pass tests.
 Current completed work includes auth freshness/no-cache, login throttle 5 attempts/120 seconds, Firebase custom-token claims hardening, system-created admin/driver approval flags, overspeed FCM, student boarding FCM, safety feedback FCM, feedback status FCM, announcement FCM, schedule change FCM, parent/student stale waiting-state fixes, QR-page FCM toast/sound, student fallback UI isolation, and Sanctum mobile login/logout/me.
 Sanctum is installed: routes/api.php exists, laravel/sanctum is in composer.json, User model uses HasApiTokens, and MobileAuthController exists.
-Important: php artisan migrate could not run against real XAMPP MySQL because MySQL refused 127.0.0.1:3306. Start XAMPP MySQL and run php artisan migrate before testing mobile tokens on the real app database.
-Next best step after migration is role-specific mobile JSON foundation, starting with student/parent/driver dashboard summary endpoints.
-Before coding role endpoints, inspect routes/api.php, MobileAuthController, StudentDashboardController, ParentDashboardController, DriverDashboardController, StudentWaitingStateController, DriverWaitingStateController, StudentQrController, DriverQrValidationController, and FcmTokenController.
+Mobile endpoints already added: student dashboard summary, parent dashboard summary, driver dashboard summary, student Wait Request / I'm Here, student waiting-state clear, driver wait response, driver mark done, student QR token show/refresh, driver QR validation, and mobile FCM token save/remove.
+Latest tests passed: php artisan test = 151 tests, 772 assertions.
+Student/parent approval-sync hardening is done. Existing approved profile rows are synced to users.approval_status/users.is_approved, and active driver users were approved. Latest tests passed: php artisan test = 131 tests, 677 assertions.
+Driver Mobile Wait Response Action API is done. Latest tests passed: php artisan test = 139 tests, 712 assertions.
+Mobile QR / Boarding Foundation is done. It adds GET /api/mobile/student/qr-token, POST /api/mobile/student/qr-token/refresh, and POST /api/mobile/driver/qr-validation. The driver QR route reuses existing DriverQrValidationController. No duplicate QR/boarding system was created. Latest tests passed: php artisan test = 146 tests, 750 assertions.
+Mobile FCM Token Registration is done. It adds POST /api/mobile/fcm-token and DELETE /api/mobile/fcm-token. It reuses the existing fcm_tokens table and does not change web FCM or NotificationEventService. Latest tests passed: php artisan test = 151 tests, 772 assertions.
+Manual Thunder Client check also confirmed student wait request -> driver dashboard -> driver response/mark done works.
+Do not convert every web feature into mobile endpoints. Announcements/schedules can stay as read-only dashboard summary data for now; only add separate endpoints when Flutter needs a real screen/action. Keep admin/super-admin mobile for later unless explicitly requested.
+Final mobile direction: add all daily-use student/parent/driver endpoints before the full Flutter build, but keep heavy admin/super-admin CRUD on web for now. Remaining recommended endpoints are mobile Firebase custom token, driver trip start/end, driver location update, driver manual boarding, student feedback submit, and optional notification history.
+Testing direction: assistant should run backend automated tests by default. Thunder Client/manual tests are optional and only needed for real-request walkthroughs or real-device confidence checks.
+Next best step is Mobile Firebase Custom Token API for live tracking reads.
 Keep Flutter writes through Laravel API only; Firestore remains read-only live tracking for clients.
