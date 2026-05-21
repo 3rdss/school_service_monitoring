@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,19 +19,44 @@ use Illuminate\Support\Facades\Log;
 
 class DriverBoardingController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
 
         if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only driver accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
             abort(403, 'Unauthorized action.');
         }
 
         $driver = Driver::with('bus')
             ->where('user_id', $user->id)
-            ->firstOrFail();
+            ->first();
+
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No driver profile was found for this account.',
+                ], 404);
+            }
+
+            abort(404, 'No driver profile was found for this account.');
+        }
 
         if (!$driver->bus_id || !$driver->bus) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No bus is assigned to your account.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No bus is assigned to your account.');
@@ -49,6 +75,13 @@ class DriverBoardingController extends Controller
             ->first();
 
         if (!$student) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No approved student was found with that Student ID Number in your barangay.',
+                ], 422);
+            }
+
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No approved student was found with that Student ID Number in your barangay.');
@@ -74,6 +107,13 @@ class DriverBoardingController extends Controller
                 ->exists();
 
             if ($alreadyBoarded) {
+                if ($this->shouldReturnJson($request)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Student already boarded for this trip.',
+                    ], 422);
+                }
+
                 return redirect()
                     ->route('driver.dashboard')
                     ->with('error', 'Student already boarded for this trip.');
@@ -182,8 +222,38 @@ class DriverBoardingController extends Controller
             ]);
         }
 
+        if ($this->shouldReturnJson($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Boarding logged successfully.',
+                'data' => [
+                    'boarding_log' => [
+                        'id' => $boardingLog->id,
+                        'student_id' => $student->id,
+                        'student_name' => $student->full_name,
+                        'student_id_number' => $student->student_id_number,
+                        'driver_id' => $driver->id,
+                        'bus_id' => $driver->bus_id,
+                        'bus_name' => $driver->bus?->bus_name,
+                        'trip_id' => $activeTrip?->id,
+                        'route_model_id' => $routeModelId,
+                        'pickup_point_id' => $pickupPointId,
+                        'boarding_status' => $boardingLog->boarding_status,
+                        'scan_source' => $boardingLog->scan_source,
+                        'boarded_at' => optional($boardingLog->boarded_at)?->toIso8601String(),
+                    ],
+                    'closed_waiting_state_id' => $existingWaitingState?->id,
+                ],
+            ]);
+        }
+
         return redirect()
             ->route('driver.dashboard')
             ->with('success', 'Boarding logged successfully.');
+    }
+
+    private function shouldReturnJson(Request $request): bool
+    {
+        return $request->expectsJson() || $request->is('api/*');
     }
 }

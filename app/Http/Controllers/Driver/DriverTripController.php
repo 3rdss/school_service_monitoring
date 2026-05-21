@@ -13,6 +13,7 @@ use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\Firestore\LiveTrackingFirestoreService;
 use App\Services\NotificationEventService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,30 +28,52 @@ class DriverTripController extends Controller
     ) {
     }
 
-    public function start(Request $request): RedirectResponse
+    public function start(Request $request): RedirectResponse|JsonResponse
     {
-        $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
 
         if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'Only driver accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
             abort(403, 'Unauthorized action.');
         }
 
-        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'No driver profile was found for this account.',
+                ], 404);
+            }
+
+            abort(404);
+        }
 
         if (!$driver->bus_id) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'You do not have an assigned bus yet.');
+            return $this->tripErrorResponse($request, 'You do not have an assigned bus yet.');
         }
 
         $bus = Bus::where('id', $driver->bus_id)
             ->where('barangay_id', $user->barangay_id)
-            ->firstOrFail();
+            ->first();
+
+        if (!$bus) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'Assigned bus was not found for this driver.',
+                ], 404);
+            }
+
+            abort(404);
+        }
 
         if (!$bus->route_id) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'Your assigned bus does not have an assigned route yet.');
+            return $this->tripErrorResponse($request, 'Your assigned bus does not have an assigned route yet.');
         }
 
         if ($request->input('trip_action') === 'correct_direction') {
@@ -58,9 +81,7 @@ class DriverTripController extends Controller
         }
 
         if ($bus->status !== 'available') {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'You cannot start a trip because your assigned bus is not available.');
+            return $this->tripErrorResponse($request, 'You cannot start a trip because your assigned bus is not available.');
         }
 
         $existingDriverTrip = Trip::where('driver_id', $driver->id)
@@ -69,9 +90,7 @@ class DriverTripController extends Controller
             ->exists();
 
         if ($existingDriverTrip) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'You already have an active trip.');
+            return $this->tripErrorResponse($request, 'You already have an active trip.');
         }
 
         $existingBusTrip = Trip::where('bus_id', $bus->id)
@@ -80,9 +99,7 @@ class DriverTripController extends Controller
             ->exists();
 
         if ($existingBusTrip) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'This bus already has an active trip.');
+            return $this->tripErrorResponse($request, 'This bus already has an active trip.');
         }
 
         $validated = request()->validate([
@@ -139,9 +156,7 @@ class DriverTripController extends Controller
 
         $this->notifyBusOnTheWay($trip);
 
-        return redirect()
-            ->route('driver.dashboard')
-            ->with('success', $successMessage);
+        return $this->tripSuccessResponse($request, $successMessage, $trip->fresh());
     }
 
     private function notifyBusOnTheWay(Trip $trip): void
@@ -223,7 +238,7 @@ class DriverTripController extends Controller
         }
     }
 
-    private function correctDirection(Request $request, Driver $driver, Bus $bus): RedirectResponse
+    private function correctDirection(Request $request, Driver $driver, Bus $bus): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'trip_direction' => 'required|in:outbound,return',
@@ -238,21 +253,15 @@ class DriverTripController extends Controller
             ->first();
 
         if (!$trip) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'No active trip was found.');
+            return $this->tripErrorResponse($request, 'No active trip was found.');
         }
 
         if ($trip->trip_direction === $validated['trip_direction']) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'The active trip already uses that direction.');
+            return $this->tripErrorResponse($request, 'The active trip already uses that direction.');
         }
 
         if (!$this->canCorrectTripDirection($trip)) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.');
+            return $this->tripErrorResponse($request, 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.');
         }
 
         $oldDirection = $trip->trip_direction;
@@ -290,9 +299,7 @@ class DriverTripController extends Controller
             $successMessage .= ' Local direction correction succeeded, but Firestore sync failed. Check Firebase configuration.';
         }
 
-        return redirect()
-            ->route('driver.dashboard')
-            ->with('success', $successMessage);
+        return $this->tripSuccessResponse($request, $successMessage, $trip->fresh());
     }
 
     private function canCorrectTripDirection(Trip $trip): bool
@@ -311,15 +318,31 @@ class DriverTripController extends Controller
             ->exists();
     }
 
-    public function end(): RedirectResponse
+    public function end(Request $request): RedirectResponse|JsonResponse
     {
-        $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
 
         if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'Only driver accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
             abort(403, 'Unauthorized action.');
         }
 
-        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'No driver profile was found for this account.',
+                ], 404);
+            }
+
+            abort(404);
+        }
 
         $trip = Trip::where('driver_id', $driver->id)
             ->where('trip_status', 'active')
@@ -328,9 +351,7 @@ class DriverTripController extends Controller
             ->first();
 
         if (!$trip) {
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'No active trip was found.');
+            return $this->tripErrorResponse($request, 'No active trip was found.');
         }
 
         $endedAt = now();
@@ -381,9 +402,7 @@ class DriverTripController extends Controller
 
         $this->notifyBusArrivedAtDestination($trip->fresh());
 
-        return redirect()
-            ->route('driver.dashboard')
-            ->with('success', $successMessage);
+        return $this->tripSuccessResponse($request, $successMessage, $trip->fresh());
     }
 
     private function notifyBusArrivedAtDestination(Trip $trip): void
@@ -450,5 +469,54 @@ class DriverTripController extends Controller
                 'message' => $exception->getMessage(),
             ]);
         }
+    }
+
+    private function tripErrorResponse(Request $request, string $message, int $status = 422): RedirectResponse|JsonResponse
+    {
+        if ($this->shouldReturnJson($request)) {
+            return response()->json([
+                'message' => $message,
+            ], $status);
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('error', $message);
+    }
+
+    private function tripSuccessResponse(Request $request, string $message, ?Trip $trip): RedirectResponse|JsonResponse
+    {
+        if ($this->shouldReturnJson($request)) {
+            return response()->json([
+                'message' => $message,
+                'trip' => $trip ? $this->tripPayload($trip) : null,
+            ]);
+        }
+
+        return redirect()
+            ->route('driver.dashboard')
+            ->with('success', $message);
+    }
+
+    private function shouldReturnJson(Request $request): bool
+    {
+        return $request->expectsJson() || $request->is('api/*');
+    }
+
+    private function tripPayload(Trip $trip): array
+    {
+        return [
+            'id' => $trip->id,
+            'barangay_id' => $trip->barangay_id,
+            'driver_id' => $trip->driver_id,
+            'bus_id' => $trip->bus_id,
+            'route_model_id' => $trip->route_model_id,
+            'trip_status' => $trip->trip_status,
+            'trip_direction' => $trip->trip_direction,
+            'started_at' => $trip->started_at?->toIso8601String(),
+            'last_location_at' => $trip->last_location_at?->toIso8601String(),
+            'ended_at' => $trip->ended_at?->toIso8601String(),
+            'notes' => $trip->notes,
+        ];
     }
 }

@@ -31,13 +31,30 @@ class DriverLocationController extends Controller
 
     public function update(Request $request): JsonResponse|RedirectResponse
     {
-        $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
 
         if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'Only driver accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
             abort(403, 'Unauthorized action.');
         }
 
-        $driver = Driver::where('user_id', $user->id)->firstOrFail();
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'No driver profile was found for this account.',
+                ], 404);
+            }
+
+            abort(404);
+        }
+
         $barangay = $user->barangay()->first();
         $speedLimitKmh = $barangay?->overspeed_limit_kmh !== null
             ? round((float) $barangay->overspeed_limit_kmh, 2)
@@ -60,7 +77,7 @@ class DriverLocationController extends Controller
             ->first();
 
         if (!$activeTrip) {
-            if ($request->expectsJson()) {
+            if ($this->shouldReturnJson($request)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'No active trip was found for location update.',
@@ -99,7 +116,7 @@ class DriverLocationController extends Controller
                 'message' => $exception->getMessage(),
             ]);
 
-            if ($request->expectsJson()) {
+            if ($this->shouldReturnJson($request)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Location update failed during Firestore sync.',
@@ -125,7 +142,7 @@ class DriverLocationController extends Controller
             $this->notifyBusArrivedAtPickup($activeTrip, $arrivedPickupPoint);
         }
 
-        if ($request->expectsJson()) {
+        if ($this->shouldReturnJson($request)) {
             return response()->json([
                 'success' => true,
                 'message' => 'Driver live location updated successfully.',
@@ -146,6 +163,11 @@ class DriverLocationController extends Controller
         return redirect()
             ->route('driver.dashboard')
             ->with('success', 'Driver live location updated successfully.');
+    }
+
+    private function shouldReturnJson(Request $request): bool
+    {
+        return $request->expectsJson() || $request->is('api/*');
     }
 
     private function findArrivedPickupPoint(Trip $activeTrip, float $latitude, float $longitude): ?PickupPoint

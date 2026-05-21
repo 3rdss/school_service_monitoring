@@ -77,6 +77,8 @@ class StudentManagementController extends Controller
             'is_approved' => false,
         ]);
 
+        $student->user?->tokens()->delete();
+
         if ($student->email) {
             Mail::to($student->email)->send(new StudentStatusMail($student, 'rejected'));
         }

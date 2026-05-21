@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'privacy.terms' => \App\Http\Middleware\EnsurePrivacyTermsAccepted::class,
             'auth.nocache' => \App\Http\Middleware\PreventAuthenticatedPageCache::class,
+            'mobile.active' => \App\Http\Middleware\EnsureMobileUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

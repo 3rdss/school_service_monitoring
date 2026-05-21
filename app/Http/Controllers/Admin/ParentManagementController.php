@@ -77,6 +77,8 @@ class ParentManagementController extends Controller
             'is_approved' => false,
         ]);
 
+        $parent->user?->tokens()->delete();
+
         if ($parent->email) {
             Mail::to($parent->email)->send(new ParentStatusMail($parent, 'rejected'));
         }

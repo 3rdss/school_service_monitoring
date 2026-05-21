@@ -473,6 +473,128 @@ it('syncs parent approval and rejection to the linked user account', function ()
     ]);
 });
 
+it('revokes student mobile tokens when a student is rejected', function () {
+    Mail::fake();
+
+    $barangay = createBarangay('Student Token Revoke Barangay', 'STR');
+    $admin = createUser('admin', $barangay->id, 'student-token-admin@example.test');
+    $studentUser = createUser('student', $barangay->id, 'student-token-revoke@example.test');
+
+    $student = createStudent($barangay->id, $studentUser->id, [
+        'email' => 'student-token-revoke@example.test',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $studentUser->createToken('student-phone', ['mobile:student']);
+
+    expect($studentUser->tokens()->count())->toBe(1);
+
+    $this->actingAs($admin)
+        ->post(route('admin.students.reject', $student), [
+            'rejection_reason' => 'Missing requirement.',
+        ])
+        ->assertRedirect(route('admin.students.index'));
+
+    expect($studentUser->tokens()->count())->toBe(0);
+});
+
+it('revokes parent mobile tokens when a parent is rejected', function () {
+    Mail::fake();
+
+    $barangay = createBarangay('Parent Token Revoke Barangay', 'PTR');
+    $admin = createUser('admin', $barangay->id, 'parent-token-admin@example.test');
+    $parentUser = createUser('parent', $barangay->id, 'parent-token-revoke@example.test');
+
+    $parent = createParent($barangay->id, $parentUser->id, [
+        'email' => 'parent-token-revoke@example.test',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $parentUser->createToken('parent-phone', ['mobile:parent']);
+
+    expect($parentUser->tokens()->count())->toBe(1);
+
+    $this->actingAs($admin)
+        ->post(route('admin.parents.reject', $parent), [
+            'rejection_reason' => 'Document mismatch.',
+        ])
+        ->assertRedirect(route('admin.parents.index'));
+
+    expect($parentUser->tokens()->count())->toBe(0);
+});
+
+it('revokes driver mobile tokens when a driver is deactivated or deleted', function () {
+    $barangay = createBarangay('Driver Token Revoke Barangay', 'DTR');
+    $admin = createUser('admin', $barangay->id, 'driver-token-admin@example.test');
+    $driverUser = createUser('driver', $barangay->id, 'driver-token-revoke@example.test');
+
+    $driver = Driver::create([
+        'user_id' => $driverUser->id,
+        'barangay_id' => $barangay->id,
+        'bus_id' => null,
+        'full_name' => 'Token Revoke Driver',
+        'email' => 'driver-token-revoke@example.test',
+        'contact_number' => '09171234567',
+        'license_number' => 'A01-00-ABC123',
+        'is_active' => true,
+    ]);
+
+    $driverUser->createToken('driver-phone', ['mobile:driver']);
+
+    $this->actingAs($admin)
+        ->put(route('admin.drivers.update', $driver), [
+            'full_name' => 'Token Revoke Driver',
+            'email' => 'driver-token-revoke@example.test',
+            'contact_number' => '09171234567',
+            'license_number' => 'A01-00-ABC123',
+            'bus_id' => null,
+            'notes' => null,
+            'is_active' => false,
+        ])
+        ->assertRedirect(route('admin.drivers.index'));
+
+    expect($driverUser->tokens()->count())->toBe(0);
+
+    $driverUser->createToken('driver-phone-after-deactivate', ['mobile:driver']);
+
+    $this->actingAs($admin)
+        ->delete(route('admin.drivers.destroy', $driver->fresh()))
+        ->assertRedirect(route('admin.drivers.index'));
+
+    expect($driverUser->tokens()->count())->toBe(0);
+});
+
+it('revokes barangay admin mobile tokens when an admin is deactivated or deleted', function () {
+    $barangay = createBarangay('Admin Token Revoke Barangay', 'ATR');
+    $superAdmin = createUser('super_admin', null, 'super-admin-token@example.test');
+    $adminUser = createUser('admin', $barangay->id, 'admin-token-revoke@example.test');
+    createUser('admin', $barangay->id, 'backup-admin-token@example.test');
+
+    $adminUser->createToken('admin-phone', ['mobile:admin']);
+
+    $this->actingAs($superAdmin)
+        ->put(route('superadmin.admins.update', $adminUser), [
+            'name' => $adminUser->name,
+            'email' => $adminUser->email,
+            'barangay_id' => $barangay->id,
+            'contact_number' => '09170000000',
+            'is_active' => false,
+        ])
+        ->assertRedirect(route('superadmin.management'));
+
+    expect($adminUser->tokens()->count())->toBe(0);
+
+    $adminUser->createToken('admin-phone-after-deactivate', ['mobile:admin']);
+
+    $this->actingAs($superAdmin)
+        ->delete(route('superadmin.admins.destroy', $adminUser))
+        ->assertRedirect(route('superadmin.management'));
+
+    expect($adminUser->tokens()->count())->toBe(0);
+});
+
 function createBarangay(string $name, string $code): Barangay
 {
     return Barangay::create([

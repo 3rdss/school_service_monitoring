@@ -186,6 +186,10 @@ class DriverManagementController extends Controller
             'barangay_id' => $admin->barangay_id,
         ]);
 
+        if (!$validated['is_active']) {
+            $driver->user->tokens()->delete();
+        }
+
         if (!empty($validated['password'])) {
             $driver->user->update([
                 'password' => Hash::make($validated['password']),
@@ -221,6 +225,8 @@ class DriverManagementController extends Controller
             $driver->user->update([
                 'is_active' => false,
             ]);
+
+            $driver->user->tokens()->delete();
         }
 
         return redirect()
@@ -266,6 +272,7 @@ class DriverManagementController extends Controller
         $driver->forceDelete();
 
         if ($user) {
+            $user->tokens()->delete();
             $user->forceDelete();
         }
 

@@ -618,6 +618,395 @@ MOBILE FCM TOKEN REGISTRATION COMPLETED - 2026-05-19:
   - php artisan test passed: 151 tests, 772 assertions.
   - Recurring Pest result-cache warning remains non-fatal.
 
+MOBILE FIREBASE CUSTOM TOKEN API COMPLETED - 2026-05-19:
+- Added a mobile Firebase custom token controller:
+  - app/Http/Controllers/Api/MobileFirebaseTokenController.php
+- Added a Sanctum-protected mobile Firebase custom token route:
+  - POST /api/mobile/firebase/custom-token
+- No Firestore rules, Firebase write architecture, FCM architecture, NotificationEventService, dashboards, database tables, QR, boarding, trip lifecycle, waiting-state logic, approval flow, registration, or admin/super-admin mobile behavior was changed.
+- Existing FirebaseCustomTokenService is reused.
+- Mobile Firebase custom token behavior:
+  - requires auth:sanctum token.
+  - returns JSON only.
+  - signs a Firebase custom token for the authenticated mobile user.
+  - keeps the same Firebase UID prefix currently used by the web token flow: web_user_{user_id}.
+  - includes user_id, role, barangay_id, is_active, is_approved, and approval_status claims for Firebase Auth / Firestore read rules.
+  - returns the existing Firebase web config values alongside the custom token, matching the current web token response shape.
+- Tests added in MobileFirebaseTokenTest:
+  - requires bearer token before issuing a token.
+  - issues a custom token for an authenticated Sanctum user.
+  - includes inactive and pending approval state in token claims.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileFirebaseTokenController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileFirebaseTokenTest.php passed.
+  - php artisan test --filter=MobileFirebaseTokenTest passed: 3 tests, 12 assertions.
+  - php artisan route:list --except-vendor passed and showed 158 routes.
+  - php artisan test passed: 154 tests, 784 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+ACCOUNT STATUS SANCTUM TOKEN REVOCATION HARDENING COMPLETED - 2026-05-19:
+- Scope was only old mobile Sanctum bearer-token revocation when account status changes make access unsafe.
+- This does not change FCM tokens, web session auth, dashboards, Firestore, NotificationEventService, QR, boarding, trip lifecycle, wait request logic, registration, routes, or database structure.
+- Student rejection now revokes the linked user's Sanctum personal access tokens after setting users.approval_status=rejected and users.is_approved=false.
+- Parent rejection now revokes the linked user's Sanctum personal access tokens after setting users.approval_status=rejected and users.is_approved=false.
+- Driver deactivation through admin driver update now revokes the linked driver's Sanctum personal access tokens.
+- Driver soft delete now marks the linked user inactive and revokes the linked driver's Sanctum personal access tokens.
+- Driver force delete revokes the linked user's Sanctum personal access tokens before permanently deleting the linked user.
+- Barangay admin deactivation through super admin admin update now revokes that admin user's Sanctum personal access tokens.
+- Barangay admin soft delete now revokes that admin user's Sanctum personal access tokens.
+- Barangay admin force delete now revokes that admin user's Sanctum personal access tokens before permanent delete.
+- Reactivation/approval does not create or restore tokens. The user must log in again, which is the intended real-world behavior.
+- Focused tests were added to PrivacyAndFcmRegressionTest for:
+  - student rejection revokes mobile tokens
+  - parent rejection revokes mobile tokens
+  - driver deactivate/delete revokes mobile tokens
+  - barangay admin deactivate/delete revokes mobile tokens
+- Verification:
+  - php -l passed for StudentManagementController, ParentManagementController, DriverManagementController, BarangayAdminManagementController, and PrivacyAndFcmRegressionTest.
+  - php artisan test --filter=PrivacyAndFcmRegressionTest passed: 17 tests, 96 assertions.
+  - php artisan route:list --except-vendor passed and showed 158 routes.
+  - php artisan test passed: 158 tests, 804 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE DRIVER TRIP START/END API COMPLETED - 2026-05-19:
+- Added Sanctum-protected mobile driver trip routes:
+  - POST /api/mobile/driver/trips/start
+  - POST /api/mobile/driver/trips/end
+- Reused the existing Driver\DriverTripController instead of creating a duplicate trip lifecycle system.
+- DriverTripController now returns JSON for API/JSON requests while preserving the old redirect + session flash behavior for web routes.
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding, waiting-state, registration, approval, admin flow, database table, or migration changes were made.
+- Existing backend behavior is preserved:
+  - driver role is required.
+  - linked Driver profile is required.
+  - assigned bus is required for trip start.
+  - assigned bus must have a route.
+  - bus must be available.
+  - duplicate active trips for the driver or bus are blocked.
+  - trip start creates the Trip row and AuditLog row.
+  - trip end marks the active Trip ended, closes active waiting states in the trip window, and creates the AuditLog row.
+  - existing Firestore sync calls still run through LiveTrackingFirestoreService.
+  - existing bus_on_the_way and bus_arrived_destination notifications still run through the existing NotificationEventService path.
+- Mobile JSON behavior:
+  - unauthenticated requests return 401 through Sanctum.
+  - non-driver tokens receive a 403 JSON response.
+  - missing Driver profile receives a clear 404 JSON response.
+  - business-rule failures receive clear JSON validation-style responses.
+  - successful start/end responses include message and trip payload.
+- Tests added in MobileDriverTripTest:
+  - requires bearer token.
+  - rejects non-driver user.
+  - rejects driver with no Driver profile.
+  - rejects driver with no assigned bus.
+  - starts trip successfully.
+  - prevents duplicate active trip.
+  - ends active trip successfully.
+  - rejects ending when no active trip.
+  - confirms existing web route still redirects.
+- Verification:
+  - php -l app/Http/Controllers/Driver/DriverTripController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileDriverTripTest.php passed.
+  - php artisan test --filter=MobileDriverTripTest passed: 9 tests, 39 assertions.
+  - php artisan route:list --except-vendor passed and showed 160 routes.
+  - php artisan test passed: 167 tests, 843 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE DRIVER LOCATION UPDATE API COMPLETED - 2026-05-19:
+- Added a Sanctum-protected mobile driver location route:
+  - POST /api/mobile/driver/location/update
+- Reused the existing Driver\DriverLocationController instead of creating a duplicate location/tracking system.
+- DriverLocationController now uses the authenticated request user for Sanctum/API calls and returns clear JSON for API requests while preserving the old web redirect behavior.
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding, waiting-state logic, registration, approval, admin flow, database table, or migration changes were made.
+- Existing backend behavior is preserved:
+  - driver role is required.
+  - linked Driver profile is required.
+  - active trip is required.
+  - latitude, longitude, and optional speed_kmh use the existing validation rules.
+  - location update goes through Laravel, not direct client Firestore writes.
+  - existing LiveTrackingFirestoreService::syncDriverLocation call still runs.
+  - trips.last_location_at is updated after successful location sync.
+  - existing pickup arrival notification behavior is preserved.
+  - existing overspeed event, cooldown, audit log, and notification behavior is preserved.
+- Mobile JSON behavior:
+  - unauthenticated requests return 401 through Sanctum.
+  - non-driver tokens receive a 403 JSON response.
+  - missing Driver profile receives a clear 404 JSON response.
+  - missing active trip receives a clear 422 JSON response.
+  - successful updates return success=true plus trip/location/overspeed summary data.
+- Tests added in MobileDriverLocationTest:
+  - requires bearer token.
+  - rejects non-driver user.
+  - rejects driver with no Driver profile.
+  - rejects driver with no active trip.
+  - accepts valid latitude/longitude/speed payload.
+  - updates trip last_location_at.
+  - preserves Firestore sync call.
+  - preserves overspeed cooldown behavior.
+  - confirms existing web route still redirects.
+- Verification:
+  - php -l app/Http/Controllers/Driver/DriverLocationController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileDriverLocationTest.php passed.
+  - php artisan test --filter=MobileDriverLocationTest passed: 7 tests, 31 assertions.
+  - php artisan route:list --except-vendor passed and showed 161 routes.
+  - php artisan test passed: 174 tests, 874 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE STUDENT SELECTED-BUS ROUTE/PICKUP-POINT DETAIL API COMPLETED - 2026-05-19:
+- Added a read-only Sanctum-protected student selected-bus route detail endpoint:
+  - GET /api/mobile/student/buses/{bus}/route-detail
+- Added a focused controller:
+  - app/Http/Controllers/Api/MobileStudentRouteDetailController.php
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding, trip lifecycle, wait request / I'm Here logic, registration, approval flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile route-detail behavior:
+  - requires auth:sanctum token.
+  - student role only.
+  - linked Student profile is required.
+  - approved student account/profile is required.
+  - selected bus must belong to the student's barangay.
+  - selected bus must be available.
+  - selected bus must have an assigned route.
+  - returns selected bus basics only.
+  - returns route name, description, start/end coordinates, saved route_polyline, route_path_status, has_complete_coordinates, and has_saved_route_polyline.
+  - returns pickup points for the route ordered by stop_order then pickup_point_name, including location/radius and leg distance/duration fields.
+  - does not expose sensitive uploads, user passwords/tokens, registration files, or unrelated admin data.
+- Tests added in MobileStudentRouteDetailTest:
+  - requires bearer token.
+  - rejects non-student users.
+  - rejects student user with no Student profile.
+  - rejects pending students.
+  - returns selected bus route and pickup-point detail for an approved student.
+  - does not expose a bus from another barangay.
+  - rejects selected bus with no assigned route.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileStudentRouteDetailController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileStudentRouteDetailTest.php passed.
+  - php artisan test --filter=MobileStudentRouteDetailTest passed: 7 tests, 36 assertions.
+  - php artisan route:list --except-vendor passed and showed 162 routes.
+  - php artisan test passed: 181 tests, 910 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE ACTIVE-ACCOUNT MIDDLEWARE HARDENING COMPLETED - 2026-05-19:
+- Added shared mobile active-account middleware:
+  - app/Http/Middleware/EnsureMobileUserIsActive.php
+- Registered middleware alias in bootstrap/app.php:
+  - mobile.active
+- Applied mobile.active to protected mobile API routes after auth:sanctum.
+- POST /api/mobile/logout intentionally remains outside mobile.active but inside auth:sanctum, so inactive users can still revoke the current mobile token.
+- This hardening blocks inactive users even if an old Sanctum personal access token still exists.
+- Pending/rejected users are not globally blocked by this middleware if is_active=true. Approval-specific restrictions remain handled by each endpoint.
+- No web session auth, Blade dashboard, FCM architecture, Firestore architecture, NotificationEventService, database structure, QR, boarding, trip lifecycle, wait request logic, registration, approval flow, or admin/super-admin web behavior was changed.
+- Existing Firebase custom token tests were aligned with the new rule:
+  - active pending users can still receive Firebase claims with approval_status=pending.
+  - inactive users are blocked before Firebase custom token issuance.
+- Tests added in MobileActiveMiddlewareTest:
+  - inactive mobile users are blocked from protected mobile API endpoints.
+  - inactive mobile users are blocked from mobile Firebase custom token issuance.
+  - inactive mobile users can still logout and revoke their current token.
+  - active mobile users can still access protected mobile API endpoints.
+- Verification:
+  - php -l app/Http/Middleware/EnsureMobileUserIsActive.php passed.
+  - php -l bootstrap/app.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileActiveMiddlewareTest.php passed.
+  - php -l tests/Feature/MobileFirebaseTokenTest.php passed.
+  - php artisan test --filter=MobileActiveMiddlewareTest passed: 4 tests, 10 assertions.
+  - php artisan test --filter=MobileFirebaseTokenTest passed: 3 tests, 12 assertions.
+  - php artisan route:list --except-vendor passed and showed 162 routes.
+  - php artisan test passed: 185 tests, 920 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE LIGHTWEIGHT STUDENT WAITING-STATE STATUS API COMPLETED - 2026-05-19:
+- Added a read-only Sanctum-protected mobile student waiting-state status endpoint:
+  - GET /api/mobile/student/waiting-state/status
+- Added a focused controller:
+  - app/Http/Controllers/Api/MobileStudentWaitingStateStatusController.php
+- The route sits inside the existing auth:sanctum + mobile.active protected mobile API group.
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding, trip lifecycle, wait request submit/clear logic, registration, approval flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile waiting-state status behavior:
+  - requires a mobile bearer token.
+  - student role only.
+  - linked Student profile is required.
+  - pending active students receive a limited approval-required JSON payload instead of being globally blocked by mobile.active.
+  - approved students receive a lightweight current status payload for polling.
+  - active Wait Request / I'm Here state is returned when present.
+  - latest closed cannot_wait state is returned only when it belongs to the current active trip.
+  - stale old closed cannot_wait states are hidden when the related trip is no longer active.
+  - response does not expose sensitive uploads, user passwords/tokens, registration files, or unrelated admin data.
+- Tests added in MobileStudentWaitingStateStatusTest:
+  - requires bearer token.
+  - rejects non-student users.
+  - returns not found when the mobile student profile is missing.
+  - returns limited waiting-state status for a pending student.
+  - returns no active request for an approved student with no waiting state.
+  - returns active waiting state for an approved student.
+  - returns current-trip closed cannot-wait state for an approved student.
+  - hides stale closed cannot-wait state when no current active trip exists.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileStudentWaitingStateStatusController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileStudentWaitingStateStatusTest.php passed.
+  - php artisan test --filter=MobileStudentWaitingStateStatusTest passed: 8 tests, 38 assertions.
+  - php artisan route:list --except-vendor passed and showed 163 routes.
+  - php artisan test passed: 193 tests, 958 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE LIGHTWEIGHT PARENT WAITING-STATE/STATUS API COMPLETED - 2026-05-21:
+- Added a read-only Sanctum-protected mobile parent waiting-state/status endpoint:
+  - GET /api/mobile/parent/waiting-state/status
+- Added a focused controller:
+  - app/Http/Controllers/Api/MobileParentWaitingStateStatusController.php
+- The route sits inside the existing auth:sanctum + mobile.active protected mobile API group.
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding, trip lifecycle, wait request submit/clear logic, driver response logic, registration, approval flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile parent waiting-state/status behavior:
+  - requires a mobile bearer token.
+  - parent role only.
+  - linked Parent profile is required.
+  - pending active parents receive a limited approval-required JSON payload instead of being globally blocked by mobile.active.
+  - linked student is resolved by student_id_number within the same barangay only.
+  - linked student must be approved before child status monitoring is available.
+  - approved parents receive a lightweight current child status payload for polling.
+  - active Wait Request / I'm Here state is returned when present and tied to the active tracked trip.
+  - latest closed cannot_wait state is returned only when it belongs to the current active tracked trip.
+  - stale old closed cannot_wait states are hidden when the related trip is no longer active.
+  - latest boarding context is returned only as lightweight status context.
+  - response does not expose sensitive uploads, user passwords/tokens, registration files, or unrelated admin data.
+- Tests added in MobileParentWaitingStateStatusTest:
+  - requires bearer token.
+  - rejects non-parent users.
+  - returns not found when the mobile parent profile is missing.
+  - returns limited waiting-state status for a pending parent.
+  - does not link a student from another barangay with the same student number.
+  - returns student approval required when the linked student is pending.
+  - returns active child waiting state for an approved parent.
+  - returns current-trip closed cannot-wait state for an approved parent.
+  - hides stale closed cannot-wait state when there is no active tracked trip.
+  - returns boarded status when the latest boarding belongs to the active tracked trip.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileParentWaitingStateStatusController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileParentWaitingStateStatusTest.php passed.
+  - php artisan test --filter=MobileParentWaitingStateStatusTest passed: 10 tests, 44 assertions.
+  - php artisan route:list --except-vendor passed and showed 164 routes.
+  - php artisan test passed: 204 tests, 1005 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE LIGHTWEIGHT DRIVER WAITING-STATE SNAPSHOT API COMPLETED - 2026-05-21:
+- Added a read-only Sanctum-protected mobile driver waiting-state snapshot endpoint:
+  - GET /api/mobile/driver/waiting-states/snapshot
+- Added a focused controller:
+  - app/Http/Controllers/Api/MobileDriverWaitingStateSnapshotController.php
+- The route sits inside the existing auth:sanctum + mobile.active protected mobile API group.
+- No Blade dashboard, Firestore architecture, FCM architecture, NotificationEventService, QR, boarding logs, trip lifecycle, wait request creation, driver response/done logic, approval/registration flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile driver waiting-state snapshot behavior:
+  - requires a mobile bearer token.
+  - driver role only.
+  - linked Driver profile is required.
+  - drivers with no assigned bus receive a clear empty JSON snapshot.
+  - returns assigned bus context for the driver only.
+  - returns active wait_request and im_here rows for the assigned bus only.
+  - filters waiting states by the driver's same barangay.
+  - excludes inactive waiting states.
+  - excludes waiting states from other buses and other barangays.
+  - returns active trip context when the driver has an active trip.
+  - returns pickup-point waiting counts and pickup-point summaries using the same lightweight read direction as the existing driver dashboard polling behavior.
+  - response does not expose sensitive student fields such as email, contact_number, or student_id_photo.
+- Tests added in MobileDriverWaitingStateSnapshotTest:
+  - requires bearer token.
+  - rejects non-driver users.
+  - returns not found when the mobile driver profile is missing.
+  - returns a clear empty snapshot when the mobile driver has no assigned bus.
+  - returns active wait_request and im_here rows for the assigned bus.
+  - excludes inactive waiting states.
+  - excludes waiting states from another bus.
+  - excludes waiting states from another barangay.
+  - does not expose unrelated student sensitive fields.
+- Verification:
+  - php -l app/Http/Controllers/Api/MobileDriverWaitingStateSnapshotController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileDriverWaitingStateSnapshotTest.php passed.
+  - php artisan test --filter=MobileDriverWaitingStateSnapshotTest passed: 9 tests, 49 assertions.
+  - php artisan route:list --except-vendor passed and showed 165 routes.
+  - php artisan test passed: 213 tests, 1054 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE DRIVER MANUAL BOARDING API COMPLETED - 2026-05-21:
+- Added a Sanctum-protected mobile driver manual boarding endpoint:
+  - POST /api/mobile/driver/boarding
+- Reused the existing Driver\DriverBoardingController instead of creating duplicate boarding logic.
+- DriverBoardingController now returns JSON for API/mobile requests while preserving the old web redirect/session-flash behavior for POST /driver/boarding-logs.
+- No Blade dashboard, Firestore architecture, FCM/token architecture, NotificationEventService logic, QR token generation, trip lifecycle, wait request creation, driver response/done logic, approval/registration flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile manual boarding behavior:
+  - requires a mobile bearer token.
+  - driver role only.
+  - linked Driver profile is required.
+  - assigned bus is required.
+  - accepts student_id_number using the existing 9-digit validation rule.
+  - student must be approved and in the driver's same barangay.
+  - creates BoardingLog only after validation succeeds.
+  - creates the existing manual_boarding_logged AuditLog.
+  - preserves duplicate boarding protection for the active trip.
+  - preserves existing student and parent boarding notification behavior through NotificationEventService.
+  - closes the student's active waiting state for the driver's bus when one exists.
+  - response does not expose sensitive student fields such as email, contact_number, or student_id_photo.
+- Tests added in MobileDriverBoardingTest:
+  - requires bearer token.
+  - rejects non-driver users.
+  - rejects driver with no Driver profile.
+  - rejects driver with no assigned bus.
+  - rejects missing/invalid student identifier.
+  - rejects student from another barangay.
+  - rejects pending/rejected students.
+  - creates boarding log for approved same-barangay student.
+  - preserves duplicate boarding protection for the active trip.
+  - keeps existing web manual boarding route redirect behavior unchanged.
+  - does not expose sensitive student fields in the mobile response.
+- Verification:
+  - php -l app/Http/Controllers/Driver/DriverBoardingController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileDriverBoardingTest.php passed.
+  - php artisan test --filter=MobileDriverBoardingTest passed: 11 tests, 48 assertions.
+  - php artisan route:list --except-vendor passed and showed 166 routes.
+  - php artisan test passed: 224 tests, 1102 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
+MOBILE STUDENT FEEDBACK SUBMIT API COMPLETED - 2026-05-21:
+- Added a Sanctum-protected mobile student feedback submit endpoint:
+  - POST /api/mobile/student/feedback
+- Reused the existing StudentFeedbackController instead of creating duplicate feedback logic.
+- StudentFeedbackController now returns JSON for API/mobile requests while preserving the old web redirect/session-flash behavior for POST /student/feedback.
+- No Blade dashboard, Firestore architecture, FCM/token architecture, NotificationEventService logic, QR, boarding logs, trip lifecycle, wait request logic, driver response/done logic, approval/registration flow, admin/super-admin mobile, database table, or migration changes were made.
+- Mobile student feedback behavior:
+  - requires a mobile bearer token.
+  - student role only.
+  - linked Student profile is required.
+  - approved student account/profile is required.
+  - uses the existing validation rules for category, subject, and message.
+  - creates the same student_feedback record used by web.
+  - preserves the existing maximum 2 feedback reports per day rule.
+  - preserves existing same-barangay active approved admin notification behavior through NotificationEventService.
+  - response does not expose sensitive student fields such as email, contact_number, or student_id_photo.
+- Tests added in MobileStudentFeedbackTest:
+  - requires bearer token.
+  - rejects non-student users.
+  - rejects student user with no Student profile.
+  - rejects pending/rejected students.
+  - validates required feedback fields.
+  - creates feedback for approved same-barangay student.
+  - preserves existing same-barangay admin notification behavior.
+  - keeps existing web feedback route redirect behavior unchanged.
+  - does not expose sensitive student fields in the mobile response.
+- Verification:
+  - php -l app/Http/Controllers/StudentFeedbackController.php passed.
+  - php -l routes/api.php passed.
+  - php -l tests/Feature/MobileStudentFeedbackTest.php passed.
+  - php artisan test --filter=MobileStudentFeedbackTest passed: 9 tests, 39 assertions.
+  - php artisan route:list --except-vendor passed and showed 167 routes.
+  - php artisan test passed: 233 tests, 1141 assertions.
+  - Recurring Pest result-cache warning remains non-fatal.
+
 MOBILE CONVERSION DIRECTION NOTE:
 - Do not convert every web feature into separate mobile endpoints immediately.
 - The mobile app should only get endpoints for screens/actions that the Flutter app actually needs.
@@ -642,12 +1031,19 @@ MOBILE CONVERSION DIRECTION NOTE:
   - Admin/super-admin can receive light mobile views later if needed.
   - Heavy admin mobile tasks can be added one endpoint at a time later, without going back to zero.
 - Remaining recommended student/parent/driver daily-use mobile endpoints before full Flutter build:
-  1. Mobile Firebase custom token endpoint for Firebase Auth / Firestore live tracking reads.
-  2. Driver trip start/end API.
-  3. Driver location update API.
-  4. Driver manual boarding API as fallback when QR scanning fails.
-  5. Student feedback submit API.
-  6. Notification history API, optional but useful because FCM can be missed.
+  1. Driver manual boarding API as fallback when QR scanning fails.
+  2. Student feedback submit API.
+  3. Notification history API, optional but useful because FCM can be missed.
+- Additional mobile smoothness endpoints discovered from web behavior review:
+  1. Lightweight student waiting-state status endpoint, so the app can poll current Wait Request / I'm Here / driver response / no-request state without reloading the whole dashboard payload.
+  2. Lightweight parent waiting-state/status endpoint, so parent monitoring can refresh child status without reloading the whole parent dashboard payload.
+  3. Lightweight driver waiting-state snapshot endpoint, so the driver app can poll active Wait Request / I'm Here rows and pickup-point counts while driving without reloading the full driver dashboard payload.
+- Web behavior mapping note:
+  - Student pickup ETA/map marker behavior is mostly frontend calculation, but the mobile app still needs route and pickup-point data from Laravel.
+  - Driver entering pickup radius and triggering arrival notifications depends on driver location updates through Laravel; this still requires the planned mobile driver location update API.
+  - Driver wait-request rows disappearing when there are no active requests is display/polling behavior; mobile should use a lightweight driver waiting-state snapshot endpoint for this.
+  - Driver X/done/remove action for a waiting request already has a mobile endpoint through POST /api/mobile/driver/waiting-states/{studentWaitingState}/done.
+  - Student/parent waiting status can be polled from full dashboard APIs today, but lightweight status endpoints are better real-world mobile behavior.
 - Testing direction:
   - Prefer backend automated tests for API correctness and regression.
   - The assistant should run focused Laravel tests and full/route tests when implementing endpoints.
@@ -655,13 +1051,13 @@ MOBILE CONVERSION DIRECTION NOTE:
   - The user does not need to manually test every endpoint in Thunder if automated tests cover the behavior.
 
 CURRENT BEST NEXT STEP:
-Mobile Firebase custom token API is the best next backend step before full Flutter app work.
+Optional notification history API is the best next backend step before full Flutter app work, if the app needs an in-app notification inbox.
 
 Why:
-- Student/parent/driver mobile dashboard summaries, student waiting-state API, driver wait-response API, mobile QR/boarding foundation, and mobile FCM token registration now exist and tests pass.
+- Student/parent/driver mobile dashboard summaries, student waiting-state API, lightweight student waiting-state status API, lightweight parent waiting-state/status API, lightweight driver waiting-state snapshot API, driver wait-response API, mobile QR/boarding foundation, mobile driver manual boarding fallback, mobile student feedback submit, mobile FCM token registration, mobile Firebase custom token API, mobile driver trip start/end API, mobile driver location update API, and student selected-bus route/pickup-point detail API now exist and tests pass.
 - Student/parent/driver approval state is now synced enough to continue mobile work safely.
-- The mobile request-response, QR boarding, and mobile push-token registration loops now exist through Laravel.
-- The next missing foundation for live mobile tracking is a mobile-safe Firebase custom token endpoint.
+- The mobile request-response, QR boarding/manual boarding, student feedback, mobile push-token registration, Firebase Auth token foundation, driver trip lifecycle actions, live location update action, selected-bus map detail, lightweight student waiting-state polling, lightweight parent child-status polling, and lightweight driver waiting-state polling are now covered through Laravel.
+- The only remaining recommended mobile endpoint is optional notification history, useful if Flutter needs an inbox because push notifications can be missed.
 - Flutter should still write through Laravel only; Firebase is for authenticated live tracking reads.
 
 RECOMMENDED NEXT STEP ORDER:
@@ -684,15 +1080,13 @@ RECOMMENDED NEXT STEP ORDER:
    - any mobile token -> POST /api/mobile/fcm-token
    - same token -> DELETE /api/mobile/fcm-token
    - confirm only the current user's token is removed.
-5. Add remaining student/parent/driver daily-use mobile endpoints one by one:
-   - Mobile Firebase custom token API.
-   - Driver trip start/end API.
-   - Driver location update API.
-   - Driver manual boarding API.
-   - Student feedback submit API.
+5. Manually test mobile Firebase custom token issue if real Firebase client confidence is needed:
+   - any mobile token -> POST /api/mobile/firebase/custom-token
+   - confirm Flutter can sign in to Firebase Auth with the returned custom_token.
+6. Add remaining student/parent/driver daily-use mobile endpoints one by one:
    - Notification history API if desired.
-6. Start Flutter app foundation when daily-use mobile endpoints are ready enough.
-7. If desired before Flutter, do one final manual real-role smoke test:
+7. Start Flutter app foundation when daily-use mobile endpoints are ready enough.
+8. If desired before Flutter, do one final manual real-role smoke test:
    - student wait request -> driver
    - I'm Here -> driver
    - driver response -> student
@@ -706,16 +1100,16 @@ RECOMMENDED NEXT STEP ORDER:
    - announcement -> students/parents
    - schedule change -> students/parents
    - delayed notification through scheduler command
-8. Verify browser/device foreground and background notification display.
-9. Verify click_action opens the correct dashboard.
-10. Confirm Firestore rules/live tracking after current Firebase rules are published.
-11. Do role-based regression on student, parent, driver, admin, and super admin.
-12. Manually verify login throttling:
+9. Verify browser/device foreground and background notification display.
+10. Verify click_action opens the correct dashboard.
+11. Confirm Firestore rules/live tracking after current Firebase rules are published.
+12. Do role-based regression on student, parent, driver, admin, and super admin.
+13. Manually verify login throttling:
    - Current behavior: 5 failed attempts in LoginRequest.
    - Cooldown: 120 seconds.
    - Profile password change was intentionally not changed.
    - Confirm authentication flow, validation messages, remember-me behavior, and lockout event behavior still work.
-13. Then continue Flutter UI or add only the next mobile endpoint that Flutter truly needs.
+14. Then continue Flutter UI or add only the next mobile endpoint that Flutter truly needs.
 
 ROLE-BASED REGRESSION TEST ORDER:
 1. Public pages:
@@ -789,15 +1183,26 @@ Do not touch Firestore architecture, FCM architecture, dashboards, database busi
 The web system and initial Sanctum mobile auth foundation pass tests.
 Current completed work includes auth freshness/no-cache, login throttle 5 attempts/120 seconds, Firebase custom-token claims hardening, system-created admin/driver approval flags, overspeed FCM, student boarding FCM, safety feedback FCM, feedback status FCM, announcement FCM, schedule change FCM, parent/student stale waiting-state fixes, QR-page FCM toast/sound, student fallback UI isolation, and Sanctum mobile login/logout/me.
 Sanctum is installed: routes/api.php exists, laravel/sanctum is in composer.json, User model uses HasApiTokens, and MobileAuthController exists.
-Mobile endpoints already added: student dashboard summary, parent dashboard summary, driver dashboard summary, student Wait Request / I'm Here, student waiting-state clear, driver wait response, driver mark done, student QR token show/refresh, driver QR validation, and mobile FCM token save/remove.
-Latest tests passed: php artisan test = 151 tests, 772 assertions.
+Mobile endpoints already added: student dashboard summary, parent dashboard summary, driver dashboard summary, student Wait Request / I'm Here, student waiting-state clear, lightweight student waiting-state status, lightweight parent waiting-state/status, lightweight driver waiting-state snapshot, driver wait response, driver mark done, student QR token show/refresh, driver QR validation, driver manual boarding, student feedback submit, mobile FCM token save/remove, mobile Firebase custom token issue, driver trip start/end, driver location update, and student selected-bus route/pickup-point detail.
+Latest tests passed: php artisan test = 233 tests, 1141 assertions.
 Student/parent approval-sync hardening is done. Existing approved profile rows are synced to users.approval_status/users.is_approved, and active driver users were approved. Latest tests passed: php artisan test = 131 tests, 677 assertions.
 Driver Mobile Wait Response Action API is done. Latest tests passed: php artisan test = 139 tests, 712 assertions.
 Mobile QR / Boarding Foundation is done. It adds GET /api/mobile/student/qr-token, POST /api/mobile/student/qr-token/refresh, and POST /api/mobile/driver/qr-validation. The driver QR route reuses existing DriverQrValidationController. No duplicate QR/boarding system was created. Latest tests passed: php artisan test = 146 tests, 750 assertions.
 Mobile FCM Token Registration is done. It adds POST /api/mobile/fcm-token and DELETE /api/mobile/fcm-token. It reuses the existing fcm_tokens table and does not change web FCM or NotificationEventService. Latest tests passed: php artisan test = 151 tests, 772 assertions.
+Mobile Firebase Custom Token API is done. It adds POST /api/mobile/firebase/custom-token. It reuses FirebaseCustomTokenService and does not change Firestore rules, Firebase write architecture, FCM, NotificationEventService, dashboards, database tables, QR, boarding, trip lifecycle, wait request logic, approval flow, registration, or admin/super-admin mobile. Latest tests passed: php artisan test = 154 tests, 784 assertions.
+Driver Trip Start/End API is done. It adds POST /api/mobile/driver/trips/start and POST /api/mobile/driver/trips/end. It reuses DriverTripController, preserves existing web redirects, Firestore sync calls, audit logs, and trip start/end notifications, and returns JSON for mobile requests. Latest tests passed: php artisan test = 167 tests, 843 assertions.
+Driver Location Update API is done. It adds POST /api/mobile/driver/location/update. It reuses DriverLocationController, preserves existing web redirects, Firestore sync, last_location_at updates, pickup arrival notifications, and overspeed cooldown/notification behavior, and returns JSON for mobile requests. Latest tests passed: php artisan test = 174 tests, 874 assertions.
+Student Selected-Bus Route/Pickup-Point Detail API is done. It adds GET /api/mobile/student/buses/{bus}/route-detail. It is read-only, student-only, approved-student-only, same-barangay filtered, and returns selected bus, route coordinates/polyline status, and ordered pickup points. Latest tests passed: php artisan test = 181 tests, 910 assertions.
+Mobile Active-Account Middleware Hardening is done. It adds app/Http/Middleware/EnsureMobileUserIsActive.php, registers mobile.active, and applies it to protected mobile API routes after auth:sanctum. Logout remains outside mobile.active but inside auth:sanctum. Latest tests passed: php artisan test = 185 tests, 920 assertions.
+Lightweight Student Waiting-State Status API is done. It adds GET /api/mobile/student/waiting-state/status. It is read-only, student-only, profile-required, returns limited approval-required status for pending active students, returns active Wait Request / I'm Here state for approved students, and returns current-trip closed cannot_wait status while hiding stale old trip responses. Latest tests passed: php artisan test = 193 tests, 958 assertions.
+Lightweight Parent Waiting-State/Status API is done. It adds GET /api/mobile/parent/waiting-state/status. It is read-only, parent-only, profile-required, same-barangay linked-student restricted, returns limited approval-required status for pending active parents, returns active child Wait Request / I'm Here state for approved parents, returns current-trip closed cannot_wait status while hiding stale old trip responses, and includes lightweight latest boarding context. Latest tests passed: php artisan test = 204 tests, 1005 assertions.
+Lightweight Driver Waiting-State Snapshot API is done. It adds GET /api/mobile/driver/waiting-states/snapshot. It is read-only, driver-only, profile-required, assigned-bus scoped, same-barangay restricted, returns active wait_request/im_here rows, pickup-point counts/summaries, active trip context, clear empty snapshot for no assigned bus, and hides sensitive student fields. Latest tests passed: php artisan test = 213 tests, 1054 assertions.
+Driver Manual Boarding API is done. It adds POST /api/mobile/driver/boarding. It reuses DriverBoardingController, preserves web manual boarding redirects, creates BoardingLog and AuditLog, preserves duplicate active-trip boarding protection, preserves existing student/parent boarding notifications, closes active waiting state when present, and returns JSON for mobile requests. Latest tests passed: php artisan test = 224 tests, 1102 assertions.
+Student Feedback Submit API is done. It adds POST /api/mobile/student/feedback. It reuses StudentFeedbackController, preserves web feedback redirects, uses the same category/subject/message validation and 2-per-day rule, creates the existing student_feedback record, preserves same-barangay admin feedback notifications, and returns JSON for mobile requests. Latest tests passed: php artisan test = 233 tests, 1141 assertions.
 Manual Thunder Client check also confirmed student wait request -> driver dashboard -> driver response/mark done works.
 Do not convert every web feature into mobile endpoints. Announcements/schedules can stay as read-only dashboard summary data for now; only add separate endpoints when Flutter needs a real screen/action. Keep admin/super-admin mobile for later unless explicitly requested.
-Final mobile direction: add all daily-use student/parent/driver endpoints before the full Flutter build, but keep heavy admin/super-admin CRUD on web for now. Remaining recommended endpoints are mobile Firebase custom token, driver trip start/end, driver location update, driver manual boarding, student feedback submit, and optional notification history.
+Final mobile direction: add all daily-use student/parent/driver endpoints before the full Flutter build, but keep heavy admin/super-admin CRUD on web for now. Optional notification history can be added later as a per-role inbox/history, not as a crowded dashboard card.
+Notification history future plan: each role should only see notification_events relevant to that authenticated user. Student history can include boarding confirmed, driver response, schedule updates, announcements, bus arrived, and bus delayed. Parent history can include child boarded, bus status, schedule updates, and announcements. Driver history can include wait requests, overspeed alerts, and assigned trip/bus updates if those events exist. Barangay admin history can later include barangay-operational alerts such as student feedback, overspeed alerts, and reports for their barangay. Super admin history can later include welcome-page contact/send requests and system-level alerts if those events are added. Mobile can use a bell icon or Notifications screen; web can later use a bell dropdown or notifications page.
 Testing direction: assistant should run backend automated tests by default. Thunder Client/manual tests are optional and only needed for real-request walkthroughs or real-device confidence checks.
-Next best step is Mobile Firebase Custom Token API for live tracking reads.
+Next best step is Flutter app foundation. Optional Notification History API can come after the first Flutter login/role shell is working, unless the app needs an inbox immediately.
 Keep Flutter writes through Laravel API only; Firestore remains read-only live tracking for clients.

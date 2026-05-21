@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\StudentFeedback;
 use App\Models\User;
 use App\Services\NotificationEventService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,17 +20,42 @@ class StudentFeedbackController extends Controller
     ) {
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $user = Auth::user();
+        $user = $request->user() ?? Auth::user();
 
         if ($user->role !== 'student') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only student accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
             abort(403, 'Unauthorized action.');
         }
 
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = Student::where('user_id', $user->id)->first();
 
-        if ($student->status !== 'approved') {
+        if (!$student) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Student profile not found.',
+                ], 404);
+            }
+
+            abort(404, 'Student profile not found.');
+        }
+
+        if ($student->status !== 'approved' || !(bool) $student->is_approved || !(bool) $user->is_approved) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only approved students can submit feedback.',
+                ], 403);
+            }
+
             return redirect()
                 ->route('student.dashboard')
                 ->with('error', 'Only approved students can submit feedback.');
@@ -40,6 +66,13 @@ class StudentFeedbackController extends Controller
             ->count();
 
         if ($todaySubmissionCount >= 2) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can submit a maximum of 2 feedback reports per day. Please try again tomorrow.',
+                ], 429);
+            }
+
             return redirect()
                 ->route('student.dashboard')
                 ->with('error', 'You can submit a maximum of 2 feedback reports per day. Please try again tomorrow.');
@@ -62,6 +95,23 @@ class StudentFeedbackController extends Controller
         ]);
 
         $this->notifyAdminsOfNewFeedback($feedback, $student);
+
+        if ($this->shouldReturnJson($request)) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Your feedback has been submitted successfully.',
+                'data' => [
+                    'feedback' => [
+                        'id' => $feedback->id,
+                        'category' => $feedback->category,
+                        'subject' => $feedback->subject,
+                        'message' => $feedback->message,
+                        'status' => $feedback->status,
+                        'submitted_at' => optional($feedback->submitted_at)?->toIso8601String(),
+                    ],
+                ],
+            ], 201);
+        }
 
         return redirect()
             ->route('student.dashboard')
@@ -111,5 +161,10 @@ class StudentFeedbackController extends Controller
             ->toString();
 
         return "{$category}: {$feedback->subject}";
+    }
+
+    private function shouldReturnJson(Request $request): bool
+    {
+        return $request->expectsJson() || $request->is('api/*');
     }
 }

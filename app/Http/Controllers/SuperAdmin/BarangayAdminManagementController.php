@@ -196,6 +196,10 @@ class BarangayAdminManagementController extends Controller
             'is_active' => $validated['is_active'],
         ]);
 
+        if (!$validated['is_active']) {
+            $admin->tokens()->delete();
+        }
+
         return redirect()
             ->route('superadmin.management')
             ->with('success', 'Barangay admin updated successfully.');
@@ -221,6 +225,7 @@ class BarangayAdminManagementController extends Controller
         }
 
         $admin->delete();
+        $admin->tokens()->delete();
 
         return redirect()
             ->route('superadmin.management')
@@ -246,6 +251,7 @@ class BarangayAdminManagementController extends Controller
             ->where('role', 'admin')
             ->findOrFail($id);
 
+        $admin->tokens()->delete();
         $admin->forceDelete();
 
         return redirect()
