@@ -261,11 +261,13 @@
                                             autocomplete="current-password"
                                         >
                                         <button
-                                            class="btn password-toggle"
+                                            class="btn password-toggle d-none"
                                             type="button"
                                             data-password-toggle="password"
                                             aria-label="Show password"
                                             aria-controls="password"
+                                            aria-hidden="true"
+                                            tabindex="-1"
                                         >
                                             <span class="password-toggle-icon icon-hidden" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" fill="none">
@@ -333,8 +335,32 @@
 
         /* ── Password visibility toggle (existing) ── */
         document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+            var input = document.getElementById(button.getAttribute('data-password-toggle'));
+
+            function syncPasswordToggle() {
+                if (!input) {
+                    return;
+                }
+
+                var hasValue = input.value.length > 0;
+                button.classList.toggle('d-none', !hasValue);
+                button.setAttribute('aria-hidden', hasValue ? 'false' : 'true');
+                button.tabIndex = hasValue ? 0 : -1;
+
+                if (!hasValue) {
+                    input.type = 'password';
+                    button.classList.remove('is-visible');
+                    button.setAttribute('aria-label', 'Show password');
+                }
+            }
+
+            syncPasswordToggle();
+
+            if (input) {
+                input.addEventListener('input', syncPasswordToggle);
+            }
+
             button.addEventListener('click', function () {
-                var input = document.getElementById(button.getAttribute('data-password-toggle'));
                 if (!input) {
                     return;
                 }
