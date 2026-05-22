@@ -723,6 +723,10 @@ body > main.py-4 {
                 <span class="opacity-75">Driver</span>
             </span>
 
+            <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-outline-light driver-desktop-nav-btn">
+                Notifications
+            </a>
+
             <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-light driver-desktop-nav-btn">
                 Profile
             </a>
@@ -773,6 +777,7 @@ body > main.py-4 {
                     <span class="badge text-bg-info">{{ $announcements->count() }}</span>
                 @endif
             </a>
+            <a href="{{ route('notifications.index') }}" class="driver-nav-link">Notifications</a>
             <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
             <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
             <form method="POST" action="{{ route('logout') }}" class="m-0">
@@ -811,6 +816,7 @@ body > main.py-4 {
                 <a href="#driverQrPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">QR Scanner</a>
                 <a href="#driverBoardingLogsPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Boarding Logs</a>
                 <a href="#driverUpdatesPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Updates</a>
+                <a href="{{ route('notifications.index') }}" class="driver-nav-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
                 <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
                 <hr class="text-white-50">

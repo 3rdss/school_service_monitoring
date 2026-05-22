@@ -245,6 +245,10 @@
                             </span>
                         </span>
 
+                        <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-outline-light admin-nav-btn">
+                            Notifications
+                        </a>
+
                         <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-light admin-nav-btn">
                             Profile
                         </a>
@@ -265,6 +269,10 @@
                             <span class="opacity-75">Parent</span>
                         </span>
 
+                        <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-outline-light parent-nav-btn">
+                            Notifications
+                        </a>
+
                         <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-light parent-nav-btn">
                             Profile
                         </a>
@@ -283,6 +291,10 @@
                         <span class="text-white small">
                             {{ $displayUserName }}
                         </span>
+
+                        <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-outline-light">
+                            Notifications
+                        </a>
 
                         <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-light">
                             Profile
@@ -370,6 +382,7 @@
                     <a href="{{ route('admin.feedback.index') }}" class="admin-menu-link {{ request()->routeIs('admin.feedback.*') ? 'active' : '' }}">Reports / Feedback</a>
 
                     <div class="admin-menu-section-label">Account</div>
+                    <a href="{{ route('notifications.index') }}" class="admin-menu-link">Notifications</a>
                     <a href="{{ route('profile.edit') }}" class="admin-menu-link">Profile</a>
                     @if (Route::has('privacy.agreement'))
                         <a href="{{ route('privacy.agreement') }}" class="admin-menu-link">Privacy Notice & User Agreement</a>

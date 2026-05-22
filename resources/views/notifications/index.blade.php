@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Notifications</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            min-height: 100vh;
+            color: #111827;
+            background:
+                radial-gradient(circle at top left, rgba(15, 23, 42, .05), transparent 30rem),
+                #f8fafc;
+        }
+
+        .notifications-navbar {
+            background: linear-gradient(90deg, #17472d, #1f5f3b);
+        }
+
+        .notifications-navbar-inner,
+        .notifications-shell {
+            max-width: 980px;
+        }
+
+        .notifications-navbar-inner {
+            min-height: 56px;
+        }
+
+        .notifications-navbar .navbar-brand {
+            font-size: 1.2rem;
+            line-height: 1.05;
+            letter-spacing: 0;
+        }
+
+        .notifications-page .btn-outline-light,
+        .notifications-page .btn-light,
+        .notifications-page .page-action-btn {
+            border-radius: 999px;
+            padding-left: .95rem;
+            padding-right: .95rem;
+        }
+
+        .notifications-page main.container {
+            padding-top: 2rem !important;
+            padding-bottom: 2.5rem !important;
+        }
+
+        .notifications-panel,
+        .notification-card {
+            border: 1px solid rgba(15, 23, 42, .08);
+            border-radius: 14px;
+            box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .06);
+        }
+
+        .notification-card {
+            box-shadow: 0 .35rem 1rem rgba(15, 23, 42, .05);
+        }
+
+        .notification-title,
+        .notification-body {
+            overflow-wrap: anywhere;
+            word-break: normal;
+        }
+
+        .notification-body {
+            color: #374151;
+            line-height: 1.45;
+        }
+
+        .notification-type-badge {
+            color: #374151;
+            background: #f8fafc;
+            border: 1px solid #e5e7eb;
+            font-weight: 700;
+        }
+
+        .remove-inbox-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            border-radius: 999px;
+            color: #4b5563;
+            border-color: #d1d5db;
+            background: #ffffff;
+            white-space: nowrap;
+        }
+
+        .remove-inbox-btn:hover,
+        .remove-inbox-btn:focus {
+            color: #1f2937;
+            border-color: #9ca3af;
+            background: #f9fafb;
+            box-shadow: none;
+        }
+
+        .remove-inbox-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1rem;
+            height: 1rem;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        @media (max-width: 767.98px) {
+            .notifications-navbar .container {
+                align-items: flex-start;
+                gap: .75rem;
+            }
+
+            .notifications-navbar .navbar-brand {
+                max-width: 100%;
+                line-height: 1.1;
+            }
+
+            .notifications-navbar .ms-auto {
+                width: 100%;
+                justify-content: flex-end;
+                flex-wrap: wrap;
+                margin-left: 0 !important;
+            }
+
+            .notifications-page main.container {
+                padding-top: 1rem !important;
+                padding-bottom: 1.5rem !important;
+            }
+
+            .notifications-panel,
+            .notification-card {
+                border-radius: 12px;
+            }
+
+            .remove-inbox-btn {
+                white-space: normal;
+            }
+        }
+    </style>
+</head>
+<body class="notifications-page">
+    <nav class="navbar navbar-expand-lg navbar-dark notifications-navbar shadow-sm">
+        <div class="container notifications-navbar-inner">
+            <span class="navbar-brand fw-semibold">School Service Monitoring</span>
+
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <a href="{{ route('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
+                <a href="{{ route('notifications.index') }}" class="btn btn-light btn-sm">Notifications</a>
+
+                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-5">
+        <div class="notifications-shell mx-auto">
+            <div class="mb-4">
+                <div>
+                    <h1 class="h3 fw-bold mb-1">Notifications</h1>
+                    <p class="text-muted mb-0">Recent alerts for your account.</p>
+                </div>
+            </div>
+
+            @if (session('success'))
+                <div class="alert alert-success shadow-sm">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            <section class="notifications-panel bg-white p-3 p-md-4">
+                @forelse ($notifications as $notification)
+                    <article class="notification-card bg-white p-3 mb-3">
+                        <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <span class="badge notification-type-badge">
+                                        {{ str($notification->type)->replace('_', ' ')->title() }}
+                                    </span>
+                                    <span class="small text-muted">
+                                        {{ optional($notification->created_at)->format('M d, Y h:i A') }}
+                                    </span>
+                                </div>
+
+                                <h2 class="h6 fw-bold mb-1 notification-title">{{ $notification->title }}</h2>
+                                <p class="mb-0 notification-body">{{ $notification->body }}</p>
+                            </div>
+
+                            <form
+                                method="POST"
+                                action="{{ route('notifications.dismiss', $notification) }}"
+                                class="mb-0 align-self-start flex-shrink-0"
+                                onsubmit="return confirm('Remove this notification from your inbox? This only hides it from this page.');"
+                            >
+                                @csrf
+                                <button type="submit" class="btn btn-sm remove-inbox-btn">
+                                    <span class="remove-inbox-icon" aria-hidden="true">&times;</span>
+                                    <span>Remove from Inbox</span>
+                                </button>
+                            </form>
+                        </div>
+                    </article>
+                @empty
+                    <div class="text-center text-muted py-5">
+                        <h2 class="h5 fw-bold text-dark mb-2">No notifications yet.</h2>
+                        <p class="mb-0">New account alerts will appear here when they are available.</p>
+                    </div>
+                @endforelse
+            </section>
+
+            <div class="mt-4">
+                {{ $notifications->links('pagination::bootstrap-5') }}
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @include('partials.toast-notifications')
+    @include('partials.fcm-init')
+    @include('partials.logout-freshness')
+</body>
+</html>

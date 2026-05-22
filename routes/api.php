@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\MobileDriverDashboardController;
 use App\Http\Controllers\Api\MobileDriverWaitingStateSnapshotController;
 use App\Http\Controllers\Api\MobileFcmTokenController;
 use App\Http\Controllers\Api\MobileFirebaseTokenController;
+use App\Http\Controllers\Api\MobileNotificationController;
 use App\Http\Controllers\Api\MobileParentDashboardController;
 use App\Http\Controllers\Api\MobileParentWaitingStateStatusController;
 use App\Http\Controllers\Api\MobileStudentDashboardController;
@@ -41,6 +42,12 @@ Route::prefix('mobile')->group(function (): void {
             Route::post('/firebase/custom-token', [MobileFirebaseTokenController::class, 'issue'])
                 ->name('api.mobile.firebase.custom-token');
 
+            Route::get('/notifications', [MobileNotificationController::class, 'index'])
+                ->name('api.mobile.notifications.index');
+
+            Route::post('/notifications/{notification}/dismiss', [MobileNotificationController::class, 'dismiss'])
+                ->name('api.mobile.notifications.dismiss');
+
             Route::get('/student/dashboard', [MobileStudentDashboardController::class, 'show'])
                 ->name('api.mobile.student.dashboard');
 
@@ -55,6 +62,12 @@ Route::prefix('mobile')->group(function (): void {
 
             Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
                 ->name('api.mobile.student.feedback.store');
+
+            Route::get('/student/feedback', [StudentFeedbackController::class, 'index'])
+                ->name('api.mobile.student.feedback.index');
+
+            Route::post('/student/feedback/{feedback}/dismiss', [StudentFeedbackController::class, 'dismiss'])
+                ->name('api.mobile.student.feedback.dismiss');
 
             Route::get('/student/waiting-state/status', [MobileStudentWaitingStateStatusController::class, 'show'])
                 ->name('api.mobile.student.waiting-state.status');

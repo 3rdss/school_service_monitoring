@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Student;
 use App\Models\StudentFeedback;
+use App\Models\StudentFeedbackDismissal;
 use App\Models\User;
 use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,57 @@ class StudentFeedbackController extends Controller
     public function __construct(
         private NotificationEventService $notificationEventService
     ) {
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user->role !== 'student') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only student accounts can access this mobile endpoint.',
+            ], 403);
+        }
+
+        $student = Student::where('user_id', $user->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->first();
+
+        if (!$student) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student profile not found.',
+            ], 404);
+        }
+
+        if ($student->status !== 'approved' || !(bool) $student->is_approved || !(bool) $user->is_approved) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only approved students can view feedback updates.',
+            ], 403);
+        }
+
+        $feedbackItems = StudentFeedback::where('student_id', $student->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->whereDoesntHave('dismissals', function ($query) use ($student) {
+                $query->where('student_id', $student->id)
+                    ->whereColumn('student_feedback_dismissals.dismissed_status', 'student_feedback.status')
+                    ->whereColumn('student_feedback_dismissals.dismissed_feedback_updated_at', 'student_feedback.updated_at');
+            })
+            ->latest('submitted_at')
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->map(fn (StudentFeedback $feedback): array => $this->feedbackResource($feedback))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'feedback' => $feedbackItems,
+            ],
+        ]);
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -118,6 +170,56 @@ class StudentFeedbackController extends Controller
             ->with('success', 'Your feedback has been submitted successfully.');
     }
 
+    public function dismiss(Request $request, StudentFeedback $feedback): JsonResponse
+    {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user->role !== 'student') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only student accounts can access this mobile endpoint.',
+            ], 403);
+        }
+
+        $student = Student::where('user_id', $user->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->first();
+
+        if (!$student) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student profile not found.',
+            ], 404);
+        }
+
+        if (
+            (int) $feedback->student_id !== (int) $student->id
+            || (int) $feedback->barangay_id !== (int) $user->barangay_id
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You can only dismiss your own feedback updates.',
+            ], 403);
+        }
+
+        StudentFeedbackDismissal::updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'student_feedback_id' => $feedback->id,
+            ],
+            [
+                'dismissed_status' => $feedback->status,
+                'dismissed_feedback_updated_at' => $feedback->updated_at,
+                'dismissed_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Feedback update hidden.',
+        ]);
+    }
+
     private function notifyAdminsOfNewFeedback(StudentFeedback $feedback, Student $student): void
     {
         try {
@@ -161,6 +263,23 @@ class StudentFeedbackController extends Controller
             ->toString();
 
         return "{$category}: {$feedback->subject}";
+    }
+
+    private function feedbackResource(StudentFeedback $feedback): array
+    {
+        return [
+            'id' => $feedback->id,
+            'category' => $feedback->category,
+            'category_label' => str($feedback->category)->replace('_', ' ')->title()->toString(),
+            'subject' => $feedback->subject,
+            'message' => $feedback->message,
+            'status' => $feedback->status,
+            'status_label' => str($feedback->status)->replace('_', ' ')->title()->toString(),
+            'submitted_at' => optional($feedback->submitted_at)?->toIso8601String(),
+            'submitted_at_label' => optional($feedback->submitted_at)?->format('M d, Y h:i A'),
+            'updated_at' => optional($feedback->updated_at)?->toIso8601String(),
+            'updated_at_label' => optional($feedback->updated_at)?->format('M d, Y h:i A'),
+        ];
     }
 
     private function shouldReturnJson(Request $request): bool

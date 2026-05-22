@@ -36,6 +36,7 @@ use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Admin\StudentFeedbackManagementController;
 use App\Http\Controllers\Admin\AdminTripHistoryController;
 use App\Http\Controllers\ContactRequestController;
+use App\Http\Controllers\NotificationInboxController;
 use App\Http\Controllers\SuperAdmin\ContactRequestInboxController;
 
 
@@ -75,6 +76,12 @@ Route::middleware(['auth', 'auth.nocache'])->group(function () {
 Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'redirect'])->name('dashboard');
 
+    Route::get('/notifications', [NotificationInboxController::class, 'index'])
+        ->name('notifications.index');
+
+    Route::post('/notifications/{notification}/dismiss', [NotificationInboxController::class, 'dismiss'])
+        ->name('notifications.dismiss');
+
     Route::get('/files/student-id/{student}', [FileAccessController::class, 'studentId'])
         ->name('files.student-id');
 
@@ -94,8 +101,20 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::get('/contact-requests', [ContactRequestInboxController::class, 'index'])
             ->name('superadmin.contact-requests.index');
 
+        Route::get('/contact-requests/archived', [ContactRequestInboxController::class, 'archived'])
+            ->name('superadmin.contact-requests.archived');
+
         Route::patch('/contact-requests/{contactRequest}/read', [ContactRequestInboxController::class, 'markAsRead'])
             ->name('superadmin.contact-requests.read');
+
+        Route::patch('/contact-requests/{contactRequest}/archive', [ContactRequestInboxController::class, 'archive'])
+            ->name('superadmin.contact-requests.archive');
+
+        Route::patch('/contact-requests/{contactRequest}/restore', [ContactRequestInboxController::class, 'restore'])
+            ->name('superadmin.contact-requests.restore');
+
+        Route::delete('/contact-requests/{contactRequest}', [ContactRequestInboxController::class, 'destroy'])
+            ->name('superadmin.contact-requests.destroy');
 
         Route::post('/barangays', [BarangayAdminManagementController::class, 'storeBarangay'])
             ->name('superadmin.barangays.store');

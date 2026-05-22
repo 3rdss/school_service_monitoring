@@ -31,6 +31,12 @@
         const toastEl = template.content.cloneNode(true).querySelector('.toast');
         toastEl.querySelector('.toast-title').textContent = title;
         toastEl.querySelector('.toast-body').textContent = body;
+
+        if (type === 'superadmin-contact-request') {
+            const toastHeader = toastEl.querySelector('.toast-header');
+            toastHeader.style.backgroundColor = '#0d6efd';
+            toastHeader.style.color = '#ffffff';
+        }
         
         container.appendChild(toastEl);
 

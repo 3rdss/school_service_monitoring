@@ -22,6 +22,7 @@ class NotificationEventService
     public const TYPE_STUDENT_FEEDBACK_STATUS_UPDATE = 'student_feedback_status_update';
     public const TYPE_ANNOUNCEMENT_ALERT = 'announcement_alert';
     public const TYPE_SCHEDULE_CHANGE_ALERT = 'schedule_change_alert';
+    public const TYPE_CONTACT_REQUEST_ALERT = 'contact_request_alert';
 
     public const STATUS_SENT = 'sent';
     public const STATUS_SKIPPED = 'skipped';
@@ -167,6 +168,7 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE => $this->buildStudentFeedbackStatusUpdateDedupeKey($data, $userId),
             self::TYPE_ANNOUNCEMENT_ALERT => $this->buildAnnouncementAlertDedupeKey($data, $userId),
             self::TYPE_SCHEDULE_CHANGE_ALERT => $this->buildScheduleChangeAlertDedupeKey($data, $userId),
+            self::TYPE_CONTACT_REQUEST_ALERT => $this->buildContactRequestAlertDedupeKey($data, $userId),
         };
     }
 
@@ -189,6 +191,7 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
             self::TYPE_ANNOUNCEMENT_ALERT,
             self::TYPE_SCHEDULE_CHANGE_ALERT,
+            self::TYPE_CONTACT_REQUEST_ALERT,
         ];
     }
 
@@ -270,6 +273,13 @@ class NotificationEventService
         $changedAt = $this->requiredDataValue($data, 'changed_at', self::TYPE_SCHEDULE_CHANGE_ALERT);
 
         return "schedule:{$scheduleId}:action:{$action}:changed:{$changedAt}:user:{$userId}:type:" . self::TYPE_SCHEDULE_CHANGE_ALERT;
+    }
+
+    private function buildContactRequestAlertDedupeKey(array $data, int $userId): string
+    {
+        $contactRequestId = $this->requiredDataValue($data, 'contact_request_id', self::TYPE_CONTACT_REQUEST_ALERT);
+
+        return "contact_request:{$contactRequestId}:user:{$userId}:type:" . self::TYPE_CONTACT_REQUEST_ALERT;
     }
 
     private function requiredDataValue(array $data, string $key, string $type): string

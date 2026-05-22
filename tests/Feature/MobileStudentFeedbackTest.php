@@ -3,6 +3,7 @@
 use App\Models\Barangay;
 use App\Models\Student;
 use App\Models\StudentFeedback;
+use App\Models\StudentFeedbackDismissal;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\NotificationEventService;
@@ -192,6 +193,123 @@ it('does not expose sensitive student fields in the mobile feedback response', f
         ->assertJsonMissing(['email' => 'mobile-feedback-sensitive@example.test'])
         ->assertJsonMissing(['contact_number' => '09999999999'])
         ->assertJsonMissing(['student_id_photo' => 'private/feedback-sensitive-id.jpg']);
+});
+
+it('lists only visible own feedback updates for an approved mobile student', function () {
+    $context = mobileStudentFeedbackContext();
+    $otherContext = mobileStudentFeedbackContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $visibleFeedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'category' => 'safety_concern',
+        'subject' => 'Loose handrail',
+        'message' => 'The bus handrail near the rear door feels loose.',
+        'status' => 'in_progress',
+        'submitted_at' => now(),
+    ]);
+
+    $hiddenFeedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'category' => 'bus_delay',
+        'subject' => 'Late bus',
+        'message' => 'The bus arrived late.',
+        'status' => 'submitted',
+        'submitted_at' => now()->subMinute(),
+    ]);
+
+    StudentFeedbackDismissal::create([
+        'student_id' => $context['student']->id,
+        'student_feedback_id' => $hiddenFeedback->id,
+        'dismissed_status' => $hiddenFeedback->status,
+        'dismissed_feedback_updated_at' => $hiddenFeedback->updated_at,
+        'dismissed_at' => now(),
+    ]);
+
+    StudentFeedback::create([
+        'barangay_id' => $otherContext['barangay']->id,
+        'student_id' => $otherContext['student']->id,
+        'category' => 'other',
+        'subject' => 'Other student feedback',
+        'message' => 'This should not leak.',
+        'status' => 'resolved',
+        'submitted_at' => now(),
+    ]);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/feedback')
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.feedback.0.id', $visibleFeedback->id)
+        ->assertJsonPath('data.feedback.0.category_label', 'Safety Concern')
+        ->assertJsonPath('data.feedback.0.status_label', 'In Progress')
+        ->assertJsonMissing(['subject' => 'Late bus'])
+        ->assertJsonMissing(['subject' => 'Other student feedback']);
+});
+
+it('dismisses own mobile feedback updates and shows them again after status changes', function () {
+    $context = mobileStudentFeedbackContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $feedback = StudentFeedback::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'category' => 'service_suggestion',
+        'subject' => 'Add signage',
+        'message' => 'Please add clearer pickup point signage.',
+        'status' => 'submitted',
+        'submitted_at' => now(),
+    ]);
+
+    $this->withToken($token)
+        ->postJson("/api/mobile/student/feedback/{$feedback->id}/dismiss")
+        ->assertOk()
+        ->assertJsonPath('message', 'Feedback update hidden.');
+
+    $this->assertDatabaseHas('student_feedback_dismissals', [
+        'student_id' => $context['student']->id,
+        'student_feedback_id' => $feedback->id,
+        'dismissed_status' => 'submitted',
+    ]);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/feedback')
+        ->assertOk()
+        ->assertJsonMissing(['subject' => 'Add signage']);
+
+    $feedback->forceFill([
+        'status' => 'resolved',
+        'updated_at' => now()->addMinute(),
+    ])->save();
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/feedback')
+        ->assertOk()
+        ->assertJsonPath('data.feedback.0.subject', 'Add signage')
+        ->assertJsonPath('data.feedback.0.status', 'resolved');
+});
+
+it('prevents mobile students from dismissing feedback owned by another student', function () {
+    $context = mobileStudentFeedbackContext();
+    $otherContext = mobileStudentFeedbackContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $feedback = StudentFeedback::create([
+        'barangay_id' => $otherContext['barangay']->id,
+        'student_id' => $otherContext['student']->id,
+        'category' => 'other',
+        'subject' => 'Other student feedback',
+        'message' => 'This belongs to someone else.',
+        'status' => 'submitted',
+        'submitted_at' => now(),
+    ]);
+
+    $this->withToken($token)
+        ->postJson("/api/mobile/student/feedback/{$feedback->id}/dismiss")
+        ->assertForbidden()
+        ->assertJsonPath('message', 'You can only dismiss your own feedback updates.');
 });
 
 function mobileStudentFeedbackContext(array $options = []): array

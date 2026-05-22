@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Contact Requests Inbox</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
@@ -183,6 +184,10 @@
             border-radius: .8rem;
         }
 
+        .archive-link-btn {
+            min-width: 150px;
+        }
+
         @media (max-width: 767.98px) {
             .owner-nav {
                 display: none !important;
@@ -190,6 +195,10 @@
 
             .owner-mobile-header {
                 display: flex;
+            }
+
+            .archive-link-btn {
+                width: 100%;
             }
         }
     </style>
@@ -262,6 +271,7 @@
                         <span class="badge text-bg-warning">{{ $unreadCount }}</span>
                     @endif
                 </a>
+                <a href="{{ route('superadmin.contact-requests.archived') }}" class="owner-menu-link">Archived Contact Requests</a>
 
                 <div class="owner-menu-section-label">Account</div>
                 <a href="{{ route('profile.edit') }}" class="owner-menu-link">Profile</a>
@@ -303,15 +313,23 @@
             </div>
         @endif
 
+        @if (session('error'))
+            <div class="alert alert-danger">
+                {{ session('error') }}
+            </div>
+        @endif
+
         <section class="owner-card bg-white p-4">
             <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-4">
                 <div>
                     <h2 class="h4 fw-bold mb-1">Inbox</h2>
                     <p class="text-muted mb-0">Newest contact requests appear first.</p>
                 </div>
-                <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-secondary align-self-md-start">
-                    Back to Dashboard
-                </a>
+                <div class="d-flex flex-wrap gap-2 align-self-md-start">
+                    <a href="{{ route('superadmin.contact-requests.archived') }}" class="btn btn-outline-secondary archive-link-btn">
+                        View Archived
+                    </a>
+                </div>
             </div>
 
             @forelse ($contactRequests as $contactRequest)
@@ -333,7 +351,8 @@
                             </div>
                         </div>
 
-                        @if ($contactRequest->status === 'unread')
+                        <div class="d-flex flex-wrap gap-2 align-self-lg-start">
+                            @if ($contactRequest->status === 'unread')
                             <form method="POST" action="{{ route('superadmin.contact-requests.read', $contactRequest) }}" class="mb-0">
                                 @csrf
                                 @method('PATCH')
@@ -341,7 +360,21 @@
                                     Mark as Read
                                 </button>
                             </form>
-                        @endif
+                            @endif
+
+                            <form
+                                method="POST"
+                                action="{{ route('superadmin.contact-requests.archive', $contactRequest) }}"
+                                class="mb-0"
+                                onsubmit="return confirm('Archive this contact request? You can restore it from Archived Contact Requests.');"
+                            >
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-outline-secondary">
+                                    Archive
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <div class="row g-3 mb-3">
@@ -372,5 +405,8 @@
             </div>
         </section>
     </main>
+
+    @include('partials.toast-notifications')
+    @include('partials.fcm-init')
 </body>
 </html>

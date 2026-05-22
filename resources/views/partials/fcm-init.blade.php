@@ -105,9 +105,12 @@
                     
                     const title = payload.notification?.title || 'System Notification';
                     const body = payload.notification?.body || 'You have a new update.';
+                    const toastType = payload.data?.type === 'contact_request_alert' && @json(auth()->user()?->role) === 'super_admin'
+                        ? 'superadmin-contact-request'
+                        : 'info';
                     
                     if (window.showAppNotification) {
-                        window.showAppNotification(title, body);
+                        window.showAppNotification(title, body, toastType);
                     }
                 });
             })

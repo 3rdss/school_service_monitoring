@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class NotificationEvent extends Model
 {
@@ -58,5 +59,10 @@ class NotificationEvent extends Model
     public function parent(): BelongsTo
     {
         return $this->belongsTo(ParentModel::class);
+    }
+
+    public function dismissals(): HasMany
+    {
+        return $this->hasMany(NotificationEventDismissal::class);
     }
 }

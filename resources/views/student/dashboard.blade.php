@@ -514,6 +514,8 @@
             </a>
 
             <div class="student-desktop-actions ms-auto d-none d-md-flex gap-2">
+                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Notifications</a>
+
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Profile</a>
 
                 <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
@@ -595,6 +597,7 @@
 
                 <div class="student-menu-section-label">Account</div>
                 <a href="{{ route('student.qr.index') }}" class="student-menu-link">My QR</a>
+                <a href="{{ route('notifications.index') }}" class="student-menu-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="student-menu-link">Profile</a>
                 <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
             </nav>

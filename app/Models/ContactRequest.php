@@ -13,5 +13,10 @@ class ContactRequest extends Model
         'phone',
         'message',
         'status',
+        'archived_at',
+    ];
+
+    protected $casts = [
+        'archived_at' => 'datetime',
     ];
 }

@@ -439,6 +439,7 @@
             @endif
 
             <div class="parent-menu-section-label">Account</div>
+            <a href="{{ route('notifications.index') }}" class="parent-menu-link">Notifications</a>
             <a href="{{ route('profile.edit') }}" class="parent-menu-link">Profile</a>
             @if (Route::has('privacy.agreement'))
                 <a href="{{ route('privacy.agreement') }}" class="parent-menu-link">Privacy Notice & User Agreement</a>

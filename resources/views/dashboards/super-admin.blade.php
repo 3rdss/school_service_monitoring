@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Super Admin Dashboard</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
@@ -487,6 +488,8 @@
            <div class="ms-auto d-flex align-items-center gap-2">
                 <span class="text-white small">Super Admin</span>
 
+                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Notifications</a>
+
                 <a href="{{ route('profile.edit') }}" class="btn btn-light btn-sm rounded-pill px-3">Profile</a>
 
                 <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
@@ -559,6 +562,7 @@
                 </a>
 
                 <div class="owner-menu-section-label">Account</div>
+                <a href="{{ route('notifications.index') }}" class="owner-menu-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="owner-menu-link">Profile</a>
                 @if (Route::has('privacy.agreement'))
                     <a href="{{ route('privacy.agreement') }}" class="owner-menu-link">Privacy Notice & User Agreement</a>
@@ -842,6 +846,9 @@
             });
         });
     </script>
+
+    @include('partials.toast-notifications')
+    @include('partials.fcm-init')
 
 </body>
 </html>
