@@ -65,12 +65,14 @@ class ParentDashboardController extends Controller
                 // Fetch context for ETA
                 $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
                     ->where('student_id', $linkedStudent->id)
+                    ->where('barangay_id', $user->barangay_id)
                     ->where('is_active', true)
                     ->latest('requested_at')
                     ->first();
 
                 $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
                     ->where('student_id', $linkedStudent->id)
+                    ->where('barangay_id', $user->barangay_id)
                     ->where('driver_response', 'cannot_wait')
                     ->where('is_active', false)
                     ->latest('driver_responded_at')
@@ -99,17 +101,14 @@ class ParentDashboardController extends Controller
                         ->first();
                 }
 
-                if (!$this->isActiveTrackedTrip($trackedTrip)) {
-                    $activeWaitingState = null;
-                    $latestClosedCannotWaitState = null;
-                } else {
-                    if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
-                        $activeWaitingState = null;
-                    }
-
+                if ($this->isActiveTrackedTrip($trackedTrip)) {
                     if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
                         $latestClosedCannotWaitState = null;
                     }
+                }
+
+                if ($activeWaitingState) {
+                    $latestClosedCannotWaitState = null;
                 }
 
                 if (!$assignedBus) {
@@ -190,12 +189,14 @@ class ParentDashboardController extends Controller
 
         $activeWaitingState = StudentWaitingState::with('pickupPoint')
             ->where('student_id', $linkedStudent->id)
+            ->where('barangay_id', $user->barangay_id)
             ->where('is_active', true)
             ->latest('requested_at')
             ->first();
 
         $latestClosedCannotWaitState = StudentWaitingState::with('pickupPoint')
             ->where('student_id', $linkedStudent->id)
+            ->where('barangay_id', $user->barangay_id)
             ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
             ->latest('driver_responded_at')
@@ -224,33 +225,37 @@ class ParentDashboardController extends Controller
         }
 
         if ($this->isActiveTrackedTrip($trackedTrip)) {
-            if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
-                $activeWaitingState = null;
-            }
-
             if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
                 $latestClosedCannotWaitState = null;
             }
+        }
 
-            if ($activeWaitingState) {
-                $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
+        if ($activeWaitingState) {
+            $latestClosedCannotWaitState = null;
+        }
 
-                return response()->json([
-                    'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
-                    'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
-                    'driver_response_label' => $driverResponseLabel,
-                    'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
-                ]);
-            }
+        if ($activeWaitingState) {
+            $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
 
-            if ($latestClosedCannotWaitState) {
-                return response()->json([
-                    'child_status' => 'Driver cannot wait',
-                    'child_status_class' => 'bg-danger',
-                    'driver_response_label' => 'Driver cannot wait',
-                    'wait_pickup_point' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? 'N/A',
-                ]);
-            }
+            return response()->json([
+                'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
+                'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
+                'driver_response_label' => $driverResponseLabel,
+                'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
+                'status_helper' => $activeWaitingState->driver_response
+                    ? 'Your child has an active request with a driver response.'
+                    : 'Your child has an active request. Waiting for driver response.',
+            ]);
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return response()->json([
+                'child_status' => 'Driver cannot wait',
+                'child_status_class' => 'bg-danger',
+                'driver_response_label' => 'Driver cannot wait',
+                'wait_pickup_point' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? 'N/A',
+                'status_helper' => 'The latest child request was closed by the driver.',
+            ]);
         }
 
         $lastBoardingTripId = $lastBoardingStop['trip_id'] ?? null;
@@ -264,6 +269,7 @@ class ParentDashboardController extends Controller
                 'child_status_class' => $lastBoardingMatchesTrackedTrip ? 'bg-primary' : 'bg-success',
                 'driver_response_label' => 'No response yet',
                 'wait_pickup_point' => 'N/A',
+                'status_helper' => 'Child status is based on the current active trip.',
             ]);
         }
 
@@ -273,6 +279,7 @@ class ParentDashboardController extends Controller
                 'child_status_class' => 'bg-info text-dark',
                 'driver_response_label' => 'No response yet',
                 'wait_pickup_point' => 'N/A',
+                'status_helper' => 'The latest boarding record belongs to the last tracked trip.',
             ]);
         }
 
@@ -281,6 +288,7 @@ class ParentDashboardController extends Controller
             'child_status_class' => 'bg-secondary',
             'driver_response_label' => 'No response yet',
             'wait_pickup_point' => 'N/A',
+            'status_helper' => 'There is no active tracked trip right now.',
         ]);
     }
 

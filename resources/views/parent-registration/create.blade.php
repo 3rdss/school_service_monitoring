@@ -489,7 +489,7 @@
                             accept=".jpg,.jpeg,.png,.pdf"
                             required
                         >
-                        <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.</div>
+                        <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 5MB.</div>
                     </section>
 
                     <section class="section-panel p-4 mb-4">

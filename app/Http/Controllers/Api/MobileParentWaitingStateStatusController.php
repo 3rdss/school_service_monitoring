@@ -116,15 +116,12 @@ class MobileParentWaitingStateStatusController extends Controller
             ->first();
 
         if ($this->isActiveTrackedTrip($trackedTrip)) {
-            if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
-                $activeWaitingState = null;
-            }
-
             if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
                 $latestClosedCannotWaitState = null;
             }
-        } else {
-            $activeWaitingState = null;
+        }
+
+        if ($activeWaitingState) {
             $latestClosedCannotWaitState = null;
         }
 
@@ -138,7 +135,7 @@ class MobileParentWaitingStateStatusController extends Controller
         $payload['status'] = [
             'can_monitor' => true,
             'current_status' => $currentStatus,
-            'status_message' => $this->statusMessage($assignedBus, $trackedTrip),
+            'status_message' => $this->statusMessage($assignedBus, $trackedTrip, $activeWaitingState, $latestClosedCannotWaitState),
             'driver_response_label' => $activeWaitingState
                 ? $this->driverResponseLabel($activeWaitingState->driver_response)
                 : ($latestClosedCannotWaitState ? 'Driver cannot wait' : 'No response yet'),
@@ -230,17 +227,17 @@ class MobileParentWaitingStateStatusController extends Controller
         ?Trip $trackedTrip,
         ?BoardingLog $latestBoarding
     ): string {
+        if ($activeWaitingState) {
+            return $activeWaitingState->driver_response
+                ? $this->driverResponseLabel($activeWaitingState->driver_response)
+                : 'Waiting';
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return 'Driver cannot wait';
+        }
+
         if ($this->isActiveTrackedTrip($trackedTrip)) {
-            if ($activeWaitingState) {
-                return $activeWaitingState->driver_response
-                    ? $this->driverResponseLabel($activeWaitingState->driver_response)
-                    : 'Waiting';
-            }
-
-            if ($latestClosedCannotWaitState) {
-                return 'Driver cannot wait';
-            }
-
             if ($latestBoarding && (int) $latestBoarding->trip_id === (int) $trackedTrip->id) {
                 return 'Boarded';
             }
@@ -259,8 +256,22 @@ class MobileParentWaitingStateStatusController extends Controller
         return 'No Active Trip';
     }
 
-    private function statusMessage(?Bus $assignedBus, ?Trip $trackedTrip): ?string
-    {
+    private function statusMessage(
+        ?Bus $assignedBus,
+        ?Trip $trackedTrip,
+        ?StudentWaitingState $activeWaitingState = null,
+        ?StudentWaitingState $latestClosedCannotWaitState = null
+    ): ?string {
+        if ($activeWaitingState) {
+            return $activeWaitingState->driver_response
+                ? 'Your child has an active request with a driver response.'
+                : 'Your child has an active request. Waiting for driver response.';
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return 'The latest child request was closed by the driver.';
+        }
+
         if (!$assignedBus) {
             return 'No readable bus context is available yet for this linked student.';
         }

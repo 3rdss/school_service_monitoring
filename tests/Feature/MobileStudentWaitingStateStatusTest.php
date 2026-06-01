@@ -142,9 +142,9 @@ it('returns current-trip closed cannot-wait state for an approved student', func
         ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', $context['pickupPoint']->pickup_point_name);
 });
 
-it('hides stale closed cannot-wait state when no current active trip exists', function () {
+it('returns closed cannot-wait state even when no current active trip exists', function () {
     $context = mobileStudentWaitingStatusContext();
-    StudentWaitingState::create([
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
         'student_id' => $context['student']->id,
         'bus_id' => $context['bus']->id,
@@ -154,6 +154,56 @@ it('hides stale closed cannot-wait state when no current active trip exists', fu
         'driver_response' => 'cannot_wait',
         'requested_at' => now()->subHours(2),
         'driver_responded_at' => now()->subHour(),
+        'is_active' => false,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.current_status', 'Driver Cannot Wait')
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.bus_name', $context['bus']->bus_name)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', $context['pickupPoint']->pickup_point_name);
+});
+
+it('keeps active waiting state priority over closed cannot-wait notices', function () {
+    $context = mobileStudentWaitingStatusContext();
+    $activeWaitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'im_here',
+        'requested_at' => now(),
+        'is_active' => true,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.current_status', "I'm Here Active")
+        ->assertJsonPath('active_waiting_state.id', $activeWaitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('does not leak another students closed cannot-wait state', function () {
+    $context = mobileStudentWaitingStatusContext();
+    $otherUser = mobileStudentWaitingStatusUser('student', $context['barangay']->id);
+    $otherStudent = mobileStudentWaitingStatusStudent($context['barangay']->id, $otherUser->id);
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $otherStudent->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => now()->subMinutes(15),
+        'driver_responded_at' => now()->subMinutes(10),
         'is_active' => false,
     ]);
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;

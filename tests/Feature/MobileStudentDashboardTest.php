@@ -140,7 +140,7 @@ it('returns approved student dashboard summary data', function () {
         ->assertJsonMissingPath('student.student_id_photo');
 });
 
-it('hides old closed cannot-wait states when no current active trip exists', function () {
+it('returns closed cannot-wait state even when no current active trip exists', function () {
     $barangay = mobileStudentDashboardBarangay();
     $user = mobileStudentDashboardUser('student', $barangay->id);
     $student = mobileStudentDashboardStudent($barangay->id, $user->id, [
@@ -164,7 +164,7 @@ it('hides old closed cannot-wait states when no current active trip exists', fun
         'radius_meters' => 100,
     ]);
 
-    StudentWaitingState::create([
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $barangay->id,
         'student_id' => $student->id,
         'bus_id' => $bus->id,
@@ -182,7 +182,107 @@ it('hides old closed cannot-wait states when no current active trip exists', fun
     $this->withToken($token)
         ->getJson('/api/mobile/student/dashboard')
         ->assertOk()
+        ->assertJsonPath('dashboard.current_status', 'Driver Cannot Wait')
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Old Stop')
+        ->assertJsonPath('latest_closed_cannot_wait_state.driver_responded_at_timestamp', $waitingState->driver_responded_at->timestamp);
+});
+
+it('keeps active request priority over closed cannot-wait notices', function () {
+    $barangay = mobileStudentDashboardBarangay();
+    $user = mobileStudentDashboardUser('student', $barangay->id);
+    $student = mobileStudentDashboardStudent($barangay->id, $user->id, [
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $route = mobileStudentDashboardRoute($barangay->id);
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Bus API Active',
+        'plate_number' => 'API-2001',
+        'status' => 'available',
+    ]);
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $barangay->id,
+        'route_model_id' => $route->id,
+        'pickup_point_name' => 'Priority Stop',
+        'latitude' => 15.4234567,
+        'longitude' => 120.4234567,
+        'radius_meters' => 100,
+    ]);
+
+    $activeWaitingState = StudentWaitingState::create([
+        'barangay_id' => $barangay->id,
+        'student_id' => $student->id,
+        'bus_id' => $bus->id,
+        'route_model_id' => $route->id,
+        'pickup_point_id' => $pickupPoint->id,
+        'action_type' => 'wait_request',
+        'requested_at' => now(),
+        'is_active' => true,
+    ]);
+
+    $token = $user->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.current_status', 'Wait Request Active')
+        ->assertJsonPath('active_waiting_state.id', $activeWaitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('does not leak another students closed cannot-wait state', function () {
+    $barangay = mobileStudentDashboardBarangay();
+    $user = mobileStudentDashboardUser('student', $barangay->id);
+    $student = mobileStudentDashboardStudent($barangay->id, $user->id, [
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $otherUser = mobileStudentDashboardUser('student', $barangay->id);
+    $otherStudent = mobileStudentDashboardStudent($barangay->id, $otherUser->id, [
+        'student_id_number' => 'MSD-OTHER-' . fake()->unique()->numberBetween(10000, 99999),
+    ]);
+    $route = mobileStudentDashboardRoute($barangay->id);
+    $bus = Bus::create([
+        'barangay_id' => $barangay->id,
+        'route_id' => $route->id,
+        'bus_name' => 'Bus API Private',
+        'plate_number' => 'API-3001',
+        'status' => 'available',
+    ]);
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $barangay->id,
+        'route_model_id' => $route->id,
+        'pickup_point_name' => 'Private Stop',
+        'latitude' => 15.5234567,
+        'longitude' => 120.5234567,
+        'radius_meters' => 100,
+    ]);
+
+    StudentWaitingState::create([
+        'barangay_id' => $barangay->id,
+        'student_id' => $otherStudent->id,
+        'bus_id' => $bus->id,
+        'route_model_id' => $route->id,
+        'pickup_point_id' => $pickupPoint->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => now()->subMinutes(20),
+        'driver_responded_at' => now()->subMinutes(10),
+        'is_active' => false,
+    ]);
+
+    $token = $user->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/dashboard')
+        ->assertOk()
+        ->assertJsonPath('student.id', $student->id)
         ->assertJsonPath('dashboard.current_status', 'No Active Request')
+        ->assertJsonPath('active_waiting_state', null)
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
 

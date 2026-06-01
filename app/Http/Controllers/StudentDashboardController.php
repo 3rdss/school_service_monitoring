@@ -10,7 +10,6 @@ use App\Models\Student;
 use App\Models\StudentFeedback;
 use App\Models\StudentFeedbackDismissal;
 use App\Models\StudentWaitingState;
-use App\Models\Trip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,7 +97,7 @@ class StudentDashboardController extends Controller
                 ->latest('driver_responded_at')
                 ->first();
 
-            if (!$this->waitingStateBelongsToCurrentActiveTrip($latestClosedCannotWaitState)) {
+            if ($activeWaitingState) {
                 $latestClosedCannotWaitState = null;
             }
 
@@ -248,7 +247,7 @@ class StudentDashboardController extends Controller
             ->latest('driver_responded_at')
             ->first();
 
-        if (!$this->waitingStateBelongsToCurrentActiveTrip($latestClosedCannotWaitState)) {
+        if ($activeWaitingState) {
             $latestClosedCannotWaitState = null;
         }
 
@@ -281,28 +280,4 @@ class StudentDashboardController extends Controller
         ]);
     }
 
-    private function waitingStateBelongsToCurrentActiveTrip(?StudentWaitingState $waitingState): bool
-    {
-        if (!$waitingState) {
-            return false;
-        }
-
-        $activeTrip = Trip::where('barangay_id', $waitingState->barangay_id)
-            ->where('bus_id', $waitingState->bus_id)
-            ->where('route_model_id', $waitingState->route_model_id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->latest('id')
-            ->first();
-
-        if (!$activeTrip) {
-            return false;
-        }
-
-        if ($waitingState->requested_at && $activeTrip->started_at) {
-            return $waitingState->requested_at->greaterThanOrEqualTo($activeTrip->started_at);
-        }
-
-        return true;
-    }
 }

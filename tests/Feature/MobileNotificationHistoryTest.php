@@ -65,6 +65,118 @@ it('only returns notifications for the authenticated mobile user', function () {
         ->assertJsonMissing(['title' => 'Other User Notification']);
 });
 
+it('shows bus arrived pickup notification details in the student mobile inbox', function () {
+    $studentContext = mobileNotificationContext([
+        'role' => 'student',
+        'email' => 'mobile-pickup-student@example.test',
+    ]);
+
+    $studentToken = $studentContext['user']
+        ->createToken('student-phone', ['mobile:student'])
+        ->plainTextToken;
+
+    $studentNotification = mobileNotificationEvent(
+        $studentContext['barangay']->id,
+        $studentContext['user']->id,
+        [
+            'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+            'title' => 'Bus has arrived',
+            'body' => 'Your school service has arrived at your pickup point.',
+            'data' => [
+                'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+                'trip_id' => '11',
+                'bus_id' => '22',
+                'route_model_id' => '33',
+                'pickup_point_id' => '44',
+                'click_action' => '/student/dashboard',
+            ],
+        ]
+    );
+
+    $this->withToken($studentToken)
+        ->getJson('/api/mobile/notifications')
+        ->assertOk()
+        ->assertJsonPath('data.notifications.0.id', $studentNotification->id)
+        ->assertJsonPath('data.notifications.0.type', NotificationEventService::TYPE_BUS_ARRIVED_PICKUP)
+        ->assertJsonPath('data.notifications.0.title', 'Bus has arrived')
+        ->assertJsonPath('data.notifications.0.body', 'Your school service has arrived at your pickup point.')
+        ->assertJsonPath('data.notifications.0.data.pickup_point_id', '44')
+        ->assertJsonPath('data.notifications.0.data.click_action', '/student/dashboard');
+});
+
+it('shows bus arrived pickup notification details in the parent mobile inbox', function () {
+    $parentContext = mobileNotificationContext([
+        'role' => 'parent',
+        'email' => 'mobile-pickup-parent@example.test',
+    ]);
+
+    $parentToken = $parentContext['user']
+        ->createToken('parent-phone', ['mobile:parent'])
+        ->plainTextToken;
+
+    $parentNotification = mobileNotificationEvent(
+        $parentContext['barangay']->id,
+        $parentContext['user']->id,
+        [
+            'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+            'title' => 'Bus has arrived',
+            'body' => 'Your school service has arrived at your pickup point.',
+            'data' => [
+                'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+                'trip_id' => '11',
+                'bus_id' => '22',
+                'route_model_id' => '33',
+                'pickup_point_id' => '44',
+                'click_action' => '/parent/dashboard',
+            ],
+        ]
+    );
+
+    $this->withToken($parentToken)
+        ->getJson('/api/mobile/notifications')
+        ->assertOk()
+        ->assertJsonPath('data.notifications.0.id', $parentNotification->id)
+        ->assertJsonPath('data.notifications.0.type', NotificationEventService::TYPE_BUS_ARRIVED_PICKUP)
+        ->assertJsonPath('data.notifications.0.body', 'Your school service has arrived at your pickup point.')
+        ->assertJsonPath('data.notifications.0.data.pickup_point_id', '44')
+        ->assertJsonPath('data.notifications.0.data.click_action', '/parent/dashboard');
+});
+
+it('does not leak bus arrived pickup notifications to another mobile user', function () {
+    $studentContext = mobileNotificationContext([
+        'role' => 'student',
+        'email' => 'mobile-pickup-leak-source@example.test',
+    ]);
+    $otherContext = mobileNotificationContext([
+        'role' => 'student',
+        'email' => 'mobile-pickup-other@example.test',
+    ]);
+
+    $otherToken = $otherContext['user']
+        ->createToken('other-phone', ['mobile:student'])
+        ->plainTextToken;
+
+    mobileNotificationEvent(
+        $studentContext['barangay']->id,
+        $studentContext['user']->id,
+        [
+            'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+            'title' => 'Bus has arrived',
+            'body' => 'Your school service has arrived at your pickup point.',
+            'data' => [
+                'type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP,
+                'click_action' => '/student/dashboard',
+            ],
+        ]
+    );
+
+    $this->withToken($otherToken)
+        ->getJson('/api/mobile/notifications')
+        ->assertOk()
+        ->assertJsonPath('data.notifications', [])
+        ->assertJsonMissing(['type' => NotificationEventService::TYPE_BUS_ARRIVED_PICKUP]);
+});
+
 it('does not leak notifications that belong to another mobile user', function () {
     $context = mobileNotificationContext();
     $otherContext = mobileNotificationContext();

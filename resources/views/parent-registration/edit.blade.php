@@ -151,7 +151,7 @@
                                     @if (! $parent->proof_document) required @endif
                                 >
                                 <div class="form-text">
-                                    Upload a new file only if you want to replace the current one. Required if no current file exists. Allowed file types: JPG, JPEG, PNG, PDF. Max size: 4MB.
+                                    Upload a new file only if you want to replace the current one. Required if no current file exists. Allowed file types: JPG, JPEG, PNG, PDF. Max size: 5MB.
                                 </div>
                             </div>
 

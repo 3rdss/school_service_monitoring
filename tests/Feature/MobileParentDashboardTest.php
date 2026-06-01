@@ -138,23 +138,61 @@ it('does not link a student from another barangay with the same student number',
         ->assertJsonMissing(['full_name' => 'Wrong Barangay Student']);
 });
 
-it('hides old closed cannot-wait states when the tracked trip ended', function () {
+it('returns linked child active wait request even when there is no active trip', function () {
     $context = mobileParentDashboardContext();
-    $startedAt = now()->subMinutes(45);
-    $endedAt = now()->subMinutes(15);
 
-    Trip::create([
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
-        'driver_id' => $context['driver']->id,
+        'student_id' => $context['student']->id,
         'bus_id' => $context['bus']->id,
         'route_model_id' => $context['route']->id,
-        'trip_status' => 'ended',
-        'trip_direction' => 'outbound',
-        'started_at' => $startedAt,
-        'ended_at' => $endedAt,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'requested_at' => now()->subMinutes(4),
+        'is_active' => true,
     ]);
 
-    StudentWaitingState::create([
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.current_status', 'Waiting')
+        ->assertJsonPath('active_waiting_state.id', $waitingState->id)
+        ->assertJsonPath('active_waiting_state.action_type', 'wait_request')
+        ->assertJsonPath('active_waiting_state.pickup_point.pickup_point_name', 'Parent Mobile Pickup')
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('returns linked child active im here state even when there is no active trip', function () {
+    $context = mobileParentDashboardContext();
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'im_here',
+        'requested_at' => now()->subMinutes(2),
+        'is_active' => true,
+    ]);
+
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.current_status', 'Waiting')
+        ->assertJsonPath('active_waiting_state.id', $waitingState->id)
+        ->assertJsonPath('active_waiting_state.action_type', 'im_here')
+        ->assertJsonPath('active_waiting_state.action_label', "I'm at the Pick-up Point");
+});
+
+it('returns linked child closed cannot-wait state even when there is no active trip', function () {
+    $context = mobileParentDashboardContext();
+
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
         'student_id' => $context['student']->id,
         'bus_id' => $context['bus']->id,
@@ -162,9 +200,9 @@ it('hides old closed cannot-wait states when the tracked trip ended', function (
         'pickup_point_id' => $context['pickupPoint']->id,
         'action_type' => 'wait_request',
         'driver_response' => 'cannot_wait',
-        'requested_at' => $startedAt->copy()->addMinutes(5),
-        'driver_responded_at' => $startedAt->copy()->addMinutes(8),
-        'completed_at' => $startedAt->copy()->addMinutes(8),
+        'requested_at' => now()->subMinutes(30),
+        'driver_responded_at' => now()->subMinutes(25),
+        'completed_at' => now()->subMinutes(25),
         'is_active' => false,
     ]);
 
@@ -173,8 +211,10 @@ it('hides old closed cannot-wait states when the tracked trip ended', function (
     $this->withToken($token)
         ->getJson('/api/mobile/parent/dashboard')
         ->assertOk()
-        ->assertJsonPath('dashboard.current_status', 'No Active Trip')
-        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+        ->assertJsonPath('dashboard.current_status', 'Driver cannot wait')
+        ->assertJsonPath('dashboard.tracking_message', 'The latest child request was closed by the driver.')
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Parent Mobile Pickup');
 });
 
 it('returns current-trip cannot-wait state when it belongs to an active trip', function () {

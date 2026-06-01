@@ -34,7 +34,7 @@ class StudentRegistrationController extends Controller
             'student_id_number' => ['required', 'regex:/^20\d{7}$/', 'unique:students,student_id_number'],
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
-            'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'privacy_terms_agreed' => 'accepted',
         ], [
             'contact_number.required' => 'Contact number is required.',
@@ -42,7 +42,7 @@ class StudentRegistrationController extends Controller
             'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
             'student_id_photo.required' => 'Student ID picture is required.',
             'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 5MB.',
             'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
@@ -112,8 +112,8 @@ class StudentRegistrationController extends Controller
         }
 
         $studentIdPhotoRule = $student->student_id_photo
-            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048'
-            : 'required|file|mimes:jpg,jpeg,png,pdf|max:2048';
+            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
+            : 'required|file|mimes:jpg,jpeg,png,pdf|max:5120';
 
         $validated = $request->validate([
             'barangay_id' => 'required|exists:barangays,id',
@@ -130,7 +130,7 @@ class StudentRegistrationController extends Controller
             'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
             'student_id_photo.required' => 'Student ID picture is required because no current file exists.',
             'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 2MB.',
+            'student_id_photo.max' => 'Student ID photo must not exceed 5MB.',
         ]);
 
         $studentIdPhotoPath = $student->student_id_photo;

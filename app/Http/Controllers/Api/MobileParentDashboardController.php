@@ -94,12 +94,14 @@ class MobileParentDashboardController extends Controller
 
         $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
+            ->where('barangay_id', $user->barangay_id)
             ->where('is_active', true)
             ->latest('requested_at')
             ->first();
 
         $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
+            ->where('barangay_id', $user->barangay_id)
             ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
             ->latest('driver_responded_at')
@@ -122,17 +124,14 @@ class MobileParentDashboardController extends Controller
                 ->first();
         }
 
-        if (!$this->isActiveTrackedTrip($trackedTrip)) {
-            $activeWaitingState = null;
-            $latestClosedCannotWaitState = null;
-        } else {
-            if (!$this->waitingStateBelongsToActiveTrip($activeWaitingState, $trackedTrip)) {
-                $activeWaitingState = null;
-            }
-
+        if ($this->isActiveTrackedTrip($trackedTrip)) {
             if (!$this->waitingStateBelongsToActiveTrip($latestClosedCannotWaitState, $trackedTrip)) {
                 $latestClosedCannotWaitState = null;
             }
+        }
+
+        if ($activeWaitingState) {
+            $latestClosedCannotWaitState = null;
         }
 
         $canMonitor = $assignedBus
@@ -153,7 +152,7 @@ class MobileParentDashboardController extends Controller
             'can_monitor' => (bool) $canMonitor,
             'approval_status' => $parent->status,
             'current_status' => $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState, $trackedTrip, $latestBoarding),
-            'tracking_message' => $this->trackingMessage($assignedBus, $canMonitor),
+            'tracking_message' => $this->trackingMessage($assignedBus, $canMonitor, $activeWaitingState, $latestClosedCannotWaitState),
         ];
         $payload['bus_trip_summary'] = $this->busTripSummaryPayload($assignedBus, $trackedTrip);
         $payload['active_waiting_state'] = $this->waitingStatePayload($activeWaitingState);
@@ -315,17 +314,17 @@ class MobileParentDashboardController extends Controller
         ?Trip $trackedTrip,
         ?BoardingLog $latestBoarding
     ): string {
+        if ($activeWaitingState) {
+            return $activeWaitingState->driver_response
+                ? $this->driverResponseLabel($activeWaitingState->driver_response)
+                : 'Waiting';
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return 'Driver cannot wait';
+        }
+
         if ($this->isActiveTrackedTrip($trackedTrip)) {
-            if ($activeWaitingState) {
-                return $activeWaitingState->driver_response
-                    ? $this->driverResponseLabel($activeWaitingState->driver_response)
-                    : 'Waiting';
-            }
-
-            if ($latestClosedCannotWaitState) {
-                return 'Driver cannot wait';
-            }
-
             if ($latestBoarding && (int) $latestBoarding->trip_id === (int) $trackedTrip->id) {
                 return 'Boarded';
             }
@@ -344,8 +343,22 @@ class MobileParentDashboardController extends Controller
         return 'No Active Trip';
     }
 
-    private function trackingMessage(?Bus $assignedBus, bool $canMonitor): ?string
-    {
+    private function trackingMessage(
+        ?Bus $assignedBus,
+        bool $canMonitor,
+        ?StudentWaitingState $activeWaitingState = null,
+        ?StudentWaitingState $latestClosedCannotWaitState = null
+    ): ?string {
+        if ($activeWaitingState) {
+            return $activeWaitingState->driver_response
+                ? 'Your child has an active request with a driver response.'
+                : 'Your child has an active request. Waiting for driver response.';
+        }
+
+        if ($latestClosedCannotWaitState) {
+            return 'The latest child request was closed by the driver.';
+        }
+
         if (!$assignedBus) {
             return 'No readable bus context is available yet for this linked student.';
         }

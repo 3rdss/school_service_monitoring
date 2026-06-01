@@ -34,7 +34,7 @@ class ParentRegistrationController extends Controller
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'regex:/^20\d{7}$/'],
             'relationship' => 'required|string|max:255',
-            'proof_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:4096',
+            'proof_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'privacy_terms_agreed' => 'accepted',
         ], [
             'contact_number.required' => 'Contact number is required.',
@@ -43,7 +43,7 @@ class ParentRegistrationController extends Controller
             'relationship.required' => 'Relationship is required.',
             'proof_document.required' => 'Proof document is required.',
             'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
-            'proof_document.max' => 'Proof document must not exceed 4MB.',
+            'proof_document.max' => 'Proof document must not exceed 5MB.',
             'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
@@ -137,8 +137,8 @@ class ParentRegistrationController extends Controller
         }
 
         $proofDocumentRule = $parent->proof_document
-            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:4096'
-            : 'required|file|mimes:jpg,jpeg,png,pdf|max:4096';
+            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
+            : 'required|file|mimes:jpg,jpeg,png,pdf|max:5120';
 
         $validated = $request->validate([
             'barangay_id' => 'required|exists:barangays,id',
@@ -155,7 +155,7 @@ class ParentRegistrationController extends Controller
             'relationship.required' => 'Relationship is required.',
             'proof_document.required' => 'Proof document is required because no current file exists.',
             'proof_document.mimes' => 'Proof document must be a JPG, JPEG, PNG, or PDF file.',
-            'proof_document.max' => 'Proof document must not exceed 4MB.',
+            'proof_document.max' => 'Proof document must not exceed 5MB.',
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])

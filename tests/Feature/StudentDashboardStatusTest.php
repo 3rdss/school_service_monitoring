@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('keeps active waiting state visible without changing wait request behavior', function () {
+it('keeps active waiting state priority over closed cannot wait notices', function () {
     $context = studentDashboardStatusContext();
 
     StudentWaitingState::create([
@@ -30,6 +30,22 @@ it('keeps active waiting state visible without changing wait request behavior', 
         'is_active' => true,
     ]);
 
+    $otherStudent = studentDashboardStatusOtherStudent($context);
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $otherStudent->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => now()->subMinutes(10),
+        'driver_responded_at' => now()->subMinute(),
+        'completed_at' => now()->subMinute(),
+        'is_active' => false,
+    ]);
+
     $this->actingAs($context['studentUser'])
         ->getJson(route('student.waiting-states.status'))
         ->assertOk()
@@ -37,10 +53,10 @@ it('keeps active waiting state visible without changing wait request behavior', 
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
 
-it('hides old closed cannot wait when no active trip is running', function () {
+it('returns closed cannot wait when no active trip is running', function () {
     $context = studentDashboardStatusContext();
 
-    StudentWaitingState::create([
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
         'student_id' => $context['student']->id,
         'bus_id' => $context['bus']->id,
@@ -58,7 +74,8 @@ it('hides old closed cannot wait when no active trip is running', function () {
         ->getJson(route('student.waiting-states.status'))
         ->assertOk()
         ->assertJsonPath('active_waiting_state', null)
-        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Student Status Pickup');
 });
 
 it('shows closed cannot wait when it belongs to the current active trip', function () {
@@ -97,43 +114,21 @@ it('shows closed cannot wait when it belongs to the current active trip', functi
         ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Student Status Pickup');
 });
 
-it('hides closed cannot wait from an older trip after a new trip starts', function () {
+it('does not leak another students closed cannot wait', function () {
     $context = studentDashboardStatusContext();
-    $oldStartedAt = now()->subHour();
-    $oldEndedAt = now()->subMinutes(30);
-    $newStartedAt = now()->subMinutes(5);
-
-    Trip::create([
-        'barangay_id' => $context['barangay']->id,
-        'driver_id' => $context['driver']->id,
-        'bus_id' => $context['bus']->id,
-        'route_model_id' => $context['route']->id,
-        'trip_status' => 'ended',
-        'started_at' => $oldStartedAt,
-        'ended_at' => $oldEndedAt,
-    ]);
-
-    Trip::create([
-        'barangay_id' => $context['barangay']->id,
-        'driver_id' => $context['driver']->id,
-        'bus_id' => $context['bus']->id,
-        'route_model_id' => $context['route']->id,
-        'trip_status' => 'active',
-        'started_at' => $newStartedAt,
-        'ended_at' => null,
-    ]);
+    $otherStudent = studentDashboardStatusOtherStudent($context);
 
     StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
-        'student_id' => $context['student']->id,
+        'student_id' => $otherStudent->id,
         'bus_id' => $context['bus']->id,
         'route_model_id' => $context['route']->id,
         'pickup_point_id' => $context['pickupPoint']->id,
         'action_type' => 'wait_request',
         'driver_response' => 'cannot_wait',
-        'requested_at' => $oldStartedAt->copy()->addMinutes(5),
-        'driver_responded_at' => $oldStartedAt->copy()->addMinutes(8),
-        'completed_at' => $oldStartedAt->copy()->addMinutes(8),
+        'requested_at' => now()->subMinutes(10),
+        'driver_responded_at' => now()->subMinutes(5),
+        'completed_at' => now()->subMinutes(5),
         'is_active' => false,
     ]);
 
@@ -142,6 +137,31 @@ it('hides closed cannot wait from an older trip after a new trip starts', functi
         ->assertOk()
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
+
+function studentDashboardStatusOtherStudent(array $context): Student
+{
+    $studentUser = User::factory()->create([
+        'name' => 'Other Student Status Student User',
+        'role' => 'student',
+        'barangay_id' => $context['barangay']->id,
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+    ]);
+
+    return Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $context['barangay']->id,
+        'student_id_number' => '9' . fake()->unique()->numerify('########'),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Other Student Status Student',
+        'email' => 'other-student-status-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09171234568',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+}
 
 function studentDashboardStatusContext(): array
 {

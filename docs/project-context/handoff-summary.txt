@@ -1245,3 +1245,86 @@ MOBILE WEB-TO-APP PARITY CHECKLIST:
 Testing direction: assistant should run backend automated tests by default. Thunder Client/manual tests are optional and only needed for real-request walkthroughs or real-device confidence checks.
 Next main feature step is Student Live Tracking / Map Screen using Firebase custom token + Firestore read-only tracking while driver location writes continue through Laravel API. If choosing to stay on web before returning to Flutter, the next web notification step should be a focused Web Notification Bell/History design/implementation plan for roles that need it, reusing notification_events and notification_event_dismissals and not deleting contact_requests.
 Keep Flutter writes through Laravel API only; Firestore remains read-only live tracking for clients.
+
+LATEST FLUTTER MOBILE STATE - 2026-05-25:
+- Flutter app lives in C:\xampp\htdocs\school_service_mobile.
+- Student dashboard is now the main daily student flow. It includes QR, shared notification inbox, feedback submit/history/dismiss, Today's Ride selected-bus workflow, Wait Request / I'm Here, current request clear, cannot-wait local dismiss, 8-second waiting-state polling, and selected-bus live tracking preview.
+- Student Today's Ride should remain the single selected-bus workflow. Do not re-add a duplicate Available Buses card or a duplicate separate Live Tracking app-bar icon unless explicitly requested.
+- Student live tracking uses Laravel Firebase custom token plus Firestore read-only live bus docs. Flutter must not write to Firestore. Android GoogleMap rendering is guarded for Android only; Chrome/web/laptop uses fallback live status cards. Keep the fallback smooth and avoid rebuilding/reconnecting the Firestore stream unnecessarily during polling.
+- Parent dashboard is implemented and read-only. It uses GET /api/mobile/parent/dashboard and 8-second GET /api/mobile/parent/waiting-state/status polling. Parent can see linked child, child status, child request/driver response, bus/trip summary, live tracking preview when context exists, latest boarding, announcements, refresh, logout, and notifications. Parent has no action buttons.
+- Parent live tracking preview reuses the student live tracking preview component but remains read-only and parent-friendly. It should only appear when parent can monitor, barangay_id exists, and tracked bus context exists.
+- Mobile notification inbox is now shared. The old student-only notification screen was moved/renamed to lib/src/features/notifications/mobile_notifications_screen.dart with MobileNotificationsScreen. Student and parent dashboards both use this shared screen. The backend still filters notifications by authenticated user_id, so notifications are per user and do not mix across roles.
+- Shared mobile notification inbox uses GET /api/mobile/notifications and POST /api/mobile/notifications/{notification}/dismiss. Remove from inbox creates user-level dismissal only; notification_events remain durable.
+- Flutter checks after the shared notification rename passed: flutter analyze = no issues, flutter test = all tests passed.
+- Keep student and parent dashboards smooth before adding new modules: polling should update only small status sections, live tracking should not flicker/reconnect on every poll, and dashboard refresh should keep existing data visible when possible.
+- Next main Flutter feature is Driver Dashboard screen. Driver should mirror the Laravel web driver behavior with mobile-friendly UI, use existing mobile driver endpoints, and keep all writes through Laravel API.
+
+LATEST FLUTTER DRIVER STATE - 2026-05-31:
+- Flutter Driver Dashboard is implemented. Driver login opens the real driver dashboard instead of a placeholder.
+- Driver dashboard uses existing Laravel mobile APIs only. It shows assigned bus, active trip status, trip start/end controls, waiting-state snapshot polling, student wait/im_here requests, pickup summaries, recent boarding, schedules, announcements, and shared notification inbox entry.
+- Driver waiting-state snapshot uses lightweight polling and updates only the relevant request/snapshot area. Driver responses and mark-done actions call Laravel API only.
+- Driver location update loop is implemented through Laravel API only: POST /api/mobile/driver/location/update. Flutter does not write directly to Firestore. The loop runs only during an active trip after permission and stops when trip ends/screen disposes/permission is unavailable.
+- Driver QR validation UI is implemented. It supports camera QR scanning with mobile_scanner plus manual token input fallback. It validates only through POST /api/mobile/driver/qr-validation and pauses scanning during validation to avoid duplicate submits.
+- Driver manual boarding UI is implemented. It accepts a 9-digit student ID number, confirms before submit, and posts only to POST /api/mobile/driver/boarding. QR boarding and manual boarding stay separate.
+- Flutter checks after the driver manual boarding step passed: flutter analyze = no issues, flutter test = all tests passed.
+- Small driver QR UI copy polish remains optional: if any text still says camera scanning can be added later, update it to say manual token input is available as fallback. This is not a logic blocker.
+
+CURRENT MOBILE FEATURE ORDER - 2026-05-31:
+- Student, parent, and driver daily-use Flutter dashboards are now implemented enough for core capstone flow testing.
+- Existing Laravel mobile endpoints already cover the important current student/parent/driver daily actions: dashboards, student waiting-state actions/status, student QR, feedback submit/history/dismiss, notifications/dismiss, parent dashboard/status, driver dashboard/snapshot, trip start/end, location update, waiting-state respond/done, QR validation, and manual boarding.
+- Flutter Mobile FCM setup is implemented. It uses firebase_messaging, shared MobileFcmService, Firebase config from the existing Laravel mobile Firebase custom-token endpoint, POST /api/mobile/fcm-token after login/session restore, token refresh handling, and DELETE /api/mobile/fcm-token on logout. FCM is shared for student, parent, and driver and does not create a second notification system.
+- Next best step is student/parent/driver real-phone FCM regression plus full mobile smoke testing and targeted UI polish only for issues found on device.
+- After web/mobile waiting-state parity and core mobile app smoke testing, registration can be addressed. Before or during registration work, add registration upload hardening: current ID/document upload limits are likely around 2MB and may be too small for real phone photos, so raise student/parent/admin registration ID/document upload validation to 5MB where appropriate. Keep allowed file types strict, keep sensitive uploads in Laravel private/local storage, do not change storage architecture, update validation messages to clearly say maximum 5MB, and add/update tests proving valid files under 5MB pass while files over 5MB are rejected.
+- Safest first Flutter registration version remains opening existing Laravel web registration pages from Flutter. Native Flutter student/parent registration is a later larger step and needs dedicated APIs/uploads/privacy/approval handling if explicitly requested.
+- Barangay admin and super admin mobile remain later light mobile alert/summary views only. Heavy admin/super-admin CRUD remains web-first unless explicitly requested. No back-to-zero rebuild is needed.
+
+MOBILE PARITY CLEANUP PLAN - 2026-06-01:
+- Use this as the next cleanup list before adding another large feature. Fix one item at a time, run focused tests, then continue.
+- Student Wait Request / I'm Here:
+  - Backend currently supports both wait_request and im_here, and focused tests pass.
+  - If Flutter shows "Unable to submit this action right now" for I'm Here while Wait Request works, inspect Flutter location/fallback error handling and show the real backend error instead of a generic message.
+  - Keep latest-action-wins behavior: the same student waiting-state row can change from wait_request to im_here.
+- Mobile-only parity changes already applied:
+  - Mobile student dashboard/status now returns the latest closed cannot_wait notice for the authenticated student even when no active trip exists, so Flutter can show a Driver Cannot Wait card with local X dismiss instead of making the response feel like it disappeared. Active waiting requests still take priority, and another student's cannot_wait state must never leak.
+  - Mobile parent dashboard/status now shows the linked approved child's active wait_request or im_here even before an active trip starts. Parent remains read-only and must only see the linked child in the same barangay.
+  - These two behaviors are currently mobile/API parity improvements only. The Blade web dashboards still have older active-trip-gated behavior unless a later web parity step changes them.
+- Web parity tasks to consider later:
+  - Student web dashboard/status still hides closed cannot_wait when no active trip is running. If final behavior should match mobile, update StudentDashboardController + student dashboard AJAX/tests so closed cannot_wait can show with the existing local X dismiss even without an active trip, while keeping active request priority and no cross-student leakage.
+  - Parent web dashboard/status still hides child request/driver response when there is no active tracked trip. If final behavior should match mobile, update ParentDashboardController + parent dashboard polling/tests so parents can see linked-child active wait_request/im_here before trip start, while preserving linked-child, same-barangay, approved-student restrictions and hiding stale closed cannot_wait.
+- Parent child request visibility:
+  - Mobile parent dashboard/status already shows active linked-child wait_request/im_here even before active trip starts.
+  - Web parent dashboard still uses the older active-trip-gated behavior.
+  - If the desired final behavior is full web/mobile parity, update web parent dashboard + tests in a focused web step. Preserve same-barangay and linked-child restrictions.
+  - Pros of showing before active trip: parent immediately sees what the child submitted. Cons: parent may see stale/off-trip requests unless stale rules and clear behavior stay strict.
+- Bus arrived at pickup point notifications:
+  - Verify bus_arrived_pickup notification_event creation for both linked student and parent when driver location enters pickup radius.
+  - Confirm notification history and push delivery for student/parent. Do not duplicate notification systems.
+  - This is the next backend-sensitive cleanup step before more Flutter UI polish.
+- Student driver response visibility:
+  - Verify driver wait response appears on Flutter student dashboard after polling without full dashboard reload.
+  - Cannot-wait should remain dismissible locally and new responses should appear again.
+- Date/time display:
+  - Replace raw ISO strings in Flutter cards with readable Philippine local date/time labels, e.g. "May 31, 2026 10:25 PM" or shorter "10:25 PM" where appropriate.
+  - Keep backend timestamps intact; format only in UI.
+- Live tracking copy/UI:
+  - Keep Android map path. For Chrome/web/laptop fallback, show compact student-friendly status.
+  - Avoid repeated noisy text. Prefer "Waiting for live location", "Bus location active", "Last updated", "Bus", "Route", and hide raw coordinates under details.
+- Final UI polish direction:
+  - Polish per dashboard while fixing its behavior. Do not redesign all dashboards at once.
+  - Student first, then parent, then driver. Keep cards compact, avoid duplicate sections, and keep actions near their status context.
+  - After bus_arrived_pickup notification verification/fix is complete and tests pass, the next planned step is Flutter Student dashboard mobile UI/behavior polish:
+    - fix schedule rows that squeeze/wrap badly on mobile;
+    - make trip names, days, time, and direction readable on narrow screens;
+    - ensure cannot-wait remains visible as a clear Driver Cannot Wait notice with local X dismiss instead of feeling like the request silently disappeared;
+    - keep Current Request / Driver Response clear with readable Philippine local date/time;
+    - keep the scope Flutter student dashboard only unless a real backend bug is proven.
+- Driver dashboard future polish:
+  - Location updates are required for student/parent live tracking and bus-arrived-pickup alerts.
+  - Current driver app requires tapping Enable Location Updates; this is acceptable for permission/battery reasons but must be clearer.
+  - When working on driver dashboard polish, improve the location card:
+    - after Start Trip, prompt the driver to enable live tracking;
+    - rename/copy the button as clear "Enable Live Tracking";
+    - show last sent time/status;
+    - explain that it is required for student/parent live tracking and pickup arrival alerts;
+    - use a 30-second update loop target instead of 20 seconds to reduce battery/API pressure;
+    - optionally auto-start only if permission was already granted and an active trip exists.

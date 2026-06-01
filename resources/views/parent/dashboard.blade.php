@@ -566,12 +566,12 @@
                 $childStatus = 'No Active Trip';
                 $childStatusClass = 'bg-secondary';
                 $driverResponseLabel = 'No response yet';
+                $statusHelper = 'There is no active tracked trip right now.';
                 $hasActiveTrackedTrip = $trackedTrip?->trip_status === 'active' && $trackedTrip?->ended_at === null;
-                $activeWaitPickup = $hasActiveTrackedTrip
-                    ? ($activeWaitingState?->pickupPoint?->pickup_point_name ?? $latestClosedCannotWaitState?->pickupPoint?->pickup_point_name ?? 'N/A')
-                    : 'N/A';
+                $activeWaitPickup = $activeWaitingState?->pickupPoint?->pickup_point_name
+                    ?? ($latestClosedCannotWaitState?->pickupPoint?->pickup_point_name ?? 'N/A');
 
-                if ($hasActiveTrackedTrip && $activeWaitingState) {
+                if ($activeWaitingState) {
                     $driverResponseLabel = match ($activeWaitingState->driver_response) {
                         'wait_5_minutes' => 'Driver will wait 5 minutes',
                         'wait_10_minutes' => 'Driver will wait 10 minutes',
@@ -584,21 +584,28 @@
                         'cannot_wait' => 'bg-danger',
                         default => 'bg-warning text-dark',
                     };
-                } elseif ($hasActiveTrackedTrip && $latestClosedCannotWaitState) {
+                    $statusHelper = $activeWaitingState->driver_response
+                        ? 'Your child has an active request with a driver response.'
+                        : 'Your child has an active request. Waiting for driver response.';
+                } elseif ($latestClosedCannotWaitState) {
                     $driverResponseLabel = 'Driver cannot wait';
                     $childStatus = 'Driver cannot wait';
                     $childStatusClass = 'bg-danger';
+                    $statusHelper = 'The latest child request was closed by the driver.';
                 } elseif ($hasActiveTrackedTrip) {
                     if ($lastBoardingMatchesTrackedTrip) {
                         $childStatus = 'Boarded';
                         $childStatusClass = 'bg-primary';
+                        $statusHelper = 'Child status is based on the current active trip.';
                     } else {
                         $childStatus = 'Bus Active';
                         $childStatusClass = 'bg-success';
+                        $statusHelper = 'Child status is based on the current active trip.';
                     }
                 } elseif ($trackedTrip?->trip_status === 'ended' && $lastBoardingMatchesTrackedTrip) {
                     $childStatus = 'Last Trip Boarded';
                     $childStatusClass = 'bg-info text-dark';
+                    $statusHelper = 'The latest boarding record belongs to the last tracked trip.';
                 }
 
                 $lastBoardingPoint = isset($lastBoardingStop['name'])
@@ -662,6 +669,7 @@
                                     <div class="parent-mini-card p-3 h-100">
                                         <div class="text-muted small mb-1">Current Status</div>
                                         <div class="fw-semibold" id="parentCurrentStatusValue">{{ $childStatus }}</div>
+                                        <div class="small text-muted mt-1" id="parentStatusHelperText">{{ $statusHelper }}</div>
                                     </div>
                                 </div>
                                 <div class="col-sm-6 col-lg-4">
@@ -1320,6 +1328,7 @@
                 const cardStatusBadge = document.getElementById('parentCardChildStatusBadge');
                 const currentStatusValue = document.getElementById('parentCurrentStatusValue');
                 const waitPickupPointValue = document.getElementById('parentWaitPickupPointValue');
+                const statusHelperText = document.getElementById('parentStatusHelperText');
                 const soundCooldownMs = 4000;
                 let lastSoundPlayedAt = 0;
                 let waitingStatePollInFlight = false;
@@ -1411,12 +1420,17 @@
                         const childStatus = payload.child_status || 'No Active Trip';
                         const badgeClass = payload.child_status_class || 'bg-secondary';
                         const waitPickupPoint = payload.wait_pickup_point || 'N/A';
+                        const statusHelper = payload.status_helper || 'There is no active tracked trip right now.';
 
                         updateStatusBadge(heroStatusBadge, childStatus, badgeClass);
                         updateStatusBadge(cardStatusBadge, childStatus, badgeClass);
 
                         if (currentStatusValue) {
                             currentStatusValue.textContent = childStatus;
+                        }
+
+                        if (statusHelperText) {
+                            statusHelperText.textContent = statusHelper;
                         }
 
                         if (waitPickupPointValue) {

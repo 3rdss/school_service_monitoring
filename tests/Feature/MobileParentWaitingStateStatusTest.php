@@ -152,6 +152,90 @@ it('returns active child waiting state for an approved parent', function () {
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
 
+it('returns linked child wait request even when there is no active trip', function () {
+    $context = mobileParentWaitingStatusContext();
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => null,
+        'requested_at' => now()->subMinutes(3),
+        'is_active' => true,
+    ]);
+
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.can_monitor', true)
+        ->assertJsonPath('status.current_status', 'Waiting')
+        ->assertJsonPath('status.wait_pickup_point', 'Mobile Parent Waiting Pickup')
+        ->assertJsonPath('active_waiting_state.id', $waitingState->id)
+        ->assertJsonPath('active_waiting_state.action_type', 'wait_request')
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('returns linked child im here state even when there is no active trip', function () {
+    $context = mobileParentWaitingStatusContext();
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'im_here',
+        'driver_response' => null,
+        'requested_at' => now()->subMinutes(2),
+        'is_active' => true,
+    ]);
+
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.current_status', 'Waiting')
+        ->assertJsonPath('active_waiting_state.id', $waitingState->id)
+        ->assertJsonPath('active_waiting_state.action_type', 'im_here')
+        ->assertJsonPath('active_waiting_state.action_label', "I'm at the Pick-up Point");
+});
+
+it('does not return another same-barangay child request to the parent', function () {
+    $context = mobileParentWaitingStatusContext();
+    $otherStudentUser = mobileParentWaitingStatusUser('student', $context['barangay']->id);
+    $otherStudent = mobileParentWaitingStatusStudent($context['barangay']->id, $otherStudentUser->id, [
+        'student_id_number' => 'MPWS-OTHER-' . fake()->unique()->numberBetween(1000, 9999),
+        'full_name' => 'Other Same Barangay Student',
+    ]);
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $otherStudent->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'requested_at' => now(),
+        'is_active' => true,
+    ]);
+
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('linked_student.id', $context['student']->id)
+        ->assertJsonPath('status.current_status', 'No Active Trip')
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonMissing(['full_name' => 'Other Same Barangay Student']);
+});
+
 it('returns current-trip closed cannot-wait state for an approved parent', function () {
     $context = mobileParentWaitingStatusContext();
     $startedAt = now()->subMinutes(10);
@@ -193,10 +277,10 @@ it('returns current-trip closed cannot-wait state for an approved parent', funct
         ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Mobile Parent Waiting Pickup');
 });
 
-it('hides stale closed cannot-wait state when there is no active tracked trip', function () {
+it('returns linked child closed cannot-wait state when there is no active tracked trip', function () {
     $context = mobileParentWaitingStatusContext();
 
-    StudentWaitingState::create([
+    $waitingState = StudentWaitingState::create([
         'barangay_id' => $context['barangay']->id,
         'student_id' => $context['student']->id,
         'bus_id' => $context['bus']->id,
@@ -215,9 +299,12 @@ it('hides stale closed cannot-wait state when there is no active tracked trip', 
     $this->withToken($token)
         ->getJson('/api/mobile/parent/waiting-state/status')
         ->assertOk()
-        ->assertJsonPath('status.current_status', 'No Active Trip')
+        ->assertJsonPath('status.current_status', 'Driver cannot wait')
+        ->assertJsonPath('status.status_message', 'The latest child request was closed by the driver.')
+        ->assertJsonPath('status.wait_pickup_point', 'Mobile Parent Waiting Pickup')
         ->assertJsonPath('active_waiting_state', null)
-        ->assertJsonPath('latest_closed_cannot_wait_state', null);
+        ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
+        ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Mobile Parent Waiting Pickup');
 });
 
 it('returns boarded status when the latest boarding belongs to the active tracked trip', function () {
