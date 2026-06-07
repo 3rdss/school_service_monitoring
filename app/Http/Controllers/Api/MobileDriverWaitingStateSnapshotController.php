@@ -125,6 +125,14 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             'route' => $bus->route ? [
                 'id' => $bus->route->id,
                 'route_name' => $bus->route->route_name,
+                'start_latitude' => $bus->route->start_latitude,
+                'start_longitude' => $bus->route->start_longitude,
+                'end_latitude' => $bus->route->end_latitude,
+                'end_longitude' => $bus->route->end_longitude,
+                'route_polyline' => $bus->route->route_polyline,
+                'route_path_status' => method_exists($bus->route, 'routePathStatus') ? $bus->route->routePathStatus() : null,
+                'has_complete_coordinates' => method_exists($bus->route, 'hasCompleteCoordinates') ? $bus->route->hasCompleteCoordinates() : null,
+                'has_saved_route_polyline' => method_exists($bus->route, 'hasSavedRoutePolyline') ? $bus->route->hasSavedRoutePolyline() : null,
             ] : null,
         ];
     }

@@ -109,6 +109,13 @@ it('returns active wait request and im here rows for the assigned bus', function
         ->assertOk()
         ->assertJsonPath('driver.id', $context['driver']->id)
         ->assertJsonPath('assigned_bus.id', $context['bus']->id)
+        ->assertJsonPath('assigned_bus.route.start_latitude', 14.62)
+        ->assertJsonPath('assigned_bus.route.start_longitude', 121.02)
+        ->assertJsonPath('assigned_bus.route.end_latitude', 14.64)
+        ->assertJsonPath('assigned_bus.route.end_longitude', 121.04)
+        ->assertJsonPath('assigned_bus.route.route_polyline', 'encoded-mobile-driver-waiting-route')
+        ->assertJsonPath('assigned_bus.route.has_complete_coordinates', true)
+        ->assertJsonPath('assigned_bus.route.has_saved_route_polyline', true)
         ->assertJsonPath('snapshot.can_view_requests', true)
         ->assertJsonPath('snapshot.total_active_count', 2)
         ->assertJsonPath('snapshot.wait_request_count', 1)
@@ -251,6 +258,11 @@ function mobileDriverWaitingSnapshotContext(): array
         'barangay_id' => $barangay->id,
         'route_name' => 'Mobile Driver Waiting Route',
         'route_description' => 'Route for driver waiting-state snapshot tests.',
+        'start_latitude' => 14.6200000,
+        'start_longitude' => 121.0200000,
+        'end_latitude' => 14.6400000,
+        'end_longitude' => 121.0400000,
+        'route_polyline' => 'encoded-mobile-driver-waiting-route',
     ]);
     $bus = Bus::create([
         'barangay_id' => $barangay->id,

@@ -221,6 +221,14 @@ class MobileParentDashboardController extends Controller
                 'route' => $bus->route ? [
                     'id' => $bus->route->id,
                     'route_name' => $bus->route->route_name,
+                    'start_latitude' => $bus->route->start_latitude,
+                    'start_longitude' => $bus->route->start_longitude,
+                    'end_latitude' => $bus->route->end_latitude,
+                    'end_longitude' => $bus->route->end_longitude,
+                    'route_polyline' => $bus->route->route_polyline,
+                    'route_path_status' => method_exists($bus->route, 'routePathStatus') ? $bus->route->routePathStatus() : null,
+                    'has_complete_coordinates' => method_exists($bus->route, 'hasCompleteCoordinates') ? $bus->route->hasCompleteCoordinates() : null,
+                    'has_saved_route_polyline' => method_exists($bus->route, 'hasSavedRoutePolyline') ? $bus->route->hasSavedRoutePolyline() : null,
                 ] : null,
                 'driver' => $bus->driver ? [
                     'id' => $bus->driver->id,
@@ -292,6 +300,9 @@ class MobileParentDashboardController extends Controller
             'bus_name' => $boardingLog->bus?->bus_name,
             'route_name' => $boardingLog->route?->route_name,
             'pickup_point_name' => $boardingLog->pickupPoint?->pickup_point_name,
+            'pickup_point_id' => $boardingLog->pickup_point_id,
+            'pickup_point_latitude' => $boardingLog->pickupPoint?->latitude,
+            'pickup_point_longitude' => $boardingLog->pickupPoint?->longitude,
         ];
     }
 
