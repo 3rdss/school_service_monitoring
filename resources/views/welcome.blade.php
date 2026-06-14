@@ -645,7 +645,10 @@
     <footer class="py-4 bg-white border-top">
         <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 text-muted small">
             <span>School Service Monitoring System</span>
-            <a href="#contact-us" class="text-muted text-decoration-none">Contact for barangay access</a>
+            <a href="{{ route('privacy.agreement') }}" class="link-primary text-decoration-underline">
+                Privacy Notice & User Agreement
+            </a>
+            <a href="#contact-us" class="link-primary text-decoration-underline">Contact for barangay access</a>
         </div>
     </footer>
 </body>

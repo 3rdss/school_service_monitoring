@@ -316,6 +316,12 @@
                                         Back to Home
                                     </a>
                                 </div>
+
+                                <p class="small text-center text-muted mt-4 mb-0">
+                                    <a href="{{ route('privacy.agreement') }}" class="link-primary text-decoration-underline">
+                                        Privacy Notice & User Agreement
+                                    </a>
+                                </p>
                             </form>
                         </div>
                     </div>

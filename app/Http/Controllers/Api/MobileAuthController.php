@@ -77,6 +77,7 @@ class MobileAuthController extends Controller
                 'is_active' => (bool) $user->is_active,
             ],
             'profile' => $this->profilePayload($user),
+            'privacy_terms' => $user->mobilePrivacyTermsPayload(),
         ];
 
         if ($token !== null) {

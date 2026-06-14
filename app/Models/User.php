@@ -72,4 +72,20 @@ class User extends Authenticatable
     {
         return $this->hasOne(Driver::class);
     }
+
+    public function hasAcceptedCurrentPrivacyTerms(): bool
+    {
+        return $this->privacy_terms_accepted_at !== null
+            && $this->privacy_terms_version === config('privacy.terms_version');
+    }
+
+    public function mobilePrivacyTermsPayload(): array
+    {
+        return [
+            'accepted' => $this->hasAcceptedCurrentPrivacyTerms(),
+            'current_version' => config('privacy.terms_version'),
+            'accepted_version' => $this->privacy_terms_version,
+            'accepted_at' => $this->privacy_terms_accepted_at?->toIso8601String(),
+        ];
+    }
 }

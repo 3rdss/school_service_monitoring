@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\MobileFcmTokenController;
 use App\Http\Controllers\Api\MobileFirebaseTokenController;
 use App\Http\Controllers\Api\MobileNotificationController;
 use App\Http\Controllers\Api\MobileParentDashboardController;
+use App\Http\Controllers\Api\MobilePrivacyAgreementController;
 use App\Http\Controllers\Api\MobileSuperAdminDashboardController;
 use App\Http\Controllers\Api\MobileParentWaitingStateStatusController;
 use App\Http\Controllers\Api\MobileStudentDashboardController;
@@ -35,89 +36,97 @@ Route::prefix('mobile')->group(function (): void {
             Route::get('/me', [MobileAuthController::class, 'me'])
                 ->name('api.mobile.me');
 
-            Route::post('/fcm-token', [MobileFcmTokenController::class, 'store'])
-                ->name('api.mobile.fcm-token.store');
+            Route::get('/privacy-agreement/status', [MobilePrivacyAgreementController::class, 'show'])
+                ->name('api.mobile.privacy-agreement.status');
+
+            Route::post('/privacy-agreement/accept', [MobilePrivacyAgreementController::class, 'store'])
+                ->name('api.mobile.privacy-agreement.accept');
 
             Route::delete('/fcm-token', [MobileFcmTokenController::class, 'destroy'])
                 ->name('api.mobile.fcm-token.destroy');
 
-            Route::post('/firebase/custom-token', [MobileFirebaseTokenController::class, 'issue'])
-                ->name('api.mobile.firebase.custom-token');
+            Route::middleware('mobile.privacy')->group(function (): void {
+                Route::post('/fcm-token', [MobileFcmTokenController::class, 'store'])
+                    ->name('api.mobile.fcm-token.store');
 
-            Route::get('/notifications', [MobileNotificationController::class, 'index'])
-                ->name('api.mobile.notifications.index');
+                Route::post('/firebase/custom-token', [MobileFirebaseTokenController::class, 'issue'])
+                    ->name('api.mobile.firebase.custom-token');
 
-            Route::post('/notifications/{notification}/dismiss', [MobileNotificationController::class, 'dismiss'])
-                ->name('api.mobile.notifications.dismiss');
+                Route::get('/notifications', [MobileNotificationController::class, 'index'])
+                    ->name('api.mobile.notifications.index');
 
-            Route::get('/student/dashboard', [MobileStudentDashboardController::class, 'show'])
-                ->name('api.mobile.student.dashboard');
+                Route::post('/notifications/{notification}/dismiss', [MobileNotificationController::class, 'dismiss'])
+                    ->name('api.mobile.notifications.dismiss');
 
-            Route::get('/student/buses/{bus}/route-detail', [MobileStudentRouteDetailController::class, 'show'])
-                ->name('api.mobile.student.buses.route-detail');
+                Route::get('/student/dashboard', [MobileStudentDashboardController::class, 'show'])
+                    ->name('api.mobile.student.dashboard');
 
-            Route::post('/student/waiting-state', [StudentWaitingStateController::class, 'store'])
-                ->name('api.mobile.student.waiting-state.store');
+                Route::get('/student/buses/{bus}/route-detail', [MobileStudentRouteDetailController::class, 'show'])
+                    ->name('api.mobile.student.buses.route-detail');
 
-            Route::post('/student/waiting-state/clear', [StudentWaitingStateController::class, 'clear'])
-                ->name('api.mobile.student.waiting-state.clear');
+                Route::post('/student/waiting-state', [StudentWaitingStateController::class, 'store'])
+                    ->name('api.mobile.student.waiting-state.store');
 
-            Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
-                ->name('api.mobile.student.feedback.store');
+                Route::post('/student/waiting-state/clear', [StudentWaitingStateController::class, 'clear'])
+                    ->name('api.mobile.student.waiting-state.clear');
 
-            Route::get('/student/feedback', [StudentFeedbackController::class, 'index'])
-                ->name('api.mobile.student.feedback.index');
+                Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
+                    ->name('api.mobile.student.feedback.store');
 
-            Route::post('/student/feedback/{feedback}/dismiss', [StudentFeedbackController::class, 'dismiss'])
-                ->name('api.mobile.student.feedback.dismiss');
+                Route::get('/student/feedback', [StudentFeedbackController::class, 'index'])
+                    ->name('api.mobile.student.feedback.index');
 
-            Route::get('/student/waiting-state/status', [MobileStudentWaitingStateStatusController::class, 'show'])
-                ->name('api.mobile.student.waiting-state.status');
+                Route::post('/student/feedback/{feedback}/dismiss', [StudentFeedbackController::class, 'dismiss'])
+                    ->name('api.mobile.student.feedback.dismiss');
 
-            Route::get('/student/qr-token', [MobileStudentQrController::class, 'show'])
-                ->name('api.mobile.student.qr-token.show');
+                Route::get('/student/waiting-state/status', [MobileStudentWaitingStateStatusController::class, 'show'])
+                    ->name('api.mobile.student.waiting-state.status');
 
-            Route::post('/student/qr-token/refresh', [MobileStudentQrController::class, 'refresh'])
-                ->name('api.mobile.student.qr-token.refresh');
+                Route::get('/student/qr-token', [MobileStudentQrController::class, 'show'])
+                    ->name('api.mobile.student.qr-token.show');
 
-            Route::get('/parent/dashboard', [MobileParentDashboardController::class, 'show'])
-                ->name('api.mobile.parent.dashboard');
+                Route::post('/student/qr-token/refresh', [MobileStudentQrController::class, 'refresh'])
+                    ->name('api.mobile.student.qr-token.refresh');
 
-            Route::get('/parent/waiting-state/status', [MobileParentWaitingStateStatusController::class, 'show'])
-                ->name('api.mobile.parent.waiting-state.status');
+                Route::get('/parent/dashboard', [MobileParentDashboardController::class, 'show'])
+                    ->name('api.mobile.parent.dashboard');
 
-            Route::get('/driver/dashboard', [MobileDriverDashboardController::class, 'show'])
-                ->name('api.mobile.driver.dashboard');
+                Route::get('/parent/waiting-state/status', [MobileParentWaitingStateStatusController::class, 'show'])
+                    ->name('api.mobile.parent.waiting-state.status');
 
-            Route::get('/admin/dashboard', [MobileAdminDashboardController::class, 'show'])
-                ->name('api.mobile.admin.dashboard');
+                Route::get('/driver/dashboard', [MobileDriverDashboardController::class, 'show'])
+                    ->name('api.mobile.driver.dashboard');
 
-            Route::get('/super-admin/dashboard', [MobileSuperAdminDashboardController::class, 'show'])
-                ->name('api.mobile.super-admin.dashboard');
+                Route::get('/admin/dashboard', [MobileAdminDashboardController::class, 'show'])
+                    ->name('api.mobile.admin.dashboard');
 
-            Route::get('/driver/waiting-states/snapshot', [MobileDriverWaitingStateSnapshotController::class, 'show'])
-                ->name('api.mobile.driver.waiting-states.snapshot');
+                Route::get('/super-admin/dashboard', [MobileSuperAdminDashboardController::class, 'show'])
+                    ->name('api.mobile.super-admin.dashboard');
 
-            Route::post('/driver/trips/start', [DriverTripController::class, 'start'])
-                ->name('api.mobile.driver.trips.start');
+                Route::get('/driver/waiting-states/snapshot', [MobileDriverWaitingStateSnapshotController::class, 'show'])
+                    ->name('api.mobile.driver.waiting-states.snapshot');
 
-            Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
-                ->name('api.mobile.driver.trips.end');
+                Route::post('/driver/trips/start', [DriverTripController::class, 'start'])
+                    ->name('api.mobile.driver.trips.start');
 
-            Route::post('/driver/location/update', [DriverLocationController::class, 'update'])
-                ->name('api.mobile.driver.location.update');
+                Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
+                    ->name('api.mobile.driver.trips.end');
 
-            Route::post('/driver/boarding', [DriverBoardingController::class, 'store'])
-                ->name('api.mobile.driver.boarding.store');
+                Route::post('/driver/location/update', [DriverLocationController::class, 'update'])
+                    ->name('api.mobile.driver.location.update');
 
-            Route::post('/driver/waiting-states/{studentWaitingState}/respond', [DriverWaitingStateController::class, 'respond'])
-                ->name('api.mobile.driver.waiting-states.respond');
+                Route::post('/driver/boarding', [DriverBoardingController::class, 'store'])
+                    ->name('api.mobile.driver.boarding.store');
 
-            Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
-                ->name('api.mobile.driver.waiting-states.done');
+                Route::post('/driver/waiting-states/{studentWaitingState}/respond', [DriverWaitingStateController::class, 'respond'])
+                    ->name('api.mobile.driver.waiting-states.respond');
 
-            Route::post('/driver/qr-validation', [DriverQrValidationController::class, 'store'])
-                ->name('api.mobile.driver.qr-validation.store');
+                Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
+                    ->name('api.mobile.driver.waiting-states.done');
+
+                Route::post('/driver/qr-validation', [DriverQrValidationController::class, 'store'])
+                    ->name('api.mobile.driver.qr-validation.store');
+            });
         });
     });
 });

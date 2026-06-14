@@ -1374,3 +1374,22 @@ WEB POLISH CLOSEOUT VERDICT - 2026-06-14:
 - Added focused Overspeed feature coverage for same-barangay visibility, summaries, driver filtering, and speed-limit ownership isolation.
 - Fixed existing Admin dashboard/shared-header barangay-name display references from the nonexistent `barangay_name` attribute to the actual `barangays.name` field.
 - Full Laravel verification after the final Welcome polish, mobile dashboard endpoint hardening, and Overspeed polish passed: 307 tests and 1544 assertions.
+
+PUBLIC PRIVACY LINK ACCESS - 2026-06-15:
+- Added a persistent Privacy Notice & User Agreement link to the Welcome-page footer.
+- Added a small centered Privacy Notice & User Agreement link below the web login form.
+- Both links reuse the existing public `privacy.agreement` route and existing privacy content.
+- Existing contact-request consent link, login form, authentication, privacy acceptance middleware, routes, and business logic remain unchanged.
+- Initial restricted test execution produced five upload-test failures because the runner could not create directories under `storage/framework/testing`; this was a test-environment filesystem permission issue, not an application failure.
+- Verification with normal filesystem access passed: scoped diff check, PHP syntax checks, Blade view cache/clear, public privacy route check, Flutter analyze/tests, and full Laravel suite with 308 tests and 1549 assertions.
+
+MOBILE CURRENT PRIVACY TERMS ENFORCEMENT - 2026-06-15:
+- Added mobile privacy status and explicit acceptance endpoints using the existing users.privacy_terms_accepted_at, users.privacy_terms_version, and config/privacy.php current version.
+- Mobile login and /api/mobile/me now include a limited privacy_terms status payload.
+- Added mobile.privacy middleware around protected mobile feature, FCM, Firebase-token, notification, dashboard, waiting-state, trip, location, boarding, feedback, and QR endpoints.
+- /api/mobile/me, privacy status/acceptance, and logout remain reachable so users can review/accept terms or leave safely.
+- Mobile FCM-token deletion also remains reachable before acceptance so an outdated/unaccepted user can cleanly remove their device push token while logging out; FCM registration remains protected.
+- Missing or outdated mobile acceptance receives a JSON 403 before protected mobile feature access; accepted current-version users continue unchanged.
+- Existing web privacy routes, web middleware behavior, registrations, roles, ownership rules, and dashboard business logic remain unchanged.
+- No new migration or duplicate privacy-record system was created.
+- Full Laravel verification passed: 313 tests and 1579 assertions.

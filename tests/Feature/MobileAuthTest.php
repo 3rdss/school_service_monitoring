@@ -28,6 +28,8 @@ it('allows an active user to login and receive a mobile api token', function () 
         ->assertJsonPath('user.approval_status', 'approved')
         ->assertJsonPath('user.is_approved', true)
         ->assertJsonPath('user.is_active', true)
+        ->assertJsonPath('privacy_terms.accepted', true)
+        ->assertJsonPath('privacy_terms.current_version', config('privacy.terms_version'))
         ->assertJsonMissingPath('user.password')
         ->assertJsonMissingPath('user.remember_token');
 
@@ -142,6 +144,7 @@ it('returns the authenticated mobile user payload from me', function () {
         ->assertJsonPath('user.id', $user->id)
         ->assertJsonPath('user.email', 'mobile-me@example.test')
         ->assertJsonPath('profile.status', 'approved')
+        ->assertJsonPath('privacy_terms.accepted', true)
         ->assertJsonMissingPath('token')
         ->assertJsonMissingPath('user.password')
         ->assertJsonMissingPath('user.remember_token');
