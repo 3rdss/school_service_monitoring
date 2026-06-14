@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-light">
@@ -14,6 +15,9 @@
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4 p-md-5">
                         <div class="text-center mb-4">
+                            <div class="mb-3">
+                                @include('partials.brand-logo', ['size' => 80, 'class' => 'mx-auto'])
+                            </div>
                             <h1 class="h2 fw-bold mb-2">Forgot Password</h1>
                             <p class="text-muted mb-0">
                                 Enter your email address and we will send you a password reset link.

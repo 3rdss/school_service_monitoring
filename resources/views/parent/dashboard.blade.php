@@ -106,15 +106,9 @@
     }
 
     .parent-menu-mark {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        flex: 0 0 44px;
-        border: 2px solid rgba(255, 255, 255, .52);
-        border-radius: 50%;
-        font-weight: 800;
+        width: 52px;
+        height: 52px;
+        flex: 0 0 52px;
     }
 
     .parent-menu-muted {
@@ -399,6 +393,7 @@
                 <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
             </svg>
         </button>
+        @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
         <div class="min-w-0">
             <div class="parent-mobile-title text-truncate">School Service</div>
             <div class="parent-mobile-subtitle text-truncate">Parent Dashboard</div>
@@ -417,7 +412,7 @@
 >
     <div class="offcanvas-header align-items-start">
         <div class="parent-menu-brand">
-            <span class="parent-menu-mark">SS</span>
+            @include('partials.brand-logo', ['size' => 52, 'class' => 'parent-menu-mark', 'alt' => ''])
             <div>
                 <h2 class="h5 fw-bold mb-1" id="parentDashboardMobileMenuLabel">School Service</h2>
                 <div class="parent-menu-muted small">Parent Dashboard</div>

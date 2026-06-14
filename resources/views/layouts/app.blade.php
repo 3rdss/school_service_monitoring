@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name', 'School Service Monitoring System') }}</title>
+    @include('partials.brand-head')
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -225,13 +226,17 @@
     <nav class="navbar navbar-expand-lg navbar-dark {{ $isAdminTopbar ? 'admin-topbar' : '' }} {{ $isParentTopbar ? 'parent-topbar' : '' }}" @if (! $isAdminTopbar && ! $isParentTopbar) style="background-color: #2f4f4f;" @endif>
         <div class="container">
             @if ($isParentTopbar)
-                <a class="navbar-brand fw-semibold d-flex flex-column" href="{{ route('parent.dashboard') }}">
-                    <span>School Service Monitoring</span>
-                    <span class="parent-brand-subtitle">Parent Dashboard</span>
+                <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('parent.dashboard') }}">
+                    @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
+                    <span class="d-flex flex-column min-w-0">
+                        <span class="text-truncate">School Service Monitoring</span>
+                        <span class="parent-brand-subtitle text-truncate">Parent Dashboard</span>
+                    </span>
                 </a>
             @else
-                <a class="navbar-brand fw-semibold" href="{{ route('dashboard') }}">
-                    School Service Monitoring
+                <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2" href="{{ route('dashboard') }}">
+                    @include('partials.brand-logo', ['size' => $isAdminTopbar ? 46 : 40, 'class' => 'brand-logo-inline', 'alt' => ''])
+                    <span>School Service Monitoring</span>
                 </a>
             @endif
 
@@ -241,7 +246,7 @@
                         <span class="admin-account-pill small d-none d-sm-inline-flex align-items-center gap-2">
                             <span class="fw-semibold">{{ auth()->user()->name }}</span>
                             <span class="opacity-75">
-                                {{ auth()->user()->barangay?->barangay_name ?? 'Barangay Admin' }}
+                                {{ auth()->user()->barangay?->name ?? 'Barangay Admin' }}
                             </span>
                         </span>
 
@@ -331,10 +336,11 @@
                         <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
                     </svg>
                 </button>
+                @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
                 <div class="min-w-0">
                     <div class="admin-mobile-title text-truncate">School Service</div>
                     <div class="admin-mobile-subtitle text-truncate">
-                        {{ auth()->user()->barangay?->barangay_name ?? 'Barangay Admin' }}
+                        {{ auth()->user()->barangay?->name ?? 'Barangay Admin' }}
                     </div>
                 </div>
             </div>
@@ -351,7 +357,7 @@
         >
             <div class="offcanvas-header align-items-start">
                 <div class="admin-menu-brand">
-                    <span class="admin-menu-mark">SS</span>
+                    @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-logo-inline', 'alt' => ''])
                     <div>
                         <h2 class="h5 fw-bold mb-1" id="adminMobileMenuLabel">School Service</h2>
                         <div class="admin-menu-muted small">Barangay Admin</div>

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Accept Privacy Notice & User Agreement</title>
+    @include('partials.brand-head')
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         :root {
@@ -43,16 +44,9 @@
         }
 
         .brand-mark {
-            width: 42px;
-            height: 42px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            background: var(--site-green-soft);
-            color: var(--site-green);
-            font-weight: 800;
-            flex: 0 0 42px;
+            width: 52px;
+            height: 52px;
+            flex: 0 0 52px;
         }
 
         .privacy-hero {
@@ -175,7 +169,7 @@
 <body>
     <main class="container privacy-shell py-4 py-lg-5">
         <nav class="privacy-topbar px-4 py-3 mb-4 d-flex align-items-center gap-3">
-            <span class="brand-mark">SS</span>
+            @include('partials.brand-logo', ['class' => 'brand-mark', 'size' => 52, 'alt' => ''])
             <div>
                 <div class="fw-bold">School Service Monitoring</div>
                 <div class="small text-muted">Agreement required before dashboard access</div>

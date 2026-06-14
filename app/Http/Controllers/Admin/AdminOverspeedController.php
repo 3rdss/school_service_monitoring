@@ -21,6 +21,15 @@ class AdminOverspeedController extends Controller
         $toDate = $request->query('to_date');
         $search = trim((string) $request->query('search', ''));
 
+        $overspeedSummaryQuery = OverspeedEvent::where('barangay_id', $barangay->id);
+        $eventsToday = (clone $overspeedSummaryQuery)
+            ->whereDate('detected_at', now()->toDateString())
+            ->count();
+        $affectedDrivers = (clone $overspeedSummaryQuery)
+            ->distinct('driver_id')
+            ->count('driver_id');
+        $highestDetectedSpeed = (float) ((clone $overspeedSummaryQuery)->max('detected_speed_kmh') ?? 0);
+
         $overspeedEventsQuery = OverspeedEvent::with(['driver', 'bus', 'trip'])
             ->where('barangay_id', $barangay->id);
 
@@ -66,7 +75,10 @@ class AdminOverspeedController extends Controller
             'preset',
             'fromDate',
             'toDate',
-            'search'
+            'search',
+            'eventsToday',
+            'affectedDrivers',
+            'highestDetectedSpeed'
         ));
     }
 
@@ -76,11 +88,11 @@ class AdminOverspeedController extends Controller
         $barangay = $admin->barangay()->firstOrFail();
 
         $validated = $request->validate([
-            'overspeed_limit_kmh' => 'required|numeric|min:1|max:300',
+            'overspeed_limit_kmh' => 'required|integer|min:1|max:300',
         ]);
 
         $barangay->update([
-            'overspeed_limit_kmh' => round((float) $validated['overspeed_limit_kmh'], 2),
+            'overspeed_limit_kmh' => (int) $validated['overspeed_limit_kmh'],
         ]);
 
         return redirect()

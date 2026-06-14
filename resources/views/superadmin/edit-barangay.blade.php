@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Barangay</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-light">
@@ -25,6 +26,9 @@
 
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4">
+                        <div class="mb-3">
+                            @include('partials.brand-logo', ['size' => 80])
+                        </div>
                         <h1 class="h3 fw-bold mb-4">Edit Barangay</h1>
 
                         <form method="POST" action="{{ route('superadmin.barangays.update', $barangay->id) }}">

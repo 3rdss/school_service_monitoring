@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>School Service Monitoring System</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         :root {
@@ -27,12 +28,8 @@
         }
 
         .brand-mark {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            color: #ffffff;
-            background: var(--site-green);
-            font-weight: 800;
+            width: 52px;
+            height: 52px;
         }
 
         .hero-section {
@@ -132,12 +129,14 @@
 
         @media (max-width: 767.98px) {
             .public-nav .container {
-                gap: .75rem;
+                gap: .5rem;
+                padding-top: .25rem;
+                padding-bottom: .25rem;
             }
 
             .public-nav .navbar-brand {
                 width: 100%;
-                align-items: flex-start !important;
+                align-items: center !important;
             }
 
             .public-nav .navbar-brand span:last-child {
@@ -148,7 +147,7 @@
             .public-nav .ms-auto {
                 width: 100%;
                 justify-content: stretch;
-                gap: .5rem !important;
+                gap: .375rem !important;
             }
 
             .public-nav .ms-auto .btn {
@@ -165,15 +164,19 @@
                 padding-bottom: 1rem !important;
             }
 
-            .hero-section .container,
-            main > section .container {
+            .hero-section .container {
                 padding-top: 1.25rem !important;
                 padding-bottom: 1.25rem !important;
             }
 
-            main > section {
-                padding-top: 1.25rem !important;
-                padding-bottom: 1.25rem !important;
+            main > section:not(.hero-section) {
+                padding-top: .75rem !important;
+                padding-bottom: .75rem !important;
+            }
+
+            main > section:not(.hero-section) .container {
+                padding-top: 1rem !important;
+                padding-bottom: 1rem !important;
             }
 
             .hero-section .display-4 {
@@ -220,12 +223,17 @@
             }
 
             .feature-icon,
-            .step-number,
-            .brand-mark {
+            .step-number {
                 width: 42px;
                 height: 42px;
                 font-size: .78rem;
                 flex: 0 0 42px;
+            }
+
+            .brand-mark {
+                width: 52px;
+                height: 52px;
+                flex: 0 0 52px;
             }
 
             .contact-item {
@@ -257,7 +265,7 @@
     <nav class="navbar navbar-expand-lg public-nav sticky-top">
         <div class="container py-2">
             <a class="navbar-brand d-flex align-items-center gap-3 fw-bold" href="{{ url('/') }}">
-                <span class="brand-mark d-inline-flex align-items-center justify-content-center">SS</span>
+                @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-mark', 'alt' => ''])
                 <span>School Service Monitoring</span>
             </a>
 
@@ -349,7 +357,7 @@
             </div>
         </section>
 
-        <section class="py-5 bg-white">
+        <section class="py-4 bg-white">
             <div class="container py-4">
                 <div class="office-card p-4 p-lg-5">
                     <div class="row align-items-center g-4">
@@ -390,7 +398,7 @@
             </div>
         </section>
 
-        <section class="py-5 bg-white">
+        <section class="py-4 bg-white">
             <div class="container py-4">
                 <div class="text-center mb-4">
                     <span class="badge rounded-pill accent-badge px-3 py-2 mb-2">System Features</span>
@@ -430,7 +438,7 @@
             </div>
         </section>
 
-        <section class="py-5">
+        <section class="py-4">
             <div class="container py-4">
                 <div class="row align-items-center g-4">
                     <div class="col-lg-4">
@@ -466,7 +474,7 @@
             </div>
         </section>
 
-        <section id="contact-us" class="py-5 bg-white">
+        <section id="contact-us" class="py-4 bg-white">
             <div class="container py-4">
                 <div class="row align-items-stretch g-4">
                     <div class="col-lg-5">

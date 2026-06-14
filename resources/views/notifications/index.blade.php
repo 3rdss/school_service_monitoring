@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Notifications</title>
+    @include('partials.brand-head')
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         body {
@@ -142,7 +143,10 @@
 <body class="notifications-page">
     <nav class="navbar navbar-expand-lg navbar-dark notifications-navbar shadow-sm">
         <div class="container notifications-navbar-inner">
-            <span class="navbar-brand fw-semibold">School Service Monitoring</span>
+            <span class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2">
+                @include('partials.brand-logo', ['size' => 40, 'class' => 'brand-logo-inline', 'alt' => ''])
+                <span>School Service Monitoring</span>
+            </span>
 
             <div class="ms-auto d-flex align-items-center gap-2">
                 <a href="{{ route('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>

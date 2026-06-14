@@ -3,7 +3,7 @@
 @section('content')
 @php
     $adminUser = $user ?? auth()->user();
-    $barangayName = $adminUser?->barangay?->barangay_name ?? 'Barangay Admin';
+    $barangayName = $adminUser?->barangay?->name ?? 'Barangay Admin';
 
     $summaryCards = [
         [

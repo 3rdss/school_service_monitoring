@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Student Dashboard</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .student-dashboard {
@@ -105,16 +106,9 @@
         }
 
         .student-menu-mark {
-            width: 44px;
-            height: 44px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, .55);
-            color: #ffffff;
-            font-weight: 800;
-            flex: 0 0 44px;
+            width: 52px;
+            height: 52px;
+            flex: 0 0 52px;
         }
 
         .student-menu-brand {
@@ -508,9 +502,12 @@
 <body class="bg-light student-dashboard">
     <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm d-none d-md-block">
         <div class="container student-navbar-inner">
-            <a class="navbar-brand fw-bold d-flex flex-column" href="{{ route('student.dashboard') }}">
-                <span>School Service Monitoring</span>
-                <span class="student-navbar-subtitle">Student Dashboard</span>
+            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
+                @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
+                <span class="d-flex flex-column min-w-0">
+                    <span class="text-truncate">School Service Monitoring</span>
+                    <span class="student-navbar-subtitle text-truncate">Student Dashboard</span>
+                </span>
             </a>
 
             <div class="student-desktop-actions ms-auto d-none d-md-flex gap-2">
@@ -542,6 +539,7 @@
                     <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
                 </svg>
             </button>
+            @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
             <div class="min-w-0">
                 <div class="student-mobile-title text-truncate">School Service</div>
                 <div class="student-mobile-subtitle text-truncate">Student Dashboard</div>
@@ -560,7 +558,7 @@
     >
         <div class="offcanvas-header align-items-start">
             <div class="student-menu-brand">
-                <span class="student-menu-mark">SS</span>
+                @include('partials.brand-logo', ['size' => 52, 'class' => 'student-menu-mark', 'alt' => ''])
                 <div>
                     <h2 class="h5 fw-bold mb-1" id="studentDashboardMobileMenuLabel">School Service</h2>
                     <div class="student-menu-muted small">Student Dashboard</div>

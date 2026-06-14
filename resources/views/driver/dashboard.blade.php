@@ -126,15 +126,7 @@ body > main.py-4 {
     }
 
     .driver-brand-mark {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        border: 2px solid rgba(255, 255, 255, .55);
-        border-radius: 50%;
-        background: rgba(255, 255, 255, .12);
-        font-weight: 800;
+        flex: 0 0 auto;
     }
 
     .driver-sidebar-title {
@@ -697,13 +689,14 @@ body > main.py-4 {
 
 <!-- Mobile Header -->
 <header class="driver-mobile-header">
-    <div class="d-flex align-items-center gap-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
         <button class="btn btn-link text-white p-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#driverMobileSidebar" aria-controls="driverMobileSidebar">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-list" viewBox="0 0 16 16">
                 <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
             </svg>
         </button>
-        <span class="fw-bold fs-5">School Service</span>
+        @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
+        <span class="fw-bold fs-5 text-truncate">School Service</span>
     </div>
     <div class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;">
         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
@@ -713,8 +706,9 @@ body > main.py-4 {
 <!-- Desktop Header -->
 <header class="driver-desktop-header">
     <div class="container driver-desktop-header-inner d-flex align-items-center justify-content-between gap-3">
-        <a class="driver-desktop-brand" href="{{ route('driver.dashboard') }}">
-            School Service Monitoring
+        <a class="driver-desktop-brand d-inline-flex align-items-center gap-2" href="{{ route('driver.dashboard') }}">
+            @include('partials.brand-logo', ['size' => 40, 'class' => 'flex-shrink-0', 'alt' => ''])
+            <span>School Service Monitoring</span>
         </a>
 
         <div class="d-flex align-items-center justify-content-end gap-2 flex-wrap">
@@ -750,7 +744,7 @@ body > main.py-4 {
     <!-- Desktop Sidebar -->
     <aside class="driver-sidebar d-none d-xl-block">
         <div class="driver-brand">
-            <div class="driver-brand-mark">SS</div>
+            @include('partials.brand-logo', ['size' => 52, 'class' => 'driver-brand-mark', 'alt' => ''])
             <div>
                 <div class="driver-sidebar-title">School Service</div>
                 <div class="driver-sidebar-title">Monitoring</div>
@@ -796,7 +790,7 @@ body > main.py-4 {
     <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="driverMobileSidebar" aria-labelledby="driverMobileSidebarLabel" style="width: 280px; background: linear-gradient(180deg, var(--driver-green), var(--driver-green-dark)) !important;">
         <div class="offcanvas-header">
             <div class="driver-brand mb-0 pb-0">
-                <div class="driver-brand-mark">SS</div>
+                @include('partials.brand-logo', ['size' => 52, 'class' => 'driver-brand-mark', 'alt' => ''])
                 <div>
                     <div class="driver-sidebar-title">School Service</div>
                     <div class="driver-sidebar-subtitle text-white-50">Driver workspace</div>

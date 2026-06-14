@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Student QR Token</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .student-qr-page {
@@ -158,9 +159,12 @@
 
     <nav class="navbar navbar-expand-lg navbar-dark student-qr-navbar shadow-sm">
         <div class="container student-qr-navbar-inner">
-            <a class="navbar-brand fw-bold d-flex flex-column" href="{{ route('student.dashboard') }}">
-                <span>School Service Monitoring</span>
-                <span class="student-qr-navbar-subtitle">Student QR Boarding</span>
+            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
+                @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
+                <span class="d-flex flex-column min-w-0">
+                    <span class="text-truncate">School Service Monitoring</span>
+                    <span class="student-qr-navbar-subtitle text-truncate">Student QR Boarding</span>
+                </span>
             </a>
 
             <div class="ms-auto d-flex gap-2">

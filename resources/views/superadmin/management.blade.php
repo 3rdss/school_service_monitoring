@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super Admin Management</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         :root {
@@ -97,15 +98,9 @@
         }
 
         .owner-menu-mark {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 44px;
-            height: 44px;
-            flex: 0 0 44px;
-            border: 2px solid rgba(244, 197, 66, .68);
-            border-radius: 50%;
-            font-weight: 800;
+            width: 52px;
+            height: 52px;
+            flex: 0 0 52px;
         }
 
         .owner-menu-muted {
@@ -232,9 +227,14 @@
 
     <nav class="navbar navbar-expand-lg navbar-dark owner-nav">
         <div class="container">
-            <a class="navbar-brand" href="{{ route('superadmin.dashboard') }}">School Service Monitoring</a>
+            <a class="navbar-brand d-inline-flex align-items-center gap-2" href="{{ route('superadmin.dashboard') }}">
+                @include('partials.brand-logo', ['size' => 46, 'class' => 'flex-shrink-0', 'alt' => ''])
+                <span>School Service Monitoring</span>
+            </a>
 
-            <div class="ms-auto d-flex gap-2">
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <span class="text-white small">Super Admin</span>
+                <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
@@ -259,6 +259,7 @@
                     <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
                 </svg>
             </button>
+            @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
             <div class="min-w-0">
                 <div class="owner-mobile-title text-truncate">School Service</div>
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
@@ -277,7 +278,7 @@
     >
         <div class="offcanvas-header align-items-start">
             <div class="owner-menu-brand">
-                <span class="owner-menu-mark">SS</span>
+                @include('partials.brand-logo', ['size' => 52, 'class' => 'owner-menu-mark', 'alt' => ''])
                 <div>
                     <h2 class="h5 fw-bold mb-1" id="ownerManagementMobileMenuLabel">School Service</h2>
                     <div class="owner-menu-muted small">Super Admin Console</div>

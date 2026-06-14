@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parent Registration</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         :root {
@@ -40,15 +41,8 @@
         }
 
         .brand-mark {
-            width: 42px;
-            height: 42px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            background: var(--site-green-soft);
-            color: var(--site-green);
-            font-weight: 800;
+            width: 52px;
+            height: 52px;
         }
 
         .registration-hero {
@@ -176,9 +170,9 @@
             }
 
             .brand-mark {
-                width: 42px;
-                height: 42px;
-                flex: 0 0 42px;
+                width: 52px;
+                height: 52px;
+                flex: 0 0 52px;
             }
 
             .registration-hero {
@@ -252,7 +246,7 @@
     <div class="container registration-shell py-4 py-lg-5">
         <nav class="site-nav px-4 py-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
             <div class="d-flex align-items-center gap-3">
-                <span class="brand-mark">SS</span>
+                @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-mark', 'alt' => ''])
                 <div>
                     <div class="fw-bold">School Service Monitoring</div>
                     <div class="small text-muted">Barangay transport registration</div>

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Log In</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         :root {
@@ -50,10 +51,6 @@
         .system-mark {
             width: 54px;
             height: 54px;
-            border-radius: 50%;
-            color: var(--site-green);
-            background: #ffffff;
-            font-weight: 800;
         }
 
         .btn-system-green {
@@ -190,7 +187,7 @@
                 <div class="col-lg-5">
                     <section class="identity-panel h-100 p-4 p-lg-5 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="system-mark d-inline-flex align-items-center justify-content-center mb-4">SS</div>
+                            @include('partials.brand-logo', ['size' => 88, 'class' => 'system-mark mb-4'])
                             <span class="badge rounded-pill gold-badge px-3 py-2 mb-3">
                                 Barangay School Transport
                             </span>

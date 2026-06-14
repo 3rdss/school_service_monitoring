@@ -3,10 +3,12 @@
 use App\Http\Controllers\Api\MobileAuthController;
 use App\Http\Controllers\Api\MobileDriverDashboardController;
 use App\Http\Controllers\Api\MobileDriverWaitingStateSnapshotController;
+use App\Http\Controllers\Api\MobileAdminDashboardController;
 use App\Http\Controllers\Api\MobileFcmTokenController;
 use App\Http\Controllers\Api\MobileFirebaseTokenController;
 use App\Http\Controllers\Api\MobileNotificationController;
 use App\Http\Controllers\Api\MobileParentDashboardController;
+use App\Http\Controllers\Api\MobileSuperAdminDashboardController;
 use App\Http\Controllers\Api\MobileParentWaitingStateStatusController;
 use App\Http\Controllers\Api\MobileStudentDashboardController;
 use App\Http\Controllers\Api\MobileStudentQrController;
@@ -86,6 +88,12 @@ Route::prefix('mobile')->group(function (): void {
 
             Route::get('/driver/dashboard', [MobileDriverDashboardController::class, 'show'])
                 ->name('api.mobile.driver.dashboard');
+
+            Route::get('/admin/dashboard', [MobileAdminDashboardController::class, 'show'])
+                ->name('api.mobile.admin.dashboard');
+
+            Route::get('/super-admin/dashboard', [MobileSuperAdminDashboardController::class, 'show'])
+                ->name('api.mobile.super-admin.dashboard');
 
             Route::get('/driver/waiting-states/snapshot', [MobileDriverWaitingStateSnapshotController::class, 'show'])
                 ->name('api.mobile.driver.waiting-states.snapshot');

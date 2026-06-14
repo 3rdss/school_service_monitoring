@@ -1,29 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parent Management</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-light">
+@extends('layouts.app')
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container">
-            <a class="navbar-brand" href="{{ route('admin.dashboard') }}">School Service Monitoring</a>
-
-            <div class="ms-auto d-flex gap-2">
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
-
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
-                    @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </nav>
-
-    <div class="container py-5">
+@section('content')
+<div class="container py-5">
 
         @if (session('success'))
             <div class="alert alert-success">
@@ -172,7 +150,5 @@
             </div>
         </div>
 
-    </div>
-
-</body>
-</html>
+</div>
+@endsection

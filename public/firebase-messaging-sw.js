@@ -27,8 +27,8 @@ function initializeFirebaseMessaging(firebaseConfig) {
             const notificationTitle = payload.notification?.title || 'School Service Monitoring';
             const notificationOptions = {
                 body: payload.notification?.body || 'You have a new notification.',
-                icon: '/favicon.ico',
-                badge: '/favicon.ico',
+                icon: '/favicon.png',
+                badge: '/favicon.png',
                 vibrate: [200, 100, 200],
                 data: payload.data || {}
             };

@@ -1,11 +1,109 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
+<style>
+    .overspeed-page {
+        --safety-green: #1f5f3b;
+        --safety-green-soft: #e8f3ec;
+        --safety-red: #c93636;
+        --safety-red-soft: #fff0f0;
+    }
+
+    .overspeed-hero {
+        background: linear-gradient(135deg, rgba(232, 243, 236, .98), rgba(255, 255, 255, .98));
+        border-left: 8px solid var(--safety-green);
+        border-radius: 18px;
+    }
+
+    .speed-limit-sign {
+        width: 108px;
+        height: 108px;
+        border: 9px solid var(--safety-red);
+        border-radius: 50%;
+        background: #fff;
+        color: #17211b;
+        flex: 0 0 108px;
+    }
+
+    .speed-limit-value {
+        font-size: 2rem;
+        line-height: 1;
+    }
+
+    .safety-summary-card,
+    .overspeed-panel {
+        border: 0;
+        border-radius: 16px;
+    }
+
+    .safety-summary-label {
+        color: #647067;
+        font-size: .78rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .safety-summary-value {
+        color: #17211b;
+        font-size: 1.75rem;
+        font-weight: 800;
+        line-height: 1.1;
+    }
+
+    .overspeed-panel .card-header {
+        background: #fff;
+        border-bottom-color: #e5e9e6;
+        padding: 1rem 1.25rem;
+    }
+
+    .speed-setting-intro {
+        background: var(--safety-green-soft);
+        border: 1px solid #d2e7da;
+        border-radius: 14px;
+    }
+
+    .current-limit-badge {
+        background: #fff;
+        border: 1px solid #bfd7c8;
+        color: var(--safety-green);
+        font-size: .85rem;
+    }
+
+    .overspeed-table thead th {
+        background: #f5f7f6;
+        white-space: nowrap;
+    }
+
+    .over-limit-badge {
+        background: var(--safety-red-soft);
+        border: 1px solid #efb8b8;
+        color: #9d2424;
+    }
+
+    @media (max-width: 575.98px) {
+        .speed-limit-sign {
+            width: 92px;
+            height: 92px;
+            border-width: 7px;
+            flex-basis: 92px;
+        }
+
+        .speed-limit-value {
+            font-size: 1.65rem;
+        }
+    }
+</style>
+
+@php
+    $currentSpeedLimit = (float) ($barangay->overspeed_limit_kmh ?? 40);
+@endphp
+
+<div class="container py-5 overspeed-page">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h1 class="mb-1">Overspeed Monitoring</h1>
-            <p class="text-muted mb-0">Manage the barangay overspeed limit and review overspeed records only for your barangay.</p>
+            <p class="text-muted mb-0">Set the barangay safety threshold and review detected overspeed incidents.</p>
         </div>
 
         <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
@@ -19,50 +117,118 @@
         </div>
     @endif
 
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white">
-            <strong>Overspeed Speed Limit Setting</strong>
-        </div>
-        <div class="card-body p-4">
-            <form method="POST" action="{{ route('admin.overspeed.speed-limit.update') }}" class="row g-3 align-items-end">
-                @csrf
-                @method('PUT')
-
-                <div class="col-md-4 col-lg-2">
-                    <label for="overspeed_limit_kmh" class="form-label">Speed Limit (km/h)</label>
-                    <input
-                        type="number"
-                        step="0.01"
-                        min="1"
-                        max="300"
-                        name="overspeed_limit_kmh"
-                        id="overspeed_limit_kmh"
-                        class="form-control @error('overspeed_limit_kmh') is-invalid @enderror"
-                        value="{{ old('overspeed_limit_kmh', $barangay->overspeed_limit_kmh ?? 40) }}"
-                        required
-                    >
-                    @error('overspeed_limit_kmh')
-                        <div class="invalid-feedback">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                <div class="col-md-3 col-lg-2">
-                    <button type="submit" class="btn btn-primary w-100">
-                        Save Limit
-                    </button>
-                </div>
-
-                <div class="col-12">
-                    <div class="form-text">
-                        This overspeed limit applies to future overspeed detections for your barangay only.
+    <section class="overspeed-hero shadow-sm p-4 p-lg-5 mb-4">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-4">
+                    <div class="speed-limit-sign d-flex flex-column align-items-center justify-content-center text-center shadow-sm" aria-label="Current speed limit {{ number_format($currentSpeedLimit, 0) }} kilometers per hour">
+                        <span class="speed-limit-value fw-bold">{{ number_format($currentSpeedLimit, 0) }}</span>
+                        <span class="small fw-bold">km/h</span>
+                    </div>
+                    <div>
+                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle mb-2">Safety Control</span>
+                        <h2 class="h3 fw-bold mb-2">Current Barangay Speed Limit</h2>
+                        <p class="text-muted mb-0">Future driver location updates above this limit can create an overspeed incident.</p>
                     </div>
                 </div>
-            </form>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <div class="card safety-summary-card shadow-sm h-100">
+                            <div class="card-body p-3">
+                                <div class="safety-summary-label mb-2">Events Today</div>
+                                <div class="safety-summary-value">{{ $eventsToday }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="card safety-summary-card shadow-sm h-100">
+                            <div class="card-body p-3">
+                                <div class="safety-summary-label mb-2">Affected Drivers</div>
+                                <div class="safety-summary-value">{{ $affectedDrivers }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="card safety-summary-card shadow-sm h-100">
+                            <div class="card-body p-3">
+                                <div class="safety-summary-label mb-2">Highest Detected</div>
+                                <div class="safety-summary-value">{{ number_format($highestDetectedSpeed, 0) }} <span class="fs-6">km/h</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="card overspeed-panel shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Speed Limit Setting</strong>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-stretch">
+                <div class="col-lg-5">
+                    <div class="speed-setting-intro h-100 p-3 p-md-4">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <span class="badge rounded-pill bg-success">Barangay Safety Threshold</span>
+                            <span class="badge rounded-pill current-limit-badge">
+                                Current limit: {{ number_format($currentSpeedLimit, 0) }} km/h
+                            </span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-2">Set the detection threshold</h3>
+                        <p class="text-muted mb-0">
+                            Choose a limit appropriate for your barangay routes and local traffic rules. New driver location updates above the saved limit may create an overspeed incident.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="col-lg-7">
+                    <form method="POST" action="{{ route('admin.overspeed.speed-limit.update') }}" class="h-100 d-flex flex-column justify-content-center">
+                        @csrf
+                        @method('PUT')
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-sm-7">
+                                <label for="overspeed_limit_kmh" class="form-label fw-semibold">New Speed Limit (km/h)</label>
+                                <input
+                                    type="number"
+                                    step="1"
+                                    min="1"
+                                    max="300"
+                                    name="overspeed_limit_kmh"
+                                    id="overspeed_limit_kmh"
+                                    class="form-control form-control-lg @error('overspeed_limit_kmh') is-invalid @enderror"
+                                    value="{{ old('overspeed_limit_kmh', number_format($currentSpeedLimit, 0, '.', '')) }}"
+                                    required
+                                >
+                                @error('overspeed_limit_kmh')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-sm-5 d-grid">
+                                <button type="submit" class="btn btn-success btn-lg">
+                                    Save Limit
+                                </button>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="form-text">
+                                    Applies only to future overspeed detections within your barangay.
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white">
+    <div class="card overspeed-panel shadow-sm">
+        <div class="card-header">
             <strong>Overspeed Records History</strong>
         </div>
         <div class="card-body">
@@ -112,7 +278,7 @@
                 </div>
 
                 <div class="col-md-1 col-lg-1 d-grid">
-                    <button type="submit" class="btn btn-primary w-100">
+                    <button type="submit" class="btn btn-success w-100">
                         Apply Filters
                     </button>
                 </div>
@@ -128,8 +294,8 @@
                 <p class="mb-0 text-muted">No overspeed records found yet.</p>
             @else
                 <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="table table-bordered table-hover align-middle mb-0 overspeed-table">
+                        <thead>
                             <tr>
                                 <th>Detected At</th>
                                 <th>Driver</th>
@@ -137,19 +303,28 @@
                                 <th>Trip ID</th>
                                 <th>Detected Speed</th>
                                 <th>Speed Limit</th>
+                                <th>Over By</th>
                                 <th>Latitude</th>
                                 <th>Longitude</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($overspeedEvents as $event)
+                                @php
+                                    $overBy = max(0, (float) $event->detected_speed_kmh - (float) $event->speed_limit_kmh);
+                                @endphp
                                 <tr>
                                     <td>{{ $event->detected_at?->format('Y-m-d h:i A') ?? '—' }}</td>
                                     <td>{{ $event->driver?->full_name ?? '—' }}</td>
                                     <td>{{ $event->bus?->bus_name ?? '—' }}</td>
                                     <td>{{ $event->trip_id }}</td>
-                                    <td>{{ number_format((float) $event->detected_speed_kmh, 2) }} km/h</td>
+                                    <td class="fw-bold text-danger">{{ number_format((float) $event->detected_speed_kmh, 2) }} km/h</td>
                                     <td>{{ number_format((float) $event->speed_limit_kmh, 2) }} km/h</td>
+                                    <td>
+                                        <span class="badge rounded-pill over-limit-badge">
+                                            +{{ number_format($overBy, 2) }} km/h
+                                        </span>
+                                    </td>
                                     <td>{{ number_format((float) $event->latitude, 7) }}</td>
                                     <td>{{ number_format((float) $event->longitude, 7) }}</td>
                                 </tr>

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile Settings</title>
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .profile-page {
@@ -170,7 +171,10 @@
 
     <nav class="navbar navbar-expand-lg navbar-dark profile-navbar shadow-sm">
         <div class="container profile-navbar-inner">
-            <a class="navbar-brand fw-semibold" href="{{ route('dashboard') }}">School Service Monitoring</a>
+            <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('dashboard') }}">
+                @include('partials.brand-logo', ['size' => 40, 'class' => 'flex-shrink-0', 'alt' => ''])
+                <span class="text-truncate">School Service Monitoring</span>
+            </a>
 
             <div class="ms-auto d-flex align-items-center gap-2">
                 <a href="{{ route('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
