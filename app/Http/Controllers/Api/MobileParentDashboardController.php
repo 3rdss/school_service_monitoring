@@ -40,10 +40,16 @@ class MobileParentDashboardController extends Controller
             'dashboard' => [
                 'can_monitor' => false,
                 'approval_status' => $parent->status,
-                'current_status' => $isApproved ? 'No Linked Student' : 'Approval Required',
+                'current_status' => $isApproved
+                    ? 'No Linked Student'
+                    : ($parent->status === 'rejected' ? 'Registration Needs Changes' : 'Registration Under Review'),
                 'tracking_message' => $isApproved
                     ? 'No linked student record was found for this parent account.'
-                    : 'Your parent account is not approved yet. Child monitoring is unavailable.',
+                    : ($parent->status === 'rejected'
+                        ? 'Review the rejection reason and update your parent registration form on the web.'
+                        : 'Your registration is waiting for barangay admin review. You may review or correct your registration form on the web while it is pending.'),
+                'rejection_reason' => $parent->status === 'rejected' ? $parent->rejection_reason : null,
+                'registration_edit_path' => route('parent.registration.edit', absolute: false),
             ],
             'bus_trip_summary' => null,
             'active_waiting_state' => null,
@@ -84,6 +90,8 @@ class MobileParentDashboardController extends Controller
                 'approval_status' => $parent->status,
                 'current_status' => 'Student Approval Required',
                 'tracking_message' => 'Linked student found, but student approval is still required before live tracking becomes available.',
+                'rejection_reason' => null,
+                'registration_edit_path' => route('parent.registration.edit', absolute: false),
             ];
 
             return response()->json($payload);
@@ -153,6 +161,8 @@ class MobileParentDashboardController extends Controller
             'approval_status' => $parent->status,
             'current_status' => $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState, $trackedTrip, $latestBoarding),
             'tracking_message' => $this->trackingMessage($assignedBus, $canMonitor, $activeWaitingState, $latestClosedCannotWaitState),
+            'rejection_reason' => null,
+            'registration_edit_path' => route('parent.registration.edit', absolute: false),
         ];
         $payload['bus_trip_summary'] = $this->busTripSummaryPayload($assignedBus, $trackedTrip);
         $payload['active_waiting_state'] = $this->waitingStatePayload($activeWaitingState);

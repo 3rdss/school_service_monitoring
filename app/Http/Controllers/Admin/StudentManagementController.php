@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\StudentStatusMail;
+use App\Models\FcmToken;
 use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,7 @@ class StudentManagementController extends Controller
         ]);
 
         $student->user?->tokens()->delete();
+        FcmToken::where('user_id', $student->user_id)->delete();
 
         if ($student->email) {
             Mail::to($student->email)->send(new StudentStatusMail($student, 'rejected'));

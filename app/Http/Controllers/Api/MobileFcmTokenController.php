@@ -11,6 +11,17 @@ class MobileFcmTokenController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        $requiresRegistrationApproval = in_array($user->role, ['student', 'parent'], true);
+        $hasRegistrationApproval = $user->is_approved && $user->approval_status === 'approved';
+
+        if ($requiresRegistrationApproval && !$hasRegistrationApproval) {
+            return response()->json([
+                'message' => 'Approval is required before this device can receive mobile notifications.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'token' => ['required', 'string', 'max:4096'],
             'device_type' => ['nullable', 'string', 'max:50'],
@@ -19,7 +30,7 @@ class MobileFcmTokenController extends Controller
         $fcmToken = FcmToken::updateOrCreate(
             ['token' => $validated['token']],
             [
-                'user_id' => $request->user()->id,
+                'user_id' => $user->id,
                 'device_type' => $validated['device_type'] ?? 'mobile',
                 'last_used_at' => now(),
             ]

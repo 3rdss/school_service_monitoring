@@ -49,10 +49,36 @@ it('returns limited dashboard data for a pending parent', function () {
         ->assertJsonPath('parent.id', $parent->id)
         ->assertJsonPath('parent.approval_status', 'pending')
         ->assertJsonPath('dashboard.can_monitor', false)
-        ->assertJsonPath('dashboard.current_status', 'Approval Required')
+        ->assertJsonPath('dashboard.current_status', 'Registration Under Review')
+        ->assertJsonPath('dashboard.registration_edit_path', '/parent/registration/edit')
+        ->assertJsonPath('dashboard.rejection_reason', null)
         ->assertJsonPath('linked_student', null)
         ->assertJsonPath('announcements', [])
         ->assertJsonMissingPath('parent.proof_document');
+});
+
+it('returns registration guidance and rejection reason for a rejected parent', function () {
+    $barangay = mobileParentDashboardBarangay();
+    $user = mobileParentDashboardUser('parent', $barangay->id, [
+        'approval_status' => 'rejected',
+        'is_approved' => false,
+    ]);
+    mobileParentDashboardParent($barangay->id, $user->id, [
+        'status' => 'rejected',
+        'is_approved' => false,
+        'rejection_reason' => 'Please upload a clearer proof document.',
+    ]);
+    $token = $user->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.can_monitor', false)
+        ->assertJsonPath('dashboard.current_status', 'Registration Needs Changes')
+        ->assertJsonPath('dashboard.rejection_reason', 'Please upload a clearer proof document.')
+        ->assertJsonPath('dashboard.registration_edit_path', '/parent/registration/edit')
+        ->assertJsonPath('linked_student', null)
+        ->assertJsonPath('announcements', []);
 });
 
 it('returns approved parent dashboard summary data for the linked student only', function () {

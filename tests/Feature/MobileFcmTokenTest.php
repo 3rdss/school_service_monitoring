@@ -39,6 +39,33 @@ it('saves a mobile fcm token to the authenticated sanctum user', function () {
     ]);
 });
 
+it('prevents pending or rejected student and parent accounts from registering mobile fcm tokens', function (string $role, string $approvalStatus) {
+    $barangay = mobileFcmBarangay();
+    $user = mobileFcmUser($role, $barangay->id, [
+        'approval_status' => $approvalStatus,
+        'is_approved' => false,
+    ]);
+    $token = $user->createToken("{$role}-phone", ["mobile:{$role}"])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/fcm-token', [
+            'token' => "{$role}-{$approvalStatus}-mobile-fcm-token",
+            'device_type' => 'android',
+        ])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Approval is required before this device can receive mobile notifications.');
+
+    $this->assertDatabaseMissing('fcm_tokens', [
+        'user_id' => $user->id,
+        'token' => "{$role}-{$approvalStatus}-mobile-fcm-token",
+    ]);
+})->with([
+    ['student', 'pending'],
+    ['student', 'rejected'],
+    ['parent', 'pending'],
+    ['parent', 'rejected'],
+]);
+
 it('updates an existing mobile fcm token when the same device switches users', function () {
     $barangay = mobileFcmBarangay();
     $oldUser = mobileFcmUser('student', $barangay->id, [

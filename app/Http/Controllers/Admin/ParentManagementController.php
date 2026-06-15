@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\ParentStatusMail;
+use App\Models\FcmToken;
 use App\Models\ParentModel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,7 @@ class ParentManagementController extends Controller
         ]);
 
         $parent->user?->tokens()->delete();
+        FcmToken::where('user_id', $parent->user_id)->delete();
 
         if ($parent->email) {
             Mail::to($parent->email)->send(new ParentStatusMail($parent, 'rejected'));

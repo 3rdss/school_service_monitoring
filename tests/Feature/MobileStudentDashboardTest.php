@@ -47,11 +47,37 @@ it('returns limited dashboard data for a pending student', function () {
         ->assertJsonPath('student.id', $student->id)
         ->assertJsonPath('student.approval_status', 'pending')
         ->assertJsonPath('dashboard.can_use_actions', false)
-        ->assertJsonPath('dashboard.current_status', 'Approval Required')
+        ->assertJsonPath('dashboard.current_status', 'Registration Under Review')
+        ->assertJsonPath('dashboard.registration_edit_path', '/student/registration/edit')
+        ->assertJsonPath('dashboard.rejection_reason', null)
         ->assertJsonPath('visible_schedules', [])
         ->assertJsonPath('announcements', [])
         ->assertJsonPath('active_waiting_state', null)
         ->assertJsonMissingPath('student.student_id_photo');
+});
+
+it('returns registration guidance and rejection reason for a rejected student', function () {
+    $barangay = mobileStudentDashboardBarangay();
+    $user = mobileStudentDashboardUser('student', $barangay->id, [
+        'approval_status' => 'rejected',
+        'is_approved' => false,
+    ]);
+    mobileStudentDashboardStudent($barangay->id, $user->id, [
+        'status' => 'rejected',
+        'is_approved' => false,
+        'rejection_reason' => 'Please upload a clearer student ID.',
+    ]);
+    $token = $user->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.can_use_actions', false)
+        ->assertJsonPath('dashboard.current_status', 'Registration Needs Changes')
+        ->assertJsonPath('dashboard.rejection_reason', 'Please upload a clearer student ID.')
+        ->assertJsonPath('dashboard.registration_edit_path', '/student/registration/edit')
+        ->assertJsonPath('available_buses', [])
+        ->assertJsonPath('announcements', []);
 });
 
 it('returns approved student dashboard summary data', function () {

@@ -49,6 +49,33 @@ it('saves an fcm token only to the authenticated user', function () {
     ]);
 });
 
+it('prevents pending or rejected student and parent accounts from registering web fcm tokens', function (string $role, string $approvalStatus) {
+    $barangay = createBarangay("Web FCM {$role} {$approvalStatus}", strtoupper(substr($role, 0, 1).substr($approvalStatus, 0, 2)).fake()->unique()->numberBetween(10, 99));
+    $user = createUser($role, $barangay->id, "web-fcm-{$role}-{$approvalStatus}@example.test");
+    $user->update([
+        'approval_status' => $approvalStatus,
+        'is_approved' => false,
+    ]);
+
+    $this->actingAs($user)
+        ->postJson(route('fcm.token.store'), [
+            'token' => "web-{$role}-{$approvalStatus}-fcm-token",
+            'device_type' => 'web',
+        ])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Approval is required before this device can receive notifications.');
+
+    $this->assertDatabaseMissing('fcm_tokens', [
+        'user_id' => $user->id,
+        'token' => "web-{$role}-{$approvalStatus}-fcm-token",
+    ]);
+})->with([
+    ['student', 'pending'],
+    ['student', 'rejected'],
+    ['parent', 'pending'],
+    ['parent', 'rejected'],
+]);
+
 it('removes only the current browser fcm token on logout', function () {
     $barangay = createBarangay('FCM Logout Barangay', 'FCL');
     $user = createUser('student', $barangay->id, 'logout-fcm@example.test');
@@ -487,8 +514,15 @@ it('revokes student mobile tokens when a student is rejected', function () {
     ]);
 
     $studentUser->createToken('student-phone', ['mobile:student']);
+    \App\Models\FcmToken::create([
+        'user_id' => $studentUser->id,
+        'token' => 'rejected-student-fcm-token',
+        'device_type' => 'android',
+        'last_used_at' => now(),
+    ]);
 
     expect($studentUser->tokens()->count())->toBe(1);
+    expect(\App\Models\FcmToken::where('user_id', $studentUser->id)->count())->toBe(1);
 
     $this->actingAs($admin)
         ->post(route('admin.students.reject', $student), [
@@ -497,6 +531,7 @@ it('revokes student mobile tokens when a student is rejected', function () {
         ->assertRedirect(route('admin.students.index'));
 
     expect($studentUser->tokens()->count())->toBe(0);
+    expect(\App\Models\FcmToken::where('user_id', $studentUser->id)->count())->toBe(0);
 });
 
 it('revokes parent mobile tokens when a parent is rejected', function () {
@@ -513,8 +548,15 @@ it('revokes parent mobile tokens when a parent is rejected', function () {
     ]);
 
     $parentUser->createToken('parent-phone', ['mobile:parent']);
+    \App\Models\FcmToken::create([
+        'user_id' => $parentUser->id,
+        'token' => 'rejected-parent-fcm-token',
+        'device_type' => 'android',
+        'last_used_at' => now(),
+    ]);
 
     expect($parentUser->tokens()->count())->toBe(1);
+    expect(\App\Models\FcmToken::where('user_id', $parentUser->id)->count())->toBe(1);
 
     $this->actingAs($admin)
         ->post(route('admin.parents.reject', $parent), [
@@ -523,6 +565,7 @@ it('revokes parent mobile tokens when a parent is rejected', function () {
         ->assertRedirect(route('admin.parents.index'));
 
     expect($parentUser->tokens()->count())->toBe(0);
+    expect(\App\Models\FcmToken::where('user_id', $parentUser->id)->count())->toBe(0);
 });
 
 it('revokes driver mobile tokens when a driver is deactivated or deleted', function () {

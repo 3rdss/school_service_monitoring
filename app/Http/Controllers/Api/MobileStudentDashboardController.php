@@ -38,10 +38,16 @@ class MobileStudentDashboardController extends Controller
             'dashboard' => [
                 'can_use_actions' => $isApproved,
                 'approval_status' => $student->status,
-                'current_status' => $isApproved ? 'No Active Request' : 'Approval Required',
+                'current_status' => $isApproved
+                    ? 'No Active Request'
+                    : ($student->status === 'rejected' ? 'Registration Needs Changes' : 'Registration Under Review'),
                 'status_message' => $isApproved
                     ? 'Student mobile dashboard data is available.'
-                    : 'Your account is not approved yet. Live tracking and actions are unavailable.',
+                    : ($student->status === 'rejected'
+                        ? 'Review the rejection reason and update your student registration form on the web.'
+                        : 'Your registration is waiting for barangay admin review. You may review or correct your registration form on the web while it is pending.'),
+                'rejection_reason' => $student->status === 'rejected' ? $student->rejection_reason : null,
+                'registration_edit_path' => route('student.registration.edit', absolute: false),
             ],
             'active_waiting_state' => null,
             'latest_closed_cannot_wait_state' => null,
@@ -103,6 +109,8 @@ class MobileStudentDashboardController extends Controller
             'approval_status' => $student->status,
             'current_status' => $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState),
             'status_message' => 'Student mobile dashboard data is available.',
+            'rejection_reason' => null,
+            'registration_edit_path' => route('student.registration.edit', absolute: false),
         ];
         $payload['active_waiting_state'] = $this->waitingStatePayload($activeWaitingState);
         $payload['latest_closed_cannot_wait_state'] = $this->closedCannotWaitPayload($latestClosedCannotWaitState);

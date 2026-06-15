@@ -1393,3 +1393,13 @@ MOBILE CURRENT PRIVACY TERMS ENFORCEMENT - 2026-06-15:
 - Existing web privacy routes, web middleware behavior, registrations, roles, ownership rules, and dashboard business logic remain unchanged.
 - No new migration or duplicate privacy-record system was created.
 - Full Laravel verification passed: 313 tests and 1579 assertions.
+
+MOBILE REGISTRATION GUIDANCE + FCM REJECTION HARDENING - 2026-06-15:
+- Pending Student and Parent mobile dashboards remain limited and now clearly say that registration is under review. They include a Review / Edit Registration action that opens the existing authenticated Laravel web edit form so users can double-check or correct pending submissions.
+- Rejected Student and Parent mobile dashboards remain limited and now show Registration Needs Changes, the user's own rejection reason, and the same web registration edit action.
+- Approved Student and Parent dashboard behavior, mobile actions, old private notification history, web registration validation/edit rules, roles, and same-barangay restrictions remain unchanged.
+- Rejecting a Student or Parent now removes both Sanctum mobile sessions and saved FCM device-token rows.
+- Pending/rejected Student and Parent accounts cannot register an FCM token. Approved Student/Parent accounts and Driver/Admin/Super Admin FCM behavior remain unchanged.
+- Web and mobile FCM registration now enforce the same approval rule: pending/rejected Student and Parent accounts cannot re-register a device token after rejection cleanup, while approved Student/Parent accounts and Driver/Admin/Super Admin behavior remain unchanged.
+- Normal logout behavior remains device-scoped: the current browser/mobile device token is removed during logout, and a later approved login safely registers or reassigns the same unique token through update-or-create instead of creating an exact duplicate.
+- Focused coverage proves pending/rejected FCM registration is blocked, rejection removes saved FCM rows, guidance/rejection reasons are returned only through each authenticated user's limited dashboard, and approved dashboard behavior remains passing.
