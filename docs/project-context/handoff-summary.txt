@@ -1403,3 +1403,22 @@ MOBILE REGISTRATION GUIDANCE + FCM REJECTION HARDENING - 2026-06-15:
 - Web and mobile FCM registration now enforce the same approval rule: pending/rejected Student and Parent accounts cannot re-register a device token after rejection cleanup, while approved Student/Parent accounts and Driver/Admin/Super Admin behavior remain unchanged.
 - Normal logout behavior remains device-scoped: the current browser/mobile device token is removed during logout, and a later approved login safely registers or reassigns the same unique token through update-or-create instead of creating an exact duplicate.
 - Focused coverage proves pending/rejected FCM registration is blocked, rejection removes saved FCM rows, guidance/rejection reasons are returned only through each authenticated user's limited dashboard, and approved dashboard behavior remains passing.
+
+NEXT MOBILE POLISH / TEST ORDER - 2026-06-15:
+1. Rebuild/reinstall and real-phone test pending, rejected, and approved Student/Parent transitions. Flutter limited dashboards now hide operational cards until the account's own registration is approved.
+2. Test Student/Parent rejection, FCM cleanup, login/logout, and notification behavior.
+3. Driver real-device trip, GPS, live map, QR, waiting-state, and notification testing.
+4. Barangay Admin and Super Admin mobile smoke testing and small-screen checks.
+5. Final all-role web/mobile regression testing.
+6. Release preparation: permanent package/bundle IDs, Firebase/package restrictions, release signing, production HTTPS URLs, hosted privacy/Data Safety details, version/build increment, and final signed AAB.
+
+LATEST LIMITED-DASHBOARD UI DECISIONS - 2026-06-15:
+- Pending/rejected Student app bars keep Refresh, Notifications, Privacy, and Log out, but Flutter hides My QR and Submit Feedback until Student approval.
+- Keeping Notifications visible does not restore push delivery: web/mobile FCM registration remains blocked for pending/rejected Student and Parent accounts. It remains available as an authenticated own-account inbox/history entry point.
+- Approved Parents with a pending/rejected linked Student now see only the approval guidance, Announcements, and Linked Child context. Child Request, live tracking, Bus & Trip, and Latest Boarding stay hidden until linked-Student approval.
+
+ADMIN ANALYTICS RESPONSIVE CHART POLISH - 2026-06-15:
+- Fixed the Operational Analytics "Overspeed Events by Day" chart so long selected date ranges stay inside the chart card instead of causing page-level horizontal overflow on mobile, tablet, or narrow desktop widths.
+- Each date keeps a readable minimum width. The chart uses internal horizontal scrolling only when the selected range no longer fits; short ranges and wider desktop layouts continue to use the available card width normally.
+- Added a small mobile/tablet swipe hint. No analytics controller, query, filter, date range, total, scaling, bar-height calculation, database behavior, or other analytics card was changed.
+- Verification passed: Blade PHP syntax, scoped/full diff check, Blade view cache/clear, and full Laravel suite with 324 tests and 1627 assertions. The first restricted test run had five known upload-test filesystem permission failures; the normal-access rerun passed completely.

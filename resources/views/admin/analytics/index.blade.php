@@ -20,6 +20,22 @@
     .analytics-mini-label {
         max-width: 68%;
     }
+
+    .analytics-day-chart-scroll {
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: thin;
+    }
+
+    .analytics-day-chart-track {
+        min-height: 180px;
+    }
+
+    .analytics-day-chart-item {
+        flex: 1 0 64px;
+        min-width: 64px;
+    }
 </style>
 
 <div class="container py-5">
@@ -271,20 +287,23 @@
                         <span class="badge bg-light text-dark border">Safety</span>
                     </div>
 
-                    <div class="d-flex align-items-end gap-3" style="min-height: 180px;">
-                        @foreach ($overspeedByDayChart as $item)
-                            @php
-                                $barHeight = $item['total'] > 0 ? max(10, round(($item['total'] / $maxOverspeedByDay) * 150)) : 4;
-                            @endphp
-                            <div class="flex-fill text-center">
-                                <div class="d-flex align-items-end justify-content-center mb-2" style="height: 150px;">
-                                    <div class="bg-success rounded-top w-75" style="height: {{ $barHeight }}px;"></div>
+                    <div class="analytics-day-chart-scroll pb-2">
+                        <div class="analytics-day-chart-track d-flex align-items-end gap-3">
+                            @foreach ($overspeedByDayChart as $item)
+                                @php
+                                    $barHeight = $item['total'] > 0 ? max(10, round(($item['total'] / $maxOverspeedByDay) * 150)) : 4;
+                                @endphp
+                                <div class="analytics-day-chart-item text-center">
+                                    <div class="d-flex align-items-end justify-content-center mb-2" style="height: 150px;">
+                                        <div class="bg-success rounded-top w-75" style="height: {{ $barHeight }}px;"></div>
+                                    </div>
+                                    <div class="fw-bold">{{ $item['total'] }}</div>
+                                    <div class="text-muted small">{{ $item['label'] }}</div>
                                 </div>
-                                <div class="fw-bold">{{ $item['total'] }}</div>
-                                <div class="text-muted small">{{ $item['label'] }}</div>
-                            </div>
-                        @endforeach
+                            @endforeach
+                        </div>
                     </div>
+                    <p class="d-xl-none text-muted small mb-0 mt-2">Swipe horizontally to view more dates.</p>
                 </div>
             </div>
         </div>
