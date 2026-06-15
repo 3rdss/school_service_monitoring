@@ -1405,17 +1405,26 @@ MOBILE REGISTRATION GUIDANCE + FCM REJECTION HARDENING - 2026-06-15:
 - Focused coverage proves pending/rejected FCM registration is blocked, rejection removes saved FCM rows, guidance/rejection reasons are returned only through each authenticated user's limited dashboard, and approved dashboard behavior remains passing.
 
 NEXT MOBILE POLISH / TEST ORDER - 2026-06-15:
-1. Rebuild/reinstall and real-phone test pending, rejected, and approved Student/Parent transitions. Flutter limited dashboards now hide operational cards until the account's own registration is approved.
-2. Test Student/Parent rejection, FCM cleanup, login/logout, and notification behavior.
-3. Driver real-device trip, GPS, live map, QR, waiting-state, and notification testing.
-4. Barangay Admin and Super Admin mobile smoke testing and small-screen checks.
-5. Final all-role web/mobile regression testing.
-6. Release preparation: permanent package/bundle IDs, Firebase/package restrictions, release signing, production HTTPS URLs, hosted privacy/Data Safety details, version/build increment, and final signed AAB.
+- Finish before the final all-round test:
+  1. Complete only confirmed remaining mobile polish/features that should be part of the tested build. Do not redesign stable dashboards without a real-device issue.
+  2. Final decision: do not add a shared Flutter Account Settings web shortcut because an external browser may be authenticated as a different Laravel account than the active Flutter session.
+  3. Decide and apply the permanent package/bundle IDs, then connect the matching Firebase apps and Google Maps package/SHA restrictions before the final all-round reinstall/test.
+  4. Complete any intentionally selected Driver UX polish before testing; otherwise preserve current working Driver behavior and test it as-is.
+- Final all-round real-device/web regression:
+  1. Test pending, rejected, and approved Student/Parent transitions, registration-edit links, FCM cleanup, login/logout, inbox history, and blocked operational actions.
+  2. Test Driver trip start/end, GPS/live map, QR boarding, waiting states, notifications, and permission behavior.
+  3. Include Barangay Admin and Super Admin mobile smoke testing and small-screen checks here. Inspect long names, metric cards, web shortcut buttons, activity/content cards, Notifications, Privacy, Logout, Admin same-barangay scope, and Super Admin system-wide scope. Apply targeted fixes only if the real-phone test exposes an issue.
+  4. Run final all-role Laravel web/mobile regression testing.
+- After all-round testing:
+  1. Fix only confirmed findings, then rerun affected focused tests and the final regression suite.
+  2. Perform production/release cleanup and configuration: remove or guard development-only logs, permanent package/bundle IDs, Firebase/package restrictions, release signing, production HTTPS URLs, hosted privacy/Data Safety details, version/build increment, scheduler/deployment checks, and final signed AAB.
+- Final account-management decision: do not add a shared Flutter Account Settings web shortcut. An external browser uses its own Laravel session and could be signed in as a different account than Flutter. This is not an authorization bypass, but it creates confusing account-editing UX. Keep profile/email/password editing on Laravel web through deliberate web login unless a future native profile flow or secure handoff is deliberately implemented.
 
 LATEST LIMITED-DASHBOARD UI DECISIONS - 2026-06-15:
 - Pending/rejected Student app bars keep Refresh, Notifications, Privacy, and Log out, but Flutter hides My QR and Submit Feedback until Student approval.
 - Keeping Notifications visible does not restore push delivery: web/mobile FCM registration remains blocked for pending/rejected Student and Parent accounts. It remains available as an authenticated own-account inbox/history entry point.
 - Approved Parents with a pending/rejected linked Student now see only the approval guidance, Announcements, and Linked Child context. Child Request, live tracking, Bus & Trip, and Latest Boarding stay hidden until linked-Student approval.
+- Student and Parent Laravel limited dashboards intentionally show only essential identity/status context. Full registration details and the current private file remain available in the authenticated edit-registration form, avoiding a duplicate long form on the dashboard. Pending/rejected web dashboard buttons now say `Review / Edit Registration` for clearer expectations; routes, forms, validation, file access, and behavior are unchanged.
 
 ADMIN ANALYTICS RESPONSIVE CHART POLISH - 2026-06-15:
 - Fixed the Operational Analytics "Overspeed Events by Day" chart so long selected date ranges stay inside the chart card instead of causing page-level horizontal overflow on mobile, tablet, or narrow desktop widths.

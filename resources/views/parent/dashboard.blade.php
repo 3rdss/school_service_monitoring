@@ -493,7 +493,7 @@
                     </div>
 
                     <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
-                        Edit Registration
+                        Review / Edit Registration
                     </a>
                 </div>
             </div>
@@ -529,7 +529,7 @@
                     </div>
 
                     <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
-                        Edit Registration
+                        Review / Edit Registration
                     </a>
                 </div>
             </div>

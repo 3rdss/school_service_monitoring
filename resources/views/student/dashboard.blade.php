@@ -663,7 +663,7 @@
                                 </div>
 
                                 <a href="{{ route('student.registration.edit') }}" class="btn student-btn rounded-pill px-4">
-                                    Edit Registration
+                                    Review / Edit Registration
                                 </a>
                             </div>
                         </div>
@@ -696,7 +696,7 @@
                                 </div>
 
                                 <a href="{{ route('student.registration.edit') }}" class="btn student-btn rounded-pill px-4">
-                                    Edit Registration
+                                    Review / Edit Registration
                                 </a>
                             </div>
                         </div>
