@@ -282,10 +282,13 @@
                                 <li>{{ $error }}</li>
                             @endforeach
                         </ul>
+                        <div class="small mt-2">
+                            Your other details were kept. For security, please enter the password again and reselect the proof document.
+                        </div>
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('parent.register.store') }}" enctype="multipart/form-data">
+                <form method="POST" action="{{ route('parent.register.store') }}" enctype="multipart/form-data" data-registration-form novalidate>
                     @csrf
 
                     <section class="section-panel p-4 mb-4">
@@ -373,6 +376,8 @@
                                         name="password"
                                         id="password"
                                         class="form-control"
+                                        minlength="8"
+                                        aria-describedby="passwordHelp passwordClientError"
                                         required
                                     >
                                     <button
@@ -398,6 +403,10 @@
                                         </span>
                                     </button>
                                 </div>
+                                <div class="form-text" id="passwordHelp">Use at least 8 characters.</div>
+                                <div class="small text-danger mt-1 d-none" id="passwordClientError" role="alert">
+                                    Password must be at least 8 characters.
+                                </div>
                             </div>
 
                             <div class="col-md-6">
@@ -408,6 +417,8 @@
                                         name="password_confirmation"
                                         id="password_confirmation"
                                         class="form-control"
+                                        minlength="8"
+                                        aria-describedby="passwordConfirmationClientError"
                                         required
                                     >
                                     <button
@@ -432,6 +443,9 @@
                                             </svg>
                                         </span>
                                     </button>
+                                </div>
+                                <div class="small text-danger mt-1 d-none" id="passwordConfirmationClientError" role="alert">
+                                    Passwords do not match.
                                 </div>
                             </div>
                         </div>
@@ -499,10 +513,15 @@
                             >
                             <label class="form-check-label" for="privacy_terms_agreed">
                                 I have read and agree to the
-                                <a href="{{ route('privacy.agreement') }}" target="_blank" rel="noopener">
-                                    Privacy Notice & User Agreement
-                                </a>.
                             </label>
+                            <button
+                                type="button"
+                                class="btn btn-link d-inline p-0 align-baseline"
+                                data-bs-toggle="modal"
+                                data-bs-target="#registrationPrivacyModal"
+                            >
+                                Privacy Notice & User Agreement
+                            </button>.
                         </div>
                     </section>
 
@@ -519,6 +538,7 @@
             </div>
         </div>
     </div>
+    @include('privacy.partials.registration-modal')
     <script>
         document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
             button.addEventListener('click', function () {
@@ -533,6 +553,35 @@
                 button.classList.toggle('is-visible', showPassword);
             });
         });
+
+        var passwordInput = document.getElementById('password');
+        var passwordConfirmationInput = document.getElementById('password_confirmation');
+        var passwordClientError = document.getElementById('passwordClientError');
+        var passwordConfirmationClientError = document.getElementById('passwordConfirmationClientError');
+
+        function validateMatchingPasswords() {
+            if (!passwordInput || !passwordConfirmationInput) {
+                return;
+            }
+
+            var passwordIsTooShort = passwordInput.value.length > 0 && passwordInput.value.length < 8;
+            var passwordsDoNotMatch = passwordConfirmationInput.value.length > 0
+                && passwordConfirmationInput.value !== passwordInput.value;
+
+            passwordInput.classList.toggle('is-invalid', passwordIsTooShort);
+            passwordClientError?.classList.toggle('d-none', !passwordIsTooShort);
+            passwordConfirmationInput.classList.toggle('is-invalid', passwordsDoNotMatch);
+            passwordConfirmationClientError?.classList.toggle('d-none', !passwordsDoNotMatch);
+            passwordConfirmationInput.setCustomValidity(
+                passwordsDoNotMatch
+                    ? 'Passwords do not match.'
+                    : ''
+            );
+        }
+
+        passwordInput?.addEventListener('input', validateMatchingPasswords);
+        passwordConfirmationInput?.addEventListener('input', validateMatchingPasswords);
     </script>
+    @include('partials.registration-client-validation')
 </body>
 </html>

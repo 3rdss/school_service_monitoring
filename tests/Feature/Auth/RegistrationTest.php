@@ -17,3 +17,29 @@ test('generic registration post does not create a logged in account', function (
     $this->assertGuest();
     $response->assertRedirect('/');
 });
+
+test('student registration keeps the privacy agreement inside the form page', function () {
+    $this->get(route('student.register.create'))
+        ->assertOk()
+        ->assertSee('id="registrationPrivacyModal"', false)
+        ->assertSee('data-bs-target="#registrationPrivacyModal"', false)
+        ->assertSee('data-registration-form', false)
+        ->assertSee('validationAttempted', false)
+        ->assertSee('minlength="8"', false)
+        ->assertSee('Password must be at least 8 characters.')
+        ->assertSee('Passwords do not match.')
+        ->assertDontSee('Open Full Agreement');
+});
+
+test('parent registration keeps the privacy agreement inside the form page', function () {
+    $this->get(route('parent.register.create'))
+        ->assertOk()
+        ->assertSee('id="registrationPrivacyModal"', false)
+        ->assertSee('data-bs-target="#registrationPrivacyModal"', false)
+        ->assertSee('data-registration-form', false)
+        ->assertSee('validationAttempted', false)
+        ->assertSee('minlength="8"', false)
+        ->assertSee('Password must be at least 8 characters.')
+        ->assertSee('Passwords do not match.')
+        ->assertDontSee('Open Full Agreement');
+});

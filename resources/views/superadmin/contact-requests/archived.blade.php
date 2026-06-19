@@ -30,13 +30,16 @@
 
         .owner-mobile-header {
             display: none;
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 1020;
+            left: 0;
+            right: 0;
+            height: 73px;
+            z-index: 1030;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
-            padding: .85rem 1rem;
+            padding: 0 1rem;
             color: #ffffff;
             background: linear-gradient(135deg, #0f172a, #172033);
             box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .22);
@@ -181,6 +184,10 @@
         }
 
         @media (max-width: 767.98px) {
+            body {
+                padding-top: 73px !important;
+            }
+
             .owner-nav {
                 display: none !important;
             }

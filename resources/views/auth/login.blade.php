@@ -65,6 +65,14 @@
             border-color: #0f3f23;
         }
 
+        .btn-system-green:disabled {
+            color: #ffffff;
+            background: var(--site-green);
+            border-color: var(--site-green);
+            opacity: .85;
+            cursor: wait;
+        }
+
         .password-toggle {
             min-width: 54px;
             color: #5f6368;
@@ -229,7 +237,7 @@
                                 </div>
                             @endif
 
-                            <form method="POST" action="{{ route('login') }}">
+                            <form method="POST" action="{{ route('login') }}" id="login-form">
                                 @csrf
 
                                 <div class="mb-3">
@@ -335,6 +343,33 @@
                 window.location.reload();
             }
         });
+
+        /* Prevent repeated mobile taps from submitting the same login twice. */
+        (function () {
+            var form = document.getElementById('login-form');
+            var submitBtn = document.getElementById('login-submit-btn');
+            var isSubmitting = false;
+
+            if (!form || !submitBtn) {
+                return;
+            }
+
+            form.addEventListener('submit', function (event) {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+
+                if (!form.checkValidity()) {
+                    return;
+                }
+
+                isSubmitting = true;
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                submitBtn.textContent = 'Logging in...';
+            });
+        })();
 
         /* ── Password visibility toggle (existing) ── */
         document.querySelectorAll('[data-password-toggle]').forEach(function (button) {

@@ -1419,6 +1419,15 @@ NEXT MOBILE POLISH / TEST ORDER - 2026-06-15:
   1. Fix only confirmed findings, then rerun affected focused tests and the final regression suite.
   2. Perform production/release cleanup and configuration: remove or guard development-only logs, permanent package/bundle IDs, Firebase/package restrictions, release signing, production HTTPS URLs, hosted privacy/Data Safety details, version/build increment, scheduler/deployment checks, and final signed AAB.
 - Final account-management decision: do not add a shared Flutter Account Settings web shortcut. An external browser uses its own Laravel session and could be signed in as a different account than Flutter. This is not an authorization bypass, but it creates confusing account-editing UX. Keep profile/email/password editing on Laravel web through deliberate web login unless a future native profile flow or secure handoff is deliberately implemented.
+- Permanent Flutter app identity selected and applied: Android application ID/namespace and iOS bundle ID now use `ph.schoolservicemonitoring.app`. Android MainActivity was moved to the matching Kotlin package. No Laravel route, API, database, dashboard, or business logic was changed. Play Console internal-testing upload remains the definitive availability/reservation check before final Firebase/package restrictions are configured.
+- Post-change Flutter verification passed: analyzer, four widget tests, debug APK build, release AAB build, and APK Analyzer confirmation of `ph.schoolservicemonitoring.app`. The release AAB is now signed by the real private upload certificate, not Android Debug signing. The first Play Console internal-testing upload remains the definitive package-ID availability/reservation check.
+- Flutter real upload keystore was created successfully at `C:\Users\thirdee\Documents\SchoolServiceRelease\school-service-upload.jks` with alias `school-service-upload`. Passwords are intentionally not recorded. Keep a private backup outside the project and store credentials in a private password manager/offline note. Local release-signing credentials belong only in the Git-ignored Flutter file `android/key.properties`.
+- Flutter Android Gradle release signing now loads the private Git-ignored `android/key.properties` and uses the real upload keystore instead of Android Debug signing. Release builds intentionally fail early when the private signing properties are unavailable.
+- Real upload-signing verification passed: `keytool -printcert -jarfile` confirmed the signer owner is `CN=Thirdee, OU=Development, O=School Service Monitoring, L=arayat, ST=pampanga, C=PH`. Current signed Play upload artifact: `C:\xampp\htdocs\school_service_mobile\build\app\outputs\bundle\release\app-release.aab`.
+- SAFE PAUSE CHECKPOINT - 2026-06-15: stop here while the owner discusses Google Play Console registration/payment with the group. Play Console is not required for local Laravel/Flutter use, direct debug APK installation, login, or all-round real-device testing. Final automated pause verification passed: Laravel full suite 324 tests/1627 assertions, 185 routes loaded, all migrations ran, Blade cache/clear passed, Laravel/Flutter diff checks passed, Flutter analyzer found no issues, all four Flutter tests passed, debug APK built, signed release AAB built, and the AAB uses the private upload certificate rather than Android Debug.
+- Safe activity while paused: run Laravel/MySQL/ngrok as required, install/run the Flutter debug APK, and perform the documented all-role manual web/mobile test. Record exact reproduction steps/screenshots for findings and avoid broad redesigns.
+- Resume order: fix only confirmed manual-test findings; decide/create the Play Console account and use the first internal-testing AAB upload as the definitive `ph.schoolservicemonitoring.app` availability/reservation check; after acceptance register the exact ID in Firebase and configure Firebase/Maps SHA/package restrictions; then configure production HTTPS URLs/deployment/scheduler, prepare privacy/Data Safety/store listing details, increment version/build, and rebuild/upload the final signed AAB.
+- Final handover reminder: after implementation/configuration/all-round testing are complete, provide the owner a full learning-oriented Laravel + Flutter + MySQL + Firebase/FCM + Firestore + Google Maps system walkthrough. Include architecture, roles/security/data flows, important files/tables/routes, technical terminology, testing, build/signing, Firebase/Maps setup, Play Console upload, deployment, troubleshooting, backups, maintenance, and clear local/staging/production distinctions.
 
 LATEST LIMITED-DASHBOARD UI DECISIONS - 2026-06-15:
 - Pending/rejected Student app bars keep Refresh, Notifications, Privacy, and Log out, but Flutter hides My QR and Submit Feedback until Student approval.
@@ -1431,3 +1440,88 @@ ADMIN ANALYTICS RESPONSIVE CHART POLISH - 2026-06-15:
 - Each date keeps a readable minimum width. The chart uses internal horizontal scrolling only when the selected range no longer fits; short ranges and wider desktop layouts continue to use the available card width normally.
 - Added a small mobile/tablet swipe hint. No analytics controller, query, filter, date range, total, scaling, bar-height calculation, database behavior, or other analytics card was changed.
 - Verification passed: Blade PHP syntax, scoped/full diff check, Blade view cache/clear, and full Laravel suite with 324 tests and 1627 assertions. The first restricted test run had five known upload-test filesystem permission failures; the normal-access rerun passed completely.
+
+OVERALL-TEST FINDINGS / ONE-BY-ONE FIX ORDER - 2026-06-19:
+- This section records read-only findings from the current manual overall test. No application/controller/UI logic was changed during this scan.
+- Complete each item as a separate focused step. Preserve existing routes, role checks, approval behavior, same-barangay restrictions, validation, uploads, FCM history, and dashboard business logic.
+
+1. WEB LOGIN 419 / SESSION FLOW - HIGHEST PRIORITY:
+- Reported mobile-browser behavior: after submitting login, Laravel sometimes shows `419 Page Expired`; pressing Back then reveals the authenticated dashboard.
+- Current login form includes `@csrf`; successful login regenerates the Laravel session; logout invalidates the session and regenerates the CSRF token. Focused authentication tests pass.
+- The observed sequence strongly suggests that the first login POST succeeds and a second/stale submission reaches Laravel with the old CSRF token. The login form currently has no one-submit lock while the request is in progress. Slow ngrok/mobile response can make this easier to trigger, but ngrok is not a complete explanation.
+- Required next scan/fix: reproduce with the mobile browser/network log if possible; add a narrowly scoped login submit guard/loading state only if the duplicate-submit hypothesis is confirmed; add focused regression coverage without weakening CSRF or session security.
+- Expected final behavior: one tap submits once, the user reaches the correct role dashboard, and no 419 page appears.
+- Hosting note: real HTTPS hosting should be smoother and more stable than a local ngrok tunnel, but hosting alone must not be treated as the fix. A duplicate/stale submission bug could still happen in production.
+- Focused implementation completed on 2026-06-19: `resources/views/auth/login.blade.php` now prevents a second submit from repeated mobile taps/Enter while the first valid login request is in progress. The existing button becomes disabled and displays `Logging in...`. No controller, authentication rule, CSRF/session configuration, Remember me behavior, throttle, redirect, role, database, logout, or FCM code changed.
+- The disabled `Logging in...` state keeps a clearly visible green background at 85% opacity instead of Bootstrap's more washed-out default, while remaining disabled and unable to submit again.
+- Automated verification after this focused change passed: Blade/PHP syntax, scoped diff check, Blade view cache, 12 focused authentication tests with 76 assertions, and the full Laravel suite with 324 tests and 1627 assertions.
+- Manual status remains pending: retest the original mobile/ngrok reproduction with one tap and rapid repeated taps. Mark the 419 finding resolved only after the real phone no longer reproduces it.
+
+2. LOGOUT / "AUTOMATIC LOGIN" AUDIT:
+- Normal behavior: opening `/login` while a valid authenticated Laravel session still exists redirects to the role dashboard. Browser password autofill is also normal, but it must not submit automatically.
+- Expected logout behavior: pressing the real Logout POST removes the current browser FCM token when present, logs out Laravel, invalidates the session, regenerates the CSRF token, and returns to the public page. A later login must require credentials unless the browser/password manager fills them and the user submits.
+- Required check: distinguish a real successful Logout from browser Back/cache navigation or a failed/stale logout request. Confirm on Student and Parent mobile web with Remember me both off and on. Do not change Remember me or logout semantics unless a reproducible failure is found.
+- Automated audit completed on 2026-06-19: Student and Parent use the existing Laravel logout path and authenticated no-cache protection; their applicable shells also load the existing Firebase/Laravel logout freshness flow. Laravel logout removes the current browser FCM token when present, signs out the web guard, invalidates the session, regenerates the CSRF token, and returns a no-store public response.
+- Focused Auth + Privacy/FCM regression verification passed with normal filesystem access: 33 tests, 188 assertions. No production logout/session code was changed because no reproducible code defect was found.
+- Manual status remains pending: on a real phone, test Student and Parent logout with Remember me off and on, then open `/login`. A successful logout must show the login page and require an explicit submit; browser credential autofill is acceptable, automatic form submission is not.
+
+3. PARENT PUSH NOTIFICATION DIAGNOSTIC:
+- Notification history/event creation is working. Current diagnostics found the affected Parent account had no saved FCM token, so this is presently a device/browser registration issue rather than a proven notification-event business-logic failure.
+- Required check: sign in as the affected approved Parent, grant notification permission, verify token registration with `php artisan fcm:tokens {user_id}`, then use `php artisan fcm:test-send {user_id}`.
+- If token count stays zero, inspect browser permission/service worker/console or the Flutter Firebase package configuration. Do not rewrite notification recipient logic without evidence.
+- Diagnostic completed on 2026-06-19 for the affected approved Parent user 41. The account and Parent registration are active/approved, but `php artisan fcm:tokens 41` reports zero saved tokens. Five recent Parent notification events were correctly created and retained in history, then marked `FCM skipped: no_tokens`. This confirms recipient/event logic ran and the missing device registration prevented push delivery.
+- Focused recovery UI completed in `resources/views/parent/dashboard.blade.php` for approved Parents only. When browser notification permission is missing, the Parent dashboard now shows a compact `Enable Notifications` action that reuses the existing shared FCM permission/token-registration function. It stays hidden when permission is already granted and gives browser-settings guidance when permission is blocked.
+- No notification recipient, event-history, approval, controller, route, database, FCM send, token uniqueness, pending/rejected guard, or other-role behavior changed.
+- Automated verification passed: Blade/PHP syntax, scoped diff check, Blade view cache, 75 focused Parent/FCM/notification tests with 420 assertions, and the full Laravel suite with 324 tests and 1627 assertions.
+- Manual status remains pending: log in as the affected approved Parent on the intended browser/device, press `Enable Notifications`, allow the browser prompt, then confirm `php artisan fcm:tokens 41` reports one token before running `php artisan fcm:test-send 41`.
+
+4. REGISTRATION VALIDATION / INPUT RETENTION:
+- Student and Parent registration text/select/checkbox fields already use Laravel `old()` restoration after server validation.
+- Password and file inputs intentionally cannot be repopulated by the browser after a real form submission. This is a browser security rule, not missing Laravel code, but the current experience can confuse users.
+- Recommended focused improvement: add matching client-side password minimum/confirmation validation before submission while retaining Laravel server validation as the authority. Add clear help/error copy that password and proof/ID files must be selected again after an actual server-side validation failure. Do not store passwords, IDs, or uploaded files in localStorage/sessionStorage.
+
+5. REGISTRATION PRIVACY-AGREEMENT FLOW:
+- Registration privacy links currently open a new tab. The original filled registration tab should remain intact, but the privacy page Back action can navigate the privacy tab to a fresh blank registration GET, which is confusing.
+- Recommended focused improvement: show the existing shared Privacy Notice & User Agreement content in a Bootstrap modal inside each registration page so fields and selected files remain untouched. Keep an optional Open Full Agreement action if useful. Do not duplicate agreement text or create a second privacy source of truth.
+
+6. MOBILE WEB STICKY HEADER / HAMBURGER:
+- Driver mobile header is coded with `position: sticky`, but the real-device screenshot shows it is not reliably visible after scrolling. The waiting-request banner has its own sticky positioning and must not overlap the header.
+- Required focused audit: inspect Driver, Student, Parent, Barangay Admin, and Super Admin mobile shells; fix only headers that fail real-device scrolling. Preserve current height, logo, hamburger/offcanvas, avatar, navigation, and dashboard behavior. Adjust sticky banner offsets only where necessary.
+- Focused audit completed: Parent, Student, shared Barangay Admin, and Super Admin mobile headers already have clean sticky definitions and no reproduced failure, so they were intentionally left unchanged. The reported Driver header was changed at the mobile/tablet breakpoint to a reliable fixed 60px header with a matching 60px dashboard-shell offset. The existing waiting banner remains below it at `top: 70px`. Header visuals, hamburger/offcanvas, avatar, navigation, desktop header, and dashboard behavior remain unchanged.
+- Verification passed: scoped diff check, Driver Blade/PHP syntax, Blade compilation/clear, 6 focused Driver dashboard tests with 34 assertions, and the full Laravel suite with 326 tests and 1637 assertions. Real-device scrolling remains the final visual confirmation.
+
+7. FINAL VERIFICATION AFTER EACH FOCUSED FIX:
+- Run scoped syntax/diff checks and focused tests for the changed behavior.
+- After all items are complete, rerun Blade cache/clear, full Laravel tests, relevant Flutter analyzer/tests, and the real-device all-role checklist.
+- Current scan baseline: focused Auth + Registration Upload Validation rerun with normal filesystem access passed: 22 tests, 118 assertions. The restricted first run had four upload-fixture directory permission failures; those were sandbox/test-environment failures, not application failures.
+
+PARENT LIVE-TRACKING MAP CONSISTENCY - 2026-06-19:
+- Corrected only the Parent dashboard map presentation to match the established Student map semantics: Route Start is a blue circular `S`, Route End is a red circular `E`, and pickup points remain standard teardrop pins.
+- Pickup-point radius overlays continue using each stored `radius_meters` value exactly. Their green border/fill was strengthened for visibility and made non-clickable so the pickup pin remains the interaction target.
+- Removed the persistent normal-success `Live bus tracking data is updating` / `Firebase live bus tracking data is updating` banners from Parent and Student dashboards. Loading, no-document, and connection-error messages remain visible.
+- No route coordinates, saved polyline, pickup data, bus marker, map bounds, ETA calculation, Firebase authentication, Firestore listener, controller, database, or tracking behavior changed.
+- Verification passed: Blade/PHP syntax, scoped diff check, Blade view cache, 58 focused dashboard/notification tests with 321 assertions, and the full Laravel suite with 324 tests and 1627 assertions.
+
+WEB PICKUP-RADIUS FOCUS CONSISTENCY - 2026-06-19:
+- Driver, Parent, and Student web maps retain the established marker semantics: route start/end use circular S/E markers, while pickup points remain standard teardrop pins.
+- Pickup circles continue using the exact stored `radius_meters`; no radius value, coordinate, route geometry, arrival logic, ETA logic, or Firestore behavior was changed.
+- Green pickup-radius overlays now consistently use a stronger border/fill and remain non-clickable so the pickup pin is the interaction target.
+- Tapping a pickup pin now opens its existing details and fits the map to that pickup's real radius, with a maximum zoom of 18. This makes a small accurate radius visible without falsely enlarging it on the full-route overview.
+- Student pickup taps still preserve the existing manual ETA-target behavior. Driver pickup taps still preserve active/suppressed pickup-detail behavior.
+- Verification passed: scoped diff check, PHP syntax for all three Blade dashboards, Blade view compilation/clear, focused Parent dashboard tests (10 tests, 51 assertions), and the full Laravel suite (324 tests, 1627 assertions). Real-browser pickup-pin focus remains the final visual confirmation.
+
+REGISTRATION INPUT-RETENTION / PRIVACY FLOW - 2026-06-19:
+- Student and Parent registration text, select, and consent fields continue using Laravel `old()` restoration after server validation; controller validation and account-creation behavior remain unchanged.
+- Both create forms now apply browser-side password minimum and confirmation matching checks before submission while Laravel remains the server-side authority.
+- Student and Parent password fields now also show immediate inline red feedback for fewer than 8 characters and mismatched confirmation, instead of relying only on a native submit-time warning. The server error summary remains the final fallback.
+- After a real server validation failure, the error panel now explains that retained non-sensitive details remain but password and private upload must be entered/selected again. Passwords and file inputs are intentionally never persisted client-side.
+- The Privacy Notice & User Agreement now opens in a Bootstrap scrollable modal on the same registration page, preserving all current form fields and selected files while the user reads. It reuses the complete `privacy.partials.agreement-content`, so there is still one agreement source of truth. The redundant external Open Full Agreement action was removed to prevent unnecessary registration/privacy tabs and fresh-form back navigation.
+- No registration controller, route, database, approval, upload-storage, authentication, or privacy-acceptance behavior changed.
+- Verification passed: scoped diff checks, PHP/Blade syntax, Blade compilation/clear, 14 focused registration/upload tests with 57 assertions, and the full Laravel suite with 326 tests and 1637 assertions.
+- After a registration submit attempt, all other invalid required fields now receive inline field-level feedback and the first invalid field is focused. Messages clear as each field is corrected. Laravel validation remains authoritative and unchanged.
+
+MOBILE DASHBOARD MENU / FIXED-HEADER TARGETS - 2026-06-19:
+- Driver desktop/mobile navigation now exposes separate Announcements and Schedules links instead of the vague combined Updates link.
+- Driver mobile dashboard section targets use a 76px scroll margin so its fixed 60px header does not cover headings reached from the hamburger menu. The waiting banner remains below the fixed header.
+- Student already has Schedules and Announcements links with mobile scroll offsets. Barangay Admin already has complete Schedules/Announcements module links. Parent has no separate schedule module and already links its available sections. Super Admin already has complete owner/module links. These working menus were intentionally unchanged.
+- Verification passed: scoped diff checks, Blade/PHP syntax, Blade compilation/clear, 14 focused registration/upload tests with 65 assertions, and the full Laravel suite with 326 tests and 1645 assertions.

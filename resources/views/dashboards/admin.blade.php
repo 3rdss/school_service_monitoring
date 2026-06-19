@@ -263,6 +263,10 @@
     }
 
     @media (max-width: 767.98px) {
+        body > main.py-4 {
+            padding-top: 73px !important;
+        }
+
         .admin-dashboard {
             padding-top: 1rem !important;
             padding-bottom: 1.5rem !important;
