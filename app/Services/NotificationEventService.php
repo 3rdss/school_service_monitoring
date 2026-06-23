@@ -22,6 +22,8 @@ class NotificationEventService
     public const TYPE_STUDENT_FEEDBACK_STATUS_UPDATE = 'student_feedback_status_update';
     public const TYPE_ANNOUNCEMENT_ALERT = 'announcement_alert';
     public const TYPE_SCHEDULE_CHANGE_ALERT = 'schedule_change_alert';
+    public const TYPE_STUDENT_REGISTRATION_ALERT = 'student_registration_alert';
+    public const TYPE_PARENT_REGISTRATION_ALERT = 'parent_registration_alert';
     public const TYPE_CONTACT_REQUEST_ALERT = 'contact_request_alert';
 
     public const STATUS_SENT = 'sent';
@@ -168,6 +170,8 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE => $this->buildStudentFeedbackStatusUpdateDedupeKey($data, $userId),
             self::TYPE_ANNOUNCEMENT_ALERT => $this->buildAnnouncementAlertDedupeKey($data, $userId),
             self::TYPE_SCHEDULE_CHANGE_ALERT => $this->buildScheduleChangeAlertDedupeKey($data, $userId),
+            self::TYPE_STUDENT_REGISTRATION_ALERT => $this->buildStudentRegistrationAlertDedupeKey($data, $userId),
+            self::TYPE_PARENT_REGISTRATION_ALERT => $this->buildParentRegistrationAlertDedupeKey($data, $userId),
             self::TYPE_CONTACT_REQUEST_ALERT => $this->buildContactRequestAlertDedupeKey($data, $userId),
         };
     }
@@ -191,6 +195,8 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
             self::TYPE_ANNOUNCEMENT_ALERT,
             self::TYPE_SCHEDULE_CHANGE_ALERT,
+            self::TYPE_STUDENT_REGISTRATION_ALERT,
+            self::TYPE_PARENT_REGISTRATION_ALERT,
             self::TYPE_CONTACT_REQUEST_ALERT,
         ];
     }
@@ -273,6 +279,20 @@ class NotificationEventService
         $changedAt = $this->requiredDataValue($data, 'changed_at', self::TYPE_SCHEDULE_CHANGE_ALERT);
 
         return "schedule:{$scheduleId}:action:{$action}:changed:{$changedAt}:user:{$userId}:type:" . self::TYPE_SCHEDULE_CHANGE_ALERT;
+    }
+
+    private function buildStudentRegistrationAlertDedupeKey(array $data, int $userId): string
+    {
+        $studentId = $this->requiredDataValue($data, 'student_id', self::TYPE_STUDENT_REGISTRATION_ALERT);
+
+        return "student_registration:{$studentId}:user:{$userId}:type:" . self::TYPE_STUDENT_REGISTRATION_ALERT;
+    }
+
+    private function buildParentRegistrationAlertDedupeKey(array $data, int $userId): string
+    {
+        $parentId = $this->requiredDataValue($data, 'parent_id', self::TYPE_PARENT_REGISTRATION_ALERT);
+
+        return "parent_registration:{$parentId}:user:{$userId}:type:" . self::TYPE_PARENT_REGISTRATION_ALERT;
     }
 
     private function buildContactRequestAlertDedupeKey(array $data, int $userId): string

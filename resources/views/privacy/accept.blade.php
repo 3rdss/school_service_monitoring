@@ -221,5 +221,7 @@
             </div>
         </div>
     </main>
+    @include('partials.toast-notifications')
+    @include('partials.fcm-init')
 </body>
 </html>

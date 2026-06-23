@@ -1,1 +1,32 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
+
+/* Stable full-height mobile drawers across dashboard shells. */
+.student-menu-offcanvas,
+.parent-menu-offcanvas,
+.admin-menu-offcanvas,
+.owner-menu-offcanvas,
+#driverMobileSidebar {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.student-menu-offcanvas .offcanvas-body,
+.parent-menu-offcanvas .offcanvas-body,
+.admin-menu-offcanvas .offcanvas-body,
+.owner-menu-offcanvas .offcanvas-body,
+#driverMobileSidebar .offcanvas-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Keep account/logout actions close to the menu links on taller phones. */
+.student-menu-offcanvas .offcanvas-body > .mt-auto,
+.parent-menu-offcanvas .offcanvas-body > .mt-auto,
+.admin-menu-offcanvas .offcanvas-body > .mt-auto,
+.owner-menu-offcanvas .offcanvas-body > .mt-auto {
+    margin-top: 1.5rem !important;
+}

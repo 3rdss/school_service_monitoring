@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Barangay;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Throwable;
 
 class StudentRegistrationController extends Controller
 {
@@ -64,7 +67,7 @@ class StudentRegistrationController extends Controller
             'privacy_terms_version' => config('privacy.terms_version'),
         ]);
 
-        Student::create([
+        $student = Student::create([
             'user_id' => $user->id,
             'barangay_id' => $validated['barangay_id'],
             'student_id_number' => $validated['student_id_number'],
@@ -78,6 +81,8 @@ class StudentRegistrationController extends Controller
             'is_approved' => false,
             'rejection_reason' => null,
         ]);
+
+        $this->notifyBarangayAdminsOfNewStudentRegistration($student);
 
         return redirect()
             ->route('login')
@@ -167,5 +172,39 @@ class StudentRegistrationController extends Controller
         return redirect()
             ->route('student.dashboard')
             ->with('success', 'Student registration updated successfully. Your status is now pending review.');
+    }
+
+    private function notifyBarangayAdminsOfNewStudentRegistration(Student $student): void
+    {
+        try {
+            $admins = User::query()
+                ->where('role', 'admin')
+                ->where('barangay_id', $student->barangay_id)
+                ->where('is_active', true)
+                ->where('is_approved', true)
+                ->get(['id']);
+
+            foreach ($admins as $admin) {
+                app(NotificationEventService::class)->sendOnce(
+                    barangayId: (int) $student->barangay_id,
+                    userId: (int) $admin->id,
+                    type: NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
+                    title: 'New Student Registration',
+                    body: "New Student Registration: {$student->full_name} - Pending Approval",
+                    data: [
+                        'type' => NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
+                        'student_id' => (string) $student->id,
+                        'click_action' => route('admin.students.index', absolute: false),
+                    ],
+                    studentId: $student->id,
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Student registration admin notification failed without blocking registration.', [
+                'student_id' => $student->id,
+                'barangay_id' => $student->barangay_id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 }

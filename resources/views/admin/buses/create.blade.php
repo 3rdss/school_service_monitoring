@@ -59,6 +59,12 @@
                         </select>
                         @error('route_id')
                             <div class="invalid-feedback">{{ $message }}</div>
+                        @else
+                            <div class="form-text text-secondary">
+                                <span aria-hidden="true">Info:</span>
+                                You can save this bus now and <span class="fw-semibold">assign a route later</span>.
+                                A route is needed <span class="fw-semibold">before trips and live tracking</span>.
+                            </div>
                         @enderror
                     </div>
 

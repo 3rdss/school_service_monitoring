@@ -1525,3 +1525,33 @@ MOBILE DASHBOARD MENU / FIXED-HEADER TARGETS - 2026-06-19:
 - Driver mobile dashboard section targets use a 76px scroll margin so its fixed 60px header does not cover headings reached from the hamburger menu. The waiting banner remains below the fixed header.
 - Student already has Schedules and Announcements links with mobile scroll offsets. Barangay Admin already has complete Schedules/Announcements module links. Parent has no separate schedule module and already links its available sections. Super Admin already has complete owner/module links. These working menus were intentionally unchanged.
 - Verification passed: scoped diff checks, Blade/PHP syntax, Blade compilation/clear, 14 focused registration/upload tests with 65 assertions, and the full Laravel suite with 326 tests and 1645 assertions.
+
+NEW REGISTRATION BARANGAY ADMIN ALERTS - 2026-06-22:
+- Student and Parent public registration submissions now create durable notification_events and FCM attempts for active approved Barangay Admin users in the same barangay only.
+- New event types are approved in NotificationEventService:
+  - student_registration_alert
+  - parent_registration_alert
+- Student registration alert title/body:
+  - New Student Registration
+  - New Student Registration: {Full Name} - Pending Approval
+  - click_action: /admin/students
+- Parent registration alert title/body:
+  - New Parent Registration
+  - New Parent Registration: {Full Name} - Pending Approval
+  - click_action: /admin/parents
+- Same-barangay privacy wall is preserved: inactive admins, admins from other barangays, super admins, drivers, students, and parents are not recipients.
+- Registration submission remains non-blocking if FCM or notification creation unexpectedly fails; the registration still succeeds and the failure is logged as a warning.
+- No routes, migrations, approval behavior, registration validation, upload handling, dashboard UI, or database schema were changed.
+- Focused tests cover Student and Parent registration alerts and recipient isolation.
+- Foreground web popup coverage was audited after adding these alerts. All pages using `layouts.app` already had the shared toast + FCM foreground listener, so Barangay Admin pages such as Overspeed, Notifications, Students, Parents, Drivers, Buses, Routes, Schedules, Pickup Points, Analytics, Feedback, and other shared-layout pages can receive the toast while open.
+- Standalone authenticated pages now also include the shared `partials.toast-notifications` and `partials.fcm-init`: Super Admin Management, Super Admin Barangay Summary, Super Admin Edit Barangay, Super Admin Edit Admin, Verify Email, Profile Edit, Privacy Accept, Student Registration Edit, and Parent Registration Edit.
+- Public/login/forgot/reset/create-registration/email pages intentionally do not initialize authenticated FCM popup handling. Registration creation still triggers notifications for the relevant approved same-barangay admins; the registrant's public page does not need to receive protected foreground push.
+
+MOBILE DRAWER / OFFCANVAS VIEWPORT POLISH - 2026-06-22:
+- Real-device screenshots showed Bootstrap mobile offcanvas drawers could leave bottom space or allow odd background/content movement during fast scrolling on mobile browsers.
+- Shared stabilization was added in `resources/css/app.css` and `resources/js/app.js` for Student, Parent, Driver, Barangay Admin, and Super Admin dashboard drawers.
+- Drawer panels now use full dynamic viewport height (`100dvh`) with contained overscroll, and the drawer body remains the intended scroll area while the menu is open.
+- Dashboard offcanvas show/hide events now freeze and restore the page scroll position, so dragging the gray backdrop or main content behind the drawer should not move the dashboard underneath.
+- Intended behavior: when the hamburger menu is open, the main dashboard behind the backdrop should not scroll; users should scroll inside the drawer if menu content is taller than the screen.
+- Account/logout spacing inside Student, Parent, Barangay Admin, and Super Admin mobile drawers was tightened so the Privacy link and Logout action do not leave an awkward tall empty gap on taller phones. Drawer width and menu item sizing were intentionally unchanged.
+- No MySQL, route, auth, notification, FCM, controller, map, or dashboard business logic changed.

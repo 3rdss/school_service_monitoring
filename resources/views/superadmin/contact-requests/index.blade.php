@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Contact Requests Inbox</title>
     @include('partials.brand-head')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/js/app.js')
     <style>
         :root {
             --owner-navy: #111827;

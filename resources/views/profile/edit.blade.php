@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile Settings</title>
     @include('partials.brand-head')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/js/app.js')
     <style>
         .profile-page {
             min-height: 100vh;
@@ -414,5 +414,7 @@
             });
         });
     </script>
+    @include('partials.toast-notifications')
+    @include('partials.fcm-init')
 </body>
 </html>

@@ -130,6 +130,12 @@
                         </select>
                         @error('bus_id')
                             <div class="invalid-feedback">{{ $message }}</div>
+                        @else
+                            <div class="form-text text-secondary">
+                                <span aria-hidden="true">Info:</span>
+                                You can create the driver now and <span class="fw-semibold">assign a bus later</span>.
+                                A driver needs an assigned bus <span class="fw-semibold">before starting trips</span>.
+                            </div>
                         @enderror
                     </div>
 

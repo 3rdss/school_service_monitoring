@@ -4,6 +4,8 @@ use App\Models\Barangay;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\FcmService;
+use App\Services\NotificationEventService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +28,70 @@ it('accepts a student registration id upload under 5mb', function () {
 
     expect($student)->not->toBeNull();
     Storage::disk('local')->assertExists($student->student_id_photo);
+});
+
+it('notifies only active approved same barangay admins when a student registers', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $sameBarangayAdmin = registrationUploadAdmin($barangay->id, 'student-registration-admin@example.test');
+    $inactiveAdmin = registrationUploadAdmin($barangay->id, 'inactive-student-registration-admin@example.test', [
+        'is_active' => false,
+    ]);
+    $otherBarangay = registrationUploadBarangay();
+    $otherBarangayAdmin = registrationUploadAdmin($otherBarangay->id, 'other-student-registration-admin@example.test');
+    $superAdmin = registrationUploadUser('super_admin', $barangay->id);
+    $driver = registrationUploadUser('driver', $barangay->id);
+    $parent = registrationUploadUser('parent', $barangay->id);
+    $payload = studentRegistrationPayload($barangay, [
+        'full_name' => 'New Student Alert',
+        'email' => 'new-student-alert@example.test',
+    ]);
+
+    $this->mock(FcmService::class, function ($mock) use ($sameBarangayAdmin, $inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driver, $parent): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $sameBarangayAdmin->id
+                && $title === 'New Student Registration'
+                && $body === 'New Student Registration: New Student Alert - Pending Approval'
+                && $data['type'] === NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT
+                && $data['student_id'] !== ''
+                && $data['click_action'] === route('admin.students.index', absolute: false)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [
+                $inactiveAdmin->id,
+                $otherBarangayAdmin->id,
+                $superAdmin->id,
+                $driver->id,
+                $parent->id,
+            ], true))
+            ->never();
+    });
+
+    $this->post(route('student.register.store'), $payload)
+        ->assertRedirect(route('login'))
+        ->assertSessionHasNoErrors();
+
+    $student = Student::where('email', 'new-student-alert@example.test')->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $barangay->id,
+        'student_id' => $student->id,
+        'user_id' => $sameBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
+        'dedupe_key' => "student_registration:{$student->id}:user:{$sameBarangayAdmin->id}:type:student_registration_alert",
+    ]);
+
+    foreach ([$inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driver, $parent] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
+        ]);
+    }
 });
 
 it('rejects a student registration id upload over 5mb', function () {
@@ -70,6 +136,70 @@ it('accepts a parent registration proof document under 5mb with allowed pdf type
 
     expect($parent)->not->toBeNull();
     Storage::disk('local')->assertExists($parent->proof_document);
+});
+
+it('notifies only active approved same barangay admins when a parent registers', function () {
+    Storage::fake('local');
+
+    $context = parentRegistrationUploadContext();
+    $sameBarangayAdmin = registrationUploadAdmin($context['barangay']->id, 'parent-registration-admin@example.test');
+    $inactiveAdmin = registrationUploadAdmin($context['barangay']->id, 'inactive-parent-registration-admin@example.test', [
+        'is_active' => false,
+    ]);
+    $otherBarangay = registrationUploadBarangay();
+    $otherBarangayAdmin = registrationUploadAdmin($otherBarangay->id, 'other-parent-registration-admin@example.test');
+    $superAdmin = registrationUploadUser('super_admin', $context['barangay']->id);
+    $driver = registrationUploadUser('driver', $context['barangay']->id);
+    $studentUser = registrationUploadUser('student', $context['barangay']->id);
+    $payload = parentRegistrationPayload($context['barangay'], $context['student'], [
+        'full_name' => 'New Parent Alert',
+        'email' => 'new-parent-alert@example.test',
+    ]);
+
+    $this->mock(FcmService::class, function ($mock) use ($sameBarangayAdmin, $inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driver, $studentUser): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $sameBarangayAdmin->id
+                && $title === 'New Parent Registration'
+                && $body === 'New Parent Registration: New Parent Alert - Pending Approval'
+                && $data['type'] === NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT
+                && $data['parent_id'] !== ''
+                && $data['click_action'] === route('admin.parents.index', absolute: false)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [
+                $inactiveAdmin->id,
+                $otherBarangayAdmin->id,
+                $superAdmin->id,
+                $driver->id,
+                $studentUser->id,
+            ], true))
+            ->never();
+    });
+
+    $this->post(route('parent.register.store'), $payload)
+        ->assertRedirect(route('login'))
+        ->assertSessionHasNoErrors();
+
+    $parent = ParentModel::where('email', 'new-parent-alert@example.test')->firstOrFail();
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'parent_id' => $parent->id,
+        'user_id' => $sameBarangayAdmin->id,
+        'type' => NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
+        'dedupe_key' => "parent_registration:{$parent->id}:user:{$sameBarangayAdmin->id}:type:parent_registration_alert",
+    ]);
+
+    foreach ([$inactiveAdmin, $otherBarangayAdmin, $superAdmin, $driver, $studentUser] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
+        ]);
+    }
 });
 
 it('rejects a parent registration proof document over 5mb', function () {
@@ -248,6 +378,22 @@ function registrationUploadUser(string $role, int $barangayId): User
         'privacy_terms_accepted_at' => now(),
         'privacy_terms_version' => config('privacy.terms_version'),
     ]);
+}
+
+function registrationUploadAdmin(int $barangayId, string $email, array $overrides = []): User
+{
+    return User::factory()->create(array_merge([
+        'name' => 'Registration Upload Admin',
+        'email' => $email,
+        'role' => 'admin',
+        'barangay_id' => $barangayId,
+        'contact_number' => '0920' . fake()->unique()->numerify('#######'),
+        'approval_status' => 'approved',
+        'is_approved' => true,
+        'is_active' => true,
+        'privacy_terms_accepted_at' => now(),
+        'privacy_terms_version' => config('privacy.terms_version'),
+    ], $overrides));
 }
 
 function registrationUploadStudent(Barangay $barangay, User $user, array $overrides = []): Student

@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Student QR Token</title>
     @include('partials.brand-head')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/js/app.js')
     <style>
         .student-qr-page {
             --student-green: #14532d;

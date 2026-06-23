@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Log In</title>
     @include('partials.brand-head')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/js/app.js')
     <style>
         :root {
             --site-green: #14532d;
@@ -112,6 +112,11 @@
 
         .password-toggle.is-visible .icon-visible {
             display: inline-flex;
+        }
+
+        .login-password-input::-ms-reveal,
+        .login-password-input::-ms-clear {
+            display: none;
         }
 
         @media (max-width: 767.98px) {
@@ -261,7 +266,7 @@
                                             id="password"
                                             type="password"
                                             name="password"
-                                            class="form-control"
+                                            class="form-control login-password-input"
                                             required
                                             autocomplete="current-password"
                                         >

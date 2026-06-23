@@ -6,12 +6,15 @@ use App\Models\Barangay;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Throwable;
 
 class ParentRegistrationController extends Controller
 {
@@ -90,7 +93,7 @@ class ParentRegistrationController extends Controller
             'privacy_terms_version' => config('privacy.terms_version'),
         ]);
 
-        ParentModel::create([
+        $parent = ParentModel::create([
             'user_id' => $user->id,
             'barangay_id' => $validated['barangay_id'],
             'full_name' => $validated['full_name'],
@@ -103,6 +106,8 @@ class ParentRegistrationController extends Controller
             'is_approved' => false,
             'rejection_reason' => null,
         ]);
+
+        $this->notifyBarangayAdminsOfNewParentRegistration($parent);
 
         return redirect()
             ->route('login')
@@ -217,5 +222,39 @@ class ParentRegistrationController extends Controller
         return redirect()
             ->route('parent.dashboard')
             ->with('success', 'Parent registration updated successfully. Your status is now pending review.');
+    }
+
+    private function notifyBarangayAdminsOfNewParentRegistration(ParentModel $parent): void
+    {
+        try {
+            $admins = User::query()
+                ->where('role', 'admin')
+                ->where('barangay_id', $parent->barangay_id)
+                ->where('is_active', true)
+                ->where('is_approved', true)
+                ->get(['id']);
+
+            foreach ($admins as $admin) {
+                app(NotificationEventService::class)->sendOnce(
+                    barangayId: (int) $parent->barangay_id,
+                    userId: (int) $admin->id,
+                    type: NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
+                    title: 'New Parent Registration',
+                    body: "New Parent Registration: {$parent->full_name} - Pending Approval",
+                    data: [
+                        'type' => NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
+                        'parent_id' => (string) $parent->id,
+                        'click_action' => route('admin.parents.index', absolute: false),
+                    ],
+                    parentId: $parent->id,
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Parent registration admin notification failed without blocking registration.', [
+                'parent_id' => $parent->id,
+                'barangay_id' => $parent->barangay_id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 }

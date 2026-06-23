@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Super Admin Dashboard</title>
     @include('partials.brand-head')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite('resources/js/app.js')
     <style>
         :root {
             --owner-navy: #0f172a;
@@ -254,6 +254,34 @@
             color: #475569;
             font-size: .82rem;
             text-transform: uppercase;
+        }
+
+        .owner-table .owner-count-heading,
+        .owner-table .owner-count-cell {
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .owner-count-badge {
+            display: inline-flex;
+            min-width: 2rem;
+            min-height: 1.75rem;
+            align-items: center;
+            justify-content: center;
+            padding: .2rem .55rem;
+            border: 1px solid var(--owner-line);
+            border-radius: .55rem;
+            color: #0f172a;
+            background: #ffffff;
+            font-size: .85rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .owner-count-badge.is-active {
+            color: #ffffff;
+            border-color: #15803d;
+            background: #15803d;
         }
 
         @media (max-width: 767.98px) {
@@ -736,8 +764,8 @@
                                     <th>Admins</th>
                                     <th>People</th>
                                     <th>Bus</th>
-                                    <th>Routes</th>
-                                    <th>Active Trips</th>
+                                    <th class="owner-count-heading">Routes</th>
+                                    <th class="owner-count-heading">Active Trips</th>
                                     <th>Last Activity</th>
                                     <th>Summary</th>
                                 </tr>
@@ -769,9 +797,13 @@
                                             <div class="small text-warning">Maintenance: {{ $barangay['maintenance_buses'] }}</div>
                                             <div class="small text-secondary">Unavailable: {{ $barangay['not_available_buses'] }}</div>
                                         </td>
-                                        <td>{{ $barangay['routes'] }}</td>
-                                        <td>
-                                            <span class="badge {{ $barangay['active_trips'] > 0 ? 'text-bg-success' : 'text-bg-light border' }}">
+                                        <td class="owner-count-cell">
+                                            <span class="owner-count-badge">
+                                                {{ $barangay['routes'] }}
+                                            </span>
+                                        </td>
+                                        <td class="owner-count-cell">
+                                            <span class="owner-count-badge {{ $barangay['active_trips'] > 0 ? 'is-active' : '' }}">
                                                 {{ $barangay['active_trips'] }}
                                             </span>
                                         </td>
