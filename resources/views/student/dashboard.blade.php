@@ -26,9 +26,11 @@
 
         .student-mobile-header {
             display: none;
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 1020;
+            left: 0;
+            right: 0;
+            z-index: 1030;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
@@ -119,6 +121,7 @@
 
         .student-menu-link,
         .student-menu-button {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -129,9 +132,27 @@
             border-radius: .75rem;
             color: #ffffff;
             background: transparent;
-            font-weight: 700;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.35;
             text-align: left;
             text-decoration: none;
+        }
+
+        .student-menu-link.section-active {
+            color: #ffffff;
+            background-color: rgba(244, 197, 66, .16);
+        }
+
+        .student-menu-link.section-active::before {
+            position: absolute;
+            top: .7rem;
+            bottom: .7rem;
+            left: .35rem;
+            width: 3px;
+            border-radius: 999px;
+            background: #f4c542;
+            content: "";
         }
 
         .student-menu-link:hover,
@@ -162,6 +183,12 @@
             margin: .85rem 0 .35rem;
         }
 
+        .student-menu-section-label + .student-menu-link,
+        .student-menu-link + .student-menu-link {
+            margin-left: .35rem;
+            width: calc(100% - .35rem);
+        }
+
         .student-shell {
             max-width: 1180px;
         }
@@ -170,6 +197,7 @@
             padding-top: 2rem !important;
         }
 
+        #studentDashboardTop,
         #studentRequestStatusCardWrapper,
         #studentLiveTracking,
         #studentSchedules,
@@ -328,17 +356,18 @@
                 display: flex;
             }
 
+            #studentDashboardTop,
             #studentRequestStatusCardWrapper,
             #studentLiveTracking,
             #studentSchedules,
             #studentAnnouncements,
             #studentFeedback {
-                scroll-margin-top: 78px;
+                scroll-margin-top: 88px;
             }
 
             .student-dashboard main.container {
-                padding-top: .85rem !important;
-                padding-bottom: 1.5rem !important;
+                padding-top: 5rem !important;
+                padding-bottom: max(8rem, 60vh) !important;
             }
 
             .student-shell {
@@ -600,7 +629,7 @@
                 <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
             </nav>
 
-            <div class="mt-auto pt-4">
+            <div class="mt-3 pt-3">
                 <hr class="border-light opacity-25">
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
                     @csrf
@@ -2545,13 +2574,11 @@
             });
         </script>
     @endif
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const mobileMenuToggle = document.getElementById('studentDashboardMobileMenuToggle');
             const mobileMenuClose = document.getElementById('studentDashboardMobileMenuClose');
             const offcanvasElement = document.getElementById('studentDashboardMobileMenu');
-            const sectionLinks = document.querySelectorAll('#studentDashboardMobileMenu .student-menu-link[href^="#"]');
 
             if (!offcanvasElement || typeof bootstrap === 'undefined') {
                 return;
@@ -2585,33 +2612,24 @@
                 });
             }
 
-            sectionLinks.forEach(function (link) {
-                link.addEventListener('click', function (event) {
-                    const targetId = this.getAttribute('href');
-                    const targetElement = document.querySelector(targetId);
+            const registerStudentMobileNavigation = function () {
+                if (!window.registerDashboardMobileMenuNavigation) {
+                    return false;
+                }
 
-                    if (!targetElement) {
-                        return;
-                    }
-
-                    event.preventDefault();
-
-                    const scrollToTarget = function () {
-                        targetElement.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                        });
-                    };
-
-                    if (!offcanvasElement.classList.contains('show')) {
-                        scrollToTarget();
-                        return;
-                    }
-
-                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
-                    offcanvas.hide();
+                window.registerDashboardMobileMenuNavigation({
+                    menuSelector: '#studentDashboardMobileMenu',
+                    linkSelector: '.student-menu-link[href^="#"]',
+                    headerSelector: '.student-mobile-header',
+                    topTarget: '#studentDashboardTop',
                 });
-            });
+
+                return true;
+            };
+
+            if (!registerStudentMobileNavigation()) {
+                window.addEventListener('load', registerStudentMobileNavigation, { once: true });
+            }
         });
     </script>
     @include('partials.toast-notifications')

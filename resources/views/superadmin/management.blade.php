@@ -112,6 +112,7 @@
 
         .owner-menu-link,
         .owner-menu-button {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -125,6 +126,22 @@
             font-weight: 700;
             text-align: left;
             text-decoration: none;
+        }
+
+        .owner-menu-link.section-active {
+            color: #ffffff;
+            background: rgba(244, 197, 66, .16);
+        }
+
+        .owner-menu-link.section-active::before {
+            position: absolute;
+            top: .7rem;
+            bottom: .7rem;
+            left: .35rem;
+            width: 3px;
+            border-radius: 999px;
+            background: var(--owner-gold);
+            content: "";
         }
 
         .owner-menu-link:hover,
@@ -819,45 +836,19 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const offcanvasElement = document.getElementById('ownerManagementMobileMenu');
-            const sectionLinks = document.querySelectorAll('#ownerManagementMobileMenu .owner-menu-link[href^="#"]');
 
             if (!offcanvasElement) {
                 return;
             }
 
-            sectionLinks.forEach(function (link) {
-                link.addEventListener('click', function (event) {
-                    const targetId = this.getAttribute('href');
-                    const targetElement = document.querySelector(targetId);
-
-                    if (!targetElement) {
-                        return;
-                    }
-
-                    event.preventDefault();
-
-                    const scrollToTarget = function () {
-                        targetElement.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                        });
-                    };
-
-                    if (!offcanvasElement.classList.contains('show')) {
-                        scrollToTarget();
-                        return;
-                    }
-
-                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
-
-                    if (window.bootstrap && window.bootstrap.Offcanvas) {
-                        window.bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement).hide();
-                        return;
-                    }
-
-                    offcanvasElement.querySelector('[data-bs-dismiss="offcanvas"]')?.click();
+            if (window.registerDashboardMobileMenuNavigation) {
+                window.registerDashboardMobileMenuNavigation({
+                    menuSelector: '#ownerManagementMobileMenu',
+                    linkSelector: '.owner-menu-link[href^="#"]',
+                    headerSelector: '.owner-mobile-header',
+                    topTarget: '#ownerManagementTop',
                 });
-            });
+            }
         });
     </script>
 

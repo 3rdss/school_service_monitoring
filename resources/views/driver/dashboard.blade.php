@@ -146,6 +146,7 @@ body > main.py-4 {
 
     .driver-nav-link,
     .driver-nav-button {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -167,6 +168,37 @@ body > main.py-4 {
     .driver-nav-link.active {
         color: #fff;
         background: rgba(255, 255, 255, .14);
+    }
+
+    .driver-nav-link.section-active {
+        color: #fff;
+        background: rgba(244, 197, 66, .16);
+    }
+
+    .driver-nav-link.section-active::before {
+        position: absolute;
+        top: 9px;
+        bottom: 9px;
+        left: 4px;
+        width: 3px;
+        border-radius: 999px;
+        background: #f4c542;
+        content: "";
+    }
+
+    .driver-nav-section-label {
+        margin: .85rem 0 .35rem;
+        color: rgba(255, 255, 255, .58);
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+    }
+
+    #driverMobileSidebar .driver-nav-section-label + .driver-nav-link,
+    #driverMobileSidebar .driver-nav-link + .driver-nav-link {
+        margin-left: .35rem;
+        width: calc(100% - .35rem);
     }
 
     .driver-sidebar-footer {
@@ -482,10 +514,12 @@ body > main.py-4 {
         }
     }
 
-        .driver-mobile-header {
+    .driver-mobile-header {
         display: none;
-        position: sticky;
+        position: fixed;
         top: 0;
+        left: 0;
+        right: 0;
         z-index: 1030;
         background: #075c36; /* Direct color fallback */
         background: var(--driver-green);
@@ -497,6 +531,8 @@ body > main.py-4 {
     @media (max-width: 1199.98px) {
         .driver-dashboard-shell {
             grid-template-columns: 1fr;
+            padding-top: 64px;
+            padding-bottom: max(8rem, 60vh);
         }
 
         .driver-sidebar {
@@ -515,6 +551,18 @@ body > main.py-4 {
                 gap: 14px !important;
                 padding: 14px;
                 padding-top: 10px;
+            }
+
+            #driverOverview,
+            #driverTripPanels,
+            #driverMapPanel,
+            #driverWaitingPanel,
+            #driverQrPanel,
+            #driverBoardingLogsPanel,
+            #driverUpdatesPanels,
+            #driverSchedulesPanel,
+            #driverAnnouncementsPanel {
+                scroll-margin-top: 88px;
             }
 
             .driver-topbar {
@@ -612,6 +660,23 @@ body > main.py-4 {
 
             .driver-nav {
                 grid-template-columns: 1fr;
+            }
+
+            #driverMobileSidebar .driver-mobile-sidebar-footer {
+                margin-top: 1.5rem;
+            }
+
+            #driverMobileSidebar .driver-nav {
+                gap: .35rem;
+            }
+
+            #driverMobileSidebar .driver-nav-link,
+            #driverMobileSidebar .driver-nav-button {
+                min-height: 48px;
+                padding: .8rem 1rem;
+                font-size: 1rem;
+                font-weight: 600;
+                line-height: 1.35;
             }
 
             .driver-topbar {
@@ -798,27 +863,34 @@ body > main.py-4 {
             </div>
             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
-        <div class="offcanvas-body">
+        <div class="offcanvas-body d-flex flex-column pt-3">
             <nav class="driver-nav" aria-label="Driver mobile navigation">
-                <a href="#driverOverview" class="driver-nav-link" data-bs-dismiss="offcanvas">Dashboard</a>
-                <a href="#driverTripPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Trip Controls</a>
-                <a href="#driverMapPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Live Tracking</a>
-                <a href="#driverWaitingPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">
+                <div class="driver-nav-section-label">Dashboard</div>
+                <a href="#driverOverview" class="driver-nav-link">Dashboard</a>
+                <a href="#driverTripPanels" class="driver-nav-link">Trip Controls</a>
+                <a href="#driverMapPanel" class="driver-nav-link">Live Tracking</a>
+                <a href="#driverWaitingPanel" class="driver-nav-link">
                     <span>Waiting States</span>
                     <span class="badge text-bg-danger driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
                 </a>
-                <a href="#driverQrPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">QR Scanner</a>
-                <a href="#driverBoardingLogsPanel" class="driver-nav-link" data-bs-dismiss="offcanvas">Boarding Logs</a>
-                <a href="#driverUpdatesPanels" class="driver-nav-link" data-bs-dismiss="offcanvas">Updates</a>
+                <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
+                <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
+                <a href="#driverSchedulesPanel" class="driver-nav-link">Schedules</a>
+                <a href="#driverAnnouncementsPanel" class="driver-nav-link">Announcements</a>
+
+                <div class="driver-nav-section-label">Account</div>
                 <a href="{{ route('notifications.index') }}" class="driver-nav-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
                 <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
+            </nav>
+
+            <div class="driver-mobile-sidebar-footer">
                 <hr class="text-white-50">
                 <form method="POST" action="{{ route('logout') }}" class="m-0">
                     @csrf
                     <button type="submit" class="driver-nav-button">Logout</button>
                 </form>
-            </nav>
+            </div>
         </div>
     </div>
 
@@ -1428,8 +1500,8 @@ body > main.py-4 {
         </div>
     </div>
     <div class="row g-4 mb-5 driver-updates-panels" id="driverUpdatesPanels">
-        <div class="col-lg-6">
-            <div class="card shadow-sm border-0 h-100">
+        <div class="col-lg-6 order-2 order-lg-1">
+            <div class="card shadow-sm border-0 h-100" id="driverAnnouncementsPanel">
                 <div class="card-body p-4">
                     <h2 class="h5 fw-bold mb-3">Barangay Announcements</h2>
 
@@ -1452,8 +1524,8 @@ body > main.py-4 {
             </div>
         </div>
 
-        <div class="col-lg-6">
-            <div class="card shadow-sm border-0 h-100">
+        <div class="col-lg-6 order-1 order-lg-2">
+            <div class="card shadow-sm border-0 h-100" id="driverSchedulesPanel">
                 <div class="card-body p-4">
                     <h2 class="h5 fw-bold mb-3">Schedule Visibility</h2>
 
@@ -1597,34 +1669,14 @@ body > main.py-4 {
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Mobile Sidebar - Close offcanvas when clicking links
-        const mobileLinks = document.querySelectorAll('#driverMobileSidebar .driver-nav-link');
         const offcanvasElement = document.getElementById('driverMobileSidebar');
         
         if (offcanvasElement && typeof bootstrap !== 'undefined') {
-            const bsOffcanvas = new bootstrap.Offcanvas(offcanvasElement);
-            
-            mobileLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    const targetId = this.getAttribute('href');
-                    if (targetId && targetId.startsWith('#')) {
-                        const targetElement = document.querySelector(targetId);
-                        if (targetElement) {
-                            // Close offcanvas first
-                            const bootstrapOffcanvas = bootstrap.Offcanvas.getInstance(offcanvasElement);
-                            if (bootstrapOffcanvas) {
-                                bootstrapOffcanvas.hide();
-                            }
-                            
-                            // Then scroll smoothly
-                            setTimeout(() => {
-                                targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }, 350);
-                            
-                            e.preventDefault();
-                        }
-                    }
-                });
+            window.registerDashboardMobileMenuNavigation?.({
+                menuSelector: '#driverMobileSidebar',
+                linkSelector: '.driver-nav-link[href^="#"]',
+                headerSelector: '.driver-mobile-header',
+                topTarget: '#driverOverview',
             });
         }
     });

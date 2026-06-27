@@ -42,9 +42,11 @@
 
         .admin-mobile-header {
             display: none;
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 1020;
+            left: 0;
+            right: 0;
+            z-index: 1030;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
@@ -131,6 +133,7 @@
 
         .admin-menu-link,
         .admin-menu-button {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -141,9 +144,27 @@
             border-radius: .7rem;
             color: #ffffff;
             background: transparent;
-            font-weight: 700;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.35;
             text-align: left;
             text-decoration: none;
+        }
+
+        .admin-menu-link.section-active {
+            color: #ffffff;
+            background: rgba(244, 197, 66, .16);
+        }
+
+        .admin-menu-link.section-active::before {
+            position: absolute;
+            top: .65rem;
+            bottom: .65rem;
+            left: .35rem;
+            width: 3px;
+            border-radius: 999px;
+            background: #f4c542;
+            content: "";
         }
 
         .admin-menu-link:hover,
@@ -167,13 +188,43 @@
             text-transform: uppercase;
         }
 
+        .admin-menu-section-label + .admin-menu-link,
+        .admin-menu-link + .admin-menu-link {
+            margin-left: .35rem;
+            width: calc(100% - .35rem);
+        }
+
+        .admin-menu-offcanvas,
+        .parent-menu-offcanvas,
+        #driverMobileSidebar {
+            height: 100vh;
+            height: 100dvh;
+            max-height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        .admin-menu-offcanvas .offcanvas-body,
+        .parent-menu-offcanvas .offcanvas-body,
+        #driverMobileSidebar .offcanvas-body {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .admin-menu-offcanvas .offcanvas-body > .mt-auto,
+        .parent-menu-offcanvas .offcanvas-body > .mt-auto {
+            margin-top: 1.5rem !important;
+        }
+
         @media (max-width: 767.98px) {
             body > nav.admin-topbar {
                 display: none !important;
             }
 
             body > main.py-4 {
-                padding-top: 0 !important;
+                padding-top: 4.5rem !important;
+                padding-bottom: max(8rem, 60vh) !important;
             }
 
             .admin-mobile-header {
@@ -395,7 +446,7 @@
                     @endif
                 </nav>
 
-                <div class="mt-auto pt-4">
+                <div class="mt-3 pt-3">
                     <hr class="border-light opacity-25">
                     <form method="POST" action="{{ route('logout') }}" class="mb-0">
                         @csrf
@@ -412,45 +463,298 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    @if ($isAdminTopbar)
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                const offcanvasElement = document.getElementById('adminMobileMenu');
-                const sectionLinks = document.querySelectorAll('#adminMobileMenu .admin-menu-link[href^="#"]');
+    <script>
+        (function () {
+            const dashboardOffcanvasSelector = [
+                '.parent-menu-offcanvas',
+                '.admin-menu-offcanvas',
+                '#driverMobileSidebar',
+            ].join(', ');
+            const dashboardOffcanvasBodySelector = [
+                '.parent-menu-offcanvas .offcanvas-body',
+                '.admin-menu-offcanvas .offcanvas-body',
+                '#driverMobileSidebar .offcanvas-body',
+            ].join(', ');
+
+            let dashboardOffcanvasScrollY = 0;
+            let dashboardOffcanvasLocked = false;
+            let dashboardScrollAnimationFrame = null;
+            let dashboardTouchMoveController = null;
+            let dashboardOriginalHtmlOverflow = '';
+            let dashboardOriginalBodyOverflow = '';
+            let dashboardOriginalBodyWidth = '';
+
+            var getDashboardScrollY = function () {
+                return window.scrollY || document.documentElement.scrollTop || 0;
+            };
+
+            var easeDashboardScroll = function (progress) {
+                return 1 - Math.pow(1 - progress, 3);
+            };
+
+            var animateDashboardScrollTo = function (targetTop) {
+                if (dashboardScrollAnimationFrame !== null) {
+                    window.cancelAnimationFrame(dashboardScrollAnimationFrame);
+                }
+
+                var startTop = getDashboardScrollY();
+                var endTop = Math.max(Math.round(targetTop), 0);
+                var distance = Math.abs(endTop - startTop);
+                var duration = Math.min(500, Math.max(400, distance * 0.35));
+                var startedAt = performance.now();
+
+                if (distance < 2) {
+                    window.scrollTo(0, endTop);
+                    dashboardScrollAnimationFrame = null;
+                    return;
+                }
+
+                var step = function (now) {
+                    var progress = Math.min((now - startedAt) / duration, 1);
+                    var eased = easeDashboardScroll(progress);
+                    var nextTop = startTop + ((endTop - startTop) * eased);
+
+                    window.scrollTo(0, nextTop);
+
+                    if (progress < 1) {
+                        dashboardScrollAnimationFrame = window.requestAnimationFrame(step);
+                        return;
+                    }
+
+                    window.scrollTo(0, endTop);
+                    dashboardScrollAnimationFrame = null;
+                };
+
+                dashboardScrollAnimationFrame = window.requestAnimationFrame(step);
+            };
+
+            var getDashboardTargetTop = function (targetElement, headerSelector, headerGap) {
+                var headerElement = headerSelector ? document.querySelector(headerSelector) : null;
+                var headerOffset = headerElement && window.getComputedStyle(headerElement).display !== 'none'
+                    ? headerElement.getBoundingClientRect().height + headerGap
+                    : 0;
+
+                return targetElement.getBoundingClientRect().top + getDashboardScrollY() - headerOffset;
+            };
+
+            var lockDashboardPageScroll = function (offcanvasElement) {
+                dashboardOriginalHtmlOverflow = document.documentElement.style.overflow;
+                dashboardOriginalBodyOverflow = document.body.style.overflow;
+                dashboardOriginalBodyWidth = document.body.style.width;
+
+                document.documentElement.style.overflow = 'hidden';
+                document.body.style.overflow = 'hidden';
+                document.body.style.width = '100%';
+
+                dashboardTouchMoveController = new AbortController();
+
+                document.addEventListener('touchmove', function (event) {
+                    if (!dashboardOffcanvasLocked) {
+                        return;
+                    }
+
+                    var scrollArea = event.target.closest(dashboardOffcanvasBodySelector);
+
+                    if (!scrollArea || !offcanvasElement.contains(scrollArea)) {
+                        event.preventDefault();
+                    }
+                }, {
+                    passive: false,
+                    signal: dashboardTouchMoveController.signal
+                });
+            };
+
+            var unlockDashboardPageScroll = function () {
+                if (dashboardTouchMoveController) {
+                    dashboardTouchMoveController.abort();
+                    dashboardTouchMoveController = null;
+                }
+
+                document.documentElement.style.overflow = dashboardOriginalHtmlOverflow;
+                document.body.style.overflow = dashboardOriginalBodyOverflow;
+                document.body.style.width = dashboardOriginalBodyWidth;
+            };
+
+            document.addEventListener('show.bs.offcanvas', function (event) {
+                if (!event.target.matches(dashboardOffcanvasSelector) || dashboardOffcanvasLocked) {
+                    return;
+                }
+
+                if (dashboardScrollAnimationFrame !== null) {
+                    window.cancelAnimationFrame(dashboardScrollAnimationFrame);
+                    dashboardScrollAnimationFrame = null;
+                }
+
+                dashboardOffcanvasScrollY = getDashboardScrollY();
+                dashboardOffcanvasLocked = true;
+                lockDashboardPageScroll(event.target);
+            });
+
+            document.addEventListener('hidden.bs.offcanvas', function (event) {
+                if (!event.target.matches(dashboardOffcanvasSelector) || !dashboardOffcanvasLocked) {
+                    return;
+                }
+
+                var targetSelector = event.target.dataset.dashboardScrollTarget || '';
+                var targetElement = targetSelector ? document.querySelector(targetSelector) : null;
+                var topTarget = event.target.dataset.dashboardScrollTopTarget || '';
+                var headerSelector = event.target.dataset.dashboardScrollHeader || '';
+                var headerGap = Number.parseInt(event.target.dataset.dashboardScrollHeaderGap || '16', 10);
+                var previousScrollY = dashboardOffcanvasScrollY;
+                var shouldScrollToTarget = Boolean(targetElement);
+
+                unlockDashboardPageScroll();
+
+                delete event.target.dataset.dashboardScrollTarget;
+                delete event.target.dataset.dashboardScrollTopTarget;
+                delete event.target.dataset.dashboardScrollHeader;
+                delete event.target.dataset.dashboardScrollHeaderGap;
+
+                dashboardOffcanvasLocked = false;
+                dashboardOffcanvasScrollY = 0;
+
+                if (!shouldScrollToTarget) {
+                    window.scrollTo(0, previousScrollY);
+                    return;
+                }
+
+                if (targetElement) {
+                    var targetTop = targetSelector === topTarget
+                        ? 0
+                        : getDashboardTargetTop(targetElement, headerSelector, headerGap);
+
+                    animateDashboardScrollTo(targetTop);
+                }
+            });
+
+            window.registerDashboardMobileMenuNavigation = function (options) {
+                var offcanvasElement = document.querySelector(options.menuSelector);
+                var sectionLinks = offcanvasElement
+                    ? offcanvasElement.querySelectorAll(options.linkSelector || 'a[href^="#"]')
+                    : [];
 
                 if (!offcanvasElement || typeof bootstrap === 'undefined') {
                     return;
                 }
 
-                const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
+                var offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
+                var activeClass = options.activeClass || 'section-active';
+                var sectionItems = Array.from(sectionLinks).map(function (link) {
+                    var targetId = link.getAttribute('href');
+                    var targetElement = targetId && targetId.startsWith('#')
+                        ? document.querySelector(targetId)
+                        : null;
+
+                    return targetElement ? {
+                        link: link,
+                        targetId: targetId,
+                        targetElement: targetElement
+                    } : null;
+                }).filter(Boolean);
+
+                var setActiveSectionLink = function (activeLink) {
+                    sectionItems.forEach(function (item) {
+                        var isActive = item.link === activeLink;
+
+                        item.link.classList.toggle(activeClass, isActive);
+
+                        if (isActive) {
+                            item.link.setAttribute('aria-current', 'location');
+                            return;
+                        }
+
+                        if (item.link.getAttribute('aria-current') === 'location') {
+                            item.link.removeAttribute('aria-current');
+                        }
+                    });
+                };
+
+                var updateActiveSectionLink = function () {
+                    if (!sectionItems.length) {
+                        return;
+                    }
+
+                    var headerElement = options.headerSelector ? document.querySelector(options.headerSelector) : null;
+                    var headerOffset = headerElement && window.getComputedStyle(headerElement).display !== 'none'
+                        ? headerElement.getBoundingClientRect().height + (options.headerGap || 16)
+                        : 0;
+                    var markerTop = getDashboardScrollY() + headerOffset + 24;
+                    var activeItem = sectionItems[0];
+
+                    sectionItems.forEach(function (item) {
+                        var itemTop = item.targetElement.getBoundingClientRect().top + getDashboardScrollY();
+
+                        if (itemTop <= markerTop) {
+                            activeItem = item;
+                        }
+                    });
+
+                    setActiveSectionLink(activeItem.link);
+                };
+
+                var scrollToSection = function (targetId) {
+                    var targetElement = document.querySelector(targetId);
+
+                    if (!targetElement) {
+                        return;
+                    }
+
+                    if (targetId === options.topTarget) {
+                        animateDashboardScrollTo(0);
+                        return;
+                    }
+
+                    animateDashboardScrollTo(getDashboardTargetTop(targetElement, options.headerSelector || '', options.headerGap || 16));
+                };
 
                 sectionLinks.forEach(function (link) {
                     link.addEventListener('click', function (event) {
-                        const targetId = this.getAttribute('href');
-                        const targetElement = document.querySelector(targetId);
+                        var targetId = link.getAttribute('href');
 
-                        if (!targetElement) {
+                        if (!targetId || !targetId.startsWith('#') || !document.querySelector(targetId)) {
                             return;
                         }
 
                         event.preventDefault();
-
-                        const scrollToTarget = function () {
-                            targetElement.scrollIntoView({
-                                behavior: 'smooth',
-                                block: 'start',
-                            });
-                        };
+                        setActiveSectionLink(link);
 
                         if (!offcanvasElement.classList.contains('show')) {
-                            scrollToTarget();
+                            scrollToSection(targetId);
                             return;
                         }
 
-                        offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
+                        offcanvasElement.dataset.dashboardScrollTarget = targetId;
+                        offcanvasElement.dataset.dashboardScrollTopTarget = options.topTarget || '';
+                        offcanvasElement.dataset.dashboardScrollHeader = options.headerSelector || '';
+                        offcanvasElement.dataset.dashboardScrollHeaderGap = String(options.headerGap || 16);
                         offcanvas.hide();
                     });
                 });
+
+                updateActiveSectionLink();
+                window.addEventListener('scroll', updateActiveSectionLink, { passive: true });
+                window.addEventListener('resize', updateActiveSectionLink);
+            };
+        })();
+    </script>
+
+    @if ($isAdminTopbar)
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const offcanvasElement = document.getElementById('adminMobileMenu');
+
+                if (!offcanvasElement || typeof bootstrap === 'undefined') {
+                    return;
+                }
+
+                if (window.registerDashboardMobileMenuNavigation) {
+                    window.registerDashboardMobileMenuNavigation({
+                        menuSelector: '#adminMobileMenu',
+                        linkSelector: '.admin-menu-link[href^="#"]',
+                        headerSelector: '.admin-mobile-header',
+                        topTarget: '#adminDashboardTop',
+                    });
+                }
             });
         </script>
     @endif

@@ -34,9 +34,11 @@
 
     .parent-mobile-header {
         display: none;
-        position: sticky;
+        position: fixed;
         top: 0;
-        z-index: 1020;
+        left: 0;
+        right: 0;
+        z-index: 1030;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
@@ -117,6 +119,7 @@
 
     .parent-menu-link,
     .parent-menu-button {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -127,9 +130,27 @@
         border-radius: .75rem;
         color: #ffffff;
         background: transparent;
-        font-weight: 700;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.35;
         text-align: left;
         text-decoration: none;
+    }
+
+    .parent-menu-link.section-active {
+        color: #ffffff;
+        background: rgba(244, 197, 66, .16);
+    }
+
+    .parent-menu-link.section-active::before {
+        position: absolute;
+        top: .7rem;
+        bottom: .7rem;
+        left: .35rem;
+        width: 3px;
+        border-radius: 999px;
+        background: #f4c542;
+        content: "";
     }
 
     .parent-menu-link:hover,
@@ -147,6 +168,12 @@
         font-weight: 800;
         letter-spacing: .06em;
         text-transform: uppercase;
+    }
+
+    .parent-menu-section-label + .parent-menu-link,
+    .parent-menu-link + .parent-menu-link {
+        margin-left: .35rem;
+        width: calc(100% - .35rem);
     }
 
     #parentDashboardTop,
@@ -228,7 +255,7 @@
         #parentChildStatusSection,
         #parentLiveTrackingSection,
         #parentAnnouncementsSection {
-            scroll-margin-top: 78px;
+            scroll-margin-top: 88px;
         }
 
         .parent-dashboard {
@@ -236,8 +263,8 @@
         }
 
         .parent-dashboard.py-5 {
-            padding-top: 1rem !important;
-            padding-bottom: 1.5rem !important;
+            padding-top: 5rem !important;
+            padding-bottom: max(8rem, 60vh) !important;
         }
 
         .parent-shell {
@@ -441,7 +468,7 @@
             @endif
         </nav>
 
-        <div class="mt-auto pt-4">
+        <div class="mt-3 pt-3">
             <hr class="border-light opacity-25">
             <form method="POST" action="{{ route('logout') }}" class="mb-0">
                 @csrf
@@ -1268,41 +1295,19 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const offcanvasElement = document.getElementById('parentDashboardMobileMenu');
-            const sectionLinks = document.querySelectorAll('#parentDashboardMobileMenu .parent-menu-link[href^="#"]');
 
             if (!offcanvasElement || typeof bootstrap === 'undefined') {
                 return;
             }
 
-            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
-
-            sectionLinks.forEach(function (link) {
-                link.addEventListener('click', function (event) {
-                    const targetId = this.getAttribute('href');
-                    const targetElement = document.querySelector(targetId);
-
-                    if (!targetElement) {
-                        return;
-                    }
-
-                    event.preventDefault();
-
-                    const scrollToTarget = function () {
-                        targetElement.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                        });
-                    };
-
-                    if (!offcanvasElement.classList.contains('show')) {
-                        scrollToTarget();
-                        return;
-                    }
-
-                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
-                    offcanvas.hide();
+            if (window.registerDashboardMobileMenuNavigation) {
+                window.registerDashboardMobileMenuNavigation({
+                    menuSelector: '#parentDashboardMobileMenu',
+                    linkSelector: '.parent-menu-link[href^="#"]',
+                    headerSelector: '.parent-mobile-header',
+                    topTarget: '#parentDashboardTop',
                 });
-            });
+            }
         });
     </script>
 

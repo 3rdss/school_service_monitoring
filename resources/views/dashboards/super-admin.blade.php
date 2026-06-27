@@ -69,9 +69,11 @@
 
         .owner-mobile-header {
             display: none;
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 1020;
+            left: 0;
+            right: 0;
+            z-index: 1030;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
@@ -155,6 +157,7 @@
 
         .owner-menu-link,
         .owner-menu-button {
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -165,9 +168,27 @@
             border-radius: .75rem;
             color: #ffffff;
             background: transparent;
-            font-weight: 700;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.35;
             text-align: left;
             text-decoration: none;
+        }
+
+        .owner-menu-link.section-active {
+            color: #ffffff;
+            background: rgba(244, 197, 66, .16);
+        }
+
+        .owner-menu-link.section-active::before {
+            position: absolute;
+            top: .7rem;
+            bottom: .7rem;
+            left: .35rem;
+            width: 3px;
+            border-radius: 999px;
+            background: var(--owner-gold);
+            content: "";
         }
 
         .owner-menu-link:hover,
@@ -297,7 +318,7 @@
             #ownerSystemHealth,
             #ownerShortcuts,
             #ownerBarangayOverview {
-                scroll-margin-top: 78px;
+                scroll-margin-top: 88px;
             }
 
             .owner-nav {
@@ -345,8 +366,8 @@
             }
 
             body > .container.py-5 {
-                padding-top: 1rem !important;
-                padding-bottom: 1.5rem !important;
+                padding-top: 5rem !important;
+                padding-bottom: max(8rem, 60vh) !important;
             }
 
             .owner-panel {
@@ -599,7 +620,7 @@
                 @endif
             </nav>
 
-            <div class="mt-auto pt-4">
+            <div class="mt-3 pt-3">
                 <hr class="border-light opacity-25">
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">
                     @csrf
@@ -839,45 +860,19 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const offcanvasElement = document.getElementById('ownerMobileMenu');
-            const sectionLinks = document.querySelectorAll('#ownerMobileMenu .owner-menu-link[href^="#"]');
 
             if (!offcanvasElement) {
                 return;
             }
 
-            sectionLinks.forEach(function (link) {
-                link.addEventListener('click', function (event) {
-                    const targetId = this.getAttribute('href');
-                    const targetElement = document.querySelector(targetId);
-
-                    if (!targetElement) {
-                        return;
-                    }
-
-                    event.preventDefault();
-
-                    const scrollToTarget = function () {
-                        targetElement.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'start',
-                        });
-                    };
-
-                    if (!offcanvasElement.classList.contains('show')) {
-                        scrollToTarget();
-                        return;
-                    }
-
-                    offcanvasElement.addEventListener('hidden.bs.offcanvas', scrollToTarget, { once: true });
-
-                    if (window.bootstrap && window.bootstrap.Offcanvas) {
-                        window.bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement).hide();
-                        return;
-                    }
-
-                    offcanvasElement.querySelector('[data-bs-dismiss="offcanvas"]')?.click();
+            if (window.registerDashboardMobileMenuNavigation) {
+                window.registerDashboardMobileMenuNavigation({
+                    menuSelector: '#ownerMobileMenu',
+                    linkSelector: '.owner-menu-link[href^="#"]',
+                    headerSelector: '.owner-mobile-header',
+                    topTarget: '#ownerDashboardTop',
                 });
-            });
+            }
         });
     </script>
 
