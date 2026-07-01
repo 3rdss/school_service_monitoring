@@ -159,6 +159,70 @@ class DriverTripController extends Controller
         return $this->tripSuccessResponse($request, $successMessage, $trip->fresh());
     }
 
+    public function departForBarangayRoute(Request $request): RedirectResponse|JsonResponse
+    {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'Only driver accounts can access this mobile endpoint.',
+                ], 403);
+            }
+
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'message' => 'No driver profile was found for this account.',
+                ], 404);
+            }
+
+            abort(404);
+        }
+
+        $trip = Trip::with('bus')
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->where('trip_direction', 'return')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$trip) {
+            return $this->tripErrorResponse($request, 'No active return trip was found.');
+        }
+
+        if ($this->hasDepartedForBarangayRoute($trip)) {
+            return $this->tripErrorResponse($request, 'This return trip has already been marked departed for the barangay route.');
+        }
+
+        AuditLog::create([
+            'barangay_id' => $trip->barangay_id,
+            'driver_id' => $trip->driver_id,
+            'bus_id' => $trip->bus_id,
+            'route_model_id' => $trip->route_model_id,
+            'trip_id' => $trip->id,
+            'action_type' => 'trip_departed_barangay_route',
+            'description' => 'Driver ' . $driver->full_name . ' marked '
+                . ($trip->bus?->bus_name ?: 'the assigned bus')
+                . ' as departed for the barangay route.',
+            'logged_at' => now(),
+        ]);
+
+        $this->notifyBusDepartedForBarangayRoute($trip->fresh());
+
+        return $this->tripSuccessResponse(
+            $request,
+            'Bus departed for the barangay route notification sent.',
+            $trip->fresh()
+        );
+    }
+
     private function notifyBusOnTheWay(Trip $trip): void
     {
         foreach ($this->approvedTripAudienceStudents($trip) as $student) {
@@ -214,8 +278,8 @@ class DriverTripController extends Controller
                 barangayId: $trip->barangay_id,
                 userId: $userId,
                 type: NotificationEventService::TYPE_BUS_ON_THE_WAY,
-                title: 'Bus is on the way',
-                body: 'Your school service has started the trip.',
+                title: $this->busStartNotificationTitle($trip),
+                body: $this->busStartNotificationBody($trip),
                 data: [
                     'type' => NotificationEventService::TYPE_BUS_ON_THE_WAY,
                     'trip_id' => (string) $trip->id,
@@ -229,6 +293,89 @@ class DriverTripController extends Controller
             );
         } catch (Throwable $exception) {
             Log::error('Bus on the way notification failed unexpectedly.', [
+                'trip_id' => $trip->id,
+                'user_id' => $userId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function busStartNotificationTitle(Trip $trip): string
+    {
+        $busName = $trip->bus?->bus_name ?: 'Your school service';
+
+        return $trip->trip_direction === 'return'
+            ? "{$busName} is now boarding at school"
+            : "{$busName} is on the way to school";
+    }
+
+    private function busStartNotificationBody(Trip $trip): string
+    {
+        return $trip->trip_direction === 'return'
+            ? 'Boarding is open at school for the return trip.'
+            : 'Track the bus as it travels to school.';
+    }
+
+    private function hasDepartedForBarangayRoute(Trip $trip): bool
+    {
+        return AuditLog::where('trip_id', $trip->id)
+            ->where('action_type', 'trip_departed_barangay_route')
+            ->exists();
+    }
+
+    private function notifyBusDepartedForBarangayRoute(Trip $trip): void
+    {
+        foreach ($this->approvedTripAudienceStudents($trip) as $student) {
+            $this->sendBusDepartedForBarangayRouteNotification(
+                trip: $trip,
+                userId: (int) $student->user_id,
+                clickAction: '/student/dashboard',
+                studentId: $student->id,
+            );
+
+            foreach ($this->approvedLinkedParentsForStudent($trip, $student) as $parent) {
+                $this->sendBusDepartedForBarangayRouteNotification(
+                    trip: $trip,
+                    userId: (int) $parent->user_id,
+                    clickAction: '/parent/dashboard',
+                    studentId: $student->id,
+                    parentId: $parent->id,
+                );
+            }
+        }
+    }
+
+    private function sendBusDepartedForBarangayRouteNotification(
+        Trip $trip,
+        int $userId,
+        string $clickAction,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): void {
+        try {
+            $busName = $trip->bus?->bus_name ?: 'Your school service';
+
+            $this->notificationEventService->sendOnce(
+                barangayId: $trip->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_BUS_DEPARTED_ROUTE,
+                title: "{$busName} has departed for the barangay route",
+                body: 'The bus has left school and is now traveling on the barangay route.',
+                data: [
+                    'type' => NotificationEventService::TYPE_BUS_DEPARTED_ROUTE,
+                    'trip_id' => (string) $trip->id,
+                    'bus_id' => (string) $trip->bus_id,
+                    'route_model_id' => (string) $trip->route_model_id,
+                    'click_action' => $clickAction,
+                ],
+                tripId: $trip->id,
+                studentId: $studentId,
+                parentId: $parentId,
+            );
+        } catch (Throwable $exception) {
+            Log::error('Bus departed barangay route notification failed unexpectedly.', [
                 'trip_id' => $trip->id,
                 'user_id' => $userId,
                 'student_id' => $studentId,
@@ -447,8 +594,8 @@ class DriverTripController extends Controller
                 barangayId: $trip->barangay_id,
                 userId: $userId,
                 type: NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION,
-                title: 'Bus arrived at school',
-                body: 'Your school service has arrived at the destination.',
+                title: $this->busEndedNotificationTitle($trip),
+                body: $this->busEndedNotificationBody($trip),
                 data: [
                     'type' => NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION,
                     'trip_id' => (string) $trip->id,
@@ -469,6 +616,22 @@ class DriverTripController extends Controller
                 'message' => $exception->getMessage(),
             ]);
         }
+    }
+
+    private function busEndedNotificationTitle(Trip $trip): string
+    {
+        $busName = $trip->bus?->bus_name ?: 'Your school service';
+
+        return $trip->trip_direction === 'return'
+            ? "{$busName} has arrived at the barangay"
+            : "{$busName} has arrived at school";
+    }
+
+    private function busEndedNotificationBody(Trip $trip): string
+    {
+        return $trip->trip_direction === 'return'
+            ? 'The bus has arrived at the barangay.'
+            : 'The bus has arrived at school.';
     }
 
     private function tripErrorResponse(Request $request, string $message, int $status = 422): RedirectResponse|JsonResponse

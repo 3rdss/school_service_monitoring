@@ -4,10 +4,14 @@ use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\NotificationEvent;
 use App\Models\RouteModel;
+use App\Models\Student;
 use App\Models\Trip;
 use App\Models\User;
+use App\Services\FcmService;
 use App\Services\Firestore\LiveTrackingFirestoreService;
+use App\Services\NotificationEventService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -174,6 +178,21 @@ it('rejects ending a mobile driver trip when no active trip exists', function ()
         ->assertJsonPath('message', 'No active trip was found.');
 });
 
+it('rejects starting a trip when the assigned bus is not available', function () {
+    $context = mobileDriverTripContext();
+    $context['bus']->update(['status' => 'maintenance']);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/trips/start', [
+            'trip_direction' => 'outbound',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'You cannot start a trip because your assigned bus is not available.');
+
+    expect(Trip::query()->where('driver_id', $context['driver']->id)->count())->toBe(0);
+});
+
 it('keeps existing web driver trip routes redirecting', function () {
     $context = mobileDriverTripContext();
 
@@ -186,6 +205,92 @@ it('keeps existing web driver trip routes redirecting', function () {
             'trip_direction' => 'outbound',
         ])
         ->assertRedirect(route('driver.dashboard'));
+});
+
+it('shows a bus unavailable message instead of the web start trip form when no active trip exists', function () {
+    $context = mobileDriverTripContext();
+    $context['bus']->update(['status' => 'maintenance']);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('Mobile Driver Trip Bus is under maintenance.')
+        ->assertSee('Start Trip is disabled until the Barangay Admin marks this bus as available again.')
+        ->assertSee('Live tracking unavailable')
+        ->assertDontSee('id="driverStartTripForm"', false)
+        ->assertDontSee('id="driverMap"', false);
+});
+
+it('keeps the web end trip action visible when bus status changes during an active trip', function () {
+    $context = mobileDriverTripContext();
+    $trip = mobileDriverTripActiveTrip($context);
+    $context['bus']->update(['status' => 'not_available']);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('Mobile Driver Trip Bus is not available right now.')
+        ->assertSee('Finish and end the current trip when safe.')
+        ->assertSee('End Trip')
+        ->assertSee('Students onboard: 0')
+        ->assertSee('id="driverMap"', false)
+        ->assertDontSee('Live tracking unavailable')
+        ->assertSee((string) $trip->started_at?->format('Y-m-d h:i A'));
+});
+
+it('lets a web driver mark a return trip departed for the barangay route once', function () {
+    $context = mobileDriverTripContext();
+    $trip = mobileDriverTripActiveTrip($context, 'return');
+    $studentUser = mobileDriverTripUser('student', $context['barangay']->id);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $context['barangay']->id,
+        'student_id_number' => 'MDT-STU-' . fake()->unique()->numberBetween(10000, 99999),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Mobile Driver Trip Student',
+        'email' => 'mobile-driver-trip-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09173333333',
+        'student_id_photo' => 'private/student-id.jpg',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $this->mock(FcmService::class, function ($mock) use ($studentUser, $context) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $studentUser->id
+                && $title === $context['bus']->bus_name . ' has departed for the barangay route'
+                && $body === 'The bus has left school and is now traveling on the barangay route.'
+                && $data['type'] === NotificationEventService::TYPE_BUS_DEPARTED_ROUTE
+                && $data['click_action'] === '/student/dashboard'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->actingAs($context['driverUser'])
+        ->post(route('driver.trips.depart-for-barangay-route'))
+        ->assertRedirect(route('driver.dashboard'));
+
+    $this->assertDatabaseHas('audit_logs', [
+        'trip_id' => $trip->id,
+        'action_type' => 'trip_departed_barangay_route',
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'trip_id' => $trip->id,
+        'student_id' => $student->id,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_BUS_DEPARTED_ROUTE,
+        'dedupe_key' => "trip:{$trip->id}:user:{$studentUser->id}:type:bus_departed_route",
+    ]);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('Departed for barangay route has already been recorded for this return trip.')
+        ->assertDontSee('Depart for Barangay Route</button>', false);
 });
 
 function mobileDriverTripContext(): array
@@ -214,7 +319,7 @@ function mobileDriverTripContext(): array
     return compact('barangay', 'route', 'bus', 'driverUser', 'driver');
 }
 
-function mobileDriverTripActiveTrip(array $context): Trip
+function mobileDriverTripActiveTrip(array $context, string $direction = 'outbound'): Trip
 {
     return Trip::create([
         'barangay_id' => $context['barangay']->id,
@@ -222,7 +327,7 @@ function mobileDriverTripActiveTrip(array $context): Trip
         'bus_id' => $context['bus']->id,
         'route_model_id' => $context['route']->id,
         'trip_status' => 'active',
-        'trip_direction' => 'outbound',
+        'trip_direction' => $direction,
         'started_at' => now()->subMinutes(15),
         'ended_at' => null,
     ]);

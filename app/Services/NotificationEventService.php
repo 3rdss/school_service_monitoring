@@ -12,6 +12,7 @@ class NotificationEventService
     public const TYPE_BUS_ON_THE_WAY = 'bus_on_the_way';
     public const TYPE_BUS_ARRIVED_PICKUP = 'bus_arrived_pickup';
     public const TYPE_BUS_ARRIVED_DESTINATION = 'bus_arrived_destination';
+    public const TYPE_BUS_DEPARTED_ROUTE = 'bus_departed_route';
     public const TYPE_BUS_DELAYED = 'bus_delayed';
     public const TYPE_STUDENT_WAITING_STATE = 'student_waiting_state';
     public const TYPE_DRIVER_RESPONSE = 'driver_response';
@@ -22,6 +23,7 @@ class NotificationEventService
     public const TYPE_STUDENT_FEEDBACK_STATUS_UPDATE = 'student_feedback_status_update';
     public const TYPE_ANNOUNCEMENT_ALERT = 'announcement_alert';
     public const TYPE_SCHEDULE_CHANGE_ALERT = 'schedule_change_alert';
+    public const TYPE_BUS_STATUS_ALERT = 'bus_status_alert';
     public const TYPE_STUDENT_REGISTRATION_ALERT = 'student_registration_alert';
     public const TYPE_PARENT_REGISTRATION_ALERT = 'parent_registration_alert';
     public const TYPE_CONTACT_REQUEST_ALERT = 'contact_request_alert';
@@ -34,6 +36,7 @@ class NotificationEventService
         self::TYPE_BUS_ON_THE_WAY,
         self::TYPE_BUS_ARRIVED_PICKUP,
         self::TYPE_BUS_ARRIVED_DESTINATION,
+        self::TYPE_BUS_DEPARTED_ROUTE,
         self::TYPE_BUS_DELAYED,
     ];
 
@@ -160,6 +163,7 @@ class NotificationEventService
             self::TYPE_BUS_ON_THE_WAY => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_ON_THE_WAY,
             self::TYPE_BUS_ARRIVED_PICKUP => $this->buildBusArrivedPickupDedupeKey($tripId, $pickupPointId, $userId),
             self::TYPE_BUS_ARRIVED_DESTINATION => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_ARRIVED_DESTINATION,
+            self::TYPE_BUS_DEPARTED_ROUTE => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DEPARTED_ROUTE,
             self::TYPE_BUS_DELAYED => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE => $this->buildStudentWaitingStateDedupeKey($data, $userId),
             self::TYPE_DRIVER_RESPONSE => $this->buildDriverResponseDedupeKey($data, $userId),
@@ -170,6 +174,7 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE => $this->buildStudentFeedbackStatusUpdateDedupeKey($data, $userId),
             self::TYPE_ANNOUNCEMENT_ALERT => $this->buildAnnouncementAlertDedupeKey($data, $userId),
             self::TYPE_SCHEDULE_CHANGE_ALERT => $this->buildScheduleChangeAlertDedupeKey($data, $userId),
+            self::TYPE_BUS_STATUS_ALERT => $this->buildBusStatusAlertDedupeKey($data, $userId),
             self::TYPE_STUDENT_REGISTRATION_ALERT => $this->buildStudentRegistrationAlertDedupeKey($data, $userId),
             self::TYPE_PARENT_REGISTRATION_ALERT => $this->buildParentRegistrationAlertDedupeKey($data, $userId),
             self::TYPE_CONTACT_REQUEST_ALERT => $this->buildContactRequestAlertDedupeKey($data, $userId),
@@ -185,6 +190,7 @@ class NotificationEventService
             self::TYPE_BUS_ON_THE_WAY,
             self::TYPE_BUS_ARRIVED_PICKUP,
             self::TYPE_BUS_ARRIVED_DESTINATION,
+            self::TYPE_BUS_DEPARTED_ROUTE,
             self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE,
             self::TYPE_DRIVER_RESPONSE,
@@ -195,6 +201,7 @@ class NotificationEventService
             self::TYPE_STUDENT_FEEDBACK_STATUS_UPDATE,
             self::TYPE_ANNOUNCEMENT_ALERT,
             self::TYPE_SCHEDULE_CHANGE_ALERT,
+            self::TYPE_BUS_STATUS_ALERT,
             self::TYPE_STUDENT_REGISTRATION_ALERT,
             self::TYPE_PARENT_REGISTRATION_ALERT,
             self::TYPE_CONTACT_REQUEST_ALERT,
@@ -279,6 +286,15 @@ class NotificationEventService
         $changedAt = $this->requiredDataValue($data, 'changed_at', self::TYPE_SCHEDULE_CHANGE_ALERT);
 
         return "schedule:{$scheduleId}:action:{$action}:changed:{$changedAt}:user:{$userId}:type:" . self::TYPE_SCHEDULE_CHANGE_ALERT;
+    }
+
+    private function buildBusStatusAlertDedupeKey(array $data, int $userId): string
+    {
+        $busId = $this->requiredDataValue($data, 'bus_id', self::TYPE_BUS_STATUS_ALERT);
+        $status = $this->requiredDataValue($data, 'bus_status', self::TYPE_BUS_STATUS_ALERT);
+        $changedAt = $this->requiredDataValue($data, 'status_changed_at', self::TYPE_BUS_STATUS_ALERT);
+
+        return "bus:{$busId}:status:{$status}:changed:{$changedAt}:user:{$userId}:type:" . self::TYPE_BUS_STATUS_ALERT;
     }
 
     private function buildStudentRegistrationAlertDedupeKey(array $data, int $userId): string

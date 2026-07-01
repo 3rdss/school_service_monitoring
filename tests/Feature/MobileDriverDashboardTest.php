@@ -145,6 +145,48 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         ->assertJsonPath('trip_direction_suggestion.direction', 'outbound');
 });
 
+it('marks the mobile driver dashboard unavailable when the assigned bus cannot start trips', function () {
+    $context = mobileDriverDashboardContext();
+    $context['bus']->update(['status' => 'maintenance']);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.can_operate', false)
+        ->assertJsonPath('dashboard.current_status', 'Bus Unavailable')
+        ->assertJsonPath('dashboard.status_message', 'Driver Mobile Bus is under maintenance. Start Trip is disabled until this bus is available again.')
+        ->assertJsonPath('assigned_bus.status', 'maintenance')
+        ->assertJsonPath('active_trip', null);
+});
+
+it('keeps the mobile driver dashboard operable for ending an active trip when bus status changes mid trip', function () {
+    $context = mobileDriverDashboardContext();
+    $context['bus']->update(['status' => 'not_available']);
+
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.can_operate', true)
+        ->assertJsonPath('dashboard.current_status', 'Trip Active')
+        ->assertJsonPath('dashboard.status_message', 'Driver Mobile Bus is not available right now. Finish and end the current trip when safe. A new trip cannot be started until this bus is available again.')
+        ->assertJsonPath('assigned_bus.status', 'not_available')
+        ->assertJsonPath('active_trip.id', $activeTrip->id);
+});
+
 it('does not include active waiting states from another bus or barangay', function () {
     $context = mobileDriverDashboardContext();
     $otherBarangay = mobileDriverDashboardBarangay();

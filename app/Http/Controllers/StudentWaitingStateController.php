@@ -8,6 +8,7 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,22 @@ class StudentWaitingStateController extends Controller
         $route = RouteModel::where('id', $bus->route_id)
             ->where('barangay_id', $user->barangay_id)
             ->firstOrFail();
+
+        $activeTrip = Trip::where('barangay_id', $user->barangay_id)
+            ->where('bus_id', $bus->id)
+            ->where('route_model_id', $route->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$activeTrip) {
+            return $this->errorResponse(
+                $request,
+                $bus->id,
+                'Wait Request and I\'m Here are available only while this bus has an active trip.'
+            );
+        }
 
         $routePickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
             ->where('route_model_id', $route->id)

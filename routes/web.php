@@ -413,11 +413,17 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::post('/driver/boarding-logs', [DriverBoardingController::class, 'store'])
             ->name('driver.boarding.store');
 
+        Route::post('/driver/qr-validation/preview', [DriverQrValidationController::class, 'preview'])
+            ->name('driver.qr.validate.preview');
+
         Route::post('/driver/qr-validation', [DriverQrValidationController::class, 'store'])
             ->name('driver.qr.validate.store');
 
         Route::post('/driver/trips/start', [DriverTripController::class, 'start'])
             ->name('driver.trips.start');
+
+        Route::post('/driver/trips/depart-for-barangay-route', [DriverTripController::class, 'departForBarangayRoute'])
+            ->name('driver.trips.depart-for-barangay-route');
 
         Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
             ->name('driver.trips.end');

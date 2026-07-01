@@ -85,8 +85,8 @@ class MobileDriverDashboardController extends Controller
         return response()->json([
             'driver' => $this->driverPayload($driver),
             'dashboard' => [
-                'can_operate' => (bool) ($driver->is_active && $driver->bus),
-                'current_status' => $activeTrip ? 'Trip Active' : 'No Active Trip',
+                'can_operate' => $this->canOperateDashboard($driver, $activeTrip),
+                'current_status' => $this->currentStatus($driver, $activeTrip),
                 'status_message' => $this->statusMessage($driver, $activeTrip),
             ],
             'assigned_bus' => $this->busPayload($driver->bus),
@@ -268,7 +268,43 @@ class MobileDriverDashboardController extends Controller
             return 'Assigned bus has no route yet.';
         }
 
+        if ($driver->bus->status !== 'available') {
+            $message = match ($driver->bus->status) {
+                'maintenance' => "{$driver->bus->bus_name} is under maintenance.",
+                'not_available' => "{$driver->bus->bus_name} is not available right now.",
+                default => "{$driver->bus->bus_name} is not available right now.",
+            };
+
+            return $activeTrip
+                ? "{$message} Finish and end the current trip when safe. A new trip cannot be started until this bus is available again."
+                : "{$message} Start Trip is disabled until this bus is available again.";
+        }
+
         return $activeTrip ? 'Active trip is running.' : 'No active trip is running.';
+    }
+
+    private function currentStatus(Driver $driver, ?Trip $activeTrip): string
+    {
+        if ($activeTrip) {
+            return 'Trip Active';
+        }
+
+        if (!$driver->bus) {
+            return 'No Active Trip';
+        }
+
+        return $driver->bus->status === 'available'
+            ? 'No Active Trip'
+            : 'Bus Unavailable';
+    }
+
+    private function canOperateDashboard(Driver $driver, ?Trip $activeTrip): bool
+    {
+        if (!$driver->is_active || !$driver->bus || !$driver->bus->route) {
+            return false;
+        }
+
+        return $activeTrip !== null || $driver->bus->status === 'available';
     }
 
     private function resolveTripDirectionSuggestion(?Driver $driver, int $barangayId): array

@@ -145,6 +145,7 @@ NOTIFICATION EVENT STATUS:
   - bus_on_the_way
   - bus_arrived_pickup
   - bus_arrived_destination
+  - bus_departed_route
   - bus_delayed
   - student_waiting_state
   - driver_response
@@ -155,9 +156,12 @@ NOTIFICATION EVENT STATUS:
   - student_feedback_status_update
   - announcement_alert
   - schedule_change_alert
+  - bus_status_alert
 
 IMPLEMENTED FCM TRIGGERS:
 - Driver starts trip -> bus_on_the_way to approved same-barangay students and linked approved parents.
+- Driver starts a return trip -> bus_on_the_way event type with "boarding at school" wording to approved same-barangay students and linked approved parents.
+- Driver marks a return trip departed for barangay route -> bus_departed_route to approved same-barangay students and linked approved parents.
 - Driver location enters pickup point radius -> bus_arrived_pickup to active waiting/im_here students at that exact pickup point and linked approved parents.
 - Driver ends trip -> bus_arrived_destination to approved same-barangay students and linked approved parents.
 - Scheduled/backend command detects stale active trip location -> bus_delayed to approved same-barangay students and linked approved parents.
@@ -172,6 +176,7 @@ IMPLEMENTED FCM TRIGGERS:
 - Announcement creation -> approved same-barangay students and approved linked parents notification now uses NotificationEventService durable memory.
 - Schedule create/update/delete/restore -> approved same-barangay students and approved linked parents notification now uses NotificationEventService durable memory.
 - Schedule force delete intentionally does not notify.
+- Admin bus status update -> approved same-barangay students and approved linked parents notification now uses NotificationEventService durable memory when the status actually changes.
 
 BUS DELAYED STATUS:
 - MySQL trips.last_location_at is the business-rule source for delay detection.
@@ -1557,6 +1562,30 @@ MOBILE DRAWER / OFFCANVAS VIEWPORT POLISH - 2026-06-22:
 - Same-page hamburger links now use one coordinated close-and-scroll flow instead of separate delayed `hidden.bs.offcanvas` listeners. When a user opens the menu from one section and taps another section, the drawer closes and smoothly scrolls to the selected target without first jumping back toward the start of the page.
 - No MySQL, route, auth, notification, FCM, controller, map, or dashboard business logic changed.
 
+DRIVER QR BOARDING PREVIEW / CONFIRMATION MODAL - 2026-06-30:
+- Web driver QR boarding now uses a preview-before-confirm flow. After the driver scans or submits a QR token, Laravel verifies the token and returns a safe preview only. The driver must press `Confirm Boarding` before boarding is logged.
+- New web route exists: `POST /driver/qr-validation/preview`, route name `driver.qr.validate.preview`, handled by `Driver\DriverQrValidationController@preview`.
+- The preview step does not create a boarding log, does not create an audit log, does not mark the QR token used, does not close the waiting state, and does not send notifications.
+- The final confirmation step still uses the existing `driver.qr.validate.store` endpoint. It revalidates the token and active trip before creating the boarding log/audit/notifications, closing waiting state when applicable, and marking the QR token used.
+- Driver dashboard now shows a compact Bootstrap modal in two modes:
+  - Review mode: title `Confirm student identity`, eyebrow `QR Review`, status `Ready to board`, and buttons `Cancel` / `Confirm Boarding`.
+  - Confirmed mode: title `QR verified`, eyebrow `Boarding Confirmed`, status `Boarded`, and a `Scan Next` button.
+- The `Scan Next` button closes the modal, clears the QR token/source fields, resets QR submission state, updates the scan status to ready, and focuses the scanner start control when available. It does not reload the dashboard and does not auto-start the camera behind the modal.
+- The visible modal details are limited to student name, student ID number, boarding status, pickup point if linked, bus, route, trip context, boarded/pending time, and a small record/source footer.
+- Sensitive data remains excluded: no uploaded documents, parent private details, student contact number, address, private notes, or account email are shown in the modal.
+- Existing QR validation, QR token expiry/use rules, same-barangay check, approved-student check, duplicate boarding protection, boarding log creation, audit log creation, student/parent notification dispatch, waiting-state closure, and recent boarding-log table update were preserved.
+- QR boarding validation is now stricter: a driver must have an active trip before QR boarding can be logged. If no active trip exists, the controller returns `No active trip was found. Start a trip before validating QR boarding.`, no boarding log is created, no audit log is created, no notification is sent, and the QR token remains unused/active.
+- This was a focused QR task only. No database migration, trip phase work, start/end trip change, waiting-state behavior change, mobile API behavior change, or parent/student dashboard redesign was included.
+- Verification passed:
+  - `php -l app\Http\Controllers\Driver\DriverQrValidationController.php`
+  - `php -l resources\views\driver\dashboard.blade.php`
+  - `php -l tests\Feature\MobileQrBoardingTest.php`
+  - `php -l routes\web.php`
+  - `php artisan test tests\Feature\MobileQrBoardingTest.php` passed with 9 tests and 68 assertions; Pest still printed a result-cache permission warning under `vendor`, but assertions passed.
+  - `php artisan route:list --except-vendor` passed and showed 182 routes.
+  - `php artisan view:cache` and `php artisan view:clear` passed after the preview-confirm modal changes.
+- Remaining limitation: mobile API still uses the existing direct confirm endpoint. That is intentional for this focused web-driver QR step; add a mobile preview endpoint later only if Flutter needs the same two-step UX.
+
 PLANNED / NOT IMPLEMENTED - POST 2ND OVERALL TEST REVIEW:
 - Mobile web drawer navigation still needs real-device UX confirmation. If the close-and-scroll animation still feels ugly, treat it as UI polish only, not a blocker for core Laravel workflows. Core verification after the current drawer work passed with the full Laravel suite: 328 tests, 1667 assertions.
 - Student Dashboard duplicate Bootstrap runtime cleanup was completed later by removing the extra Bootstrap CDN script from the standalone Student dashboard. Student now relies on the Vite/app.js Bootstrap import path for that page; keep @vite('resources/js/app.js') in place.
@@ -1567,6 +1596,58 @@ PLANNED / NOT IMPLEMENTED - POST 2ND OVERALL TEST REVIEW:
 - Full browser console check before hosting/demo: use Chrome DevTools mobile view or a real phone and inspect console errors after opening Student menu, Driver QR/live tracking, Parent live map, Super Admin menu, and notification/toast flows. Priority: medium before hosting/demo.
 - Student/Parent/Driver/Admin trip status and notification copy need a focused design pass before coding. Candidate statuses: On the Way, Arrived, Departed, Not Available, Ended. The map, wait request, and pickup-point actions should hide or disable only when the trip/bus state makes them unavailable.
 - QR scan flow should stay driver-only. Do not create a public student profile page. Safer target: after QR scan, show a driver-only confirmation card/modal with non-sensitive student details such as name, student ID, pickup point, boarding status, route/bus/trip context, then record the scan/boarding action in audit/history. Do not expose uploads or private parent details.
-- Notification sound should be reviewed globally. Goal: all relevant foreground notifications, including announcements for parents/students/drivers/admins, should have consistent audio/vibration behavior where browser/mobile permissions allow it.
-- Return-trip workflow needs product decision before coding. Current concern: if the driver reaches school but must keep the trip active for 30-40 minutes so students can still send requests, changing direction automatically may conflict with boarded-student rules and audit logs. Recommended design: model this as an active trip phase/state change rather than silently flipping route direction.
-- Suggested notification wording for trip direction: outbound can say the bus is on the way to school; return can say the bus has departed for the barangay/home route. Avoid unclear wording like "departed pauwi" unless the final UI copy is intentionally Tagalog.
+- Notification sound has been centralized for web foreground notifications through `partials.toast-notifications`. Any page that includes the shared toast + FCM partial now shows the foreground toast and attempts one shared soft sound for each foreground notification, subject to browser autoplay/permission limits. Page-specific duplicate sound wrappers were removed from Student dashboard, Student QR, Parent dashboard, and Driver waiting-request polling. Background/device-tray notifications still use the Firebase service worker with vibration where supported.
+- Return-trip workflow needs product decision before coding. Current safer direction is not the heavier full-day trip-phase model. Prefer separate service trips/runs when the real operation is separate, especially afternoon going-to-school tracking and afternoon return boarding. Avoid silently flipping direction on an existing active trip because it can confuse boarded-student rules, ETA wording, and audit logs.
+- Suggested notification wording should distinguish service opened/boarding from real departure. Do not make every Start Trip mean "departed" if the driver may still wait at barangay/school. Candidate wording: outbound tracking can say the bus is on the way to school; return start can say the bus is now boarding at school; a later Depart button can say the bus has departed for the barangay route.
+- Bus availability/status notifications are implemented for admin bus updates when the status actually changes. Current recipient scope is approved same-barangay students and approved linked parents only; unrelated users, wrong-barangay users, unlinked parents, and unchanged bus-status edits are not notified.
+- Current bus-status notification wording includes the bus name for clarity:
+  - `{Bus Name} is not available right now.`
+  - `{Bus Name} is under maintenance.`
+  - `{Bus Name} is available again.`
+- Bus-status notifications are a focused Bus Management task only. Trip-phase workflow, map visibility, wait request visibility, and notification-audio behavior were not changed.
+- Verification for bus-status notifications passed: PHP syntax checks for `Admin\BusManagementController`, `NotificationEventService`, and `NotificationEventRegressionTest`; focused notification regression suite passed with 46 tests and 269 assertions. Pest still printed the existing vendor result-cache permission warning, but assertions passed.
+- Driver bus-availability guard is implemented for web and mobile dashboard behavior. If the assigned bus is `maintenance` or `not_available` and there is no active trip, the Driver web dashboard shows a compact warning, hides the Start Trip form, and shows a compact Live Tracking empty state instead of loading the map. The mobile driver dashboard returns `can_operate: false`, `current_status: Bus Unavailable`, and a clear status message. If an active trip already exists and the bus status changes mid-trip, the driver can still see/end the current trip and the live map remains visible until End Trip, with a warning that a new trip cannot be started until the bus is available again. Backend start-trip validation remains the final authority and still rejects non-available buses.
+- Verification for driver bus-availability guard passed: PHP syntax checks for Driver dashboard Blade, `MobileDriverDashboardController`, `MobileDriverTripTest`, and `MobileDriverDashboardTest`; focused driver tests passed with 20 tests and 102 assertions after adding driver map empty-state coverage. Pest still printed the existing vendor result-cache permission warning, but assertions passed.
+- Trip-event wording now includes bus name for core start/end/depart events. Current wording:
+  - Outbound trip start: `{Bus Name} is on the way to school.`
+  - Return trip start: `{Bus Name} is now boarding at school.`
+  - Return departed action: `{Bus Name} has departed for the barangay route.`
+  - Outbound trip end: `{Bus Name} has arrived at school.`
+  - Return trip end: `{Bus Name} has arrived at the barangay.`
+- Student Wait Request / I'm Here creation now requires an active trip for the selected available bus and route. If no active trip exists, Laravel returns `Wait Request and I'm Here are available only while this bus has an active trip.` No waiting-state row, audit log, or driver notification is created.
+- Lightweight return departure is implemented without a trip_phase migration. During an active `return` trip, the Driver web dashboard shows `Depart for Barangay Route` until it is pressed. Pressing it creates a `trip_departed_barangay_route` audit log and sends a durable `bus_departed_route` notification to approved same-barangay students and linked approved parents. After it is recorded, the dashboard shows a recorded message instead of the button. It does not change trip status, end the trip, change direction, or alter Firestore tracking.
+- Verification for lightweight return departure / active-trip request guard passed: syntax checks for DriverTripController, DriverDashboardController, StudentWaitingStateController, NotificationEventService, AuditLog, and routes; focused tests passed with 69 tests and 377 assertions. Pest still printed the existing vendor result-cache permission warning, but assertions passed.
+
+PLANNED / NOT IMPLEMENTED - LIGHTER TRIP EVENT WORKFLOW DESIGN NOTE:
+- Current preferred direction is lighter than the previous full `trip_phase` migration plan.
+- Keep `trips.trip_status` as the coarse lifecycle source of truth: `active` or `ended`.
+- Keep `trips.trip_direction` as the service direction: `outbound` for barangay-to-school service and `return` for school-to-barangay service.
+- Treat real operational moments such as "boarding opened" and "departed" as trip events/actions inside the active trip instead of silently changing direction or forcing one long all-day active trip.
+- Avoid adding `trip_phase` as the first move unless the product decision later requires stronger state enforcement. A future event column/table can be considered only after final rules are approved.
+- Preferred lower-risk workflow:
+  - Morning or outbound service: driver starts an outbound trip. Depending final wording, Start Trip can either mean "bus is on the way to school" or "boarding/pickup window is open"; avoid misleading "departed" wording if the bus is still waiting.
+  - Afternoon going-to-school tracking: driver starts an outbound trip so students/parents can track the bus going to school. Driver ends that trip when the bus arrives at school.
+  - Afternoon return service: driver starts a new return trip. Notification wording should be "Bus is now boarding at school" if the bus is waiting there, not "departed" yet.
+  - Implemented return action: driver taps `Depart for Barangay Route` when actually leaving school. This sends the departed notification and records a clear audit/event inside the same return trip.
+  - Driver taps End Trip when the current service run/batch is done.
+- Candidate notification wording:
+  - Outbound tracking/start: `{Bus Name} is on the way to school.`
+  - Outbound arrival/end: `{Bus Name} has arrived at school.`
+  - Return trip start while waiting: `{Bus Name} is now boarding at school.`
+  - Return departure action: `{Bus Name} has departed for the barangay route.`
+  - Return route completion/end: `{Bus Name} has arrived at the barangay.`
+- Morning can use the same optional event idea later if needed:
+  - Start outbound trip can open the morning pickup/boarding window at barangay/pickup points.
+  - A future `Depart for School` action can send the true "on the way to school" notification when the bus actually leaves.
+  - If this is too much for first implementation, keep outbound Start Trip as the existing "on the way to school" notification for now and focus the new boarding/departed event first on return trips.
+- Pickup/request rules should use existing pickup points and radius logic:
+  - Add Barangay Hall as a pickup point if students wait/request there.
+  - Add School Gate or School Waiting Area as a pickup/boarding point if students wait/request there.
+  - Do not make route start/end magically requestable by direction alone unless a later explicit model change is approved.
+- Implemented smaller rule: no active trip means no Wait Request / I'm Here.
+- QR boarding should still require an active trip and attach to that trip. If a student boards during return boarding, audit wording should mention the active return trip context, for example: "Student {name} boarded {bus} during school return boarding."
+- Batch 2 is easier with separate service trips/runs:
+  - Afternoon Batch 1 return trip: Start return trip/boarding -> optional Depart -> End Trip.
+  - Afternoon Batch 2 return trip: Start another return trip/boarding -> optional Depart -> End Trip.
+  - This keeps audit logs cleaner because each batch can have its own trip_id. Avoid solving Batch 2 with a complex full trip_phase system unless final rules require it.
+- Remaining risk note: this lighter trip-event approach is lower risk than the previous full trip_phase plan, but any further expansion should still be implemented in focused steps. Morning `Depart for School`, richer boarding state, and Flutter parity remain later tasks.

@@ -109,6 +109,9 @@ Route::prefix('mobile')->group(function (): void {
                 Route::post('/driver/trips/start', [DriverTripController::class, 'start'])
                     ->name('api.mobile.driver.trips.start');
 
+                Route::post('/driver/trips/depart-for-barangay-route', [DriverTripController::class, 'departForBarangayRoute'])
+                    ->name('api.mobile.driver.trips.depart-for-barangay-route');
+
                 Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
                     ->name('api.mobile.driver.trips.end');
 

@@ -8,6 +8,7 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\NotificationEventService;
@@ -50,6 +51,22 @@ it('blocks pending students from submitting mobile waiting state actions', funct
         ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
         ->assertForbidden()
         ->assertJsonPath('success', false);
+});
+
+it('requires an active trip before submitting mobile waiting state actions', function () {
+    $context = mobileStudentWaitingStateContext([
+        'active_trip' => false,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'Wait Request and I\'m Here are available only while this bus has an active trip.');
+
+    expect(StudentWaitingState::query()->count())->toBe(0)
+        ->and(NotificationEvent::query()->count())->toBe(0);
 });
 
 it('lets an approved student submit a mobile wait request with automatic pickup detection', function () {
@@ -279,7 +296,22 @@ function mobileStudentWaitingStateContext(array $overrides = []): array
         'radius_meters' => 100,
     ]);
 
-    return compact('barangay', 'route', 'bus', 'driverUser', 'driver', 'studentUser', 'student', 'pickupPoint');
+    $activeTrip = null;
+
+    if (($overrides['active_trip'] ?? true) !== false) {
+        $activeTrip = Trip::create([
+            'barangay_id' => $barangay->id,
+            'driver_id' => $driver->id,
+            'bus_id' => $bus->id,
+            'route_model_id' => $route->id,
+            'trip_status' => 'active',
+            'trip_direction' => 'outbound',
+            'started_at' => now()->subMinutes(10),
+            'ended_at' => null,
+        ]);
+    }
+
+    return compact('barangay', 'route', 'bus', 'driverUser', 'driver', 'studentUser', 'student', 'pickupPoint', 'activeTrip');
 }
 
 function mobileStudentWaitingStateBarangay(): Barangay

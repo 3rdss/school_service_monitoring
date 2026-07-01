@@ -1312,16 +1312,10 @@
     </script>
 
     @if ($parent && $parent->status === 'approved')
-        <audio id="parentNotificationSound" preload="auto" class="d-none">
-            <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
-        </audio>
-
         <script>
             (function () {
                 'use strict';
 
-                const originalShowAppNotification = window.showAppNotification;
-                const parentNotificationSound = document.getElementById('parentNotificationSound');
                 const waitingStateStatusUrl = @json(route('parent.waiting-state.status'));
                 const statusBadgeBaseClass = 'badge rounded-pill px-3 py-2';
                 const heroStatusBadge = document.getElementById('parentHeroChildStatusBadge');
@@ -1329,63 +1323,7 @@
                 const currentStatusValue = document.getElementById('parentCurrentStatusValue');
                 const waitPickupPointValue = document.getElementById('parentWaitPickupPointValue');
                 const statusHelperText = document.getElementById('parentStatusHelperText');
-                const soundCooldownMs = 4000;
-                let lastSoundPlayedAt = 0;
                 let waitingStatePollInFlight = false;
-
-                const importantTitleKeywords = [
-                    'bus is on the way',
-                    'bus has arrived',
-                    'bus arrived at school',
-                    'bus delay notice',
-                    'boarding confirmation'
-                ];
-
-                const importantBodyKeywords = [
-                    'school service has started the trip',
-                    'school service has arrived',
-                    'school service may be delayed',
-                    'has boarded'
-                ];
-
-                function isImportantParentNotification(title, body) {
-                    const normalizedTitle = String(title || '').toLowerCase();
-                    const normalizedBody = String(body || '').toLowerCase();
-
-                    return importantTitleKeywords.some(function (keyword) {
-                        return normalizedTitle.includes(keyword);
-                    }) || importantBodyKeywords.some(function (keyword) {
-                        return normalizedBody.includes(keyword);
-                    });
-                }
-
-                function playParentNotificationSound() {
-                    if (!parentNotificationSound) {
-                        return;
-                    }
-
-                    const now = Date.now();
-
-                    if (now - lastSoundPlayedAt < soundCooldownMs) {
-                        return;
-                    }
-
-                    lastSoundPlayedAt = now;
-                    parentNotificationSound.currentTime = 0;
-                    parentNotificationSound.play().catch(function () {
-                        // Browsers may block audio until the user interacts with the page.
-                    });
-                }
-
-                window.showAppNotification = function (title, body, type = 'info') {
-                    if (typeof originalShowAppNotification === 'function') {
-                        originalShowAppNotification(title, body, type);
-                    }
-
-                    if (isImportantParentNotification(title, body)) {
-                        playParentNotificationSound();
-                    }
-                };
 
                 function updateStatusBadge(element, label, badgeClass) {
                     if (!element) {

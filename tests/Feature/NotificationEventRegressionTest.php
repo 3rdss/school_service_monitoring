@@ -289,13 +289,13 @@ it('sends bus on the way notifications to approved same barangay students and li
         $mock->shouldReceive('syncTripStarted')->once()->andReturnNull();
     });
 
-    $this->mock(FcmService::class, function ($mock) use ($studentUser, $parentUser) {
+    $this->mock(FcmService::class, function ($mock) use ($context, $studentUser, $parentUser) {
         $mock->shouldReceive('sendToUser')
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
                 $userId === $studentUser->id
-                && $title === 'Bus is on the way'
-                && $body === 'Your school service has started the trip.'
+                && $title === $context['bus']->bus_name . ' is on the way to school'
+                && $body === 'Track the bus as it travels to school.'
                 && $data['type'] === NotificationEventService::TYPE_BUS_ON_THE_WAY
                 && $data['click_action'] === '/student/dashboard'
             )
@@ -305,8 +305,8 @@ it('sends bus on the way notifications to approved same barangay students and li
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
                 $userId === $parentUser->id
-                && $title === 'Bus is on the way'
-                && $body === 'Your school service has started the trip.'
+                && $title === $context['bus']->bus_name . ' is on the way to school'
+                && $body === 'Track the bus as it travels to school.'
                 && $data['type'] === NotificationEventService::TYPE_BUS_ON_THE_WAY
                 && $data['click_action'] === '/parent/dashboard'
             )
@@ -363,13 +363,13 @@ it('does not require an active waiting state before sending bus on the way notif
         $mock->shouldReceive('syncTripStarted')->once()->andReturnNull();
     });
 
-    $this->mock(FcmService::class, function ($mock) use ($studentUser) {
+    $this->mock(FcmService::class, function ($mock) use ($context, $studentUser) {
         $mock->shouldReceive('sendToUser')
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
                 $userId === $studentUser->id
-                && $title === 'Bus is on the way'
-                && $body === 'Your school service has started the trip.'
+                && $title === $context['bus']->bus_name . ' is now boarding at school'
+                && $body === 'Boarding is open at school for the return trip.'
                 && $data['type'] === NotificationEventService::TYPE_BUS_ON_THE_WAY
                 && $data['click_action'] === '/student/dashboard'
             )
@@ -541,7 +541,7 @@ it('sends bus arrived pickup only to active waiting students at that pickup poin
         $mock->shouldReceive('syncDriverLocation')->once()->andReturnNull();
     });
 
-    $this->mock(FcmService::class, function ($mock) use ($studentUser, $parentUser) {
+    $this->mock(FcmService::class, function ($mock) use ($context, $studentUser, $parentUser) {
         $mock->shouldReceive('sendToUser')
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
@@ -710,13 +710,13 @@ it('sends bus arrived destination notifications to approved same barangay studen
         $mock->shouldReceive('syncTripEnded')->once()->andReturnNull();
     });
 
-    $this->mock(FcmService::class, function ($mock) use ($studentUser, $parentUser) {
+    $this->mock(FcmService::class, function ($mock) use ($context, $studentUser, $parentUser) {
         $mock->shouldReceive('sendToUser')
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
                 $userId === $studentUser->id
-                && $title === 'Bus arrived at school'
-                && $body === 'Your school service has arrived at the destination.'
+                && $title === $context['bus']->bus_name . ' has arrived at school'
+                && $body === 'The bus has arrived at school.'
                 && $data['type'] === NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION
                 && $data['click_action'] === '/student/dashboard'
             )
@@ -726,8 +726,8 @@ it('sends bus arrived destination notifications to approved same barangay studen
             ->once()
             ->withArgs(fn ($userId, $title, $body, $data) =>
                 $userId === $parentUser->id
-                && $title === 'Bus arrived at school'
-                && $body === 'Your school service has arrived at the destination.'
+                && $title === $context['bus']->bus_name . ' has arrived at school'
+                && $body === 'The bus has arrived at school.'
                 && $data['type'] === NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION
                 && $data['click_action'] === '/parent/dashboard'
             )
@@ -864,6 +864,45 @@ it('sends one bus arrived destination notification per parent user even when mul
     expect(NotificationEvent::where('type', NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION)
         ->where('user_id', $parentUser->id)
         ->count())->toBe(1);
+});
+
+it('uses barangay arrival wording when a return trip ends', function () {
+    $context = notificationEventTripContext();
+    $context['trip']->update(['trip_direction' => 'return']);
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'return-destination-student@example.test');
+
+    notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => '900000035',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) {
+        $mock->shouldReceive('syncTripEnded')->once()->andReturnNull();
+    });
+
+    $this->mock(FcmService::class, function ($mock) use ($context, $studentUser) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $studentUser->id
+                && $title === $context['bus']->bus_name . ' has arrived at the barangay'
+                && $body === 'The bus has arrived at the barangay.'
+                && $data['type'] === NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION
+                && $data['click_action'] === '/student/dashboard'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->actingAs($context['driverUser'])
+        ->post(route('driver.trips.end'))
+        ->assertRedirect(route('driver.dashboard'));
+
+    $this->assertDatabaseHas('notification_events', [
+        'trip_id' => $context['trip']->id,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_BUS_ARRIVED_DESTINATION,
+    ]);
 });
 
 it('updates the trip last location timestamp after a successful driver location update', function () {
@@ -2110,6 +2149,120 @@ it('dedupes announcement alerts per announcement and user', function () {
             "announcement:{$announcement->id}:user:{$studentUser->id}:type:announcement_alert"
         )
         ->and(NotificationEvent::where('type', NotificationEventService::TYPE_ANNOUNCEMENT_ALERT)->count())->toBe(1);
+});
+
+it('sends bus status alerts to approved same barangay students and linked parents only', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'bus-status-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'bus-status-student@example.test');
+    $parentUser = notificationEventUser('parent', $context['barangay']->id, 'bus-status-parent@example.test');
+    $unlinkedParentUser = notificationEventUser('parent', $context['barangay']->id, 'bus-status-unlinked-parent@example.test');
+
+    $otherBarangay = Barangay::create([
+        'name' => 'Other Bus Status Barangay',
+        'code' => 'OBS',
+        'is_active' => true,
+    ]);
+    $otherStudentUser = notificationEventUser('student', $otherBarangay->id, 'bus-status-other-student@example.test');
+
+    $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
+        'student_id_number' => 'BUSSTATUS001',
+    ]);
+    $parent = notificationEventParent($context['barangay']->id, $parentUser->id, [
+        'student_id_number' => $student->student_id_number,
+    ]);
+    notificationEventParent($context['barangay']->id, $unlinkedParentUser->id, [
+        'student_id_number' => 'UNLINKED001',
+    ]);
+    notificationEventStudent($otherBarangay->id, $otherStudentUser->id, [
+        'student_id_number' => 'OTHERBUS001',
+    ]);
+
+    $expectedRecipients = collect([$studentUser->id, $parentUser->id]);
+
+    $this->mock(FcmService::class, function ($mock) use ($expectedRecipients, $unlinkedParentUser, $otherStudentUser): void {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $expectedRecipients->contains($userId)
+                && $title === 'Bus Status Update'
+                && $body === 'Notification Bus is under maintenance.'
+                && $data['type'] === NotificationEventService::TYPE_BUS_STATUS_ALERT
+                && $data['bus_status'] === 'maintenance'
+                && $data['previous_status'] === 'available'
+                && $data['bus_id'] !== ''
+                && $data['status_changed_at'] !== ''
+                && in_array($data['click_action'], ['/student/dashboard', '/parent/dashboard'], true)
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+
+        $mock->shouldReceive('sendToUser')
+            ->withArgs(fn ($userId) => in_array($userId, [$unlinkedParentUser->id, $otherStudentUser->id], true))
+            ->never();
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.buses.update', $context['bus']), [
+            'bus_name' => $context['bus']->bus_name,
+            'plate_number' => $context['bus']->plate_number,
+            'route_id' => $context['route']->id,
+            'status' => 'maintenance',
+            'capacity' => $context['bus']->capacity,
+            'notes' => $context['bus']->notes,
+        ])
+        ->assertRedirect(route('admin.buses.index'));
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'parent_id' => null,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_BUS_STATUS_ALERT,
+        'title' => 'Bus Status Update',
+        'body' => 'Notification Bus is under maintenance.',
+    ]);
+
+    $this->assertDatabaseHas('notification_events', [
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => null,
+        'parent_id' => $parent->id,
+        'user_id' => $parentUser->id,
+        'type' => NotificationEventService::TYPE_BUS_STATUS_ALERT,
+        'title' => 'Bus Status Update',
+        'body' => 'Notification Bus is under maintenance.',
+    ]);
+
+    foreach ([$unlinkedParentUser, $otherStudentUser] as $excludedUser) {
+        $this->assertDatabaseMissing('notification_events', [
+            'user_id' => $excludedUser->id,
+            'type' => NotificationEventService::TYPE_BUS_STATUS_ALERT,
+        ]);
+    }
+});
+
+it('does not send bus status alerts when the bus status is unchanged', function () {
+    $context = notificationEventTripContext();
+    $admin = notificationEventUser('admin', $context['barangay']->id, 'bus-status-no-change-admin@example.test');
+    $studentUser = notificationEventUser('student', $context['barangay']->id, 'bus-status-no-change-student@example.test');
+
+    notificationEventStudent($context['barangay']->id, $studentUser->id);
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->never();
+    });
+
+    $this->actingAs($admin)
+        ->put(route('admin.buses.update', $context['bus']), [
+            'bus_name' => 'Notification Bus Renamed',
+            'plate_number' => $context['bus']->plate_number,
+            'route_id' => $context['route']->id,
+            'status' => 'available',
+            'capacity' => $context['bus']->capacity,
+            'notes' => 'Status stayed available.',
+        ])
+        ->assertRedirect(route('admin.buses.index'));
+
+    expect(NotificationEvent::where('type', NotificationEventService::TYPE_BUS_STATUS_ALERT)->count())->toBe(0);
 });
 
 it('sends schedule change alerts to approved same barangay students and linked parents only', function () {

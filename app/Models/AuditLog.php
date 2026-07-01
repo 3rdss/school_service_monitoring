@@ -79,6 +79,8 @@ class AuditLog extends Model
                 . 'trip on ' . $this->busName() . '.',
             'trip_direction_corrected' => $this->description ?: $this->driverName()
                 . ' corrected the active trip direction on ' . $this->busName() . '.',
+            'trip_departed_barangay_route' => $this->description ?: $this->driverName()
+                . ' marked ' . $this->busName() . ' departed for the barangay route.',
             'manual_boarding_logged' => $this->studentName() . ' boarded ' . $this->busName()
                 . ' after manual validation by ' . $this->driverName() . '.',
             'qr_boarding_validated' => $this->studentName() . ' boarded ' . $this->busName()
@@ -109,6 +111,7 @@ class AuditLog extends Model
             'trip_started' => 'Trip Started',
             'trip_ended' => 'Trip Ended',
             'trip_direction_corrected' => 'Trip Direction Corrected',
+            'trip_departed_barangay_route' => 'Departed for Barangay Route',
             'manual_boarding_logged' => 'Manual Boarding Logged',
             'qr_boarding_validated' => 'QR Boarding Validated',
             'wait_request' => 'Wait Request',

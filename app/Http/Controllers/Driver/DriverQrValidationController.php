@@ -19,6 +19,129 @@ use Illuminate\Support\Facades\Log;
 
 class DriverQrValidationController extends Controller
 {
+    public function preview(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+
+        if ($user->role !== 'driver') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::with('bus.route')
+            ->where('user_id', $user->id)
+            ->firstOrFail();
+
+        if (!$driver->bus_id || !$driver->bus) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No bus is assigned to your account.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'qr_token' => 'required|string|size:64',
+            'scan_source' => 'nullable|in:qr,manual',
+        ]);
+
+        $qrToken = StudentQrToken::with('student')
+            ->where('token', $validated['qr_token'])
+            ->first();
+
+        if (!$qrToken) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR token is invalid.',
+            ], 422);
+        }
+
+        if ($qrToken->used_at !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR token has already been used.',
+            ], 422);
+        }
+
+        if (!$qrToken->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR token is inactive.',
+            ], 422);
+        }
+
+        if ($qrToken->expires_at <= now()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR token has expired.',
+            ], 422);
+        }
+
+        $student = $qrToken->student;
+
+        if (!$student || $student->barangay_id !== $driver->barangay_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QR token does not belong to a valid student in your barangay.',
+            ], 422);
+        }
+
+        if ($student->status !== 'approved' || !$student->is_approved) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student is not approved for boarding.',
+            ], 422);
+        }
+
+        $activeTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
+        if (!$activeTrip) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active trip was found. Start a trip before validating QR boarding.',
+            ], 422);
+        }
+
+        $alreadyBoarded = BoardingLog::where('student_id', $student->id)
+            ->where('trip_id', $activeTrip->id)
+            ->where('boarding_status', 'boarded')
+            ->exists();
+
+        if ($alreadyBoarded) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student already boarded for this trip.',
+            ], 422);
+        }
+
+        $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
+            ->where('bus_id', $driver->bus_id)
+            ->where('is_active', true)
+            ->first();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'QR token verified. Review the student details before confirming boarding.',
+            'data' => [
+                'boarding_preview' => [
+                    'student_name' => $student->full_name ?? '-',
+                    'student_id_number' => $student->student_id_number ?? '-',
+                    'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? 'Not linked',
+                    'boarding_status' => 'Ready to board',
+                    'bus_name' => $driver->bus?->bus_name ?? '-',
+                    'route_name' => $driver->bus?->route?->route_name ?? '-',
+                    'trip_id' => $activeTrip->id,
+                    'trip_direction' => $activeTrip->trip_direction,
+                    'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
+                    'boarded_at' => 'Pending confirmation',
+                    'scan_source' => strtoupper($validated['scan_source'] ?? 'manual'),
+                    'boarding_log_id' => null,
+                ],
+            ],
+        ]);
+    }
+
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
@@ -148,6 +271,19 @@ class DriverQrValidationController extends Controller
             ->where('trip_status', 'active')
             ->whereNull('ended_at')
             ->first();
+
+        if (!$activeTrip) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No active trip was found. Start a trip before validating QR boarding.',
+                ], 422);
+            }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No active trip was found. Start a trip before validating QR boarding.');
+        }
 
         if ($activeTrip) {
             $alreadyBoarded = BoardingLog::where('student_id', $student->id)
@@ -289,6 +425,20 @@ class DriverQrValidationController extends Controller
                         'boarding_status' => ucfirst($boardingLog->boarding_status),
                         'scan_source' => $boardingLog->scan_source,
                     ],
+                    'boarding_confirmation' => [
+                        'student_name' => $student->full_name ?? '-',
+                        'student_id_number' => $student->student_id_number ?? '-',
+                        'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? 'Not linked',
+                        'boarding_status' => ucfirst($boardingLog->boarding_status),
+                        'bus_name' => $driver->bus?->bus_name ?? '-',
+                        'route_name' => $driver->bus?->route?->route_name ?? '-',
+                        'trip_id' => $activeTrip?->id,
+                        'trip_direction' => $activeTrip?->trip_direction,
+                        'trip_direction_label' => $this->tripDirectionLabel($activeTrip?->trip_direction),
+                        'boarded_at' => optional($boardingLog->boarded_at)->format('M d, Y h:i A') ?? '-',
+                        'scan_source' => strtoupper($boardingLog->scan_source ?? 'qr'),
+                        'boarding_log_id' => $boardingLog->id,
+                    ],
                     'closed_waiting_state_id' => $existingWaitingState?->id,
                 ],
             ]);
@@ -297,5 +447,14 @@ class DriverQrValidationController extends Controller
         return redirect()
             ->route('driver.dashboard')
             ->with('success', 'QR token validated and boarding logged successfully.');
+    }
+
+    private function tripDirectionLabel(?string $direction): string
+    {
+        return match ($direction) {
+            'outbound' => 'Outbound',
+            'return' => 'Return',
+            default => 'No active trip',
+        };
     }
 }

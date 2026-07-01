@@ -12,6 +12,18 @@
         'not_available' => 'text-bg-secondary',
         default => 'text-bg-light',
     };
+    $busStartBlocked = $assignedBus && $busStatus !== 'available';
+    $busStatusAlertClass = match ($busStatus) {
+        'maintenance' => 'alert-warning',
+        'not_available' => 'alert-secondary',
+        default => 'alert-info',
+    };
+    $busStatusMessage = match ($busStatus) {
+        'maintenance' => ($assignedBus?->bus_name ?? 'Assigned bus') . ' is under maintenance.',
+        'not_available' => ($assignedBus?->bus_name ?? 'Assigned bus') . ' is not available right now.',
+        default => null,
+    };
+    $driverMapUnavailable = !$activeTrip && $busStartBlocked;
     $activeWaitingStates = $activeWaitingStates ?? collect();
     $activeWaitingCount = $activeWaitingStates->count();
     $waitRequestCount = $activeWaitingStates->where('action_type', 'wait_request')->count();
@@ -895,10 +907,6 @@ body > main.py-4 {
     </div>
 
     <main class="driver-dashboard-main">
-    <audio id="notificationSound" preload="auto">
-        <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
-    </audio>
-
     <!-- Sticky Notification Banner -->
     <div id="driverStickyWaitingBanner" class="position-sticky d-none" style="top: 10px; z-index: 1020; height: 0; overflow: visible;">
         <div class="container-fluid px-2">
@@ -943,9 +951,12 @@ body > main.py-4 {
                     <div class="driver-summary-label">Assigned Bus</div>
                     <div class="driver-summary-value">{{ $assignedBus?->bus_name ?? 'No Bus' }}</div>
                     <div class="small driver-muted">{{ $assignedBus?->plate_number ?? 'No plate assigned' }}</div>
-                    <span class="badge text-bg-light border mt-2">
-                        {{ $driver?->barangay?->name ?? auth()->user()->barangay?->name ?? 'No barangay assigned' }}
-                    </span>
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        <span class="badge {{ $busStatusBadgeClass }}">{{ $busStatusLabel }}</span>
+                        <span class="badge text-bg-light border">
+                            {{ $driver?->barangay?->name ?? auth()->user()->barangay?->name ?? 'No barangay assigned' }}
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1031,6 +1042,15 @@ body > main.py-4 {
                                 </div>
                             </div>
 
+                            @if ($busStartBlocked)
+                                <div class="alert {{ $busStatusAlertClass }} mb-3">
+                                    <div class="fw-semibold">{{ $busStatusMessage }}</div>
+                                    <div class="small mb-0">
+                                        Finish and end the current trip when safe. A new trip cannot be started until this bus is available again.
+                                    </div>
+                                </div>
+                            @endif
+
                             @if ($activeTripDirectionCorrectionAllowed)
                                 <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light">
                                     @csrf
@@ -1055,12 +1075,37 @@ body > main.py-4 {
                                 </div>
                             @endif
 
+                            @if ($activeTrip->trip_direction === 'return')
+                                @if ($activeTripDepartedForBarangay)
+                                    <div class="alert alert-success mb-3">
+                                        Departed for barangay route has already been recorded for this return trip.
+                                    </div>
+                                @else
+                                    <form action="{{ route('driver.trips.depart-for-barangay-route') }}" method="POST" class="mb-3">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success w-100">
+                                            Depart for Barangay Route
+                                        </button>
+                                        <div class="form-text text-muted">
+                                            Use this when the bus actually leaves school for the barangay route.
+                                        </div>
+                                    </form>
+                                @endif
+                            @endif
+
                             <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
                                 @csrf
                                 <button type="submit" class="btn btn-danger w-100">
                                     End Trip
                                 </button>
                             </form>
+                        @elseif ($busStartBlocked)
+                            <div class="alert {{ $busStatusAlertClass }} mb-0">
+                                <div class="fw-semibold">{{ $busStatusMessage }}</div>
+                                <div class="small">
+                                    Start Trip is disabled until the Barangay Admin marks this bus as available again.
+                                </div>
+                            </div>
                         @else
                             <form action="{{ route('driver.trips.start') }}" method="POST" class="row g-3 align-items-start" id="driverStartTripForm">
                                 @csrf
@@ -1122,12 +1167,30 @@ body > main.py-4 {
     <div class="card shadow-sm border-0 mb-4 driver-map-panel" id="driverMapPanel">
         <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
             <strong>Live Bus Tracking</strong>
-            <span class="badge {{ $activeTrip ? 'text-bg-success' : 'text-bg-light' }}">
-                {{ $activeTrip ? 'Live' : 'Waiting for trip' }}
+            <span class="badge {{ $activeTrip ? 'text-bg-success' : ($driverMapUnavailable ? $busStatusBadgeClass : 'text-bg-light') }}">
+                {{ $activeTrip ? 'Live' : ($driverMapUnavailable ? $busStatusLabel : 'Waiting for trip') }}
             </span>
         </div>
         <div class="card-body p-0">
-            <div class="p-3 border-bottom bg-light">
+            @if ($driverMapUnavailable)
+                <div class="p-4 p-sm-5 text-center bg-light">
+                    <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border bg-white text-secondary fw-bold" style="width: 58px; height: 58px;">
+                        BUS
+                    </div>
+                    <h2 class="h5 fw-bold mb-2">Live tracking unavailable</h2>
+                    <p class="text-muted mb-3 mx-auto" style="max-width: 520px;">
+                        {{ $busStatusMessage }} Live tracking will be available when this bus is available again and a trip starts.
+                    </p>
+                    <span class="badge {{ $busStatusBadgeClass }}">{{ $busStatusLabel }}</span>
+                </div>
+                <div class="row g-0 border-top">
+                    <div class="col-12 p-3 text-center">
+                        <div class="small driver-muted">Trip Status</div>
+                        <div class="fw-bold text-secondary">Not Started</div>
+                    </div>
+                </div>
+            @else
+                <div class="p-3 border-bottom bg-light">
                 <div id="driverMovementReminderStatus" class="form-text mt-0 text-muted">
                     Movement reminder status: waiting for active trip tracking.
                 </div>
@@ -1151,7 +1214,8 @@ body > main.py-4 {
                     <div class="small driver-muted">ETA</div>
                     <div class="fw-bold" id="driverEtaValue">&mdash;</div>
                 </div>
-            </div>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -1405,6 +1469,57 @@ body > main.py-4 {
             @else
                 <p class="mb-0 text-muted">Assign a bus first before validating QR tokens.</p>
             @endif
+        </div>
+    </div>
+
+    <div class="modal fade" id="qrBoardingConfirmationModal" tabindex="-1" aria-labelledby="qrBoardingConfirmationTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <div>
+                        <div class="small text-success fw-semibold text-uppercase" id="qrConfirmationEyebrow">QR Review</div>
+                        <h2 class="modal-title h5 fw-bold mb-0" id="qrBoardingConfirmationTitle">QR verified</h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <div class="border rounded p-3 bg-light mb-3">
+                        <div class="fw-bold fs-5" id="qrConfirmationStudentName">-</div>
+                        <div class="text-muted small">Student ID: <span id="qrConfirmationStudentId">-</span></div>
+                        <span class="badge text-bg-success mt-2" id="qrConfirmationStatus">Boarded</span>
+                    </div>
+
+                    <div class="vstack gap-2 small">
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Pickup</span>
+                            <span id="qrConfirmationPickup">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Bus</span>
+                            <span id="qrConfirmationBus">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Route</span>
+                            <span id="qrConfirmationRoute">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Trip</span>
+                            <span id="qrConfirmationTrip">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Time</span>
+                            <span id="qrConfirmationBoardedAt">-</span>
+                        </div>
+                    </div>
+
+                    <div class="text-muted small mt-3" id="qrConfirmationRecord">Record pending</div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="qrConfirmationCancelButton">Cancel</button>
+                    <button type="button" class="btn btn-success flex-grow-1" id="qrConfirmBoardingButton">Confirm Boarding</button>
+                    <button type="button" class="btn btn-success w-100 d-none" data-bs-dismiss="modal" id="qrConfirmationDoneButton">Scan Next</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1710,6 +1825,20 @@ body > main.py-4 {
         const qrImageFile = document.getElementById('qrImageFile');
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
         const qrScanSourceInput = document.getElementById('qr_scan_source');
+        const qrBoardingConfirmationModal = document.getElementById('qrBoardingConfirmationModal');
+        const qrConfirmationEyebrow = document.getElementById('qrConfirmationEyebrow');
+        const qrConfirmationStudentName = document.getElementById('qrConfirmationStudentName');
+        const qrConfirmationStudentId = document.getElementById('qrConfirmationStudentId');
+        const qrConfirmationStatus = document.getElementById('qrConfirmationStatus');
+        const qrConfirmationPickup = document.getElementById('qrConfirmationPickup');
+        const qrConfirmationBus = document.getElementById('qrConfirmationBus');
+        const qrConfirmationRoute = document.getElementById('qrConfirmationRoute');
+        const qrConfirmationTrip = document.getElementById('qrConfirmationTrip');
+        const qrConfirmationBoardedAt = document.getElementById('qrConfirmationBoardedAt');
+        const qrConfirmationRecord = document.getElementById('qrConfirmationRecord');
+        const qrConfirmBoardingButton = document.getElementById('qrConfirmBoardingButton');
+        const qrConfirmationCancelButton = document.getElementById('qrConfirmationCancelButton');
+        const qrConfirmationDoneButton = document.getElementById('qrConfirmationDoneButton');
         const driverMapContainer = document.getElementById('driverMap');
         const driverBoardedSummaryCount = document.getElementById('driverBoardedSummaryCount');
         const driverWaitingSummaryCount = document.getElementById('driverWaitingSummaryCount');
@@ -1719,12 +1848,15 @@ body > main.py-4 {
         const driverEtaValue = document.getElementById('driverEtaValue');
         const pickupPointSummariesUrl = @json(route('driver.pickup-point-summaries'));
         const waitingStateSnapshotUrl = @json(route('driver.waiting-state-snapshot'));
+        const driverQrPreviewUrl = @json(route('driver.qr.validate.preview'));
         const hasActiveTrip = @json((bool) $activeTrip);
         const activeTripDirection = @json($activeTrip?->trip_direction);
+        const driverAssignedBusCanStartTrip = @json(!$busStartBlocked);
 
         let html5QrCode = null;
         let scannerRunning = false;
         let submittingQrValidation = false;
+        let pendingQrBoarding = null;
         let driverAutoSendIntervalId = null;
         let driverLocationPermissionGranted = false;
         let lastMovementPosition = null;
@@ -2055,7 +2187,7 @@ body > main.py-4 {
         }
 
         function startPassiveMovementWatcher() {
-            if (!navigator.geolocation || passiveMovementWatchId !== null || hasActiveTrip) {
+            if (!navigator.geolocation || passiveMovementWatchId !== null || hasActiveTrip || !driverAssignedBusCanStartTrip) {
                 return;
             }
 
@@ -2731,6 +2863,61 @@ body > main.py-4 {
             }
         }
 
+        function setQrConfirmationText(element, value, fallback = '-') {
+            if (!element) {
+                return;
+            }
+
+            const normalizedValue = value === null || value === undefined || value === '' ? fallback : value;
+            element.textContent = normalizedValue;
+        }
+
+        function showQrBoardingConfirmation(confirmation, mode = 'confirmed') {
+            if (!confirmation || !qrBoardingConfirmationModal) {
+                return;
+            }
+
+            const tripLabel = confirmation.trip_id
+                ? `#${confirmation.trip_id} - ${confirmation.trip_direction_label || 'Trip'}`
+                : (confirmation.trip_direction_label || 'No active trip');
+            const isReviewMode = mode === 'review';
+
+            setQrConfirmationText(qrConfirmationEyebrow, isReviewMode ? 'QR Review' : 'Boarding Confirmed');
+            setQrConfirmationText(
+                document.getElementById('qrBoardingConfirmationTitle'),
+                isReviewMode ? 'Confirm student identity' : 'QR verified'
+            );
+            setQrConfirmationText(qrConfirmationStudentName, confirmation.student_name);
+            setQrConfirmationText(qrConfirmationStudentId, confirmation.student_id_number);
+            setQrConfirmationText(qrConfirmationStatus, confirmation.boarding_status, isReviewMode ? 'Ready to board' : 'Boarded');
+            setQrConfirmationText(qrConfirmationPickup, confirmation.pickup_point_name, 'Not linked');
+            setQrConfirmationText(qrConfirmationBus, confirmation.bus_name);
+            setQrConfirmationText(qrConfirmationRoute, confirmation.route_name);
+            setQrConfirmationText(qrConfirmationTrip, tripLabel);
+            setQrConfirmationText(qrConfirmationBoardedAt, confirmation.boarded_at);
+            setQrConfirmationText(
+                qrConfirmationRecord,
+                isReviewMode
+                    ? `${confirmation.scan_source || 'QR'} scan - not boarded yet`
+                    : `Record #${confirmation.boarding_log_id || '-'} - ${confirmation.scan_source || 'QR'} scan`
+            );
+
+            if (qrConfirmBoardingButton) {
+                qrConfirmBoardingButton.classList.toggle('d-none', !isReviewMode);
+                qrConfirmBoardingButton.disabled = false;
+            }
+            if (qrConfirmationCancelButton) {
+                qrConfirmationCancelButton.classList.toggle('d-none', !isReviewMode);
+            }
+            if (qrConfirmationDoneButton) {
+                qrConfirmationDoneButton.classList.toggle('d-none', isReviewMode);
+            }
+
+            if (window.bootstrap && window.bootstrap.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(qrBoardingConfirmationModal).show();
+            }
+        }
+
         function prependRecentBoardingLogRow(boardingLog) {
             const tableBody = document.getElementById('recentBoardingLogsTableBody');
 
@@ -2758,6 +2945,96 @@ body > main.py-4 {
             while (tableBody.rows.length > 10) {
                 tableBody.deleteRow(tableBody.rows.length - 1);
             }
+        }
+
+        function refreshDriverQrRelatedPanels() {
+            return Promise.all([
+                refreshPickupPointSummariesFromBackend(),
+                refreshWaitingStateSnapshotFromBackend()
+            ]).finally(function () {
+                if (window.driverBusMarker) {
+                    const currentPosition = window.driverBusMarker.getPosition();
+
+                    if (currentPosition) {
+                        refreshPickupPointInfoWindowsForDriver(
+                            currentPosition.lat(),
+                            currentPosition.lng()
+                        );
+                    }
+                }
+            });
+        }
+
+        function finalizeQrBoarding(token, scanSource) {
+            if (!driverQrValidationForm || !token) {
+                setScanStatus('No QR token is ready for confirmation.', 'warning');
+                return Promise.resolve();
+            }
+
+            setScanStatus('Confirming QR boarding...', 'info');
+
+            if (qrConfirmBoardingButton) {
+                qrConfirmBoardingButton.disabled = true;
+            }
+
+            return fetch(driverQrValidationForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': driverQrValidationForm.querySelector('input[name="_token"]').value,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    qr_token: token,
+                    scan_source: scanSource || 'manual'
+                })
+            })
+            .then(async function (response) {
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(payload.message || 'QR boarding confirmation failed.');
+                }
+
+                return payload;
+            })
+            .then(function (payload) {
+                setScanStatus(payload.message || 'QR boarding confirmed successfully.', 'success');
+
+                if (payload.data && payload.data.boarding_log) {
+                    prependRecentBoardingLogRow(payload.data.boarding_log);
+                }
+
+                if (payload.data && payload.data.boarding_confirmation) {
+                    showQrBoardingConfirmation(payload.data.boarding_confirmation, 'confirmed');
+                }
+
+                if (payload.data && payload.data.closed_waiting_state_id) {
+                    removeWaitingStateRow(payload.data.closed_waiting_state_id);
+                }
+
+                pendingQrBoarding = null;
+                qrTokenInput.value = '';
+                if (qrScanSourceInput) {
+                    qrScanSourceInput.value = 'manual';
+                }
+                submittingQrValidation = false;
+
+                if (html5QrCode && scannerRunning) {
+                    stopScannerIfRunning().catch(function () {
+                    });
+                }
+
+                return refreshDriverQrRelatedPanels();
+            })
+            .catch(function (error) {
+                console.error('Driver QR confirmation AJAX error:', error);
+                setScanStatus(error.message || 'QR boarding confirmation failed.', 'danger');
+                submittingQrValidation = false;
+                if (qrConfirmBoardingButton) {
+                    qrConfirmBoardingButton.disabled = false;
+                }
+            });
         }
 
         function buildWaitingCountsTableRows(waitingCounts) {
@@ -2916,13 +3193,6 @@ body > main.py-4 {
 
                 // Driver Safety Logic: Transition from 0 to > 0
                 if (lastWaitingCount === 0 && newCount > 0) {
-                    // Play soft sound
-                    const sound = document.getElementById('notificationSound');
-                    if (sound) {
-                        sound.play().catch(e => console.log('Audio play failed:', e));
-                    }
-
-                    // Show Toast (One time alert)
                     if (window.showAppNotification) {
                         window.showAppNotification('New Wait Request', 'A student is requesting to wait.', 'warning');
                     }
@@ -3153,7 +3423,7 @@ body > main.py-4 {
                     return false;
                 }
 
-                setScanStatus('Submitting QR token validation...', 'info');
+                setScanStatus('Checking QR token before boarding...', 'info');
 
                 const submitButton = driverQrValidationForm.querySelector('button[type="submit"]');
 
@@ -3161,7 +3431,10 @@ body > main.py-4 {
                     submitButton.disabled = true;
                 }
 
-                fetch(driverQrValidationForm.action, {
+                const scannedToken = qrTokenInput.value.trim();
+                const scanSource = qrScanSourceInput ? qrScanSourceInput.value : 'manual';
+
+                fetch(driverQrPreviewUrl, {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': driverQrValidationForm.querySelector('input[name="_token"]').value,
@@ -3169,8 +3442,8 @@ body > main.py-4 {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        qr_token: qrTokenInput.value.trim(),
-                        scan_source: qrScanSourceInput ? qrScanSourceInput.value : 'manual'
+                        qr_token: scannedToken,
+                        scan_source: scanSource
                     })
                 })
                 .then(async function (response) {
@@ -3183,45 +3456,21 @@ body > main.py-4 {
                     return payload;
                 })
                 .then(function (payload) {
-                    setScanStatus(payload.message || 'QR token validated successfully.', 'success');
+                    setScanStatus(payload.message || 'QR token verified. Confirm boarding to continue.', 'success');
 
-                    if (payload.data && payload.data.boarding_log) {
-                        prependRecentBoardingLogRow(payload.data.boarding_log);
+                    pendingQrBoarding = {
+                        token: scannedToken,
+                        scanSource: scanSource
+                    };
+
+                    if (payload.data && payload.data.boarding_preview) {
+                        showQrBoardingConfirmation(payload.data.boarding_preview, 'review');
                     }
 
-                    if (payload.data && payload.data.closed_waiting_state_id) {
-                        removeWaitingStateRow(payload.data.closed_waiting_state_id);
-                    }
-
-                    qrTokenInput.value = '';
-                    if (qrScanSourceInput) {
-                        qrScanSourceInput.value = 'manual';
-                    }
-                    submittingQrValidation = false;
-
-                    if (html5QrCode && scannerRunning) {
-                        stopScannerIfRunning().catch(function () {
-                        });
-                    }
-
-                   return Promise.all([
-                        refreshPickupPointSummariesFromBackend(),
-                        refreshWaitingStateSnapshotFromBackend()
-                    ]).finally(function () {
-                        if (window.driverBusMarker) {
-                            const currentPosition = window.driverBusMarker.getPosition();
-
-                            if (currentPosition) {
-                                refreshPickupPointInfoWindowsForDriver(
-                                    currentPosition.lat(),
-                                    currentPosition.lng()
-                                );
-                            }
-                        }
-                    });
+                    return null;
                 })
                 .catch(function (error) {
-                    console.error('Driver QR validation AJAX error:', error);
+                    console.error('Driver QR preview AJAX error:', error);
                     setScanStatus(error.message || 'QR validation failed.', 'danger');
                     submittingQrValidation = false;
                 })
@@ -3231,6 +3480,50 @@ body > main.py-4 {
                     }
                 });
             });
+        }
+
+        function bindQrBoardingConfirmationActions() {
+            if (qrConfirmBoardingButton) {
+                qrConfirmBoardingButton.addEventListener('click', function () {
+                    if (!pendingQrBoarding) {
+                        setScanStatus('No QR preview is ready for confirmation.', 'warning');
+                        return;
+                    }
+
+                    finalizeQrBoarding(pendingQrBoarding.token, pendingQrBoarding.scanSource);
+                });
+            }
+
+            if (qrBoardingConfirmationModal) {
+                qrBoardingConfirmationModal.addEventListener('hidden.bs.modal', function () {
+                    if (pendingQrBoarding) {
+                        pendingQrBoarding = null;
+                        submittingQrValidation = false;
+                        setScanStatus('QR preview closed. Scan again or paste a token when ready.', 'secondary');
+                    }
+                });
+            }
+
+            if (qrConfirmationDoneButton) {
+                qrConfirmationDoneButton.addEventListener('click', function () {
+                    pendingQrBoarding = null;
+                    submittingQrValidation = false;
+
+                    if (qrTokenInput) {
+                        qrTokenInput.value = '';
+                    }
+
+                    if (qrScanSourceInput) {
+                        qrScanSourceInput.value = 'manual';
+                    }
+
+                    setScanStatus('Ready for next QR scan. Start the camera scanner or upload/paste the next QR token.', 'info');
+
+                    if (startQrScanner && !scannerRunning) {
+                        startQrScanner.focus();
+                    }
+                });
+            }
         }
 
         function loadGoogleMapsApi(apiKey) {
@@ -3697,6 +3990,7 @@ body > main.py-4 {
 
         bindDriverWaitingStateAjaxForms();
         bindDriverQrValidationAjaxForm();
+        bindQrBoardingConfirmationActions();
 
         refreshWaitingStateSnapshotFromBackend();
 

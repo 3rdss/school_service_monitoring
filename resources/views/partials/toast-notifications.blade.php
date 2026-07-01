@@ -16,8 +16,56 @@
 </template>
 
 <script>
+    window.playAppNotificationSound = window.playAppNotificationSound || (function () {
+        let lastPlayedAt = 0;
+        let audioContext = null;
+        const cooldownMs = 1500;
+
+        return function () {
+            const now = Date.now();
+
+            if (now - lastPlayedAt < cooldownMs) {
+                return;
+            }
+
+            lastPlayedAt = now;
+
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+                if (!AudioContextClass) {
+                    return;
+                }
+
+                audioContext = audioContext || new AudioContextClass();
+
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume().catch(function () {
+                    });
+                }
+
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                const startAt = audioContext.currentTime;
+
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(880, startAt);
+                gain.gain.setValueAtTime(0.0001, startAt);
+                gain.gain.exponentialRampToValueAtTime(0.08, startAt + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
+
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+                oscillator.start(startAt);
+                oscillator.stop(startAt + 0.24);
+            } catch (error) {
+                // Browsers may block sound until the user interacts with the page.
+            }
+        };
+    })();
+
     /**
-     * Reusable helper to show Bootstrap Toasts
+     * Reusable helper to show Bootstrap Toasts with one shared foreground sound.
      * @param {string} title
      * @param {string} body
      * @param {string} type - optional type for styling
@@ -56,5 +104,9 @@
         toastEl.addEventListener('hidden.bs.toast', () => {
             toastEl.remove();
         });
+
+        if (typeof window.playAppNotificationSound === 'function') {
+            window.playAppNotificationSound();
+        }
     };
 </script>

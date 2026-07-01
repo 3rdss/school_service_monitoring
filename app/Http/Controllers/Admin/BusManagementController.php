@@ -4,14 +4,24 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
+use App\Models\ParentModel;
 use App\Models\RouteModel;
+use App\Models\Student;
+use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 class BusManagementController extends Controller
 {
+    public function __construct(
+        private NotificationEventService $notificationEventService
+    ) {
+    }
+
     public function index(): View
     {
         $admin = Auth::user();
@@ -121,6 +131,8 @@ class BusManagementController extends Controller
             $routeId = $route->id;
         }
 
+        $previousStatus = $bus->status;
+
         $bus->update([
             'route_id' => $routeId,
             'bus_name' => $validated['bus_name'],
@@ -129,6 +141,11 @@ class BusManagementController extends Controller
             'capacity' => $validated['capacity'] ?? null,
             'notes' => $validated['notes'] ?? null,
         ]);
+
+        if ($previousStatus !== $bus->status) {
+            $bus->refresh();
+            $this->notifyStudentsAndLinkedParentsOfBusStatusChange($bus, $previousStatus);
+        }
 
         return redirect()
             ->route('admin.buses.index')
@@ -182,5 +199,102 @@ class BusManagementController extends Controller
         return redirect()
             ->route('admin.buses.index')
             ->with('success', 'Bus permanently deleted successfully.');
+    }
+
+    private function notifyStudentsAndLinkedParentsOfBusStatusChange(Bus $bus, string $previousStatus): void
+    {
+        try {
+            $students = Student::with('user')
+                ->where('barangay_id', $bus->barangay_id)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get();
+
+            foreach ($students as $student) {
+                $user = $student->user;
+
+                if ($user === null || $user->role !== 'student' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $bus->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_BUS_STATUS_ALERT,
+                    title: 'Bus Status Update',
+                    body: $this->buildBusStatusNotificationBody($bus),
+                    data: $this->busStatusNotificationData($bus, $previousStatus, '/student/dashboard'),
+                    studentId: $student->id,
+                );
+            }
+
+            $approvedStudentNumbers = $students
+                ->pluck('student_id_number')
+                ->filter()
+                ->unique()
+                ->values();
+
+            if ($approvedStudentNumbers->isEmpty()) {
+                return;
+            }
+
+            $parents = ParentModel::with('user')
+                ->where('barangay_id', $bus->barangay_id)
+                ->whereIn('student_id_number', $approvedStudentNumbers)
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->whereNotNull('user_id')
+                ->get()
+                ->unique('user_id');
+
+            foreach ($parents as $parent) {
+                $user = $parent->user;
+
+                if ($user === null || $user->role !== 'parent' || !$user->is_active) {
+                    continue;
+                }
+
+                $this->notificationEventService->sendOnce(
+                    barangayId: $bus->barangay_id,
+                    userId: $user->id,
+                    type: NotificationEventService::TYPE_BUS_STATUS_ALERT,
+                    title: 'Bus Status Update',
+                    body: $this->buildBusStatusNotificationBody($bus),
+                    data: $this->busStatusNotificationData($bus, $previousStatus, '/parent/dashboard'),
+                    parentId: $parent->id,
+                );
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Bus status notification failed without blocking bus management.', [
+                'bus_id' => $bus->id,
+                'barangay_id' => $bus->barangay_id,
+                'previous_status' => $previousStatus,
+                'new_status' => $bus->status,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function busStatusNotificationData(Bus $bus, string $previousStatus, string $clickAction): array
+    {
+        return [
+            'type' => NotificationEventService::TYPE_BUS_STATUS_ALERT,
+            'bus_id' => (string) $bus->id,
+            'bus_status' => $bus->status,
+            'previous_status' => $previousStatus,
+            'status_changed_at' => $bus->updated_at?->toISOString() ?? now()->toISOString(),
+            'click_action' => $clickAction,
+        ];
+    }
+
+    private function buildBusStatusNotificationBody(Bus $bus): string
+    {
+        return match ($bus->status) {
+            'maintenance' => "{$bus->bus_name} is under maintenance.",
+            'not_available' => "{$bus->bus_name} is not available right now.",
+            'available' => "{$bus->bus_name} is available again.",
+            default => "{$bus->bus_name} status has changed.",
+        };
     }
 }

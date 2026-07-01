@@ -315,6 +315,31 @@ it('keeps firebase messaging service worker click action fallback intact', funct
         ->and($serviceWorker)->toContain('vibrate: [200, 100, 200]');
 });
 
+it('keeps foreground notification sound centralized in the shared toast partial', function () {
+    $toastPartial = file_get_contents(resource_path('views/partials/toast-notifications.blade.php'));
+
+    expect($toastPartial)
+        ->toContain('window.playAppNotificationSound')
+        ->toContain('window.showAppNotification')
+        ->toContain('AudioContext')
+        ->toContain('window.playAppNotificationSound();');
+
+    foreach ([
+        resource_path('views/student/dashboard.blade.php'),
+        resource_path('views/student/qr/index.blade.php'),
+        resource_path('views/parent/dashboard.blade.php'),
+        resource_path('views/driver/dashboard.blade.php'),
+    ] as $viewPath) {
+        $view = file_get_contents($viewPath);
+
+        expect($view)
+            ->not->toContain('originalShowAppNotification')
+            ->not->toContain('studentNotificationSound')
+            ->not->toContain('parentNotificationSound')
+            ->not->toContain('notificationSound');
+    }
+});
+
 it('includes active and approval state in firebase custom token claims', function () {
     $barangay = createBarangay('Firebase Claims Barangay', 'FCB');
     $user = createUser('student', $barangay->id, 'firebase-claims@example.test');

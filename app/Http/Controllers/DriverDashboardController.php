@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Driver;
 use App\Models\PickupPoint;
@@ -39,6 +40,7 @@ class DriverDashboardController extends Controller
         $routeEndLng = null;
         $activeTripDirectionCorrectionAllowed = false;
         $activeTripDirectionCorrectionMessage = null;
+        $activeTripDepartedForBarangay = false;
         $suggestedTripDirection = null;
         $suggestedTripDirectionLabel = null;
         $suggestedTripDirectionHighlight = null;
@@ -65,6 +67,10 @@ class DriverDashboardController extends Controller
                 $activeTripDirectionCorrectionMessage = $activeTripDirectionCorrectionAllowed
                     ? null
                     : 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.';
+                $activeTripDepartedForBarangay = $activeTrip->trip_direction === 'return'
+                    && AuditLog::where('trip_id', $activeTrip->id)
+                        ->where('action_type', 'trip_departed_barangay_route')
+                        ->exists();
             }
 
             $recentTrips = Trip::with(['bus', 'route'])
@@ -120,6 +126,7 @@ class DriverDashboardController extends Controller
             'activeTripBoardingCount',
             'activeTripDirectionCorrectionAllowed',
             'activeTripDirectionCorrectionMessage',
+            'activeTripDepartedForBarangay',
             'suggestedTripDirection',
             'suggestedTripDirectionLabel',
             'suggestedTripDirectionHighlight',
