@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Announcement;
+use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\BoardingLog;
 use App\Models\Bus;
@@ -133,6 +134,7 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         ->assertJsonPath('assigned_bus.id', $context['bus']->id)
         ->assertJsonPath('assigned_bus.route.route_name', 'Driver Mobile Route')
         ->assertJsonPath('active_trip.id', $activeTrip->id)
+        ->assertJsonPath('active_trip.departed_for_barangay_route', false)
         ->assertJsonPath('active_trip_boarding_count', 1)
         ->assertJsonPath('active_waiting_states.0.id', $waitingState->id)
         ->assertJsonPath('active_waiting_states.0.student.full_name', 'Mobile Driver Dashboard Student')
@@ -143,6 +145,65 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         ->assertJsonPath('visible_schedules.0.schedule_name', 'Driver Morning Trip')
         ->assertJsonPath('announcements.0.title', 'Driver Advisory')
         ->assertJsonPath('trip_direction_suggestion.direction', 'outbound');
+});
+
+it('returns false for active return trips that have not departed for the barangay route', function () {
+    $context = mobileDriverDashboardContext();
+
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'return',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('active_trip.id', $activeTrip->id)
+        ->assertJsonPath('active_trip.trip_direction', 'return')
+        ->assertJsonPath('active_trip.departed_for_barangay_route', false);
+});
+
+it('returns true for active return trips already departed for the barangay route', function () {
+    $context = mobileDriverDashboardContext();
+
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'return',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    AuditLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_id' => $activeTrip->id,
+        'action_type' => 'trip_departed_barangay_route',
+        'description' => 'Driver marked the bus departed for the barangay route.',
+        'logged_at' => now(),
+    ]);
+
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('active_trip.id', $activeTrip->id)
+        ->assertJsonPath('active_trip.trip_direction', 'return')
+        ->assertJsonPath('active_trip.departed_for_barangay_route', true);
 });
 
 it('marks the mobile driver dashboard unavailable when the assigned bus cannot start trips', function () {
@@ -184,6 +245,63 @@ it('keeps the mobile driver dashboard operable for ending an active trip when bu
         ->assertJsonPath('dashboard.current_status', 'Trip Active')
         ->assertJsonPath('dashboard.status_message', 'Driver Mobile Bus is not available right now. Finish and end the current trip when safe. A new trip cannot be started until this bus is available again.')
         ->assertJsonPath('assigned_bus.status', 'not_available')
+        ->assertJsonPath('active_trip.id', $activeTrip->id);
+});
+
+it('keeps the mobile driver dashboard operable with active trip context when bus assignment is removed mid trip', function () {
+    $context = mobileDriverDashboardContext();
+
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $context['driver']->update(['bus_id' => null]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('driver.bus_id', null)
+        ->assertJsonPath('dashboard.can_operate', true)
+        ->assertJsonPath('dashboard.current_status', 'Trip Active')
+        ->assertJsonPath('dashboard.status_message', 'No bus is currently assigned to your driver account. Current-trip tools remain available until you end this trip.')
+        ->assertJsonPath('assigned_bus.id', $context['bus']->id)
+        ->assertJsonPath('assigned_bus.route.id', $context['route']->id)
+        ->assertJsonPath('active_trip.id', $activeTrip->id);
+});
+
+it('keeps the mobile driver dashboard operable only for the current trip when the driver is inactive mid trip', function () {
+    $context = mobileDriverDashboardContext();
+    $context['driverUser']->update(['is_active' => false]);
+    $context['driver']->update(['is_active' => false]);
+
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('driver.is_active', false)
+        ->assertJsonPath('dashboard.can_operate', true)
+        ->assertJsonPath('dashboard.current_status', 'Trip Active')
+        ->assertJsonPath('dashboard.status_message', 'Your account is inactive. You can continue current-trip tools and end this trip. Access will be blocked after the trip ends.')
         ->assertJsonPath('active_trip.id', $activeTrip->id);
 });
 

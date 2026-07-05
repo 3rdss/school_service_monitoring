@@ -240,9 +240,9 @@
                                 </div>
                             @endif
 
-                            <form action="{{ route('student.qr.refresh') }}" method="POST" class="mb-0">
+                            <form id="studentQrRefreshForm" action="{{ route('student.qr.refresh') }}" method="POST" class="mb-0">
                                 @csrf
-                                <button type="submit" class="btn student-qr-btn px-4">
+                                <button id="studentQrRefreshButton" type="submit" class="btn student-qr-btn px-4">
                                     Generate / Refresh QR Token
                                 </button>
                             </form>
@@ -289,6 +289,22 @@
             });
         </script>
     @endif
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const refreshForm = document.getElementById('studentQrRefreshForm');
+            const refreshButton = document.getElementById('studentQrRefreshButton');
+
+            if (!refreshForm || !refreshButton) {
+                return;
+            }
+
+            refreshForm.addEventListener('submit', function () {
+                refreshButton.disabled = true;
+                refreshButton.textContent = 'Generating...';
+            });
+        });
+    </script>
 
     @include('partials.toast-notifications')
     @include('partials.fcm-init')

@@ -410,6 +410,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
             ->name('driver.waiting-states.done');
 
+        Route::post('/driver/boarding-logs/preview', [DriverBoardingController::class, 'preview'])
+            ->name('driver.boarding.preview');
+
         Route::post('/driver/boarding-logs', [DriverBoardingController::class, 'store'])
             ->name('driver.boarding.store');
 

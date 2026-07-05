@@ -36,6 +36,12 @@
         flex: 1 0 64px;
         min-width: 64px;
     }
+
+    .analytics-insight {
+        border: 1px solid rgba(13, 110, 253, 0.18);
+        border-radius: 12px;
+        background: #f5f9ff;
+    }
 </style>
 
 <div class="container py-5">
@@ -370,6 +376,11 @@
                             </div>
                         @endforeach
                     </div>
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $waitRequestInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -380,7 +391,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
                         <div>
                             <h3 class="h5 fw-bold mb-1">Boarding Count by Pickup Point</h3>
-                            <p class="text-muted small mb-0">Top pickup points based on QR boarding records.</p>
+                            <p class="text-muted small mb-0">Top pickup points based on boarding records.</p>
                         </div>
                         <span class="badge bg-light text-dark border">Boarding</span>
                     </div>
@@ -405,6 +416,11 @@
                             @endforeach
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $boardingPickupPointInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -413,7 +429,7 @@
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
         <div>
             <h2 class="h4 fw-bold mb-1">Route and Trip Analytics</h2>
-            <p class="text-muted mb-0">Route-level usage based on existing trip and QR boarding records.</p>
+            <p class="text-muted mb-0">Route-level usage based on existing trip and boarding records.</p>
         </div>
         <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
             Existing route data only
@@ -452,6 +468,11 @@
                             @endforeach
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $tripUsageRouteInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -462,7 +483,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
                         <div>
                             <h3 class="h5 fw-bold mb-1">Boarding Count by Route</h3>
-                            <p class="text-muted small mb-0">QR boarding records grouped by route.</p>
+                            <p class="text-muted small mb-0">Boarding records grouped by route.</p>
                         </div>
                         <span class="badge bg-light text-dark border">Boarding</span>
                     </div>
@@ -487,6 +508,11 @@
                             @endforeach
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $boardingRouteInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -744,8 +770,8 @@
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
                         <div>
-                            <h3 class="h5 fw-bold mb-1">QR vs Manual Boarding</h3>
-                            <p class="text-muted small mb-0">Boarding records grouped by scan source.</p>
+                            <h3 class="h5 fw-bold mb-1">QR vs Non-QR Boarding</h3>
+                            <p class="text-muted small mb-0">Boarding records grouped by QR-token use or fallback source.</p>
                         </div>
                         <span class="badge bg-light text-dark border">Total: {{ $totalFilteredBoardingCount }}</span>
                     </div>
@@ -772,6 +798,11 @@
                             @endforeach
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $boardingSourceInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>

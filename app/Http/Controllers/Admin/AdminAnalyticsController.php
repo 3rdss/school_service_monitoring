@@ -219,6 +219,17 @@ class AdminAnalyticsController extends Controller
         ]);
 
         $maxWaitRequestStatus = max(1, (int) $waitRequestStatusChart->max('total'));
+        $totalWaitRequestStatusCount = (int) $waitRequestStatusChart->sum('total');
+        $topWaitRequestStatus = $waitRequestStatusChart->sortByDesc('total')->first();
+        $cannotWaitRate = $this->percentage($cannotWaitCount, $totalWaitRequestStatusCount);
+        $waitRequestInsight = $totalWaitRequestStatusCount === 0
+            ? 'No wait-request outcomes were recorded in this range yet.'
+            : sprintf(
+                '%s is the most common displayed status at %s%% of the wait-request chart. Cannot-wait responses are %s%%, helping admins see whether drivers usually have enough time to accommodate waiting students.',
+                $topWaitRequestStatus['label'],
+                $this->percentage((int) $topWaitRequestStatus['total'], $totalWaitRequestStatusCount),
+                $cannotWaitRate
+            );
 
         $boardingByPickupPointChart = BoardingLog::with('pickupPoint')
             ->where('barangay_id', $barangayId)
@@ -237,6 +248,15 @@ class AdminAnalyticsController extends Controller
             });
 
         $maxBoardingByPickupPoint = max(1, (int) $boardingByPickupPointChart->max('total'));
+        $totalBoardingByPickupPoint = (int) $boardingByPickupPointChart->sum('total');
+        $topBoardingPickupPoint = $boardingByPickupPointChart->first();
+        $boardingPickupPointInsight = $totalBoardingByPickupPoint === 0 || $topBoardingPickupPoint === null
+            ? 'No pickup point boarding pattern is available yet for this range.'
+            : sprintf(
+                '%s has the highest boarding demand with %s%% of recorded pickup-point boardings. This helps the barangay identify where dispatch attention or waiting-area support may be needed.',
+                $topBoardingPickupPoint['label'],
+                $this->percentage((int) $topBoardingPickupPoint['total'], $totalBoardingByPickupPoint)
+            );
 
         $tripUsageByRouteChart = Trip::with('route')
             ->where('barangay_id', $barangayId)
@@ -255,6 +275,19 @@ class AdminAnalyticsController extends Controller
             });
 
         $maxTripUsageByRoute = max(1, (int) $tripUsageByRouteChart->max('total'));
+        $totalTripUsageByRoute = (int) $tripUsageByRouteChart->sum('total');
+        $topTripUsageRoute = $tripUsageByRouteChart->first();
+        $leastTripUsageRoute = $tripUsageByRouteChart->sortBy('total')->first();
+        $tripUsageRouteInsight = $totalTripUsageByRoute === 0 || $topTripUsageRoute === null
+            ? 'No route trip usage pattern is available yet for this range.'
+            : sprintf(
+                '%s is the most used route with %s%% of recorded route trips%s. This helps admins see which route is most active in the selected range.',
+                $topTripUsageRoute['label'],
+                $this->percentage((int) $topTripUsageRoute['total'], $totalTripUsageByRoute),
+                $leastTripUsageRoute !== null && $leastTripUsageRoute['label'] !== $topTripUsageRoute['label']
+                    ? ', while ' . $leastTripUsageRoute['label'] . ' is the least used route'
+                    : ''
+            );
 
         $boardingByRouteChart = BoardingLog::with('route')
             ->where('barangay_id', $barangayId)
@@ -273,6 +306,19 @@ class AdminAnalyticsController extends Controller
             });
 
         $maxBoardingByRoute = max(1, (int) $boardingByRouteChart->max('total'));
+        $totalBoardingByRoute = (int) $boardingByRouteChart->sum('total');
+        $topBoardingRoute = $boardingByRouteChart->first();
+        $averageBoardingsPerRouteTrip = $totalTripUsageByRoute > 0
+            ? round($totalBoardingByRoute / $totalTripUsageByRoute, 1)
+            : null;
+        $boardingRouteInsight = $totalBoardingByRoute === 0 || $topBoardingRoute === null
+            ? 'No route boarding pattern is available yet for this range.'
+            : sprintf(
+                '%s has the highest student load with %s%% of route boardings. Average boardings per recorded route trip: %s.',
+                $topBoardingRoute['label'],
+                $this->percentage((int) $topBoardingRoute['total'], $totalBoardingByRoute),
+                $averageBoardingsPerRouteTrip === null ? 'not available yet' : $averageBoardingsPerRouteTrip
+            );
 
         $declinedWaitRequestCount = StudentWaitingState::where('barangay_id', $barangayId)
             ->where('driver_response', 'cannot_wait')
@@ -490,7 +536,7 @@ class AdminAnalyticsController extends Controller
                 'class' => 'bg-success',
             ],
             [
-                'label' => 'Manual Boardings',
+                'label' => 'Non-QR Boardings',
                 'total' => $manualBoardingCount,
                 'class' => 'bg-warning',
             ],
@@ -502,6 +548,13 @@ class AdminAnalyticsController extends Controller
         ]);
 
         $maxBoardingSourceCount = max(1, (int) $boardingSourceBreakdown->max('total'));
+        $qrBoardingRate = $this->percentage($qrBoardingCount, $totalFilteredBoardingCount);
+        $manualBoardingRate = $this->percentage($manualBoardingCount, $totalFilteredBoardingCount);
+        $boardingSourceInsight = $totalFilteredBoardingCount === 0
+            ? 'No boarding source pattern is available yet for this range.'
+            : ($qrBoardingRate >= 80
+                ? sprintf('QR adoption is high at %s%% of boardings. Only %s%% used non-QR fallback boarding, suggesting most students are using QR verification successfully.', $qrBoardingRate, $manualBoardingRate)
+                : sprintf('QR boardings are %s%% and non-QR fallback boardings are %s%%. A higher non-QR share may indicate forgotten QR access, scanning issues, or cases that needed staff assistance.', $qrBoardingRate, $manualBoardingRate));
 
         $feedbackBaseQuery = StudentFeedback::where('barangay_id', $barangayId);
 
@@ -593,12 +646,16 @@ class AdminAnalyticsController extends Controller
             'maxOverspeedByDriver',
             'waitRequestStatusChart',
             'maxWaitRequestStatus',
+            'waitRequestInsight',
             'boardingByPickupPointChart',
             'maxBoardingByPickupPoint',
+            'boardingPickupPointInsight',
             'tripUsageByRouteChart',
             'maxTripUsageByRoute',
+            'tripUsageRouteInsight',
             'boardingByRouteChart',
             'maxBoardingByRoute',
+            'boardingRouteInsight',
             'declinedWaitRequestCount',
             'missedBoardingIncidentCount',
             'unboardedPickupPresenceCount',
@@ -608,6 +665,7 @@ class AdminAnalyticsController extends Controller
             'boardingSourceBreakdown',
             'maxBoardingSourceCount',
             'totalFilteredBoardingCount',
+            'boardingSourceInsight',
             'feedbackRange',
             'feedbackRangeLabel',
             'feedbackSubmittedCount',
@@ -622,5 +680,14 @@ class AdminAnalyticsController extends Controller
             'feedbackDismissedStatusCount',
             'latestAuditLogs'
         ));
+    }
+
+    private function percentage(int $part, int $whole): int
+    {
+        if ($whole <= 0) {
+            return 0;
+        }
+
+        return (int) round(($part / $whole) * 100);
     }
 }

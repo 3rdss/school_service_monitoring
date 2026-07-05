@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
@@ -167,6 +168,140 @@ it('lets an assigned mobile driver validate a student qr token and create a boar
     ]);
 });
 
+it('lets a mobile driver confirm qr boarding against the active trip after bus assignment is removed', function () {
+    $context = mobileQrBoardingContext();
+    $context['driver']->update(['bus_id' => null]);
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) use ($context) {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                in_array($userId, [$context['studentUser']->id, $context['parentUser']->id], true)
+                && in_array($title, ['Boarding Confirmed', 'Boarding Confirmation'], true)
+                && $data['student_id'] === (string) $context['student']->id
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_confirmation.bus_name', 'Mobile QR Boarding Bus')
+        ->assertJsonPath('data.boarding_confirmation.route_name', 'Mobile QR Boarding Route')
+        ->assertJsonPath('data.boarding_confirmation.trip_id', $context['trip']->id);
+
+    $this->assertDatabaseHas('boarding_logs', [
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_id' => $context['trip']->id,
+        'boarding_status' => 'boarded',
+    ]);
+});
+
+it('lets a mobile driver preview qr details without writing boarding records', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation/preview', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_preview.student_name', 'Mobile QR Boarding Student')
+        ->assertJsonPath('data.boarding_preview.student_id_number', $context['student']->student_id_number)
+        ->assertJsonPath('data.boarding_preview.pickup_point_name', 'Mobile QR Boarding Pickup')
+        ->assertJsonPath('data.boarding_preview.boarding_status', 'Ready to board')
+        ->assertJsonPath('data.boarding_preview.bus_name', 'Mobile QR Boarding Bus')
+        ->assertJsonPath('data.boarding_preview.route_name', 'Mobile QR Boarding Route')
+        ->assertJsonPath('data.boarding_preview.trip_id', $context['trip']->id)
+        ->assertJsonPath('data.boarding_preview.trip_direction_label', 'Outbound')
+        ->assertJsonPath('data.boarding_preview.boarded_at', 'Pending confirmation')
+        ->assertJsonPath('data.boarding_preview.scan_source', 'QR');
+
+    expect(BoardingLog::count())->toBe(0)
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(0)
+        ->and($qrToken->fresh()->used_at)->toBeNull()
+        ->and($qrToken->fresh()->is_active)->toBeTrue()
+        ->and($context['waitingState']->fresh()->is_active)->toBeTrue();
+
+    $this->assertDatabaseMissing('notification_events', [
+        'student_id' => $context['student']->id,
+        'type' => NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+    ]);
+});
+
+it('confirms boarding exactly once after a mobile qr preview', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) use ($context) {
+        $mock->shouldReceive('sendToUser')
+            ->twice()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                in_array($userId, [$context['studentUser']->id, $context['parentUser']->id], true)
+                && in_array($title, ['Boarding Confirmed', 'Boarding Confirmation'], true)
+                && in_array($data['type'], [
+                    NotificationEventService::TYPE_STUDENT_BOARDING_CONFIRMATION,
+                    NotificationEventService::TYPE_BOARDING_CONFIRMATION,
+                ], true)
+                && $data['student_id'] === (string) $context['student']->id
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation/preview', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'manual',
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true);
+
+    expect(BoardingLog::count())->toBe(0)
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(0);
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'manual',
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_confirmation.student_name', 'Mobile QR Boarding Student')
+        ->assertJsonPath('data.boarding_confirmation.scan_source', 'MANUAL')
+        ->assertJsonPath('data.closed_waiting_state_id', $context['waitingState']->id);
+
+    expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(1)
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(1)
+        ->and($qrToken->fresh()->used_at)->not->toBeNull()
+        ->and($qrToken->fresh()->is_active)->toBeFalse()
+        ->and($context['waitingState']->fresh()->is_active)->toBeFalse();
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'manual',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'QR token has already been used.');
+
+    expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(1)
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(1);
+});
+
 it('lets a web driver preview qr details before confirming boarding', function () {
     $context = mobileQrBoardingContext();
     $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
@@ -245,6 +380,32 @@ it('rejects mobile qr boarding when the driver has no active trip', function () 
 
     expect($qrToken->fresh()->used_at)->toBeNull()
         ->and($qrToken->fresh()->is_active)->toBeTrue();
+});
+
+it('rejects mobile qr preview when the driver has no active trip without writing records', function () {
+    $context = mobileQrBoardingContext();
+    $qrToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $context['trip']->update([
+        'trip_status' => 'ended',
+        'ended_at' => now(),
+    ]);
+
+    $this->withToken($driverToken)
+        ->postJson('/api/mobile/driver/qr-validation/preview', [
+            'qr_token' => $qrToken->token,
+            'scan_source' => 'qr',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'No active trip was found. Start a trip before validating QR boarding.');
+
+    expect(BoardingLog::count())->toBe(0)
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(0)
+        ->and($qrToken->fresh()->used_at)->toBeNull()
+        ->and($qrToken->fresh()->is_active)->toBeTrue()
+        ->and($context['waitingState']->fresh()->is_active)->toBeTrue();
 });
 
 it('rejects a reused mobile qr token', function () {

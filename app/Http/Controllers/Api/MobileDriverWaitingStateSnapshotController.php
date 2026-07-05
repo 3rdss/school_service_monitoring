@@ -36,7 +36,14 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             ], 404);
         }
 
-        if (!$driver->bus) {
+        $activeTrip = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$driver->bus && !$activeTrip) {
             return response()->json([
                 'message' => 'No assigned bus is available for this driver.',
                 'driver' => $this->driverPayload($driver),
@@ -44,12 +51,6 @@ class MobileDriverWaitingStateSnapshotController extends Controller
                 'snapshot' => $this->emptySnapshot(false, 'No assigned bus is available for this driver.'),
             ]);
         }
-
-        $activeTrip = Trip::where('driver_id', $driver->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->latest('id')
-            ->first();
 
         $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id, $driver, $activeTrip);
         $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id, $driver, $activeTrip);
@@ -60,7 +61,7 @@ class MobileDriverWaitingStateSnapshotController extends Controller
 
         return response()->json([
             'driver' => $this->driverPayload($driver),
-            'assigned_bus' => $this->busPayload($driver->bus),
+            'assigned_bus' => $this->busPayload($activeTrip?->bus ?? $driver->bus),
             'active_trip' => $this->tripPayload($activeTrip),
             'snapshot' => [
                 'can_view_requests' => true,
@@ -75,7 +76,7 @@ class MobileDriverWaitingStateSnapshotController extends Controller
                         'count' => $count,
                     ];
                 })->values()->all(),
-                'pickup_points' => $this->buildPickupPointSummaries($driver, $user->barangay_id),
+                'pickup_points' => $this->buildPickupPointSummaries($driver, $user->barangay_id, $activeTrip),
                 'active_waiting_states' => $activeWaitingStates
                     ->map(fn (StudentWaitingState $waitingState): array => $this->waitingStatePayload($waitingState))
                     ->values()
@@ -187,12 +188,14 @@ class MobileDriverWaitingStateSnapshotController extends Controller
     {
         $query = StudentWaitingState::with(['student', 'bus', 'pickupPoint'])
             ->where('barangay_id', $barangayId)
-            ->where('bus_id', $driver->bus_id)
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } else {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->latest('requested_at')->get();
@@ -202,12 +205,14 @@ class MobileDriverWaitingStateSnapshotController extends Controller
     {
         $query = StudentWaitingState::with('pickupPoint')
             ->where('barangay_id', $barangayId)
-            ->where('bus_id', $driver->bus_id)
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } else {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->get()
@@ -219,14 +224,17 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             });
     }
 
-    private function buildPickupPointSummaries(Driver $driver, int $barangayId): array
+    private function buildPickupPointSummaries(Driver $driver, int $barangayId, ?Trip $activeTrip = null): array
     {
-        if (!$driver->bus || !$driver->bus->route_id) {
+        $routeModelId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $busId = $activeTrip?->bus_id ?? $driver->bus_id;
+
+        if (!$routeModelId || !$busId) {
             return [];
         }
 
         $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
-            ->where('route_model_id', $driver->bus->route_id)
+            ->where('route_model_id', $routeModelId)
             ->orderBy('stop_order')
             ->orderBy('pickup_point_name')
             ->get();
@@ -234,7 +242,7 @@ class MobileDriverWaitingStateSnapshotController extends Controller
         $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
             ->where('barangay_id', $barangayId)
             ->where('is_active', true)
-            ->where('bus_id', $driver->bus_id)
+            ->where('bus_id', $busId)
             ->whereIn('action_type', ['wait_request', 'im_here'])
             ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
             ->get()

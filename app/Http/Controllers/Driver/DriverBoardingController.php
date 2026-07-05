@@ -19,6 +19,116 @@ use Illuminate\Support\Facades\Log;
 
 class DriverBoardingController extends Controller
 {
+    public function preview(Request $request): JsonResponse
+    {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user->role !== 'driver') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only driver accounts can access this endpoint.',
+            ], 403);
+        }
+
+        $driver = Driver::with('bus.route')
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$driver) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No driver profile was found for this account.',
+            ], 404);
+        }
+
+        $activeTrip = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
+        $operationalBusId = $activeTrip?->bus_id ?? $driver->bus_id;
+        $operationalRouteModelId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $operationalBusName = $activeTrip?->bus?->bus_name ?? $driver->bus?->bus_name ?? 'the bus';
+        $operationalRouteName = $activeTrip?->route?->route_name ?? $driver->bus?->route?->route_name ?? 'N/A';
+
+        if (!$operationalBusId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No bus is assigned to your account.',
+            ], 422);
+        }
+
+        if (!$operationalRouteModelId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No route is assigned to this bus.',
+            ], 422);
+        }
+
+        if (!$activeTrip) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Start an active trip before using non-QR fallback boarding.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'student_id_number' => ['required', 'digits:9'],
+        ], [
+            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+        ]);
+
+        $student = Student::where('student_id_number', $validated['student_id_number'])
+            ->where('barangay_id', $driver->barangay_id)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->first();
+
+        if (!$student) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No approved student was found with that Student ID Number in your barangay.',
+            ], 422);
+        }
+
+        $alreadyBoarded = BoardingLog::where('student_id', $student->id)
+            ->where('trip_id', $activeTrip->id)
+            ->where('boarding_status', 'boarded')
+            ->exists();
+
+        if ($alreadyBoarded) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Student already boarded for this trip.',
+            ], 422);
+        }
+
+        $existingWaitingState = StudentWaitingState::with('pickupPoint')
+            ->where('student_id', $student->id)
+            ->where('bus_id', $operationalBusId)
+            ->where('is_active', true)
+            ->first();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student found. Review before confirming non-QR fallback boarding.',
+            'data' => [
+                'boarding_preview' => [
+                    'student_name' => $student->full_name,
+                    'student_id_number' => $student->student_id_number,
+                    'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? 'Not linked',
+                    'bus_name' => $operationalBusName,
+                    'route_name' => $operationalRouteName,
+                    'trip_id' => $activeTrip->id,
+                    'trip_direction' => $this->formatTripDirection($activeTrip->trip_direction),
+                    'boarding_status' => 'Pending confirmation',
+                    'source' => 'Non-QR fallback',
+                ],
+            ],
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user() ?? Auth::user();
@@ -49,7 +159,17 @@ class DriverBoardingController extends Controller
             abort(404, 'No driver profile was found for this account.');
         }
 
-        if (!$driver->bus_id || !$driver->bus) {
+        $activeTrip = Trip::with('bus')
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
+        $operationalBusId = $activeTrip?->bus_id ?? $driver->bus_id;
+        $operationalRouteModelId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $operationalBusName = $activeTrip?->bus?->bus_name ?? $driver->bus?->bus_name ?? 'the bus';
+
+        if (!$operationalBusId) {
             if ($this->shouldReturnJson($request)) {
                 return response()->json([
                     'success' => false,
@@ -60,6 +180,32 @@ class DriverBoardingController extends Controller
             return redirect()
                 ->route('driver.dashboard')
                 ->with('error', 'No bus is assigned to your account.');
+        }
+
+        if (!$operationalRouteModelId) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No route is assigned to this bus.',
+                ], 422);
+            }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'No route is assigned to this bus.');
+        }
+
+        if (!$activeTrip) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Start an active trip before using non-QR fallback boarding.',
+                ], 422);
+            }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Start an active trip before using non-QR fallback boarding.');
         }
 
         $validated = $request->validate([
@@ -88,17 +234,11 @@ class DriverBoardingController extends Controller
         }
 
         $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
-            ->where('bus_id', $driver->bus_id)
+            ->where('bus_id', $operationalBusId)
             ->where('is_active', true)
             ->first();
 
         $pickupPointId = $existingWaitingState?->pickup_point_id;
-        $routeModelId = $driver->bus->route_id;
-
-        $activeTrip = Trip::where('driver_id', $driver->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->first();
 
         if ($activeTrip) {
             $alreadyBoarded = BoardingLog::where('student_id', $student->id)
@@ -124,9 +264,9 @@ class DriverBoardingController extends Controller
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
-            'bus_id' => $driver->bus_id,
+            'bus_id' => $operationalBusId,
             'trip_id' => $activeTrip?->id,
-            'route_model_id' => $routeModelId,
+            'route_model_id' => $operationalRouteModelId,
             'pickup_point_id' => $pickupPointId,
             'boarded_at' => now(),
             'boarding_status' => 'boarded',
@@ -137,14 +277,14 @@ class DriverBoardingController extends Controller
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
-            'bus_id' => $driver->bus_id,
-            'route_model_id' => $routeModelId,
+            'bus_id' => $operationalBusId,
+            'route_model_id' => $operationalRouteModelId,
             'pickup_point_id' => $pickupPointId,
             'trip_id' => $activeTrip?->id,
             'boarding_log_id' => $boardingLog->id,
             'action_type' => 'manual_boarding_logged',
             'description' => 'Student ' . $student->full_name . ' boarded '
-                . $driver->bus->bus_name . ' after manual validation by Driver '
+                . $operationalBusName . ' after manual validation by Driver '
                 . $driver->full_name . '.',
             'logged_at' => now(),
         ]);
@@ -156,7 +296,7 @@ class DriverBoardingController extends Controller
             ->where('status', 'approved')
             ->get();
 
-        $busName = $driver->bus?->bus_name ?? 'the bus';
+        $busName = $operationalBusName;
 
         if ($student->user_id) {
             try {
@@ -233,10 +373,10 @@ class DriverBoardingController extends Controller
                         'student_name' => $student->full_name,
                         'student_id_number' => $student->student_id_number,
                         'driver_id' => $driver->id,
-                        'bus_id' => $driver->bus_id,
-                        'bus_name' => $driver->bus?->bus_name,
+                        'bus_id' => $operationalBusId,
+                        'bus_name' => $operationalBusName,
                         'trip_id' => $activeTrip?->id,
-                        'route_model_id' => $routeModelId,
+                        'route_model_id' => $operationalRouteModelId,
                         'pickup_point_id' => $pickupPointId,
                         'boarding_status' => $boardingLog->boarding_status,
                         'scan_source' => $boardingLog->scan_source,
@@ -255,5 +395,14 @@ class DriverBoardingController extends Controller
     private function shouldReturnJson(Request $request): bool
     {
         return $request->expectsJson() || $request->is('api/*');
+    }
+
+    private function formatTripDirection(?string $direction): string
+    {
+        return match ($direction) {
+            'outbound' => 'Outbound (Barangay to School)',
+            'return' => 'Return (School to Barangay)',
+            default => 'N/A',
+        };
     }
 }

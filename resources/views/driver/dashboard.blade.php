@@ -4,6 +4,8 @@
 @php
     $assignedBus = $driver?->bus;
     $assignedRoute = $assignedBus?->route;
+    $operationalBus = $activeTrip?->bus ?? $assignedBus;
+    $operationalRoute = $activeTrip?->route ?? $assignedRoute;
     $busStatus = $assignedBus?->status;
     $busStatusLabel = $busStatus ? ucwords(str_replace('_', ' ', $busStatus)) : 'No Bus';
     $busStatusBadgeClass = match ($busStatus) {
@@ -13,6 +15,7 @@
         default => 'text-bg-light',
     };
     $busStartBlocked = $assignedBus && $busStatus !== 'available';
+    $routeStartBlocked = $assignedBus && !$assignedRoute;
     $busStatusAlertClass = match ($busStatus) {
         'maintenance' => 'alert-warning',
         'not_available' => 'alert-secondary',
@@ -23,7 +26,26 @@
         'not_available' => ($assignedBus?->bus_name ?? 'Assigned bus') . ' is not available right now.',
         default => null,
     };
-    $driverMapUnavailable = !$activeTrip && $busStartBlocked;
+    $routeStatusMessage = $routeStartBlocked
+        ? (($assignedBus?->bus_name ?? 'Assigned bus') . ' has no route assigned yet.')
+        : null;
+    $setupStatusMessage = $busStatusMessage ?? $routeStatusMessage;
+    $activeTripSetupWarning = null;
+    if ($activeTrip && !$assignedBus) {
+        $activeTripSetupWarning = 'No bus is currently assigned to your driver account.';
+    } elseif ($activeTrip && $routeStartBlocked) {
+        $activeTripSetupWarning = $routeStatusMessage;
+    } elseif ($activeTrip && $busStartBlocked) {
+        $activeTripSetupWarning = $busStatusMessage;
+    }
+    $driverMapUnavailable = !$activeTrip && (!$assignedBus || $busStartBlocked || $routeStartBlocked);
+    $driverMapUnavailableMessage = !$assignedBus
+        ? 'Assign a bus first. Live tracking will be available after a bus is assigned and a trip starts.'
+        : (($setupStatusMessage ?? 'Live tracking is unavailable.') . ' Live tracking will be available when setup is complete and a trip starts.');
+    $driverQrUnavailable = !$activeTrip && (!$assignedBus || $busStartBlocked || $routeStartBlocked);
+    $driverQrUnavailableMessage = !$assignedBus
+        ? 'Assign a bus first before validating QR tokens.'
+        : (($setupStatusMessage ?? 'QR boarding is unavailable.') . ' QR boarding will be available when setup is complete and a trip starts.');
     $activeWaitingStates = $activeWaitingStates ?? collect();
     $activeWaitingCount = $activeWaitingStates->count();
     $waitRequestCount = $activeWaitingStates->where('action_type', 'wait_request')->count();
@@ -463,20 +485,24 @@ body > main.py-4 {
         order: 5;
     }
 
-    .driver-boarding-panel {
+    .driver-non-qr-boarding-panel {
         order: 6;
     }
 
-    .driver-updates-panels {
+    .driver-boarding-panel {
         order: 7;
     }
 
-    .driver-trips-panel {
+    .driver-updates-panels {
         order: 8;
     }
 
-    .driver-fallback-panel {
+    .driver-trips-panel {
         order: 9;
+    }
+
+    .driver-fallback-panel {
+        order: 10;
     }
 
     #driverMap {
@@ -544,7 +570,7 @@ body > main.py-4 {
         .driver-dashboard-shell {
             grid-template-columns: 1fr;
             padding-top: 64px;
-            padding-bottom: max(8rem, 60vh);
+            padding-bottom: max(4rem, 14vh);
         }
 
         .driver-sidebar {
@@ -609,23 +635,28 @@ body > main.py-4 {
                 margin-bottom: 0 !important;
             }
 
-            .driver-boarding-panel {
+            .driver-non-qr-boarding-panel {
                 order: 7 !important;
                 margin-bottom: 0 !important;
             }
 
-            .driver-updates-panels {
+            .driver-boarding-panel {
                 order: 8 !important;
                 margin-bottom: 0 !important;
             }
 
-            .driver-trips-panel {
+            .driver-updates-panels {
                 order: 9 !important;
                 margin-bottom: 0 !important;
             }
 
-            .driver-fallback-panel {
+            .driver-trips-panel {
                 order: 10 !important;
+                margin-bottom: 0 !important;
+            }
+
+            .driver-fallback-panel {
+                order: 11 !important;
                 margin-bottom: 0 !important;
             }
             
@@ -841,6 +872,7 @@ body > main.py-4 {
                 <span class="badge text-bg-danger driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
             </a>
             <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
+            <a href="#driverNonQrBoardingPanel" class="driver-nav-link">Non-QR Fallback</a>
             <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
             <a href="#driverUpdatesPanels" class="driver-nav-link">
                 <span>Updates</span>
@@ -886,6 +918,7 @@ body > main.py-4 {
                     <span class="badge text-bg-danger driverSidebarWaitingStatesBadge">{{ $activeWaitingCount }}</span>
                 </a>
                 <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
+                <a href="#driverNonQrBoardingPanel" class="driver-nav-link">Non-QR Fallback</a>
                 <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
                 <a href="#driverSchedulesPanel" class="driver-nav-link">Schedules</a>
                 <a href="#driverAnnouncementsPanel" class="driver-nav-link">Announcements</a>
@@ -999,6 +1032,15 @@ body > main.py-4 {
                     <strong>Trip Controls</strong>
                 </div>
                 <div class="card-body">
+                    @if ($driverAccountInactiveWithActiveTrip)
+                        <div class="alert alert-warning mb-3">
+                            <div class="fw-semibold">Account inactive: finish current trip only.</div>
+                            <div>
+                                You can continue current-trip tools and end this trip. Access will be blocked after the trip ends.
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="border rounded p-2 p-sm-3 mb-3 bg-light">
                         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
                             <div>
@@ -1028,7 +1070,7 @@ body > main.py-4 {
                         </div>
                     </div>
 
-                    @if ($driver && $driver->bus)
+                    @if ($driver && ($assignedBus || $activeTrip))
                         @if ($activeTrip)
                             <div class="alert alert-info">
                                 <div><strong>Current Trip Status:</strong> Active</div>
@@ -1042,17 +1084,17 @@ body > main.py-4 {
                                 </div>
                             </div>
 
-                            @if ($busStartBlocked)
+                            @if ($activeTripSetupWarning)
                                 <div class="alert {{ $busStatusAlertClass }} mb-3">
-                                    <div class="fw-semibold">{{ $busStatusMessage }}</div>
+                                    <div class="fw-semibold">{{ $activeTripSetupWarning }}</div>
                                     <div class="small mb-0">
-                                        Finish and end the current trip when safe. A new trip cannot be started until this bus is available again.
+                                        Current-trip tools will stay available until you end this trip. A new trip cannot be started until the bus setup is fixed.
                                     </div>
                                 </div>
                             @endif
 
                             @if ($activeTripDirectionCorrectionAllowed)
-                                <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light">
+                                <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light" id="activeTripDirectionCorrectionPanel">
                                     @csrf
                                     <input type="hidden" name="trip_action" value="correct_direction">
 
@@ -1104,6 +1146,13 @@ body > main.py-4 {
                                 <div class="fw-semibold">{{ $busStatusMessage }}</div>
                                 <div class="small">
                                     Start Trip is disabled until the Barangay Admin marks this bus as available again.
+                                </div>
+                            </div>
+                        @elseif ($routeStartBlocked)
+                            <div class="alert alert-info mb-0">
+                                <div class="fw-semibold">{{ $routeStatusMessage }}</div>
+                                <div class="small">
+                                    Start Trip is disabled until the Barangay Admin assigns a route to this bus.
                                 </div>
                             </div>
                         @else
@@ -1179,7 +1228,7 @@ body > main.py-4 {
                     </div>
                     <h2 class="h5 fw-bold mb-2">Live tracking unavailable</h2>
                     <p class="text-muted mb-3 mx-auto" style="max-width: 520px;">
-                        {{ $busStatusMessage }} Live tracking will be available when this bus is available again and a trip starts.
+                        {{ $driverMapUnavailableMessage }}
                     </p>
                     <span class="badge {{ $busStatusBadgeClass }}">{{ $busStatusLabel }}</span>
                 </div>
@@ -1394,7 +1443,7 @@ body > main.py-4 {
             <strong>QR Scanner Boarding</strong>
         </div>
         <div class="card-body">
-            @if ($driver && $driver->bus)
+            @if (!$driverQrUnavailable)
                 <div class="row g-4">
                     <div class="col-lg-6">
                         <div class="border rounded p-3 bg-light h-100">
@@ -1467,7 +1516,16 @@ body > main.py-4 {
                     </div>
                 </div>
             @else
-                <p class="mb-0 text-muted">Assign a bus first before validating QR tokens.</p>
+                <div class="p-4 p-sm-5 text-center bg-light rounded">
+                    <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border bg-white text-secondary fw-bold" style="width: 58px; height: 58px;">
+                        QR
+                    </div>
+                    <h2 class="h5 fw-bold mb-2">QR scanner unavailable</h2>
+                    <p class="text-muted mb-3 mx-auto" style="max-width: 520px;">
+                        {{ $driverQrUnavailableMessage }}
+                    </p>
+                    <span class="badge {{ $busStatusBadgeClass }}">{{ $busStatusLabel }}</span>
+                </div>
             @endif
         </div>
     </div>
@@ -1518,6 +1576,123 @@ body > main.py-4 {
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="qrConfirmationCancelButton">Cancel</button>
                     <button type="button" class="btn btn-success flex-grow-1" id="qrConfirmBoardingButton">Confirm Boarding</button>
                     <button type="button" class="btn btn-success w-100 d-none" data-bs-dismiss="modal" id="qrConfirmationDoneButton">Scan Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4 driver-non-qr-boarding-panel" id="driverNonQrBoardingPanel">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <strong>Non-QR Fallback Boarding</strong>
+            <span class="badge {{ $activeTrip ? 'text-bg-warning' : 'text-bg-light' }}">Exception only</span>
+        </div>
+        <div class="card-body">
+            @if ($activeTrip)
+                <div class="row g-4 align-items-stretch">
+                    <div class="col-lg-5">
+                        <div class="border rounded p-3 bg-warning-subtle h-100">
+                            <div class="fw-semibold mb-2">Use only when QR cannot be scanned.</div>
+                            <p class="small mb-0 text-warning-emphasis">
+                                This fallback boards an approved same-barangay student by Student ID Number.
+                                It is recorded as non-QR/manual fallback in boarding logs and audit logs.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-lg-7">
+                        <form
+                            action="{{ route('driver.boarding.store') }}"
+                            data-preview-url="{{ route('driver.boarding.preview') }}"
+                            id="driverNonQrBoardingForm"
+                            method="POST"
+                            class="row g-3"
+                        >
+                            @csrf
+                            <div class="col-12">
+                                <label for="non_qr_student_id_number" class="form-label">Student ID Number</label>
+                                <input
+                                    type="text"
+                                    name="student_id_number"
+                                    id="non_qr_student_id_number"
+                                    class="form-control @error('student_id_number') is-invalid @enderror"
+                                    value="{{ old('student_id_number') }}"
+                                    placeholder="Enter 9-digit Student ID Number"
+                                    maxlength="9"
+                                    inputmode="numeric"
+                                    autocomplete="off"
+                                    required
+                                >
+                                @error('student_id_number')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @else
+                                    <div class="form-text">The student must be approved and belong to your barangay.</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12 d-grid">
+                                <button type="submit" class="btn btn-warning" id="driverNonQrBoardingPreviewButton">
+                                    Review Non-QR Fallback Boarding
+                                </button>
+                            </div>
+
+                            <div class="col-12">
+                                <div id="driverNonQrBoardingStatus" class="alert d-none mb-0" role="alert"></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @else
+                <div class="p-4 text-center bg-light rounded">
+                    <h2 class="h6 fw-bold mb-2">Fallback boarding unavailable</h2>
+                    <p class="text-muted mb-0">
+                        Start an active trip before using non-QR fallback boarding.
+                    </p>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    <div class="modal fade" id="nonQrBoardingReviewModal" tabindex="-1" aria-labelledby="nonQrBoardingReviewTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-0 pb-0">
+                    <div>
+                        <div class="text-warning fw-bold text-uppercase small mb-1" id="nonQrBoardingReviewEyebrow">Non-QR Fallback</div>
+                        <h2 class="modal-title h4 fw-bold" id="nonQrBoardingReviewTitle">Confirm student identity</h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <div class="h5 fw-bold mb-1" id="nonQrReviewStudentName">Student name</div>
+                        <div class="text-muted mb-2">Student ID: <span id="nonQrReviewStudentId">-</span></div>
+                        <span class="badge text-bg-warning" id="nonQrReviewStatus">Pending confirmation</span>
+                    </div>
+
+                    <div class="vstack gap-2 small">
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Pickup</span>
+                            <span id="nonQrReviewPickup">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Bus</span>
+                            <span id="nonQrReviewBus">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Route</span>
+                            <span id="nonQrReviewRoute">-</span>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-1">
+                            <span class="text-muted fw-semibold" style="min-width: 96px;">Trip</span>
+                            <span id="nonQrReviewTrip">-</span>
+                        </div>
+                    </div>
+
+                    <div class="text-muted small mt-3">Use this only when the student QR cannot be scanned.</div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="nonQrCancelBoardingButton">Cancel</button>
+                    <button type="button" class="btn btn-warning flex-grow-1" id="nonQrConfirmBoardingButton">Confirm Boarding</button>
+                    <button type="button" class="btn btn-warning w-100 d-none" data-bs-dismiss="modal" id="nonQrBoardingDoneButton">Board Next</button>
                 </div>
             </div>
         </div>
@@ -1796,6 +1971,381 @@ body > main.py-4 {
         }
     });
 
+    document.addEventListener('DOMContentLoaded', function () {
+        const lockedModalSelectors = [
+            '#qrBoardingConfirmationModal',
+            '#nonQrBoardingReviewModal'
+        ];
+        const lockedModals = lockedModalSelectors
+            .map(function (selector) {
+                return document.querySelector(selector);
+            })
+            .filter(Boolean);
+
+        if (lockedModals.length === 0) {
+            return;
+        }
+
+        let modalLockOriginalHtmlOverflow = '';
+        let modalLockOriginalBodyOverflow = '';
+        let modalLockOriginalBodyWidth = '';
+        let modalLockTouchController = null;
+        let modalLockActive = false;
+
+        const modalLockAllowsScroll = function (target) {
+            return Boolean(target.closest('.modal.show .modal-dialog-scrollable .modal-body'));
+        };
+
+        const lockDriverModalBackground = function () {
+            if (modalLockActive) {
+                return;
+            }
+
+            modalLockActive = true;
+            modalLockOriginalHtmlOverflow = document.documentElement.style.overflow;
+            modalLockOriginalBodyOverflow = document.body.style.overflow;
+            modalLockOriginalBodyWidth = document.body.style.width;
+
+            document.documentElement.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+            document.body.style.width = '100%';
+
+            modalLockTouchController = new AbortController();
+
+            document.addEventListener('wheel', function (event) {
+                if (!modalLockActive || modalLockAllowsScroll(event.target)) {
+                    return;
+                }
+
+                event.preventDefault();
+            }, {
+                passive: false,
+                signal: modalLockTouchController.signal
+            });
+
+            document.addEventListener('touchmove', function (event) {
+                if (!modalLockActive || modalLockAllowsScroll(event.target)) {
+                    return;
+                }
+
+                event.preventDefault();
+            }, {
+                passive: false,
+                signal: modalLockTouchController.signal
+            });
+        };
+
+        const unlockDriverModalBackground = function () {
+            const hasVisibleLockedModal = lockedModals.some(function (modalElement) {
+                return modalElement.classList.contains('show');
+            });
+
+            if (hasVisibleLockedModal) {
+                return;
+            }
+
+            if (modalLockTouchController) {
+                modalLockTouchController.abort();
+                modalLockTouchController = null;
+            }
+
+            document.documentElement.style.overflow = modalLockOriginalHtmlOverflow;
+            document.body.style.overflow = modalLockOriginalBodyOverflow;
+            document.body.style.width = modalLockOriginalBodyWidth;
+            modalLockActive = false;
+        };
+
+        lockedModals.forEach(function (modalElement) {
+            modalElement.addEventListener('show.bs.modal', lockDriverModalBackground);
+            modalElement.addEventListener('hidden.bs.modal', unlockDriverModalBackground);
+        });
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const nonQrBoardingForm = document.getElementById('driverNonQrBoardingForm');
+        const nonQrBoardingStatus = document.getElementById('driverNonQrBoardingStatus');
+        const nonQrBoardingPreviewButton = document.getElementById('driverNonQrBoardingPreviewButton');
+        const nonQrReviewModalElement = document.getElementById('nonQrBoardingReviewModal');
+        const nonQrReviewEyebrow = document.getElementById('nonQrBoardingReviewEyebrow');
+        const nonQrReviewTitle = document.getElementById('nonQrBoardingReviewTitle');
+        const nonQrCancelBoardingButton = document.getElementById('nonQrCancelBoardingButton');
+        const nonQrConfirmBoardingButton = document.getElementById('nonQrConfirmBoardingButton');
+        const nonQrBoardingDoneButton = document.getElementById('nonQrBoardingDoneButton');
+        let pendingNonQrPreview = null;
+
+        if (!nonQrBoardingForm || !nonQrReviewModalElement) {
+            return;
+        }
+
+        const nonQrReviewModal = window.bootstrap && window.bootstrap.Modal
+            ? window.bootstrap.Modal.getOrCreateInstance(nonQrReviewModalElement)
+            : null;
+
+        const setNonQrStatus = function (message, type = 'info') {
+            if (!nonQrBoardingStatus) {
+                return;
+            }
+
+            nonQrBoardingStatus.className = `alert alert-${type} mb-0`;
+            nonQrBoardingStatus.textContent = message;
+        };
+
+        const setText = function (id, value) {
+            const element = document.getElementById(id);
+
+            if (element) {
+                element.textContent = value || '-';
+            }
+        };
+
+        const fillNonQrReview = function (preview) {
+            if (nonQrReviewEyebrow) {
+                nonQrReviewEyebrow.textContent = 'Non-QR Fallback';
+            }
+            if (nonQrReviewTitle) {
+                nonQrReviewTitle.textContent = 'Confirm student identity';
+            }
+            setText('nonQrReviewStudentName', preview.student_name);
+            setText('nonQrReviewStudentId', preview.student_id_number);
+            setText('nonQrReviewPickup', preview.pickup_point_name);
+            setText('nonQrReviewBus', preview.bus_name);
+            setText('nonQrReviewRoute', preview.route_name);
+            setText('nonQrReviewTrip', `Trip #${preview.trip_id || '-'} - ${preview.trip_direction || 'N/A'}`);
+            setText('nonQrReviewStatus', preview.boarding_status || 'Pending confirmation');
+
+            const statusBadge = document.getElementById('nonQrReviewStatus');
+            if (statusBadge) {
+                statusBadge.className = 'badge text-bg-warning';
+            }
+            if (nonQrCancelBoardingButton) {
+                nonQrCancelBoardingButton.classList.remove('d-none');
+            }
+            if (nonQrConfirmBoardingButton) {
+                nonQrConfirmBoardingButton.classList.remove('d-none');
+                nonQrConfirmBoardingButton.disabled = false;
+                nonQrConfirmBoardingButton.textContent = 'Confirm Boarding';
+            }
+            if (nonQrBoardingDoneButton) {
+                nonQrBoardingDoneButton.classList.add('d-none');
+            }
+        };
+
+        const showNonQrSuccess = function (boardingLog) {
+            if (nonQrReviewEyebrow) {
+                nonQrReviewEyebrow.textContent = 'Boarding Confirmed';
+            }
+            if (nonQrReviewTitle) {
+                nonQrReviewTitle.textContent = 'Non-QR fallback recorded';
+            }
+            setText('nonQrReviewStatus', 'Boarded');
+
+            const statusBadge = document.getElementById('nonQrReviewStatus');
+            if (statusBadge) {
+                statusBadge.className = 'badge text-bg-success';
+            }
+            if (boardingLog) {
+                setText('nonQrReviewStudentName', boardingLog.student_name);
+                setText('nonQrReviewStudentId', boardingLog.student_id_number);
+                setText('nonQrReviewBus', boardingLog.bus_name);
+                setText('nonQrReviewTrip', `Trip #${boardingLog.trip_id || '-'} - confirmed`);
+            }
+            if (nonQrCancelBoardingButton) {
+                nonQrCancelBoardingButton.classList.add('d-none');
+            }
+            if (nonQrConfirmBoardingButton) {
+                nonQrConfirmBoardingButton.classList.add('d-none');
+                nonQrConfirmBoardingButton.disabled = false;
+                nonQrConfirmBoardingButton.textContent = 'Confirm Boarding';
+            }
+            if (nonQrBoardingDoneButton) {
+                nonQrBoardingDoneButton.classList.remove('d-none');
+            }
+        };
+
+        const prependNonQrBoardingLogRow = function (boardingLog) {
+            const tableBody = document.getElementById('recentBoardingLogsTableBody');
+
+            if (!tableBody || !boardingLog) {
+                return;
+            }
+
+            const emptyRow = tableBody.querySelector('[data-empty-row="boarding-logs"]');
+            if (emptyRow) {
+                emptyRow.remove();
+            }
+
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td data-label="ID">${boardingLog.id ?? '-'}</td>
+                <td data-label="Student">${boardingLog.student_name ?? '-'}</td>
+                <td data-label="Pickup Point">${boardingLog.pickup_point_name ?? '-'}</td>
+                <td data-label="Boarded At">${boardingLog.boarded_at ?? '-'}</td>
+                <td data-label="Status">${boardingLog.boarding_status ?? '-'}</td>
+                <td data-label="Source">${boardingLog.scan_source ?? '-'}</td>
+            `;
+
+            tableBody.prepend(newRow);
+
+            while (tableBody.rows.length > 10) {
+                tableBody.deleteRow(tableBody.rows.length - 1);
+            }
+        };
+
+        const incrementNonQrBoardingSummary = function () {
+            const boardedCountElement = document.getElementById('driverBoardedSummaryCount');
+
+            if (!boardedCountElement) {
+                return;
+            }
+
+            const currentCount = Number.parseInt(boardedCountElement.textContent, 10);
+            boardedCountElement.textContent = Number.isNaN(currentCount) ? '1' : String(currentCount + 1);
+        };
+
+        window.hideDriverDirectionCorrectionPanel = function () {
+            const correctionPanel = document.getElementById('activeTripDirectionCorrectionPanel');
+
+            if (!correctionPanel) {
+                return;
+            }
+
+            const warning = document.createElement('div');
+            warning.className = 'alert alert-warning';
+            warning.textContent = 'Direction cannot be changed because trip activity has already started. End the trip and start a new one with the correct direction.';
+            correctionPanel.replaceWith(warning);
+        };
+
+        nonQrBoardingForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            setNonQrStatus('Checking student before fallback boarding...', 'info');
+
+            if (nonQrBoardingPreviewButton) {
+                nonQrBoardingPreviewButton.disabled = true;
+            }
+
+            fetch(nonQrBoardingForm.dataset.previewUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': nonQrBoardingForm.querySelector('input[name="_token"]').value,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new FormData(nonQrBoardingForm)
+            })
+                .then(async function (response) {
+                    const payload = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(payload.message || 'Unable to preview non-QR fallback boarding.');
+                    }
+
+                    return payload;
+                })
+                .then(function (payload) {
+                    const preview = payload.data && payload.data.boarding_preview;
+
+                    if (!preview) {
+                        throw new Error('No boarding preview was returned.');
+                    }
+
+                    pendingNonQrPreview = preview;
+                    fillNonQrReview(preview);
+                    setNonQrStatus(payload.message || 'Review the student details before confirming.', 'success');
+
+                    if (nonQrReviewModal) {
+                        nonQrReviewModal.show();
+                    }
+                })
+                .catch(function (error) {
+                    setNonQrStatus(error.message || 'Unable to preview non-QR fallback boarding.', 'danger');
+                })
+                .finally(function () {
+                    if (nonQrBoardingPreviewButton) {
+                        nonQrBoardingPreviewButton.disabled = false;
+                    }
+                });
+        });
+
+        if (nonQrConfirmBoardingButton) {
+            nonQrConfirmBoardingButton.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (!pendingNonQrPreview) {
+                    setNonQrStatus('No fallback preview is ready for confirmation.', 'warning');
+                    return;
+                }
+
+                nonQrConfirmBoardingButton.disabled = true;
+                nonQrConfirmBoardingButton.textContent = 'Confirming...';
+
+                fetch(nonQrBoardingForm.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': nonQrBoardingForm.querySelector('input[name="_token"]').value,
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: new FormData(nonQrBoardingForm)
+                })
+                    .then(async function (response) {
+                        const payload = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(payload.message || 'Unable to confirm non-QR fallback boarding.');
+                        }
+
+                        return payload;
+                    })
+                    .then(function (payload) {
+                        const boardingLog = payload.data && payload.data.boarding_log;
+                        const visibleBoardingLog = {
+                            ...(boardingLog || {}),
+                            pickup_point_name: pendingNonQrPreview.pickup_point_name || '-',
+                            boarded_at: boardingLog && boardingLog.boarded_at
+                                ? new Date(boardingLog.boarded_at).toLocaleString()
+                                : '-'
+                        };
+
+                        showNonQrSuccess(visibleBoardingLog);
+                        prependNonQrBoardingLogRow(visibleBoardingLog);
+                        incrementNonQrBoardingSummary();
+                        window.hideDriverDirectionCorrectionPanel?.();
+                        setNonQrStatus(payload.message || 'Boarding logged successfully.', 'success');
+                        nonQrBoardingForm.reset();
+                        pendingNonQrPreview = null;
+                    })
+                    .catch(function (error) {
+                        setNonQrStatus(error.message || 'Unable to confirm non-QR fallback boarding.', 'danger');
+                        nonQrConfirmBoardingButton.disabled = false;
+                        nonQrConfirmBoardingButton.textContent = 'Confirm Boarding';
+                    });
+            });
+        }
+
+        if (nonQrBoardingDoneButton) {
+            nonQrBoardingDoneButton.addEventListener('click', function () {
+                pendingNonQrPreview = null;
+                setNonQrStatus('Ready for the next non-QR fallback boarding when needed.', 'secondary');
+            });
+        }
+
+        nonQrReviewModalElement.addEventListener('hidden.bs.modal', function () {
+            if (!pendingNonQrPreview) {
+                return;
+            }
+
+            pendingNonQrPreview = null;
+
+            if (nonQrConfirmBoardingButton) {
+                nonQrConfirmBoardingButton.disabled = false;
+                nonQrConfirmBoardingButton.textContent = 'Confirm Boarding';
+            }
+
+            setNonQrStatus('Non-QR preview closed. Enter a student ID when ready.', 'secondary');
+        });
+    });
+
     // Current dashboard constants and state
     const DRIVER_ALERT_AUTO_HIDE_MS = 5000;
     document.addEventListener('DOMContentLoaded', function () {
@@ -1851,7 +2401,7 @@ body > main.py-4 {
         const driverQrPreviewUrl = @json(route('driver.qr.validate.preview'));
         const hasActiveTrip = @json((bool) $activeTrip);
         const activeTripDirection = @json($activeTrip?->trip_direction);
-        const driverAssignedBusCanStartTrip = @json(!$busStartBlocked);
+        const driverAssignedBusCanStartTrip = @json(!$busStartBlocked && !$routeStartBlocked);
 
         let html5QrCode = null;
         let scannerRunning = false;
@@ -3003,6 +3553,7 @@ body > main.py-4 {
 
                 if (payload.data && payload.data.boarding_log) {
                     prependRecentBoardingLogRow(payload.data.boarding_log);
+                    window.hideDriverDirectionCorrectionPanel?.();
                 }
 
                 if (payload.data && payload.data.boarding_confirmation) {
@@ -3182,6 +3733,9 @@ body > main.py-4 {
                 }
 
                 const waitingStates = snapshot.active_waiting_states ?? [];
+                if ((snapshot.active_trip_boarding_count ?? 0) > 0 || waitingStates.length > 0) {
+                    window.hideDriverDirectionCorrectionPanel?.();
+                }
                 const newCount = waitingStates.length;
                 const stickyBanner = document.getElementById('driverStickyWaitingBanner');
                 const stickyText = document.getElementById('stickyWaitingCountText');
@@ -4021,8 +4575,8 @@ body > main.py-4 {
             const routeStartLng = @json($routeStartLng);
             const routeEndLat = @json($routeEndLat);
             const routeEndLng = @json($routeEndLng);
-            const routeEncodedPolyline = @json($driver?->bus?->route?->route_polyline ?? null);
-            const assignedBusName = @json($driver?->bus?->bus_name ?? 'Assigned Bus');
+            const routeEncodedPolyline = @json($operationalRoute?->route_polyline ?? null);
+            const assignedBusName = @json($operationalBus?->bus_name ?? 'Assigned Bus');
 
             loadGoogleMapsApi(googleMapsApiKey)
                 .then(function (googleMaps) {

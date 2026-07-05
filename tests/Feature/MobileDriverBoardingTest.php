@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
@@ -126,6 +127,50 @@ it('rejects pending or rejected students for mobile manual boarding', function (
         ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your barangay.');
 });
 
+it('requires an active trip for mobile manual boarding', function () {
+    $context = mobileDriverBoardingContext();
+    $context['trip']->update([
+        'trip_status' => 'ended',
+        'ended_at' => now(),
+    ]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/boarding', [
+            'student_id_number' => $context['student']->student_id_number,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('message', 'Start an active trip before using non-QR fallback boarding.');
+
+    expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(0);
+});
+
+it('previews mobile non-qr fallback boarding without writing records', function () {
+    $context = mobileDriverBoardingContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson(route('api.mobile.driver.boarding.preview'), [
+            'student_id_number' => $context['student']->student_id_number,
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_preview.student_name', $context['student']->full_name)
+        ->assertJsonPath('data.boarding_preview.student_id_number', $context['student']->student_id_number)
+        ->assertJsonPath('data.boarding_preview.pickup_point_name', $context['pickupPoint']->pickup_point_name)
+        ->assertJsonPath('data.boarding_preview.bus_name', $context['bus']->bus_name)
+        ->assertJsonPath('data.boarding_preview.route_name', $context['route']->route_name)
+        ->assertJsonPath('data.boarding_preview.trip_id', $context['trip']->id)
+        ->assertJsonPath('data.boarding_preview.trip_direction', 'Outbound (Barangay to School)')
+        ->assertJsonMissing(['email' => $context['student']->email])
+        ->assertJsonMissing(['contact_number' => $context['student']->contact_number])
+        ->assertJsonMissing(['student_id_photo' => $context['student']->student_id_photo]);
+
+    expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(0);
+    expect(AuditLog::where('student_id', $context['student']->id)->count())->toBe(0);
+});
+
 it('creates a boarding log for an approved same-barangay student via mobile manual boarding', function () {
     $context = mobileDriverBoardingContext();
     $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
@@ -232,6 +277,61 @@ it('keeps existing web manual boarding route redirect behavior unchanged', funct
         'student_id' => $context['student']->id,
         'driver_id' => $context['driver']->id,
         'scan_source' => 'manual',
+    ]);
+});
+
+it('previews web non-qr fallback boarding without writing records', function () {
+    $context = mobileDriverBoardingContext();
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.boarding.preview'), [
+            'student_id_number' => $context['student']->student_id_number,
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_preview.student_name', $context['student']->full_name)
+        ->assertJsonPath('data.boarding_preview.student_id_number', $context['student']->student_id_number)
+        ->assertJsonPath('data.boarding_preview.pickup_point_name', $context['pickupPoint']->pickup_point_name)
+        ->assertJsonPath('data.boarding_preview.bus_name', $context['bus']->bus_name)
+        ->assertJsonPath('data.boarding_preview.route_name', $context['route']->route_name)
+        ->assertJsonPath('data.boarding_preview.trip_id', $context['trip']->id)
+        ->assertJsonPath('data.boarding_preview.trip_direction', 'Outbound (Barangay to School)')
+        ->assertJsonMissing(['email' => $context['student']->email])
+        ->assertJsonMissing(['contact_number' => $context['student']->contact_number])
+        ->assertJsonMissing(['student_id_photo' => $context['student']->student_id_photo]);
+
+    expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(0);
+    expect(AuditLog::where('student_id', $context['student']->id)->count())->toBe(0);
+});
+
+it('confirms web non-qr fallback boarding with a json response', function () {
+    $context = mobileDriverBoardingContext();
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.boarding.store'), [
+            'student_id_number' => $context['student']->student_id_number,
+        ])
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('message', 'Boarding logged successfully.')
+        ->assertJsonPath('data.boarding_log.student_name', $context['student']->full_name)
+        ->assertJsonPath('data.boarding_log.student_id_number', $context['student']->student_id_number)
+        ->assertJsonPath('data.boarding_log.bus_name', $context['bus']->bus_name)
+        ->assertJsonPath('data.boarding_log.trip_id', $context['trip']->id)
+        ->assertJsonPath('data.boarding_log.scan_source', 'manual');
+
+    $this->assertDatabaseHas('boarding_logs', [
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'scan_source' => 'manual',
+    ]);
+
+    $this->assertDatabaseHas('audit_logs', [
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'action_type' => 'manual_boarding_logged',
     ]);
 });
 

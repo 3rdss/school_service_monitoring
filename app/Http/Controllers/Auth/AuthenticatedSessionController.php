@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\FcmToken;
+use App\Models\Driver;
+use App\Models\Trip;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
@@ -29,12 +31,19 @@ class AuthenticatedSessionController extends Controller
 
         $user = Auth::user();
 
-        if (!$user->is_active) {
+        if (!$user->is_active && !$this->inactiveDriverCanFinishActiveTrip($user)) {
             Auth::logout();
 
             return back()->withErrors([
                 'email' => 'Your account is inactive. Please contact the administrator.',
             ]);
+        }
+
+        if (!$user->is_active) {
+            session()->flash(
+                'warning',
+                'Your account is inactive. Please finish and end the current trip. Access will be blocked after the trip ends.'
+            );
         }
 
         return redirect()->intended(route('dashboard', absolute: false));
@@ -62,5 +71,23 @@ class AuthenticatedSessionController extends Controller
                 'Pragma' => 'no-cache',
                 'Expires' => '0',
             ]);
+    }
+
+    private function inactiveDriverCanFinishActiveTrip($user): bool
+    {
+        if ($user->role !== 'driver') {
+            return false;
+        }
+
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            return false;
+        }
+
+        return Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
     }
 }

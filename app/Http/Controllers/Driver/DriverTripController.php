@@ -54,6 +54,14 @@ class DriverTripController extends Controller
             abort(404);
         }
 
+        if (!$user->is_active && $request->input('trip_action') !== 'correct_direction') {
+            return $this->tripErrorResponse(
+                $request,
+                'Your account is inactive. You can only finish the current active trip.',
+                403
+            );
+        }
+
         if (!$driver->bus_id) {
             return $this->tripErrorResponse($request, 'You do not have an assigned bus yet.');
         }
@@ -548,6 +556,29 @@ class DriverTripController extends Controller
         }
 
         $this->notifyBusArrivedAtDestination($trip->fresh());
+
+        if (!$user->is_active && $this->shouldReturnJson($request)) {
+            $user->tokens()->delete();
+
+            return response()->json([
+                'message' => $successMessage . ' Your account is inactive, so mobile access is now blocked.',
+                'trip' => $this->tripPayload($trip->fresh()),
+                'account_inactive_after_trip' => true,
+            ]);
+        }
+
+        if (!$user->is_active && !$this->shouldReturnJson($request)) {
+            Auth::guard('web')->logout();
+
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'email' => 'Your account is inactive. The current trip has ended, so access is now blocked.',
+                ]);
+        }
 
         return $this->tripSuccessResponse($request, $successMessage, $trip->fresh());
     }

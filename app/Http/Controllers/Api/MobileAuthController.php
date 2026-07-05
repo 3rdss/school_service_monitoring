@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
+use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class MobileAuthController extends Controller
             ]);
         }
 
-        if (!$user->is_active) {
+        if (!$user->is_active && !$this->inactiveDriverCanFinishActiveTrip($user)) {
             throw ValidationException::withMessages([
                 'email' => ['This account is inactive. Please contact your administrator.'],
             ]);
@@ -149,5 +150,23 @@ class MobileAuthController extends Controller
             'bus_id' => $driver->bus_id,
             'is_active' => (bool) $driver->is_active,
         ];
+    }
+
+    private function inactiveDriverCanFinishActiveTrip(User $user): bool
+    {
+        if ($user->role !== 'driver') {
+            return false;
+        }
+
+        $driver = Driver::where('user_id', $user->id)->first();
+
+        if (!$driver) {
+            return false;
+        }
+
+        return Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
     }
 }

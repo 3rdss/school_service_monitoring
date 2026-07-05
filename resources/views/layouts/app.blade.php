@@ -224,7 +224,7 @@
 
             body > main.py-4 {
                 padding-top: 4.5rem !important;
-                padding-bottom: max(8rem, 60vh) !important;
+                padding-bottom: max(4rem, 14vh) !important;
             }
 
             .admin-mobile-header {

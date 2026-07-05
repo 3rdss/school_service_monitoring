@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class DriverManagementController extends Controller
             'email' => 'required|email|max:255|unique:users,email|unique:drivers,email',
             'password' => 'required|string|min:8|confirmed',
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
             'bus_id' => 'nullable|exists:buses,id',
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
@@ -61,7 +62,7 @@ class DriverManagementController extends Controller
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
-            'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
+            'license_number.regex' => 'License number must follow this format: A01-00-123456',
         ]);
 
         $busId = null;
@@ -144,7 +145,7 @@ class DriverManagementController extends Controller
             'email' => 'required|email|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
             'password' => 'nullable|string|min:8|confirmed',
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-[A-Z0-9]{6}$/'],
+            'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
             'bus_id' => 'nullable|exists:buses,id',
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
@@ -152,7 +153,7 @@ class DriverManagementController extends Controller
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
-            'license_number.regex' => 'License number must follow this format: A01-00-XXXXXX',
+            'license_number.regex' => 'License number must follow this format: A01-00-123456',
         ]);
 
         $busId = null;
@@ -186,7 +187,7 @@ class DriverManagementController extends Controller
             'barangay_id' => $admin->barangay_id,
         ]);
 
-        if (!$validated['is_active']) {
+        if (!$validated['is_active'] && !$this->driverHasActiveTrip($driver)) {
             $driver->user->tokens()->delete();
         }
 
@@ -279,5 +280,13 @@ class DriverManagementController extends Controller
         return redirect()
             ->route('admin.drivers.index')
             ->with('success', 'Driver permanently deleted successfully.');
+    }
+
+    private function driverHasActiveTrip(Driver $driver): bool
+    {
+        return Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
     }
 }

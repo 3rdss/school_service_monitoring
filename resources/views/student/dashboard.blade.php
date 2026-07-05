@@ -367,7 +367,7 @@
 
             .student-dashboard main.container {
                 padding-top: 5rem !important;
-                padding-bottom: max(8rem, 60vh) !important;
+                padding-bottom: max(4rem, 14vh) !important;
             }
 
             .student-shell {
@@ -2182,15 +2182,7 @@
                     }
 
                     if (target) {
-                        let targetSnapIndex = 0;
-                        let minTargetDist = Infinity;
-                        for (let i = 0; i < path.getLength(); i++) {
-                            const d = googleMaps.geometry.spherical.computeDistanceBetween(target, path.getAt(i));
-                            if (d < minTargetDist) {
-                                minTargetDist = d;
-                                targetSnapIndex = i;
-                            }
-                        }
+                        const targetSnapIndex = nearestPathIndexWithEndpointSnap(googleMaps, path, target).index;
 
                         const distToPickup = calculateRemainingDist(googleMaps, busPos, busSnapIndex, targetSnapIndex, path);
                         const pickupResult = getDurationSeconds(targetSnapIndex);
@@ -2258,6 +2250,34 @@
                         }
                     }
                     return total;
+                }
+
+                function nearestPathIndexWithEndpointSnap(googleMaps, path, point, endpointSnapMeters = 120) {
+                    if (path.getLength() > 1) {
+                        const startDistance = googleMaps.geometry.spherical.computeDistanceBetween(point, path.getAt(0));
+                        const endDistance = googleMaps.geometry.spherical.computeDistanceBetween(point, path.getAt(path.getLength() - 1));
+
+                        if (startDistance <= endpointSnapMeters) {
+                            return { index: 0, distance: startDistance };
+                        }
+
+                        if (endDistance <= endpointSnapMeters) {
+                            return { index: path.getLength() - 1, distance: endDistance };
+                        }
+                    }
+
+                    let nearestIndex = 0;
+                    let nearestDistance = Infinity;
+
+                    for (let i = 0; i < path.getLength(); i++) {
+                        const distance = googleMaps.geometry.spherical.computeDistanceBetween(point, path.getAt(i));
+                        if (distance < nearestDistance) {
+                            nearestDistance = distance;
+                            nearestIndex = i;
+                        }
+                    }
+
+                    return { index: nearestIndex, distance: nearestDistance };
                 }
 
                 function buildMap(googleMaps) {

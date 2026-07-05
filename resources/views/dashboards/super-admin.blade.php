@@ -367,7 +367,7 @@
 
             body > .container.py-5 {
                 padding-top: 5rem !important;
-                padding-bottom: max(8rem, 60vh) !important;
+                padding-bottom: max(4rem, 14vh) !important;
             }
 
             .owner-panel {

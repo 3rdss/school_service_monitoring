@@ -1,7 +1,11 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\Bus;
+use App\Models\Driver;
+use App\Models\RouteModel;
 use App\Models\Student;
+use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -66,6 +70,41 @@ it('rejects mobile login for inactive users', function () {
         ->assertJsonValidationErrors('email');
 
     expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+it('allows an inactive driver to login only when finishing an active trip', function () {
+    $barangay = mobileAuthBarangay();
+    $route = mobileAuthRoute($barangay->id);
+    $bus = mobileAuthBus($barangay->id, $route->id);
+    $driverUser = mobileAuthUser('driver', $barangay->id, [
+        'email' => 'mobile-inactive-driver-trip@example.test',
+        'is_active' => false,
+    ]);
+    $driver = mobileAuthDriver($barangay->id, $driverUser->id, $bus->id, [
+        'is_active' => false,
+    ]);
+
+    Trip::create([
+        'barangay_id' => $barangay->id,
+        'driver_id' => $driver->id,
+        'bus_id' => $bus->id,
+        'route_model_id' => $route->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $this->postJson('/api/mobile/login', [
+        'email' => 'mobile-inactive-driver-trip@example.test',
+        'password' => 'password',
+    ])->assertOk()
+        ->assertJsonPath('user.role', 'driver')
+        ->assertJsonPath('user.is_active', false)
+        ->assertJsonPath('profile.id', $driver->id)
+        ->assertJsonPath('profile.is_active', false);
+
+    expect(PersonalAccessToken::query()->count())->toBe(1);
 });
 
 it('allows a pending student to login but returns pending status', function () {
@@ -219,5 +258,43 @@ function mobileAuthStudent(int $barangayId, int $userId, array $overrides = []):
         'student_id_photo' => null,
         'status' => 'pending',
         'is_approved' => false,
+    ], $overrides));
+}
+
+function mobileAuthRoute(int $barangayId): RouteModel
+{
+    return RouteModel::create([
+        'barangay_id' => $barangayId,
+        'route_name' => 'Mobile Auth Route ' . fake()->unique()->numberBetween(1000, 9999),
+        'start_latitude' => 14.6000000,
+        'start_longitude' => 121.0000000,
+        'end_latitude' => 14.7000000,
+        'end_longitude' => 121.1000000,
+    ]);
+}
+
+function mobileAuthBus(int $barangayId, int $routeId): Bus
+{
+    return Bus::create([
+        'barangay_id' => $barangayId,
+        'route_id' => $routeId,
+        'bus_name' => 'Mobile Auth Bus',
+        'plate_number' => 'MAB-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+}
+
+function mobileAuthDriver(int $barangayId, int $userId, int $busId, array $overrides = []): Driver
+{
+    return Driver::create(array_merge([
+        'user_id' => $userId,
+        'barangay_id' => $barangayId,
+        'bus_id' => $busId,
+        'full_name' => 'Mobile Auth Driver',
+        'email' => 'mobile-auth-driver-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09172222222',
+        'license_number' => 'MAD-DL-' . fake()->unique()->numberBetween(10000, 99999),
+        'is_active' => true,
     ], $overrides));
 }

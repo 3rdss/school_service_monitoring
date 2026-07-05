@@ -1,6 +1,57 @@
 @extends('layouts.app')
 
 @section('content')
+<style>
+    .driver-password-field {
+        position: relative;
+    }
+
+    .driver-password-field .form-control {
+        padding-right: 3.25rem;
+    }
+
+    .driver-password-toggle {
+        position: absolute;
+        top: 50%;
+        right: .35rem;
+        z-index: 5;
+        width: 2.5rem;
+        height: 2.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        color: #6c757d;
+        background: transparent;
+        border: 0;
+        transform: translateY(-50%);
+    }
+
+    .driver-password-toggle:hover,
+    .driver-password-toggle:focus {
+        color: #14532d;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .driver-password-toggle .icon-visible {
+        display: none;
+    }
+
+    .driver-password-toggle.is-visible .icon-hidden {
+        display: none;
+    }
+
+    .driver-password-toggle.is-visible .icon-visible {
+        display: inline-flex;
+    }
+
+    .driver-password-field .form-control::-ms-reveal,
+    .driver-password-field .form-control::-ms-clear {
+        display: none;
+    }
+</style>
+
 <div class="container py-5">
     <div class="mb-3">
         <h1 class="mb-1">Edit Driver</h1>
@@ -74,25 +125,50 @@
                             id="license_number"
                             class="form-control @error('license_number') is-invalid @enderror"
                             value="{{ old('license_number', $driver->license_number) }}"
-                            placeholder="Example: A01-00-XXXXXX"
+                            placeholder="Example: A01-00-123456"
                             maxlength="13"
                             required
                         >
                         @error('license_number')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @else
-                            <div class="form-text">Format: A01-00-XXXXXX</div>
+                            <div class="form-text">Required format: A01-00-123456.</div>
                         @enderror
                     </div>
 
                     <div class="col-md-6">
                         <label for="password" class="form-label">New Password</label>
-                        <input
-                            type="password"
-                            name="password"
-                            id="password"
-                            class="form-control @error('password') is-invalid @enderror"
-                        >
+                        <div class="driver-password-field">
+                            <input
+                                type="password"
+                                name="password"
+                                id="password"
+                                class="form-control @error('password') is-invalid @enderror"
+                                autocomplete="new-password"
+                            >
+                            <button
+                                type="button"
+                                class="btn driver-password-toggle"
+                                data-password-toggle="password"
+                                aria-label="Show new password"
+                                aria-controls="password"
+                            >
+                                <span class="icon-hidden" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12"></path>
+                                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                        <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a10.76 10.76 0 0 0 5.39-1.61"></path>
+                                        <path d="m2 2 20 20"></path>
+                                    </svg>
+                                </span>
+                                <span class="icon-visible" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </span>
+                            </button>
+                        </div>
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -101,12 +177,37 @@
 
                     <div class="col-md-6">
                         <label for="password_confirmation" class="form-label">Confirm New Password</label>
-                        <input
-                            type="password"
-                            name="password_confirmation"
-                            id="password_confirmation"
-                            class="form-control"
-                        >
+                        <div class="driver-password-field">
+                            <input
+                                type="password"
+                                name="password_confirmation"
+                                id="password_confirmation"
+                                class="form-control"
+                                autocomplete="new-password"
+                            >
+                            <button
+                                type="button"
+                                class="btn driver-password-toggle"
+                                data-password-toggle="password_confirmation"
+                                aria-label="Show password confirmation"
+                                aria-controls="password_confirmation"
+                            >
+                                <span class="icon-hidden" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12"></path>
+                                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                        <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a10.76 10.76 0 0 0 5.39-1.61"></path>
+                                        <path d="m2 2 20 20"></path>
+                                    </svg>
+                                </span>
+                                <span class="icon-visible" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </span>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="col-md-6">
@@ -203,6 +304,21 @@
                 this.value = pastedText.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);
             });
         }
+
+        document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+            const input = document.getElementById(button.getAttribute('data-password-toggle'));
+
+            if (!input) {
+                return;
+            }
+
+            button.addEventListener('click', function () {
+                const showPassword = input.type === 'password';
+                input.type = showPassword ? 'text' : 'password';
+                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                button.classList.toggle('is-visible', showPassword);
+            });
+        });
     });
 </script>
 @endsection

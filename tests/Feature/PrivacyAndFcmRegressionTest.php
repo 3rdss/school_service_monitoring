@@ -400,7 +400,7 @@ it('marks system-created driver users as approved', function () {
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'contact_number' => '09179876543',
-            'license_number' => 'A01-00-ABC123',
+            'license_number' => 'A01-00-123456',
             'bus_id' => null,
             'notes' => null,
             'is_active' => true,
@@ -605,7 +605,7 @@ it('revokes driver mobile tokens when a driver is deactivated or deleted', funct
         'full_name' => 'Token Revoke Driver',
         'email' => 'driver-token-revoke@example.test',
         'contact_number' => '09171234567',
-        'license_number' => 'A01-00-ABC123',
+        'license_number' => 'A01-00-123456',
         'is_active' => true,
     ]);
 
@@ -616,7 +616,7 @@ it('revokes driver mobile tokens when a driver is deactivated or deleted', funct
             'full_name' => 'Token Revoke Driver',
             'email' => 'driver-token-revoke@example.test',
             'contact_number' => '09171234567',
-            'license_number' => 'A01-00-ABC123',
+            'license_number' => 'A01-00-123456',
             'bus_id' => null,
             'notes' => null,
             'is_active' => false,

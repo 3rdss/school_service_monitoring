@@ -118,6 +118,9 @@ Route::prefix('mobile')->group(function (): void {
                 Route::post('/driver/location/update', [DriverLocationController::class, 'update'])
                     ->name('api.mobile.driver.location.update');
 
+                Route::post('/driver/boarding/preview', [DriverBoardingController::class, 'preview'])
+                    ->name('api.mobile.driver.boarding.preview');
+
                 Route::post('/driver/boarding', [DriverBoardingController::class, 'store'])
                     ->name('api.mobile.driver.boarding.store');
 
@@ -126,6 +129,9 @@ Route::prefix('mobile')->group(function (): void {
 
                 Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
                     ->name('api.mobile.driver.waiting-states.done');
+
+                Route::post('/driver/qr-validation/preview', [DriverQrValidationController::class, 'preview'])
+                    ->name('api.mobile.driver.qr-validation.preview');
 
                 Route::post('/driver/qr-validation', [DriverQrValidationController::class, 'store'])
                     ->name('api.mobile.driver.qr-validation.store');

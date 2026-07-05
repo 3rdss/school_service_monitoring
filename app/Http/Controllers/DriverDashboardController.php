@@ -45,20 +45,24 @@ class DriverDashboardController extends Controller
         $suggestedTripDirectionLabel = null;
         $suggestedTripDirectionHighlight = null;
         $tripDirectionSuggestionMessage = 'No matching schedule found today. Please choose manually.';
+        $driverAccountInactiveWithActiveTrip = false;
 
         if ($driver) {
-            if ($driver->bus && $driver->bus->route) {
-                $routeStartLat = $driver->bus->route->start_latitude;
-                $routeStartLng = $driver->bus->route->start_longitude;
-                $routeEndLat = $driver->bus->route->end_latitude;
-                $routeEndLng = $driver->bus->route->end_longitude;
-            }
-
-            $activeTrip = Trip::where('driver_id', $driver->id)
+            $activeTrip = Trip::with(['bus', 'route'])
+                ->where('driver_id', $driver->id)
                 ->where('trip_status', 'active')
                 ->whereNull('ended_at')
                 ->latest('id')
                 ->first();
+
+            $operationalRoute = $activeTrip?->route ?? $driver->bus?->route;
+
+            if ($operationalRoute) {
+                $routeStartLat = $operationalRoute->start_latitude;
+                $routeStartLng = $operationalRoute->start_longitude;
+                $routeEndLat = $operationalRoute->end_latitude;
+                $routeEndLng = $operationalRoute->end_longitude;
+            }
 
             if ($activeTrip) {
                 $activeTripBoardingCount = BoardingLog::where('trip_id', $activeTrip->id)->count();
@@ -106,8 +110,12 @@ class DriverDashboardController extends Controller
             $suggestedTripDirectionHighlight = $tripDirectionSuggestion['highlight'] ?? null;
             $tripDirectionSuggestionMessage = $tripDirectionSuggestion['message'];
 
-            $pickupPointsForMap = $this->buildPickupPointsForMap($driver, $user->barangay_id);
+            $pickupPointsForMap = $this->buildPickupPointsForMap($driver, $user->barangay_id, $activeTrip);
         }
+
+        $driverAccountInactiveWithActiveTrip = $driver
+            && !$user->is_active
+            && $activeTrip;
 
         return view('driver.dashboard', compact(
             'driver',
@@ -130,7 +138,8 @@ class DriverDashboardController extends Controller
             'suggestedTripDirection',
             'suggestedTripDirectionLabel',
             'suggestedTripDirectionHighlight',
-            'tripDirectionSuggestionMessage'
+            'tripDirectionSuggestionMessage',
+            'driverAccountInactiveWithActiveTrip'
         ));
     }
 
@@ -203,16 +212,22 @@ class DriverDashboardController extends Controller
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$driver || !$driver->bus || !$driver->bus->route_id) {
+        if (!$driver) {
             return response()->json([
                 'success' => true,
                 'pickup_points' => [],
             ]);
         }
 
+        $activeTrip = Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
         return response()->json([
             'success' => true,
-            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id),
+            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id, $activeTrip),
         ]);
     }
 
@@ -254,7 +269,7 @@ class DriverDashboardController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'driver_bus_id' => $driver?->bus_id,
+                'driver_bus_id' => $activeTrip?->bus_id ?? $driver?->bus_id,
                 'active_trip_boarding_count' => $boardingCount,
                 'waiting_counts' => $waitingCountsByPickupPoint->map(function ($count, $pickupPointName) {
                     return [
@@ -285,12 +300,11 @@ class DriverDashboardController extends Controller
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
-        if ($driver?->bus_id) {
-            $query->where('bus_id', $driver->bus_id);
-        }
-
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } elseif ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->latest('requested_at')->get();
@@ -303,12 +317,11 @@ class DriverDashboardController extends Controller
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
-        if ($driver?->bus_id) {
-            $query->where('bus_id', $driver->bus_id);
-        }
-
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } elseif ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->get()
@@ -330,14 +343,17 @@ class DriverDashboardController extends Controller
             ->exists();
     }
 
-    private function buildPickupPointsForMap(Driver $driver, int $barangayId): array
+    private function buildPickupPointsForMap(Driver $driver, int $barangayId, ?Trip $activeTrip = null): array
     {
-        if (!$driver->bus || !$driver->bus->route_id) {
+        $routeModelId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $busId = $activeTrip?->bus_id ?? $driver->bus_id;
+
+        if (!$routeModelId || !$busId) {
             return [];
         }
 
         $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
-            ->where('route_model_id', $driver->bus->route_id)
+            ->where('route_model_id', $routeModelId)
             ->orderBy('stop_order')
             ->orderBy('pickup_point_name')
             ->get();
@@ -345,7 +361,7 @@ class DriverDashboardController extends Controller
         $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
             ->where('barangay_id', $barangayId)
             ->where('is_active', true)
-            ->where('bus_id', $driver->bus_id)
+            ->where('bus_id', $busId)
             ->whereIn('action_type', ['wait_request', 'im_here'])
             ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
             ->get()

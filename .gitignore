@@ -20,6 +20,9 @@ Thumbs.db
 
 /phpunit.result.cache
 
+# Local database backups / phpMyAdmin exports
+/*.sql
+
 /public/hot
 /public/mix-manifest.json
 

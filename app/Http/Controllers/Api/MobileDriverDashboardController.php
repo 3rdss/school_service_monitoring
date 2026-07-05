@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Driver;
 use App\Models\PickupPoint;
@@ -89,7 +90,7 @@ class MobileDriverDashboardController extends Controller
                 'current_status' => $this->currentStatus($driver, $activeTrip),
                 'status_message' => $this->statusMessage($driver, $activeTrip),
             ],
-            'assigned_bus' => $this->busPayload($driver->bus),
+            'assigned_bus' => $this->busPayload($activeTrip?->bus ?? $driver->bus),
             'active_trip' => $this->tripPayload($activeTrip),
             'active_trip_boarding_count' => $activeTripBoardingCount,
             'active_trip_direction_correction' => [
@@ -109,7 +110,7 @@ class MobileDriverDashboardController extends Controller
                     'count' => $count,
                 ];
             })->values()->all(),
-            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id),
+            'pickup_points' => $this->buildPickupPointsForMap($driver, $user->barangay_id, $activeTrip),
             'recent_boarding_logs' => $recentBoardingLogs->map(fn (BoardingLog $boardingLog): array => $this->boardingLogPayload($boardingLog))->values()->all(),
             'visible_schedules' => $visibleSchedules->map(fn (Schedule $schedule): array => $this->schedulePayload($schedule))->values()->all(),
             'announcements' => $announcements->map(fn (Announcement $announcement): array => $this->announcementPayload($announcement))->values()->all(),
@@ -177,7 +178,16 @@ class MobileDriverDashboardController extends Controller
             'ended_at' => optional($trip->ended_at)?->toIso8601String(),
             'bus_name' => $trip->bus?->bus_name,
             'route_name' => $trip->route?->route_name,
+            'departed_for_barangay_route' => $this->hasDepartedForBarangayRoute($trip),
         ];
+    }
+
+    private function hasDepartedForBarangayRoute(Trip $trip): bool
+    {
+        return $trip->trip_direction === 'return'
+            && AuditLog::where('trip_id', $trip->id)
+                ->where('action_type', 'trip_departed_barangay_route')
+                ->exists();
     }
 
     private function waitingStatePayload(StudentWaitingState $waitingState): array
@@ -257,15 +267,21 @@ class MobileDriverDashboardController extends Controller
     private function statusMessage(Driver $driver, ?Trip $activeTrip): ?string
     {
         if (!$driver->is_active) {
-            return 'Driver account is inactive.';
+            return $activeTrip
+                ? 'Your account is inactive. You can continue current-trip tools and end this trip. Access will be blocked after the trip ends.'
+                : 'Driver account is inactive.';
         }
 
         if (!$driver->bus) {
-            return 'No assigned bus is available for this driver.';
+            return $activeTrip
+                ? 'No bus is currently assigned to your driver account. Current-trip tools remain available until you end this trip.'
+                : 'No assigned bus is available for this driver.';
         }
 
         if (!$driver->bus->route) {
-            return 'Assigned bus has no route yet.';
+            return $activeTrip
+                ? 'Assigned bus has no route now. Current-trip tools remain available until you end this trip.'
+                : 'Assigned bus has no route yet.';
         }
 
         if ($driver->bus->status !== 'available') {
@@ -300,11 +316,15 @@ class MobileDriverDashboardController extends Controller
 
     private function canOperateDashboard(Driver $driver, ?Trip $activeTrip): bool
     {
+        if ($activeTrip) {
+            return true;
+        }
+
         if (!$driver->is_active || !$driver->bus || !$driver->bus->route) {
             return false;
         }
 
-        return $activeTrip !== null || $driver->bus->status === 'available';
+        return $driver->bus->status === 'available';
     }
 
     private function resolveTripDirectionSuggestion(?Driver $driver, int $barangayId): array
@@ -375,12 +395,11 @@ class MobileDriverDashboardController extends Controller
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
-        if ($driver?->bus_id) {
-            $query->where('bus_id', $driver->bus_id);
-        }
-
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } elseif ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->latest('requested_at')->get();
@@ -393,12 +412,11 @@ class MobileDriverDashboardController extends Controller
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
 
-        if ($driver?->bus_id) {
-            $query->where('bus_id', $driver->bus_id);
-        }
-
         if ($activeTrip) {
+            $query->where('bus_id', $activeTrip->bus_id);
             $query->where('route_model_id', $activeTrip->route_model_id);
+        } elseif ($driver?->bus_id) {
+            $query->where('bus_id', $driver->bus_id);
         }
 
         return $query->get()
@@ -420,14 +438,17 @@ class MobileDriverDashboardController extends Controller
             ->exists();
     }
 
-    private function buildPickupPointsForMap(Driver $driver, int $barangayId): array
+    private function buildPickupPointsForMap(Driver $driver, int $barangayId, ?Trip $activeTrip = null): array
     {
-        if (!$driver->bus || !$driver->bus->route_id) {
+        $routeModelId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $busId = $activeTrip?->bus_id ?? $driver->bus_id;
+
+        if (!$routeModelId || !$busId) {
             return [];
         }
 
         $pickupPoints = PickupPoint::where('barangay_id', $barangayId)
-            ->where('route_model_id', $driver->bus->route_id)
+            ->where('route_model_id', $routeModelId)
             ->orderBy('stop_order')
             ->orderBy('pickup_point_name')
             ->get();
@@ -435,7 +456,7 @@ class MobileDriverDashboardController extends Controller
         $activeStatesByPickupPointId = StudentWaitingState::with('pickupPoint')
             ->where('barangay_id', $barangayId)
             ->where('is_active', true)
-            ->where('bus_id', $driver->bus_id)
+            ->where('bus_id', $busId)
             ->whereIn('action_type', ['wait_request', 'im_here'])
             ->whereIn('pickup_point_id', $pickupPoints->pluck('id'))
             ->get()

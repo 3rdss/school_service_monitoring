@@ -168,6 +168,36 @@ it('ends an active mobile driver trip successfully', function () {
         ->and(AuditLog::where('trip_id', $trip->id)->where('action_type', 'trip_ended')->exists())->toBeTrue();
 });
 
+it('revokes mobile access after an inactive driver ends the current active trip', function () {
+    $context = mobileDriverTripContext();
+    $context['driverUser']->update(['is_active' => false]);
+    $context['driver']->update(['is_active' => false]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $trip = mobileDriverTripActiveTrip($context);
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($trip) {
+        $mock->shouldReceive('syncTripEnded')
+            ->once()
+            ->withArgs(fn ($syncedTrip) => $syncedTrip->id === $trip->id)
+            ->andReturnNull();
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/trips/end')
+        ->assertOk()
+        ->assertJsonPath('account_inactive_after_trip', true)
+        ->assertJsonPath('trip.id', $trip->id)
+        ->assertJsonPath('trip.trip_status', 'ended');
+
+    expect($context['driverUser']->tokens()->count())->toBe(0);
+
+    auth()->forgetGuards();
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertUnauthorized();
+});
+
 it('rejects ending a mobile driver trip when no active trip exists', function () {
     $context = mobileDriverTripContext();
     $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
@@ -230,12 +260,44 @@ it('keeps the web end trip action visible when bus status changes during an acti
         ->get(route('driver.dashboard'))
         ->assertOk()
         ->assertSee('Mobile Driver Trip Bus is not available right now.')
-        ->assertSee('Finish and end the current trip when safe.')
+        ->assertSee('Current-trip tools will stay available until you end this trip.')
         ->assertSee('End Trip')
         ->assertSee('Students onboard: 0')
         ->assertSee('id="driverMap"', false)
         ->assertDontSee('Live tracking unavailable')
         ->assertSee((string) $trip->started_at?->format('Y-m-d h:i A'));
+});
+
+it('keeps web current trip tools visible when the driver bus assignment is removed mid trip', function () {
+    $context = mobileDriverTripContext();
+    $trip = mobileDriverTripActiveTrip($context);
+    $context['driver']->update(['bus_id' => null]);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('No bus is currently assigned to your driver account.')
+        ->assertSee('Current-trip tools will stay available until you end this trip.')
+        ->assertSee('End Trip')
+        ->assertSee('id="driverMap"', false)
+        ->assertSee('id="driverQrValidationForm"', false)
+        ->assertDontSee('Live tracking unavailable')
+        ->assertDontSee('QR scanner unavailable')
+        ->assertSee((string) $trip->started_at?->format('Y-m-d h:i A'));
+});
+
+it('blocks web start trip cleanly when the assigned bus has no route and no active trip exists', function () {
+    $context = mobileDriverTripContext();
+    $context['bus']->update(['route_id' => null]);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('Mobile Driver Trip Bus has no route assigned yet.')
+        ->assertSee('Start Trip is disabled until the Barangay Admin assigns a route to this bus.')
+        ->assertSee('Live tracking unavailable')
+        ->assertDontSee('id="driverStartTripForm"', false)
+        ->assertDontSee('id="driverMap"', false);
 });
 
 it('lets a web driver mark a return trip departed for the barangay route once', function () {

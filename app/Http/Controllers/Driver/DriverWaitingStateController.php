@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Driver;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use App\Services\NotificationEventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,8 +25,10 @@ class DriverWaitingStateController extends Controller
         }
 
         $driver = Driver::where('user_id', $user->id)->firstOrFail();
+        $activeTrip = $this->activeTripForDriver($driver);
+        $operationalBusId = $activeTrip?->bus_id ?? $driver->bus_id;
 
-        if (!$driver->bus_id) {
+        if (!$operationalBusId) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -38,7 +41,7 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $driver->bus_id || !$studentWaitingState->is_active) {
+        if ($studentWaitingState->bus_id !== $operationalBusId || !$studentWaitingState->is_active) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -170,8 +173,10 @@ class DriverWaitingStateController extends Controller
         }
 
         $driver = Driver::where('user_id', $user->id)->firstOrFail();
+        $activeTrip = $this->activeTripForDriver($driver);
+        $operationalBusId = $activeTrip?->bus_id ?? $driver->bus_id;
 
-        if (!$driver->bus_id) {
+        if (!$operationalBusId) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -184,7 +189,7 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $driver->bus_id || !$studentWaitingState->is_active) {
+        if ($studentWaitingState->bus_id !== $operationalBusId || !$studentWaitingState->is_active) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -261,5 +266,14 @@ class DriverWaitingStateController extends Controller
                 'user_id' => $userId,
             ]);
         }
+    }
+
+    private function activeTripForDriver(Driver $driver): ?Trip
+    {
+        return Trip::where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
     }
 }

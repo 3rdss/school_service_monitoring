@@ -245,6 +245,7 @@
 
         body > main.py-4 {
             padding-top: 0 !important;
+            padding-bottom: 0 !important;
         }
 
         .parent-mobile-header {
@@ -264,7 +265,7 @@
 
         .parent-dashboard.py-5 {
             padding-top: 5rem !important;
-            padding-bottom: max(8rem, 60vh) !important;
+            padding-bottom: max(4rem, 14vh) !important;
         }
 
         .parent-shell {
@@ -969,7 +970,20 @@
                 return total;
             }
 
-            function nearestPathIndex(googleMaps, path, point) {
+            function nearestPathIndex(googleMaps, path, point, endpointSnapMeters = 120) {
+                if (path.getLength() > 1) {
+                    const startDistance = calculateDistanceMeters(googleMaps, point, path.getAt(0));
+                    const endDistance = calculateDistanceMeters(googleMaps, point, path.getAt(path.getLength() - 1));
+
+                    if (startDistance <= endpointSnapMeters) {
+                        return { index: 0, distance: startDistance };
+                    }
+
+                    if (endDistance <= endpointSnapMeters) {
+                        return { index: path.getLength() - 1, distance: endDistance };
+                    }
+                }
+
                 let nearestIndex = 0;
                 let nearestDistance = Infinity;
 
@@ -1071,6 +1085,14 @@
                         map,
                         title: 'Route Start',
                         label: { text: 'S', color: 'white', fontWeight: 'bold' },
+                        icon: {
+                            path: googleMaps.SymbolPath.CIRCLE,
+                            fillColor: '#0d6efd',
+                            fillOpacity: 1,
+                            strokeWeight: 1,
+                            strokeColor: '#ffffff',
+                            scale: 14,
+                        },
                     });
 
                     new googleMaps.Marker({
@@ -1078,6 +1100,14 @@
                         map,
                         title: 'Route End',
                         label: { text: 'E', color: 'white', fontWeight: 'bold' },
+                        icon: {
+                            path: googleMaps.SymbolPath.CIRCLE,
+                            fillColor: '#dc3545',
+                            fillOpacity: 1,
+                            strokeWeight: 1,
+                            strokeColor: '#ffffff',
+                            scale: 14,
+                        },
                     });
 
                     const routePath = typeof routeEncodedPolyline === 'string'

@@ -226,6 +226,12 @@ DRIVER DASHBOARD CURRENT STATUS:
 - Driver can receive student waiting-state notifications.
 - Driver has wait request response controls.
 - Driver has QR validation and manual boarding flows.
+- Driver Non-QR fallback boarding now mirrors QR preview-close behavior: closing/canceling the review modal before confirmation clears the pending preview, keeps the form ready, and shows `Non-QR preview closed. Enter a student ID when ready.` No boarding log/audit/notification is written unless the driver presses Confirm Boarding.
+- Driver account deactivation is operationally safe: inactive drivers with an active trip can finish current-trip tools and end the trip, but cannot start a new trip. After the trip ends, access is blocked.
+- Mobile API mirrors this inactive-driver rule: inactive drivers can log in/use driver mobile endpoints only while they have an active trip to finish; mobile tokens are revoked after End Trip.
+- Driver current-trip tools are active-trip-context safe: if an admin changes/removes the driver bus assignment, removes the assigned bus route, marks the bus maintenance/not_available, or inactivates the driver during an active trip, map/route/pickup data, QR boarding, manual boarding, wait responses, location updates, and End Trip continue using the active trip's saved bus_id and route_model_id until the driver ends the trip. New trips remain blocked until setup/status is fixed.
+- Flutter driver mobile now mirrors the current-trip safety rule through the mobile API response: active-trip route/bus/pickup context remains available for map/QR/waiting tools until End Trip, while new trip start remains blocked when setup/status is invalid. The Flutter QR entry is disabled unless an active trip exists, matching the web expectation that QR boarding belongs to the current active trip.
+- Flutter driver mobile now mirrors web Non-QR fallback boarding as a real exception-only feature: the driver enters a Student ID Number, previews safe student/trip details through `POST /api/mobile/driver/boarding/preview`, confirms boarding through `POST /api/mobile/driver/boarding`, and the dashboard refreshes recent boarding data after success. The preview endpoint writes no boarding log, audit log, or notification. The mobile Non-QR review/confirmation UI now uses a QR-style modal bottom sheet with full-width/consistent actions (`Review`, `Confirm Boarding`, `Board Next`, `Close`) instead of the older generic alert dialog.
 - Driver waiting-state snapshot polling now has a defensive guard for the abnormal case where a role=driver user has no linked Driver profile record.
 - Driver dashboard still contains some fallback/testing tracking controls that should be cleaned later when the flow is fully final.
 - Driver desktop shell/header/content width and card UI have been polished for consistency with other dashboards while preserving trip, map, QR, waiting request, boarding log, Firestore, FCM, and script behavior.
@@ -346,7 +352,12 @@ CLEANUP / HARDENING SUGGESTIONS:
 6. Confirm route:cache compatibility after avoiding closure routes.
 7. Run php artisan route:cache in a deployment rehearsal later.
 8. Retest Firestore rules after deployment domain/config changes.
-9. Remove or hide driver fallback/testing controls before final release if no longer needed.
+9. Before hosting/final production cleanup, separate real fallback features from development-only tools:
+   - Keep Driver Non-QR fallback boarding in production if the group wants a real backup for broken phones, unreadable QR codes, camera/glare issues, or emergency boarding. It is not just a testing tool because it still requires active trip context, approved same-barangay student lookup, driver confirmation, boarding/audit logging, and notifications.
+   - Hide Driver QR image upload in production if the final paper/demo says QR is scanned from the student's phone. Safe approach: wrap only the image-upload UI in a local-environment Blade guard such as `@env('local') ... @endenv`, so it stays available on the developer laptop but is hidden on hosted production.
+   - Hide the Driver temporary fallback/testing tracking controls in production if normal Start Trip / End Trip / live location behavior is already stable. These are the controls labeled as temporary fallback/testing controls near the driver tracking section, not the Non-QR fallback boarding feature.
+   - Reduce or guard verbose browser `console.log` output before production, especially FCM token logs and driver live-location debug logs. These are not visible buttons; they are developer-console messages that can expose unnecessary technical details or make debugging noisy on hosted builds.
+   - Keep local MySQL/phpMyAdmin SQL backup dumps out of git. Root-level `*.sql` files are ignored; if a SQL dump was already tracked, remove it from tracking with `git rm --cached {filename}` while keeping the local backup file.
 10. Do a final Bootstrap consistency pass only after core regression is stable.
 11. Consider retention cleanup for old notification_events later, but not before deployment needs are clear.
 12. Add mobile API tests when Sanctum/API endpoints are introduced.

@@ -31,7 +31,13 @@ class DriverQrValidationController extends Controller
             ->where('user_id', $user->id)
             ->firstOrFail();
 
-        if (!$driver->bus_id || !$driver->bus) {
+        $activeTrip = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
+        if (!$activeTrip && !$driver->bus_id) {
             return response()->json([
                 'success' => false,
                 'message' => 'No bus is assigned to your account.',
@@ -91,11 +97,6 @@ class DriverQrValidationController extends Controller
             ], 422);
         }
 
-        $activeTrip = Trip::where('driver_id', $driver->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->first();
-
         if (!$activeTrip) {
             return response()->json([
                 'success' => false,
@@ -116,7 +117,7 @@ class DriverQrValidationController extends Controller
         }
 
         $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
-            ->where('bus_id', $driver->bus_id)
+            ->where('bus_id', $activeTrip->bus_id)
             ->where('is_active', true)
             ->first();
 
@@ -129,8 +130,8 @@ class DriverQrValidationController extends Controller
                     'student_id_number' => $student->student_id_number ?? '-',
                     'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? 'Not linked',
                     'boarding_status' => 'Ready to board',
-                    'bus_name' => $driver->bus?->bus_name ?? '-',
-                    'route_name' => $driver->bus?->route?->route_name ?? '-',
+                    'bus_name' => $activeTrip->bus?->bus_name ?? '-',
+                    'route_name' => $activeTrip->route?->route_name ?? '-',
                     'trip_id' => $activeTrip->id,
                     'trip_direction' => $activeTrip->trip_direction,
                     'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
@@ -154,7 +155,13 @@ class DriverQrValidationController extends Controller
             ->where('user_id', $user->id)
             ->firstOrFail();
 
-        if (!$driver->bus_id || !$driver->bus) {
+        $activeTrip = Trip::with(['bus', 'route'])
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->first();
+
+        if (!$activeTrip && !$driver->bus_id) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -262,16 +269,6 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'Student is not approved for boarding.');
         }
 
-        $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
-            ->where('bus_id', $driver->bus_id)
-            ->where('is_active', true)
-            ->first();
-
-        $activeTrip = Trip::where('driver_id', $driver->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->first();
-
         if (!$activeTrip) {
             if ($request->expectsJson()) {
                 return response()->json([
@@ -285,33 +282,36 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'No active trip was found. Start a trip before validating QR boarding.');
         }
 
-        if ($activeTrip) {
-            $alreadyBoarded = BoardingLog::where('student_id', $student->id)
-                ->where('trip_id', $activeTrip->id)
-                ->where('boarding_status', 'boarded')
-                ->exists();
+        $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
+            ->where('bus_id', $activeTrip->bus_id)
+            ->where('is_active', true)
+            ->first();
 
-            if ($alreadyBoarded) {
-                if ($request->expectsJson()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Student already boarded for this trip.',
-                    ], 422);
-                }
+        $alreadyBoarded = BoardingLog::where('student_id', $student->id)
+            ->where('trip_id', $activeTrip->id)
+            ->where('boarding_status', 'boarded')
+            ->exists();
 
-                return redirect()
-                    ->route('driver.dashboard')
-                    ->with('error', 'Student already boarded for this trip.');
+        if ($alreadyBoarded) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Student already boarded for this trip.',
+                ], 422);
             }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Student already boarded for this trip.');
         }
 
         $boardingLog = BoardingLog::create([
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
-            'bus_id' => $driver->bus_id,
-            'trip_id' => $activeTrip?->id,
-            'route_model_id' => $driver->bus->route_id,
+            'bus_id' => $activeTrip->bus_id,
+            'trip_id' => $activeTrip->id,
+            'route_model_id' => $activeTrip->route_model_id,
             'pickup_point_id' => $existingWaitingState?->pickup_point_id,
             'boarded_at' => now(),
             'boarding_status' => 'boarded',
@@ -327,14 +327,14 @@ class DriverQrValidationController extends Controller
             'barangay_id' => $driver->barangay_id,
             'student_id' => $student->id,
             'driver_id' => $driver->id,
-            'bus_id' => $driver->bus_id,
-            'route_model_id' => $driver->bus->route_id,
+            'bus_id' => $activeTrip->bus_id,
+            'route_model_id' => $activeTrip->route_model_id,
             'pickup_point_id' => $existingWaitingState?->pickup_point_id,
             'trip_id' => $activeTrip?->id,
             'boarding_log_id' => $boardingLog->id,
             'action_type' => 'qr_boarding_validated',
             'description' => 'Student ' . $student->full_name . ' boarded '
-                . $driver->bus->bus_name . ' using QR validation by Driver '
+                . ($activeTrip->bus?->bus_name ?? 'the active trip bus') . ' using QR validation by Driver '
                 . $driver->full_name . '.',
             'logged_at' => now(),
         ]);
@@ -346,7 +346,7 @@ class DriverQrValidationController extends Controller
             ->where('status', 'approved')
             ->get();
 
-        $busName = $driver->bus?->bus_name ?? 'the bus';
+        $busName = $activeTrip->bus?->bus_name ?? 'the bus';
 
         if ($student->user_id) {
             try {
@@ -362,7 +362,7 @@ class DriverQrValidationController extends Controller
                         'student_id' => (string) $student->id,
                         'click_action' => '/student/dashboard',
                     ],
-                    tripId: $activeTrip?->id,
+                    tripId: $activeTrip->id,
                     pickupPointId: $existingWaitingState?->pickup_point_id,
                     studentId: $student->id,
                 );
@@ -390,7 +390,7 @@ class DriverQrValidationController extends Controller
                             'student_id' => (string) $student->id,
                             'click_action' => '/parent/dashboard',
                         ],
-                        tripId: $activeTrip?->id,
+                        tripId: $activeTrip->id,
                         pickupPointId: $existingWaitingState?->pickup_point_id,
                         studentId: $student->id,
                         parentId: $parentModel->id,
@@ -430,11 +430,11 @@ class DriverQrValidationController extends Controller
                         'student_id_number' => $student->student_id_number ?? '-',
                         'pickup_point_name' => $existingWaitingState?->pickupPoint?->pickup_point_name ?? 'Not linked',
                         'boarding_status' => ucfirst($boardingLog->boarding_status),
-                        'bus_name' => $driver->bus?->bus_name ?? '-',
-                        'route_name' => $driver->bus?->route?->route_name ?? '-',
-                        'trip_id' => $activeTrip?->id,
-                        'trip_direction' => $activeTrip?->trip_direction,
-                        'trip_direction_label' => $this->tripDirectionLabel($activeTrip?->trip_direction),
+                        'bus_name' => $activeTrip->bus?->bus_name ?? '-',
+                        'route_name' => $activeTrip->route?->route_name ?? '-',
+                        'trip_id' => $activeTrip->id,
+                        'trip_direction' => $activeTrip->trip_direction,
+                        'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
                         'boarded_at' => optional($boardingLog->boarded_at)->format('M d, Y h:i A') ?? '-',
                         'scan_source' => strtoupper($boardingLog->scan_source ?? 'qr'),
                         'boarding_log_id' => $boardingLog->id,
