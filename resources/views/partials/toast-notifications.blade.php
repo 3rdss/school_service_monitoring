@@ -51,13 +51,13 @@
                 oscillator.type = 'sine';
                 oscillator.frequency.setValueAtTime(880, startAt);
                 gain.gain.setValueAtTime(0.0001, startAt);
-                gain.gain.exponentialRampToValueAtTime(0.08, startAt + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
+                gain.gain.exponentialRampToValueAtTime(0.16, startAt + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.28);
 
                 oscillator.connect(gain);
                 gain.connect(audioContext.destination);
                 oscillator.start(startAt);
-                oscillator.stop(startAt + 0.24);
+                oscillator.stop(startAt + 0.3);
             } catch (error) {
                 // Browsers may block sound until the user interacts with the page.
             }

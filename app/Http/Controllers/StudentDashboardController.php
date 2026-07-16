@@ -49,7 +49,18 @@ class StudentDashboardController extends Controller
                 ->orderBy('bus_name')
                 ->get();
 
-            $selectedBusId = $request->query('bus_id');
+            $selectedBusId = null;
+            $hasBusSelectionQuery = $request->query->has('bus_id');
+
+            if ($hasBusSelectionQuery) {
+                $selectedBusId = $request->query('bus_id');
+
+                if (blank($selectedBusId)) {
+                    $request->session()->forget('student.selected_bus_id');
+                }
+            } else {
+                $selectedBusId = $request->session()->get('student.selected_bus_id');
+            }
 
             if ($selectedBusId) {
                 $selectedBus = Bus::with(['route', 'driver'])
@@ -58,29 +69,35 @@ class StudentDashboardController extends Controller
                     ->where('id', $selectedBusId)
                     ->first();
 
-                if ($selectedBus && $selectedBus->route_id) {
-                    $selectedBusHasRoute = true;
-                    $routeStartLat = $selectedBus->route->start_latitude;
-                    $routeStartLng = $selectedBus->route->start_longitude;
-                    $routeEndLat = $selectedBus->route->end_latitude;
-                    $routeEndLng = $selectedBus->route->end_longitude;
+                if ($selectedBus) {
+                    $request->session()->put('student.selected_bus_id', $selectedBus->id);
 
-                    $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
-                        ->where('route_model_id', $selectedBus->route_id)
-                        ->orderBy('pickup_point_name')
-                        ->get();
+                    if ($selectedBus->route_id) {
+                        $selectedBusHasRoute = true;
+                        $routeStartLat = $selectedBus->route->start_latitude;
+                        $routeStartLng = $selectedBus->route->start_longitude;
+                        $routeEndLat = $selectedBus->route->end_latitude;
+                        $routeEndLng = $selectedBus->route->end_longitude;
 
-                    $pickupPointsForMap = $pickupPoints->map(function ($pickupPoint) {
-                        return [
-                            'id' => $pickupPoint->id,
-                            'name' => $pickupPoint->pickup_point_name,
-                            'latitude' => $pickupPoint->latitude,
-                            'longitude' => $pickupPoint->longitude,
-                            'radius_meters' => $pickupPoint->radius_meters,
-                            'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
-                            'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
-                        ];
-                    })->values()->toArray();
+                        $pickupPoints = PickupPoint::where('barangay_id', $user->barangay_id)
+                            ->where('route_model_id', $selectedBus->route_id)
+                            ->orderBy('pickup_point_name')
+                            ->get();
+
+                        $pickupPointsForMap = $pickupPoints->map(function ($pickupPoint) {
+                            return [
+                                'id' => $pickupPoint->id,
+                                'name' => $pickupPoint->pickup_point_name,
+                                'latitude' => $pickupPoint->latitude,
+                                'longitude' => $pickupPoint->longitude,
+                                'radius_meters' => $pickupPoint->radius_meters,
+                                'distance_from_previous_meters' => $pickupPoint->distance_from_previous_meters,
+                                'duration_from_previous_seconds' => $pickupPoint->duration_from_previous_seconds,
+                            ];
+                        })->values()->toArray();
+                    }
+                } else {
+                    $request->session()->forget('student.selected_bus_id');
                 }
             }
 

@@ -149,6 +149,15 @@ class AdminAnalyticsController extends Controller
         }
 
         $maxOverspeedByDay = max(1, (int) $overspeedByDayChart->max('total'));
+        $totalOverspeedByDayCount = (int) $overspeedByDayChart->sum('total');
+        $topOverspeedDay = $overspeedByDayChart->sortByDesc('total')->first();
+        $overspeedByDayInsight = $totalOverspeedByDayCount === 0 || $topOverspeedDay === null
+            ? 'No overspeed pattern was detected in this range.'
+            : sprintf(
+                '%s had the highest overspeed activity with %s%% of recorded overspeed events in this range. This helps admins identify days that may need closer route or driver monitoring.',
+                $topOverspeedDay['label'],
+                $this->percentage((int) $topOverspeedDay['total'], $totalOverspeedByDayCount)
+            );
 
         $overspeedByDriverChart = OverspeedEvent::with('driver')
             ->where('barangay_id', $barangayId)
@@ -166,6 +175,15 @@ class AdminAnalyticsController extends Controller
             });
 
         $maxOverspeedByDriver = max(1, (int) $overspeedByDriverChart->max('total'));
+        $totalOverspeedByDriverCount = (int) $overspeedByDriverChart->sum('total');
+        $topOverspeedDriver = $overspeedByDriverChart->first();
+        $overspeedByDriverInsight = $totalOverspeedByDriverCount === 0 || $topOverspeedDriver === null
+            ? 'No driver overspeed pattern was detected in this range.'
+            : sprintf(
+                '%s has the highest overspeed count with %s%% of recorded driver overspeed events in this range. This helps admins identify who may need coaching or speed-limit reminders.',
+                $topOverspeedDriver['label'],
+                $this->percentage((int) $topOverspeedDriver['total'], $totalOverspeedByDriverCount)
+            );
 
         $waitFiveCount = StudentWaitingState::where('barangay_id', $barangayId)
             ->where('action_type', 'wait_request')
@@ -407,6 +425,36 @@ class AdminAnalyticsController extends Controller
             ->take(8)
             ->values();
 
+        $boardingExceptionBreakdown = collect([
+            [
+                'label' => 'Confirmed missed boardings',
+                'total' => $missedBoardingIncidentCount,
+            ],
+            [
+                'label' => 'Unboarded pickup presence',
+                'total' => $unboardedPickupPresenceCount,
+            ],
+            [
+                'label' => 'Declined wait requests',
+                'total' => $declinedWaitRequestCount,
+            ],
+        ]);
+        $totalBoardingExceptionCount = (int) $boardingExceptionBreakdown->sum('total');
+        $topBoardingException = $boardingExceptionBreakdown->sortByDesc('total')->first();
+        $missedBoardingRate = $this->percentage($missedBoardingIncidentCount, $totalBoardingExceptionCount);
+        $unboardedPickupPresenceRate = $this->percentage($unboardedPickupPresenceCount, $totalBoardingExceptionCount);
+        $declinedWaitRequestRate = $this->percentage($declinedWaitRequestCount, $totalBoardingExceptionCount);
+        $missedBoardingInsight = $totalBoardingExceptionCount === 0 || $topBoardingException === null
+            ? 'No missed boarding or unboarded pickup pattern was detected in this range.'
+            : sprintf(
+                '%s represent %s%% of boarding-related exception records. Confirmed missed boardings are %s%%, unboarded pickup presence is %s%%, and declined wait requests are %s%%, helping admins separate student no-board cases from driver-declined waits.',
+                $topBoardingException['label'],
+                $this->percentage((int) $topBoardingException['total'], $totalBoardingExceptionCount),
+                $missedBoardingRate,
+                $unboardedPickupPresenceRate,
+                $declinedWaitRequestRate
+            );
+
         $completedTripsByDriver = Trip::where('barangay_id', $barangayId)
             ->whereNotNull('driver_id')
             ->whereNotNull('ended_at')
@@ -460,6 +508,19 @@ class AdminAnalyticsController extends Controller
                     'progress_class' => $progressClass,
                 ];
             });
+        $driversWithCompletedTrips = $driverComplianceRows->where('completed_trips', '>', 0)->count();
+        $driversNeedingReview = $driverComplianceRows->where('status', 'Needs Review')->count();
+        $driversOnWatch = $driverComplianceRows->where('status', 'Watch')->count();
+        $goodComplianceDrivers = $driverComplianceRows->where('status', 'Good')->count();
+        $driverComplianceInsight = $driversWithCompletedTrips === 0
+            ? 'No driver compliance pattern is available yet because no completed trips were recorded in this range.'
+            : sprintf(
+                '%s of %s drivers with completed trips are in Good status, while %s need review and %s are on watch. This helps admins prioritize driver coaching based on overspeed activity.',
+                $goodComplianceDrivers,
+                $driversWithCompletedTrips,
+                $driversNeedingReview,
+                $driversOnWatch
+            );
 
         $tripsByBus = Trip::where('barangay_id', $barangayId)
             ->whereNotNull('bus_id')
@@ -504,6 +565,19 @@ class AdminAnalyticsController extends Controller
                     'boarding_count' => (int) ($boardingByBus[$bus->id] ?? 0),
                 ];
             });
+        $totalBusTrips = (int) $busUtilizationRows->sum('total_trips');
+        $totalBusBoardings = (int) $busUtilizationRows->sum('boarding_count');
+        $topTripBus = $busUtilizationRows->sortByDesc('total_trips')->first();
+        $topBoardingBus = $busUtilizationRows->sortByDesc('boarding_count')->first();
+        $busUtilizationInsight = $totalBusTrips === 0 && $totalBusBoardings === 0
+            ? 'No bus utilization pattern is available yet for this range.'
+            : sprintf(
+                '%s handled the most trips at %s%% of recorded bus trips, while %s carried the highest boarding load at %s%% of bus boardings. This helps admins compare vehicle usage and student load.',
+                $topTripBus['bus_name'] ?? 'No bus',
+                $this->percentage((int) ($topTripBus['total_trips'] ?? 0), $totalBusTrips),
+                $topBoardingBus['bus_name'] ?? 'No bus',
+                $this->percentage((int) ($topBoardingBus['boarding_count'] ?? 0), $totalBusBoardings)
+            );
 
         $boardingSourceCounts = BoardingLog::where('barangay_id', $barangayId)
             ->whereBetween('boarded_at', [$analyticsStartDate, $analyticsEndDate])
@@ -642,8 +716,10 @@ class AdminAnalyticsController extends Controller
             'latestOverspeedEvents',
             'overspeedByDayChart',
             'maxOverspeedByDay',
+            'overspeedByDayInsight',
             'overspeedByDriverChart',
             'maxOverspeedByDriver',
+            'overspeedByDriverInsight',
             'waitRequestStatusChart',
             'maxWaitRequestStatus',
             'waitRequestInsight',
@@ -659,9 +735,12 @@ class AdminAnalyticsController extends Controller
             'declinedWaitRequestCount',
             'missedBoardingIncidentCount',
             'unboardedPickupPresenceCount',
+            'missedBoardingInsight',
             'latestMissedBoardingIncidents',
             'driverComplianceRows',
+            'driverComplianceInsight',
             'busUtilizationRows',
+            'busUtilizationInsight',
             'boardingSourceBreakdown',
             'maxBoardingSourceCount',
             'totalFilteredBoardingCount',

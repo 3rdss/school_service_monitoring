@@ -100,17 +100,43 @@
                 }
 
                 // 4. Handle FOREGROUND messages (app is open)
+                function resolveNotificationText(payload, dataKeys, notificationKey, fallbackText) {
+                    for (const dataKey of dataKeys) {
+                        if (payload.data?.[dataKey]) {
+                            return payload.data[dataKey];
+                        }
+                    }
+
+                    return payload.notification?.[notificationKey] || fallbackText;
+                }
+
                 onMessage(messaging, function (payload) {
                     console.log('[FCM] Foreground message received:', payload);
                     
-                    const title = payload.notification?.title || 'System Notification';
-                    const body = payload.notification?.body || 'You have a new update.';
+                    const title = resolveNotificationText(
+                        payload,
+                        ['notification_title', 'title'],
+                        'title',
+                        'System Notification'
+                    );
+                    const body = resolveNotificationText(
+                        payload,
+                        ['notification_body', 'body'],
+                        'body',
+                        'You have a new update.'
+                    );
                     const toastType = payload.data?.type === 'contact_request_alert' && @json(auth()->user()?->role) === 'super_admin'
                         ? 'superadmin-contact-request'
                         : 'info';
                     
                     if (window.showAppNotification) {
                         window.showAppNotification(title, body, toastType);
+                    } else {
+                        document.addEventListener('DOMContentLoaded', function () {
+                            if (window.showAppNotification) {
+                                window.showAppNotification(title, body, toastType);
+                            }
+                        }, { once: true });
                     }
                 });
             })

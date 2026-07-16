@@ -110,6 +110,80 @@ it('lets an approved student submit a mobile wait request with automatic pickup 
     ]);
 });
 
+it('allows automatic pickup detection within capped GPS accuracy allowance', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request', [
+        // Around 130 meters north of the pickup point. Base radius is 100m,
+        // but the browser/app reports enough GPS accuracy to accept it.
+        'current_latitude' => $context['pickupPoint']->latitude + 0.00117,
+        'location_accuracy_meters' => 40,
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('detection_mode', 'auto_detected')
+        ->assertJsonPath('detected_pickup_point.id', $context['pickupPoint']->id);
+
+    $this->assertDatabaseHas('student_waiting_states', [
+        'student_id' => $context['student']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'is_active' => true,
+    ]);
+});
+
+it('caps very rough GPS accuracy instead of rejecting the request validation', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request', [
+        'current_latitude' => $context['pickupPoint']->latitude + 0.00117,
+        'location_accuracy_meters' => 12000,
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('detected_pickup_point.id', $context['pickupPoint']->id);
+});
+
+it('still rejects pickup detection outside the capped GPS accuracy allowance', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request', [
+        // Around 190 meters north. Base radius 100m + 40m accuracy remains too far.
+        'current_latitude' => $context['pickupPoint']->latitude + 0.00171,
+        'location_accuracy_meters' => 40,
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('error_code', 'pickup_point_detection_failed')
+        ->assertJsonPath('manual_fallback_available', true);
+
+    expect(StudentWaitingState::query()->count())->toBe(0)
+        ->and(NotificationEvent::query()->count())->toBe(0);
+});
+
 it('lets an approved student submit mobile im here with manual fallback pickup', function () {
     $context = mobileStudentWaitingStateContext();
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;

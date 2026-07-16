@@ -8,6 +8,7 @@ use App\Models\ParentModel;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\FcmService;
 use App\Services\Firebase\FirebaseCustomTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -312,17 +313,51 @@ it('keeps firebase messaging service worker click action fallback intact', funct
     expect($serviceWorker)->toContain(
         "const targetUrl = event.notification.data?.click_action || '/dashboard';"
     )
-        ->and($serviceWorker)->toContain('vibrate: [200, 100, 200]');
+        ->and($serviceWorker)->toContain('vibrate: [200, 100, 200]')
+        ->and($serviceWorker)->toContain('payload.data?.notification_title')
+        ->and($serviceWorker)->toContain('payload.data?.notification_body');
+});
+
+it('sends web fcm tokens as data only while keeping mobile notification payloads', function () {
+    $service = app(FcmService::class);
+    $method = new ReflectionMethod(FcmService::class, 'buildMessagePayload');
+    $method->setAccessible(true);
+
+    $webPayload = $method->invoke($service, 'web-token', 'Bus Update', 'Bus is on the way.', [
+        'type' => 'bus_on_the_way',
+        'click_action' => '/student/dashboard',
+    ], 'web');
+
+    $mobilePayload = $method->invoke($service, 'mobile-token', 'Bus Update', 'Bus is on the way.', [
+        'type' => 'bus_on_the_way',
+        'click_action' => '/student/dashboard',
+    ], 'android');
+
+    expect($webPayload['message'])->not->toHaveKey('notification')
+        ->and($webPayload['message']['data']['notification_title'])->toBe('Bus Update')
+        ->and($webPayload['message']['data']['notification_body'])->toBe('Bus is on the way.')
+        ->and($webPayload['message']['data']['click_action'])->toBe('/student/dashboard')
+        ->and($mobilePayload['message']['notification']['title'])->toBe('Bus Update')
+        ->and($mobilePayload['message']['notification']['body'])->toBe('Bus is on the way.')
+        ->and($mobilePayload['message']['data']['notification_title'])->toBe('Bus Update');
 });
 
 it('keeps foreground notification sound centralized in the shared toast partial', function () {
     $toastPartial = file_get_contents(resource_path('views/partials/toast-notifications.blade.php'));
+    $fcmInitPartial = file_get_contents(resource_path('views/partials/fcm-init.blade.php'));
 
     expect($toastPartial)
         ->toContain('window.playAppNotificationSound')
         ->toContain('window.showAppNotification')
         ->toContain('AudioContext')
-        ->toContain('window.playAppNotificationSound();');
+        ->toContain('window.playAppNotificationSound();')
+        ->toContain('exponentialRampToValueAtTime(0.16')
+        ->toContain('oscillator.stop(startAt + 0.3)');
+
+    expect($fcmInitPartial)
+        ->toContain("['notification_title', 'title']")
+        ->toContain("['notification_body', 'body']")
+        ->toContain("window.showAppNotification(title, body, toastType);");
 
     foreach ([
         resource_path('views/student/dashboard.blade.php'),

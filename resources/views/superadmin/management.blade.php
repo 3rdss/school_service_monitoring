@@ -222,6 +222,49 @@
             padding: .45rem .6rem;
         }
 
+        .owner-password-field {
+            position: relative;
+        }
+
+        .owner-password-field .form-control {
+            padding-right: 3rem;
+        }
+
+        .owner-password-toggle {
+            position: absolute;
+            top: 50%;
+            right: .65rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            padding: 0;
+            color: #475569;
+            border: 0;
+            background: transparent;
+            transform: translateY(-50%);
+        }
+
+        .owner-password-toggle:hover,
+        .owner-password-toggle:focus {
+            color: #0f172a;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .owner-password-toggle .icon-visible {
+            display: none;
+        }
+
+        .owner-password-toggle.is-visible .icon-hidden {
+            display: none;
+        }
+
+        .owner-password-toggle.is-visible .icon-visible {
+            display: inline-flex;
+        }
+
         @media (max-width: 767.98px) {
             body {
                 padding-top: 73px !important;
@@ -417,7 +460,18 @@
 
                             <div class="mb-3">
                                 <label for="contact_number" class="form-label">Contact Number</label>
-                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number') }}">
+                                <input
+                                    type="text"
+                                    name="contact_number"
+                                    id="contact_number"
+                                    class="form-control"
+                                    value="{{ old('contact_number') }}"
+                                    placeholder="Example: 09XXXXXXXXX"
+                                    inputmode="numeric"
+                                    maxlength="11"
+                                    pattern="09[0-9]{9}"
+                                    autocomplete="tel"
+                                >
                             </div>
 
                             <div class="mb-4">
@@ -451,7 +505,18 @@
 
                             <div class="mb-3">
                                 <label for="admin_contact_number" class="form-label">Contact Number</label>
-                                <input type="text" name="contact_number" id="admin_contact_number" class="form-control" value="{{ old('contact_number') }}">
+                                <input
+                                    type="text"
+                                    name="contact_number"
+                                    id="admin_contact_number"
+                                    class="form-control"
+                                    value="{{ old('contact_number') }}"
+                                    placeholder="Example: 09XXXXXXXXX"
+                                    inputmode="numeric"
+                                    maxlength="11"
+                                    pattern="09[0-9]{9}"
+                                    autocomplete="tel"
+                                >
                             </div>
 
                             <div class="mb-3">
@@ -469,11 +534,59 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="password" class="form-label">Password</label>
-                                    <input type="password" name="password" id="password" class="form-control" required>
+                                    <div class="owner-password-field">
+                                        <input type="password" name="password" id="password" class="form-control" autocomplete="new-password" required>
+                                        <button
+                                            type="button"
+                                            class="btn owner-password-toggle"
+                                            data-password-toggle="password"
+                                            aria-label="Show password"
+                                            aria-controls="password"
+                                        >
+                                            <span class="icon-hidden" aria-hidden="true">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12"></path>
+                                                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                                    <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a10.76 10.76 0 0 0 5.39-1.61"></path>
+                                                    <path d="m2 2 20 20"></path>
+                                                </svg>
+                                            </span>
+                                            <span class="icon-visible" aria-hidden="true">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                                                    <circle cx="12" cy="12" r="3"></circle>
+                                                </svg>
+                                            </span>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="password_confirmation" class="form-label">Confirm Password</label>
-                                    <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required>
+                                    <div class="owner-password-field">
+                                        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" autocomplete="new-password" required>
+                                        <button
+                                            type="button"
+                                            class="btn owner-password-toggle"
+                                            data-password-toggle="password_confirmation"
+                                            aria-label="Show password confirmation"
+                                            aria-controls="password_confirmation"
+                                        >
+                                            <span class="icon-hidden" aria-hidden="true">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12"></path>
+                                                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                                                    <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a10.76 10.76 0 0 0 5.39-1.61"></path>
+                                                    <path d="m2 2 20 20"></path>
+                                                </svg>
+                                            </span>
+                                            <span class="icon-visible" aria-hidden="true">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>
+                                                    <circle cx="12" cy="12" r="3"></circle>
+                                                </svg>
+                                            </span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -837,11 +950,7 @@
         document.addEventListener('DOMContentLoaded', function () {
             const offcanvasElement = document.getElementById('ownerManagementMobileMenu');
 
-            if (!offcanvasElement) {
-                return;
-            }
-
-            if (window.registerDashboardMobileMenuNavigation) {
+            if (offcanvasElement && window.registerDashboardMobileMenuNavigation) {
                 window.registerDashboardMobileMenuNavigation({
                     menuSelector: '#ownerManagementMobileMenu',
                     linkSelector: '.owner-menu-link[href^="#"]',
@@ -849,6 +958,34 @@
                     topTarget: '#ownerManagementTop',
                 });
             }
+
+            document.querySelectorAll('#contact_number, #admin_contact_number').forEach(function (input) {
+                input.addEventListener('input', function () {
+                    this.value = this.value.replace(/\D/g, '').slice(0, 11);
+                });
+
+                input.addEventListener('paste', function (event) {
+                    event.preventDefault();
+
+                    const pastedText = (event.clipboardData || window.clipboardData).getData('text');
+                    this.value = pastedText.replace(/\D/g, '').slice(0, 11);
+                });
+            });
+
+            document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+                const input = document.getElementById(button.getAttribute('data-password-toggle'));
+
+                if (!input) {
+                    return;
+                }
+
+                button.addEventListener('click', function () {
+                    const showPassword = input.type === 'password';
+                    input.type = showPassword ? 'text' : 'password';
+                    button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                    button.classList.toggle('is-visible', showPassword);
+                });
+            });
         });
     </script>
 

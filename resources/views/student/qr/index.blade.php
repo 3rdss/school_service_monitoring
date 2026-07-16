@@ -159,7 +159,7 @@
 
     <nav class="navbar navbar-expand-lg navbar-dark student-qr-navbar shadow-sm">
         <div class="container student-qr-navbar-inner">
-            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
+            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ $studentDashboardUrl }}">
                 @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
                 <span class="d-flex flex-column min-w-0">
                     <span class="text-truncate">School Service Monitoring</span>
@@ -168,7 +168,7 @@
             </a>
 
             <div class="ms-auto d-flex gap-2">
-                <a href="{{ route('student.dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
+                <a href="{{ $studentDashboardUrl }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
 
                 <form method="POST" action="{{ route('logout') }}" class="mb-0">

@@ -7,6 +7,8 @@ use App\Console\Commands\FcmPruneInvalidCommand;
 use App\Console\Commands\FcmTestSend;
 use App\Console\Commands\FcmTokensCommand;
 use App\Console\Commands\SendBusDelayedNotifications;
+use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,5 +33,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(function (TokenMismatchException $exception, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Your session expired. Please refresh and try again.',
+                ], 419);
+            }
+
+            return redirect()
+                ->guest(route('login'))
+                ->with('status', 'Your session expired. Please log in again.');
+        });
     })->create();

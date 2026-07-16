@@ -45,15 +45,15 @@ class FcmService
      */
     public function sendToUser(int $userId, string $title, string $body, array $data = [], bool $deleteInvalidTokens = true): array
     {
-        $tokens = FcmToken::where('user_id', $userId)->pluck('token')->all();
+        $tokenRecords = FcmToken::where('user_id', $userId)->get();
 
-        if (empty($tokens)) {
+        if ($tokenRecords->isEmpty()) {
             Log::info("[FCM] No tokens found for user {$userId}. Skipping send.");
 
             return ['sent' => 0, 'failed' => 0, 'skipped_reason' => 'no_tokens'];
         }
 
-        return $this->sendToTokens($tokens, $title, $body, $data, $userId, $deleteInvalidTokens);
+        return $this->sendToTokenRecords($tokenRecords, $title, $body, $data, $userId, $deleteInvalidTokens);
     }
 
     /**
@@ -79,21 +79,7 @@ class FcmService
         $failed = 0;
 
         foreach ($tokens as $token) {
-            $message = [
-                'message' => [
-                    'token' => $token,
-                    'notification' => [
-                        'title' => $title,
-                        'body' => $body,
-                    ],
-                ],
-            ];
-
-            // Attach optional data payload if provided.
-            if (!empty($data)) {
-                // FCM v1 data values must all be strings.
-                $message['message']['data'] = array_map('strval', $data);
-            }
+            $message = $this->buildMessagePayload($token, $title, $body, $data);
 
             try {
                 $response = $client->post($url, [
@@ -163,19 +149,13 @@ class FcmService
                 'error_summary' => null,
             ];
 
-            $message = [
-                'message' => [
-                    'token' => $token,
-                    'notification' => [
-                        'title' => $title,
-                        'body' => $body,
-                    ],
-                ],
-            ];
-
-            if (!empty($data)) {
-                $message['message']['data'] = array_map('strval', $data);
-            }
+            $message = $this->buildMessagePayload(
+                $token,
+                $title,
+                $body,
+                $data,
+                $tokenRecord->device_type
+            );
 
             try {
                 $response = $client->post($url, [
@@ -259,6 +239,43 @@ class FcmService
         $this->accessToken = $token['access_token'];
 
         return $this->accessToken;
+    }
+
+    private function buildMessagePayload(
+        string $token,
+        string $title,
+        string $body,
+        array $data = [],
+        ?string $deviceType = null
+    ): array {
+        $message = [
+            'message' => [
+                'token' => $token,
+                'data' => $this->stringDataPayload($title, $body, $data),
+            ],
+        ];
+
+        if (!$this->isWebTokenDeviceType($deviceType)) {
+            $message['message']['notification'] = [
+                'title' => $title,
+                'body' => $body,
+            ];
+        }
+
+        return $message;
+    }
+
+    private function stringDataPayload(string $title, string $body, array $data = []): array
+    {
+        return array_map('strval', array_merge($data, [
+            'notification_title' => $title,
+            'notification_body' => $body,
+        ]));
+    }
+
+    private function isWebTokenDeviceType(?string $deviceType): bool
+    {
+        return strtolower((string) $deviceType) === 'web';
     }
 
     /**

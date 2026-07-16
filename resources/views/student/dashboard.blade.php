@@ -526,6 +526,13 @@
                 margin-bottom: 1rem !important;
             }
         }
+
+        .student-action-form .btn:disabled {
+            cursor: not-allowed;
+            opacity: .62;
+            filter: saturate(.85);
+            pointer-events: none;
+        }
     </style>
 </head>
 <body class="bg-light student-dashboard">
@@ -623,7 +630,7 @@
                 @endif
 
                 <div class="student-menu-section-label">Account</div>
-                <a href="{{ route('student.qr.index') }}" class="student-menu-link">My QR</a>
+                <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="student-menu-link">My QR</a>
                 <a href="{{ route('notifications.index') }}" class="student-menu-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="student-menu-link">Profile</a>
                 <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
@@ -835,7 +842,7 @@
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <a href="{{ route('student.qr.index') }}" class="btn student-outline-btn rounded-pill px-4">
+                                    <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="btn student-outline-btn rounded-pill px-4">
                                         My QR
                                     </a>
                                     <span class="badge bg-success rounded-pill fs-6 px-3 py-2">Approved</span>
@@ -988,7 +995,7 @@
                                             >
                                                 <option value="">Select Bus</option>
                                                 @foreach ($availableBuses as $bus)
-                                                    <option value="{{ $bus->id }}" {{ request('bus_id') == $bus->id ? 'selected' : '' }}>
+                                                    <option value="{{ $bus->id }}" {{ (int) ($selectedBus?->id) === (int) $bus->id ? 'selected' : '' }}>
                                                         {{ $bus->bus_name }}
                                                         @if($bus->route)
                                                             - Route: {{ $bus->route->route_name }}
@@ -1111,6 +1118,7 @@
                                                         <input type="hidden" name="action_type" value="im_here">
                                                         <input type="hidden" name="current_latitude" class="current-latitude">
                                                         <input type="hidden" name="current_longitude" class="current-longitude">
+                                                        <input type="hidden" name="location_accuracy_meters" class="location-accuracy-meters">
                                                         <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
 
                                                         <div class="alert alert-light border mb-3 small">
@@ -1158,6 +1166,7 @@
                                                         <input type="hidden" name="action_type" value="wait_request">
                                                         <input type="hidden" name="current_latitude" class="current-latitude">
                                                         <input type="hidden" name="current_longitude" class="current-longitude">
+                                                        <input type="hidden" name="location_accuracy_meters" class="location-accuracy-meters">
                                                         <input type="hidden" name="pickup_point_id" class="manual-pickup-point-hidden-input">
 
                                                         <div class="alert alert-light border mb-3 small">
@@ -1473,14 +1482,6 @@
                     });
                 }
 
-                const url = new URL(window.location.href);
-                const hasBusId = url.searchParams.has('bus_id');
-
-                if (hasBusId) {
-                    url.searchParams.delete('bus_id');
-                    window.history.replaceState({}, document.title, url.pathname);
-                }
-
                 const studentId = @json($student?->id);
                 const selectedBusId = @json($selectedBus?->id);
                 const studentBarangayId = @json($student?->barangay_id);
@@ -1531,8 +1532,25 @@
                 let routeStartMarker = null;
                 let routeEndMarker = null;
                 let routePolyline = null;
+                let busMarkerAnimationFrameId = null;
+                let busMarkerLastPosition = null;
+                let busMarkerLiveSnapshotCount = 0;
+                let busMarkerLastAcceptedLocationTimestampMs = null;
+                let liveMapUserMoved = false;
                 let waitingStatePollInFlight = false;
+                let studentActionSubmitInFlight = false;
                 let studentActionFeedbackTimeoutId = null;
+
+                const BUS_MARKER_ANIMATION_MS = 4500;
+                const BUS_MARKER_TINY_MOVEMENT_METERS = 8;
+                const BUS_MARKER_MAX_ANIMATION_METERS = 350;
+                const BUS_MARKER_MAX_VISUAL_SPEED_KMH = 70;
+                const BUS_MARKER_LOW_SPEED_KMH = 3;
+                const BUS_MARKER_EDGE_PADDING_RATIO = 0.15;
+                const BUS_MARKER_ROUTE_SNAP_MAX_METERS = 180;
+                const BUS_MARKER_ROUTE_INDEX_SLACK = 2;
+                const BUS_MARKER_ROUTE_MIN_FOLLOW_METERS = 20;
+                const BUS_MARKER_ROUTE_MAX_FOLLOW_METERS = 300;
 
                 function setTodayStatusFromTrip(rawStatus) {
                     if (!todayStatusBadge) {
@@ -1814,15 +1832,26 @@
                     });
                 }
 
+                function setStudentActionSubmittingState(activeForm, isSubmitting) {
+                    studentActionForms.forEach(function (form) {
+                        const submitButton = form.querySelector('.action-submit-button');
+
+                        if (!submitButton) {
+                            return;
+                        }
+
+                        if (!submitButton.dataset.originalHtml) {
+                            submitButton.dataset.originalHtml = submitButton.innerHTML;
+                        }
+
+                        submitButton.disabled = isSubmitting;
+                        submitButton.innerHTML = isSubmitting && form === activeForm
+                            ? 'Submitting...'
+                            : submitButton.dataset.originalHtml;
+                    });
+                }
+
                 async function submitStudentActionForm(form) {
-                    const submitButton = form.querySelector('.action-submit-button');
-                    const originalButtonHtml = submitButton ? submitButton.innerHTML : '';
-
-                    if (submitButton) {
-                        submitButton.disabled = true;
-                        submitButton.innerHTML = 'Submitting...';
-                    }
-
                     try {
                         const response = await fetch(form.action, {
                             method: 'POST',
@@ -1864,10 +1893,8 @@
                     } catch (error) {
                         showStudentActionFeedback('Unable to submit the request right now.', 'danger');
                     } finally {
-                        if (submitButton) {
-                            submitButton.disabled = false;
-                            submitButton.innerHTML = originalButtonHtml;
-                        }
+                        studentActionSubmitInFlight = false;
+                        setStudentActionSubmittingState(form, false);
                     }
                 }
 
@@ -1952,15 +1979,25 @@
 
                     form.addEventListener('submit', function (event) {
                         event.preventDefault();
+
+                        if (studentActionSubmitInFlight) {
+                            return;
+                        }
+
+                        studentActionSubmitInFlight = true;
+                        setStudentActionSubmittingState(form, true);
                         resetOtherActionFallbacks(form);
 
                         if (!navigator.geolocation) {
+                            studentActionSubmitInFlight = false;
+                            setStudentActionSubmittingState(form, false);
                             showStudentActionFeedback('Geolocation is not supported by your browser.', 'danger');
                             return;
                         }
 
                         const latitudeInput = form.querySelector('.current-latitude');
                         const longitudeInput = form.querySelector('.current-longitude');
+                        const accuracyInput = form.querySelector('.location-accuracy-meters');
 
                         navigator.geolocation.getCurrentPosition(
                             async function (position) {
@@ -1970,9 +2007,16 @@
                                 );
                                 latitudeInput.value = position.coords.latitude;
                                 longitudeInput.value = position.coords.longitude;
+                                if (accuracyInput) {
+                                    accuracyInput.value = Number.isFinite(position.coords.accuracy) && position.coords.accuracy >= 0
+                                        ? position.coords.accuracy
+                                        : '';
+                                }
                                 await submitStudentActionForm(form);
                             },
                             function () {
+                                studentActionSubmitInFlight = false;
+                                setStudentActionSubmittingState(form, false);
                                 setStudentLocationPermissionStatus(
                                     'Location is required before submitting this action.',
                                     'text-danger'
@@ -2293,6 +2337,10 @@
                         fullscreenControl: true,
                     });
 
+                    map.addListener('dragstart', function () {
+                        liveMapUserMoved = true;
+                    });
+
                     pickupPointMarkers = [];
                     pickupPointCircles = [];
                     const bounds = new googleMaps.LatLngBounds();
@@ -2419,7 +2467,7 @@
                     }
                 }
 
-                function updateBusMarker(googleMaps, latitude, longitude) {
+                function updateBusMarker(googleMaps, latitude, longitude, speedKmh = null, tripDirection = 'outbound', locationTimestamp = null) {
                     if (!map) {
                         return;
                     }
@@ -2428,6 +2476,26 @@
                         lat: Number(latitude),
                         lng: Number(longitude),
                     };
+
+                    if (!Number.isFinite(position.lat) || !Number.isFinite(position.lng)) {
+                        return;
+                    }
+
+                    const locationTimestampMs = parseBusMarkerLocationTimestampMs(locationTimestamp);
+
+                    const previousAcceptedLocationTimestampMs = busMarkerLastAcceptedLocationTimestampMs;
+
+                    if (
+                        locationTimestampMs !== null &&
+                        previousAcceptedLocationTimestampMs !== null &&
+                        locationTimestampMs < previousAcceptedLocationTimestampMs
+                    ) {
+                        return;
+                    }
+
+                    if (locationTimestampMs !== null) {
+                        busMarkerLastAcceptedLocationTimestampMs = locationTimestampMs;
+                    }
 
                     if (!busMarker) {
                         busMarker = new googleMaps.Marker({
@@ -2439,11 +2507,475 @@
                                 scaledSize: new googleMaps.Size(40, 40),
                             },
                         });
-                    } else {
-                        busMarker.setPosition(position);
+                        busMarkerLastPosition = position;
+                        busMarkerLiveSnapshotCount = 1;
+                        map.panTo(position);
+                        return;
                     }
 
-                    map.panTo(position);
+                    const previousPosition = busMarkerLastPosition || markerPositionLiteral(busMarker);
+                    const distanceMeters = previousPosition
+                        ? calculateBusMarkerDistanceMeters(previousPosition, position)
+                        : null;
+                    const normalizedSpeedKmh = speedKmh === null ? null : Number(speedKmh);
+                    const visualSpeedKmh = calculateBusMarkerVisualSpeedKmh(
+                        distanceMeters,
+                        previousAcceptedLocationTimestampMs,
+                        locationTimestampMs
+                    );
+                    const shouldSnapInitialLiveSnapshot = busMarkerLiveSnapshotCount < 2;
+                    busMarkerLiveSnapshotCount += 1;
+
+                    if (
+                        distanceMeters !== null &&
+                        distanceMeters <= BUS_MARKER_TINY_MOVEMENT_METERS
+                    ) {
+                        return;
+                    }
+
+                    const shouldSnapLargeMovement = distanceMeters !== null &&
+                        distanceMeters >= BUS_MARKER_MAX_ANIMATION_METERS;
+                    const shouldSnapUnrealisticSpeed = visualSpeedKmh !== null &&
+                        visualSpeedKmh > BUS_MARKER_MAX_VISUAL_SPEED_KMH;
+                    const shouldSnapBackwardRouteMovement = distanceMeters !== null &&
+                        isBusMarkerRouteMovementBackward(previousPosition, position, tripDirection);
+
+                    if (
+                        shouldSnapInitialLiveSnapshot ||
+                        !previousPosition ||
+                        distanceMeters === null ||
+                        shouldSnapLargeMovement ||
+                        shouldSnapUnrealisticSpeed ||
+                        shouldSnapBackwardRouteMovement ||
+                        (normalizedSpeedKmh !== null
+                            && Number.isFinite(normalizedSpeedKmh)
+                            && normalizedSpeedKmh >= 0
+                            && normalizedSpeedKmh <= BUS_MARKER_LOW_SPEED_KMH)
+                    ) {
+                        setBusMarkerPosition(position);
+                    } else {
+                        const animationDurationMs = calculateBusMarkerAnimationDurationMs(distanceMeters);
+                        const canRoadFollow = distanceMeters >= BUS_MARKER_ROUTE_MIN_FOLLOW_METERS
+                            && distanceMeters <= BUS_MARKER_ROUTE_MAX_FOLLOW_METERS;
+                        const roadFollowPositions = canRoadFollow
+                            ? buildBusMarkerRoadFollowPositions(
+                                previousPosition,
+                                position,
+                                tripDirection,
+                                distanceMeters
+                            )
+                            : null;
+
+                        if (roadFollowPositions && roadFollowPositions.length >= 2) {
+                            animateBusMarkerPath(roadFollowPositions, position, animationDurationMs);
+                        } else {
+                            animateBusMarker(previousPosition, position, animationDurationMs);
+                        }
+                    }
+
+                    if (shouldPanToBusPosition(position)) {
+                        map.panTo(position);
+                    }
+                }
+
+                function markerPositionLiteral(marker) {
+                    const markerPosition = marker.getPosition();
+
+                    if (!markerPosition) {
+                        return null;
+                    }
+
+                    return {
+                        lat: markerPosition.lat(),
+                        lng: markerPosition.lng(),
+                    };
+                }
+
+                function setBusMarkerPosition(position) {
+                    cancelBusMarkerAnimation();
+                    busMarker.setPosition(position);
+                    busMarkerLastPosition = position;
+                }
+
+                function animateBusMarker(fromPosition, toPosition, durationMs) {
+                    cancelBusMarkerAnimation();
+
+                    const startedAt = performance.now();
+                    const animationDurationMs = Number.isFinite(durationMs)
+                        ? durationMs
+                        : BUS_MARKER_ANIMATION_MS;
+
+                    function step(now) {
+                        const progress = Math.min((now - startedAt) / animationDurationMs, 1);
+                        const easedProgress = progress;
+                        const nextPosition = {
+                            lat: fromPosition.lat + ((toPosition.lat - fromPosition.lat) * easedProgress),
+                            lng: fromPosition.lng + ((toPosition.lng - fromPosition.lng) * easedProgress),
+                        };
+
+                        busMarker.setPosition(nextPosition);
+                        busMarkerLastPosition = nextPosition;
+
+                        if (progress < 1) {
+                            busMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                            return;
+                        }
+
+                        busMarkerAnimationFrameId = null;
+                        busMarker.setPosition(toPosition);
+                        busMarkerLastPosition = toPosition;
+                    }
+
+                    busMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                }
+
+                function animateBusMarkerPath(pathPositions, finalPosition, durationMs) {
+                    cancelBusMarkerAnimation();
+
+                    const positions = normalizeBusMarkerPathPositions(pathPositions);
+
+                    if (positions.length < 2) {
+                        setBusMarkerPosition(finalPosition);
+                        return;
+                    }
+
+                    const segmentDistances = [];
+                    const cumulativeDistances = [0];
+                    let totalDistance = 0;
+
+                    for (let index = 1; index < positions.length; index += 1) {
+                        const distance = calculateBusMarkerDistanceMeters(positions[index - 1], positions[index]);
+                        segmentDistances.push(distance);
+                        totalDistance += distance;
+                        cumulativeDistances.push(totalDistance);
+                    }
+
+                    if (totalDistance <= 0) {
+                        setBusMarkerPosition(finalPosition);
+                        return;
+                    }
+
+                    const startedAt = performance.now();
+                    const animationDurationMs = Number.isFinite(durationMs)
+                        ? durationMs
+                        : calculateBusMarkerAnimationDurationMs(totalDistance);
+
+                    function step(now) {
+                        const progress = Math.min((now - startedAt) / animationDurationMs, 1);
+                        const easedProgress = progress;
+                        const targetDistance = totalDistance * easedProgress;
+                        let segmentIndex = 0;
+
+                        while (
+                            segmentIndex < segmentDistances.length - 1 &&
+                            cumulativeDistances[segmentIndex + 1] < targetDistance
+                        ) {
+                            segmentIndex += 1;
+                        }
+
+                        const segmentStart = positions[segmentIndex];
+                        const segmentEnd = positions[segmentIndex + 1];
+                        const segmentDistance = segmentDistances[segmentIndex] || 1;
+                        const segmentProgress = Math.min(
+                            Math.max((targetDistance - cumulativeDistances[segmentIndex]) / segmentDistance, 0),
+                            1
+                        );
+                        const nextPosition = {
+                            lat: segmentStart.lat + ((segmentEnd.lat - segmentStart.lat) * segmentProgress),
+                            lng: segmentStart.lng + ((segmentEnd.lng - segmentStart.lng) * segmentProgress),
+                        };
+
+                        busMarker.setPosition(nextPosition);
+                        busMarkerLastPosition = nextPosition;
+
+                        if (progress < 1) {
+                            busMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                            return;
+                        }
+
+                        busMarkerAnimationFrameId = null;
+                        busMarker.setPosition(finalPosition);
+                        busMarkerLastPosition = finalPosition;
+                    }
+
+                    busMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                }
+
+                function calculateBusMarkerAnimationDurationMs(distanceMeters) {
+                    return BUS_MARKER_ANIMATION_MS;
+                }
+
+                function cancelBusMarkerAnimation() {
+                    if (busMarkerAnimationFrameId !== null) {
+                        window.cancelAnimationFrame(busMarkerAnimationFrameId);
+                        busMarkerAnimationFrameId = null;
+                    }
+                }
+
+                function calculateBusMarkerDistanceMeters(first, second) {
+                    const earthRadiusMeters = 6371000;
+                    const firstLat = degreesToRadians(first.lat);
+                    const secondLat = degreesToRadians(second.lat);
+                    const latDelta = degreesToRadians(second.lat - first.lat);
+                    const lngDelta = degreesToRadians(second.lng - first.lng);
+                    const angle = (Math.sin(latDelta / 2) * Math.sin(latDelta / 2))
+                        + (Math.cos(firstLat) * Math.cos(secondLat)
+                            * Math.sin(lngDelta / 2) * Math.sin(lngDelta / 2));
+
+                    return earthRadiusMeters * 2 * Math.atan2(Math.sqrt(angle), Math.sqrt(1 - angle));
+                }
+
+                function degreesToRadians(value) {
+                    return value * Math.PI / 180;
+                }
+
+                function calculateBusMarkerVisualSpeedKmh(distanceMeters, previousTimestampMs, currentTimestampMs) {
+                    if (
+                        !Number.isFinite(distanceMeters) ||
+                        !Number.isFinite(previousTimestampMs) ||
+                        !Number.isFinite(currentTimestampMs) ||
+                        currentTimestampMs <= previousTimestampMs
+                    ) {
+                        return null;
+                    }
+
+                    const elapsedHours = (currentTimestampMs - previousTimestampMs) / 3600000;
+
+                    if (elapsedHours <= 0) {
+                        return null;
+                    }
+
+                    return (distanceMeters / 1000) / elapsedHours;
+                }
+
+                function parseBusMarkerLocationTimestampMs(timestampValue) {
+                    if (timestampValue === null || timestampValue === undefined || timestampValue === '') {
+                        return null;
+                    }
+
+                    if (typeof timestampValue.toDate === 'function') {
+                        const dateValue = timestampValue.toDate();
+                        const timeValue = dateValue instanceof Date ? dateValue.getTime() : null;
+                        return Number.isFinite(timeValue) ? timeValue : null;
+                    }
+
+                    if (timestampValue instanceof Date) {
+                        const timeValue = timestampValue.getTime();
+                        return Number.isFinite(timeValue) ? timeValue : null;
+                    }
+
+                    const secondsValue = timestampValue.seconds ?? timestampValue._seconds ?? null;
+
+                    if (secondsValue !== null && secondsValue !== undefined) {
+                        const secondsNumber = Number(secondsValue);
+                        const nanosNumber = Number(timestampValue.nanoseconds ?? timestampValue._nanoseconds ?? 0);
+
+                        if (!Number.isFinite(secondsNumber)) {
+                            return null;
+                        }
+
+                        return Math.floor((secondsNumber * 1000) + (Number.isFinite(nanosNumber) ? nanosNumber / 1000000 : 0));
+                    }
+
+                    if (typeof timestampValue === 'number') {
+                        if (!Number.isFinite(timestampValue)) {
+                            return null;
+                        }
+
+                        return timestampValue < 100000000000 ? timestampValue * 1000 : timestampValue;
+                    }
+
+                    if (typeof timestampValue === 'string') {
+                        const parsedValue = Date.parse(timestampValue);
+                        return Number.isFinite(parsedValue) ? parsedValue : null;
+                    }
+
+                    return null;
+                }
+
+                function isBusMarkerRouteMovementBackward(fromPosition, toPosition, tripDirection) {
+                    if (!routePolyline || !fromPosition || !toPosition) {
+                        return false;
+                    }
+
+                    const path = routePolyline.getPath();
+
+                    if (!path || path.getLength() < 2) {
+                        return false;
+                    }
+
+                    const fromRoutePoint = findNearestBusMarkerRoutePoint(path, fromPosition);
+                    const toRoutePoint = findNearestBusMarkerRoutePoint(path, toPosition);
+
+                    if (
+                        !fromRoutePoint ||
+                        !toRoutePoint ||
+                        fromRoutePoint.distanceMeters > BUS_MARKER_ROUTE_SNAP_MAX_METERS ||
+                        toRoutePoint.distanceMeters > BUS_MARKER_ROUTE_SNAP_MAX_METERS
+                    ) {
+                        return false;
+                    }
+
+                    const indexDelta = toRoutePoint.index - fromRoutePoint.index;
+
+                    if (Math.abs(indexDelta) <= BUS_MARKER_ROUTE_INDEX_SLACK) {
+                        return false;
+                    }
+
+                    const normalizedDirection = tripDirection === 'return' ? 'return' : 'outbound';
+
+                    return (normalizedDirection === 'return' && indexDelta > BUS_MARKER_ROUTE_INDEX_SLACK) ||
+                        (normalizedDirection === 'outbound' && indexDelta < -BUS_MARKER_ROUTE_INDEX_SLACK);
+                }
+
+                function buildBusMarkerRoadFollowPositions(fromPosition, toPosition, tripDirection, movementDistanceMeters) {
+                    if (!routePolyline) {
+                        return null;
+                    }
+
+                    if (
+                        !Number.isFinite(movementDistanceMeters) ||
+                        movementDistanceMeters < BUS_MARKER_ROUTE_MIN_FOLLOW_METERS ||
+                        movementDistanceMeters > BUS_MARKER_ROUTE_MAX_FOLLOW_METERS
+                    ) {
+                        return null;
+                    }
+
+                    const path = routePolyline.getPath();
+
+                    if (!path || path.getLength() < 2) {
+                        return null;
+                    }
+
+                    const fromRoutePoint = findNearestBusMarkerRoutePoint(path, fromPosition);
+                    const toRoutePoint = findNearestBusMarkerRoutePoint(path, toPosition);
+
+                    if (
+                        !fromRoutePoint ||
+                        !toRoutePoint ||
+                        fromRoutePoint.distanceMeters > BUS_MARKER_ROUTE_SNAP_MAX_METERS ||
+                        toRoutePoint.distanceMeters > BUS_MARKER_ROUTE_SNAP_MAX_METERS
+                    ) {
+                        return null;
+                    }
+
+                    const normalizedDirection = tripDirection === 'return' ? 'return' : 'outbound';
+                    const indexDelta = toRoutePoint.index - fromRoutePoint.index;
+                    const absoluteIndexDelta = Math.abs(indexDelta);
+
+                    if (absoluteIndexDelta <= BUS_MARKER_ROUTE_INDEX_SLACK) {
+                        return null;
+                    }
+
+                    if (normalizedDirection === 'return' && indexDelta > BUS_MARKER_ROUTE_INDEX_SLACK) {
+                        return null;
+                    }
+
+                    if (normalizedDirection === 'outbound' && indexDelta < -BUS_MARKER_ROUTE_INDEX_SLACK) {
+                        return null;
+                    }
+
+                    const positions = [fromPosition];
+
+                    if (normalizedDirection === 'return') {
+                        for (let index = fromRoutePoint.index; index >= toRoutePoint.index; index -= 1) {
+                            positions.push(busMarkerLatLngToLiteral(path.getAt(index)));
+                        }
+                    } else {
+                        for (let index = fromRoutePoint.index; index <= toRoutePoint.index; index += 1) {
+                            positions.push(busMarkerLatLngToLiteral(path.getAt(index)));
+                        }
+                    }
+
+                    positions.push(toPosition);
+
+                    return normalizeBusMarkerPathPositions(positions);
+                }
+
+                function findNearestBusMarkerRoutePoint(path, position) {
+                    let nearest = null;
+
+                    for (let index = 0; index < path.getLength(); index += 1) {
+                        const routePosition = busMarkerLatLngToLiteral(path.getAt(index));
+                        const distanceMeters = calculateBusMarkerDistanceMeters(position, routePosition);
+
+                        if (!nearest || distanceMeters < nearest.distanceMeters) {
+                            nearest = {
+                                index: index,
+                                distanceMeters: distanceMeters,
+                            };
+                        }
+                    }
+
+                    return nearest;
+                }
+
+                function busMarkerLatLngToLiteral(latLng) {
+                    return {
+                        lat: Number(typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat),
+                        lng: Number(typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng),
+                    };
+                }
+
+                function normalizeBusMarkerPathPositions(pathPositions) {
+                    const normalizedPositions = [];
+
+                    pathPositions.forEach(function (position) {
+                        const normalizedPosition = {
+                            lat: Number(position.lat),
+                            lng: Number(position.lng),
+                        };
+
+                        if (!Number.isFinite(normalizedPosition.lat) || !Number.isFinite(normalizedPosition.lng)) {
+                            return;
+                        }
+
+                        const previousPosition = normalizedPositions[normalizedPositions.length - 1] || null;
+
+                        if (
+                            previousPosition &&
+                            calculateBusMarkerDistanceMeters(previousPosition, normalizedPosition) <= 0.5
+                        ) {
+                            return;
+                        }
+
+                        normalizedPositions.push(normalizedPosition);
+                    });
+
+                    return normalizedPositions;
+                }
+
+                function shouldPanToBusPosition(position) {
+                    if (!map || liveMapUserMoved) {
+                        return false;
+                    }
+
+                    const bounds = map.getBounds();
+
+                    if (!bounds) {
+                        return true;
+                    }
+
+                    if (!bounds.contains(position)) {
+                        return true;
+                    }
+
+                    const northEast = bounds.getNorthEast();
+                    const southWest = bounds.getSouthWest();
+                    const latSpan = northEast.lat() - southWest.lat();
+                    const lngSpan = northEast.lng() - southWest.lng();
+
+                    if (latSpan <= 0 || lngSpan <= 0) {
+                        return false;
+                    }
+
+                    const latRatio = (position.lat - southWest.lat()) / latSpan;
+                    const lngRatio = (position.lng - southWest.lng()) / lngSpan;
+
+                    return latRatio <= BUS_MARKER_EDGE_PADDING_RATIO ||
+                        latRatio >= (1 - BUS_MARKER_EDGE_PADDING_RATIO) ||
+                        lngRatio <= BUS_MARKER_EDGE_PADDING_RATIO ||
+                        lngRatio >= (1 - BUS_MARKER_EDGE_PADDING_RATIO);
                 }
 
                 if (dismissUnifiedCannotWaitNotice) {
@@ -2572,7 +3104,14 @@
                             data.current_longitude !== null &&
                             data.current_longitude !== undefined
                         ) {
-                            updateBusMarker(googleMaps, data.current_latitude, data.current_longitude);
+                            updateBusMarker(
+                                googleMaps,
+                                data.current_latitude,
+                                data.current_longitude,
+                                data.current_speed_kmh,
+                                data.trip_direction,
+                                data.last_location_at ?? data.last_location_updated_at ?? null
+                            );
                             calculateAndDisplayEta(googleMaps, data);
                         } else {
                             document.getElementById('destinationEtaLabel').textContent = 'Waiting for trip...';

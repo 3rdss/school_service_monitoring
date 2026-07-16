@@ -310,6 +310,11 @@
                         </div>
                     </div>
                     <p class="d-xl-none text-muted small mb-0 mt-2">Swipe horizontally to view more dates.</p>
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $overspeedByDayInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -345,6 +350,11 @@
                             @endforeach
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $overspeedByDriverInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -581,6 +591,13 @@
         </div>
 
         <div class="col-12">
+            <div class="analytics-insight p-3">
+                <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                <p class="small mb-0 text-muted">{{ $missedBoardingInsight }}</p>
+            </div>
+        </div>
+
+        <div class="col-12">
             <div class="card analytics-chart-card shadow-sm h-100">
                 <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
                     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
@@ -670,19 +687,19 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Driver</th>
-                                <th>Completed Trips</th>
-                                <th>Overspeed Events</th>
-                                <th style="min-width: 190px;">Compliance Score</th>
-                                <th>Status</th>
+                                <th class="text-center">Completed Trips</th>
+                                <th class="text-center">Overspeed Events</th>
+                                <th class="text-center" style="min-width: 190px;">Compliance Score</th>
+                                <th class="text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($driverComplianceRows as $row)
                                 <tr>
                                     <td class="fw-semibold">{{ $row['driver_name'] }}</td>
-                                    <td>{{ $row['completed_trips'] }}</td>
-                                    <td>{{ $row['overspeed_events'] }}</td>
-                                    <td>
+                                    <td class="text-center">{{ $row['completed_trips'] }}</td>
+                                    <td class="text-center">{{ $row['overspeed_events'] }}</td>
+                                    <td class="text-center">
                                         @if ($row['score'] === null)
                                             <span class="text-muted">—</span>
                                         @else
@@ -694,7 +711,7 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         <span class="badge {{ $row['status_class'] }}">{{ $row['status'] }}</span>
                                     </td>
                                 </tr>
@@ -703,6 +720,11 @@
                     </table>
                 </div>
             @endif
+
+            <div class="analytics-insight p-3 mt-4">
+                <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                <p class="small mb-0 text-muted">{{ $driverComplianceInsight }}</p>
+            </div>
         </div>
     </div>
 
@@ -741,26 +763,31 @@
                                 <thead class="table-light">
                                     <tr>
                                         <th>Bus</th>
-                                        <th>Total Trips</th>
-                                        <th>Completed</th>
-                                        <th>Active</th>
-                                        <th>Boardings</th>
+                                        <th class="text-center">Total Trips</th>
+                                        <th class="text-center">Completed</th>
+                                        <th class="text-center">Active</th>
+                                        <th class="text-center">Boardings</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($busUtilizationRows as $row)
                                         <tr>
                                             <td class="fw-semibold">{{ $row['bus_name'] }}</td>
-                                            <td>{{ $row['total_trips'] }}</td>
-                                            <td>{{ $row['completed_trips'] }}</td>
-                                            <td>{{ $row['active_trips'] }}</td>
-                                            <td>{{ $row['boarding_count'] }}</td>
+                                            <td class="text-center">{{ $row['total_trips'] }}</td>
+                                            <td class="text-center">{{ $row['completed_trips'] }}</td>
+                                            <td class="text-center">{{ $row['active_trips'] }}</td>
+                                            <td class="text-center">{{ $row['boarding_count'] }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
                     @endif
+
+                    <div class="analytics-insight p-3 mt-4">
+                        <div class="fw-semibold small text-primary mb-1">System Insight</div>
+                        <p class="small mb-0 text-muted">{{ $busUtilizationInsight }}</p>
+                    </div>
                 </div>
             </div>
         </div>

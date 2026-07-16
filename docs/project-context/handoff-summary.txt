@@ -1363,7 +1363,7 @@ MOBILE PARITY CLEANUP PLAN - 2026-06-01:
     - rename/copy the button as clear "Enable Live Tracking";
     - show last sent time/status;
     - explain that it is required for student/parent live tracking and pickup arrival alerts;
-    - use a 30-second update loop target instead of 20 seconds to reduce battery/API pressure;
+    - use a 20-second update loop target for smoother near-real-time tracking while staying far below a costly 1-second loop;
     - optionally auto-start only if permission was already granted and an active trip exists.
 
 WEB RESPONSIVE POLISH PLAN - 2026-06-14:
@@ -1662,3 +1662,258 @@ PLANNED / NOT IMPLEMENTED - LIGHTER TRIP EVENT WORKFLOW DESIGN NOTE:
   - Afternoon Batch 2 return trip: Start another return trip/boarding -> optional Depart -> End Trip.
   - This keeps audit logs cleaner because each batch can have its own trip_id. Avoid solving Batch 2 with a complex full trip_phase system unless final rules require it.
 - Remaining risk note: this lighter trip-event approach is lower risk than the previous full trip_phase plan, but any further expansion should still be implemented in focused steps. Morning `Depart for School`, richer boarding state, and Flutter parity remain later tasks.
+
+IMPLEMENTED / PARTIAL - LIVE MAP 20-SECOND DRIVER WEB INTERVAL + SMOOTH MARKER TRANSITION:
+- Laravel web live tracking was updated for smoother demo behavior while preserving the locked architecture. No Laravel controller, route, migration, Firestore schema, or Google Routes API behavior was changed.
+- Current live tracking architecture remains correct and should be preserved:
+  - Driver web sends the latest GPS location to Laravel at a controlled 20-second interval from `resources/views/driver/dashboard.blade.php`.
+  - Flutter driver mobile still needs a separate parity edit if mobile should also use 20 seconds; the Flutter repo is outside the Laravel writable root in this session.
+  - Laravel validates the driver, active trip, latitude/longitude, optional speed, overspeed, pickup arrival, and ownership/business rules.
+  - Laravel writes the latest live operational location to Firestore service-account documents.
+  - Student/parent web and Flutter dashboards read Firestore live documents through authenticated Firebase listeners.
+  - MySQL remains the permanent business source of truth; Firestore remains live operational data only.
+- The teacher/adviser suggestion about caching/storing and comparing old/new data is most applicable to API polling dashboards, counts, tables, notifications, and waiting-state status. For the live bus map, do not use cookies as the shared source of truth. If local comparison is needed, use in-memory previous marker/location state in JavaScript/Dart, or a lightweight `last_updated_at`/latest-document comparison. Cookies are not the right place for shared live bus coordinates.
+- Live map visual issue: directly calling marker `setPosition` makes the bus appear to jump from one verified location to the next.
+- Implemented Laravel web approach: keep Firestore realtime as the live read mechanism, use a 20-second driver web send interval, and add client-side marker animation/interpolation on Student, Parent, Admin Live Monitoring, and Driver web maps. This does not add Google Routes API calls, extra Firestore documents, Laravel routes, database fields, or backend route/controller logic.
+- Use careful wording in paper/demo: "smooth marker transition between verified GPS updates" or "near real-time live tracking with 20-second GPS update intervals on the web driver dashboard." Avoid claiming true continuous second-by-second GPS movement unless the actual driver sender interval is changed to that, which is not recommended for cost/battery/quota reasons.
+- Important honesty note about "lag": when a new verified GPS point arrives, a smooth animation from the previous point to the new point means the marker can visually trail behind the latest known point during the animation. It is not predicting a future location; it is delayed/smoothed movement toward an already received location. Longer animation looks smoother but increases this visual delay.
+- Implemented animation duration and guardrails:
+  - Student, Parent, Admin Live Monitoring, and Driver web maps now use distance-based marker transition timing instead of one fixed 15-second duration.
+  - Current timing target: minimum 4 seconds, distance-scaled normal motion, maximum 15 seconds. This pairs with the 20-second driver web send interval so short movements do not look too slow and longer normal movements do not look too sudden.
+  - First live marker placement and the next valid live update snap directly instead of animating. This reduces the stale/cached Firestore snapshot effect where the marker can appear to glide from an old/start position right after opening the dashboard.
+  - Student, Parent, Admin Live Monitoring, and Driver web maps now keep an in-memory last-accepted live-location timestamp for marker movement. If an incoming live update has an older timestamp than the last accepted marker update, the marker animation/position update is ignored to reduce backward/confused movement from stale or out-of-order snapshots.
+  - Tiny GPS jitter is ignored for marker movement when the new point is within about 8 meters of the current marker position. The live data/ETA text can still update from the latest Firestore data, but the marker no longer teleports for tiny drift.
+  - Snap instead of animating if the new point is far from the previous marker position. The large-jump animation cutoff is now about 350 meters instead of the older 1000 meters to avoid fake-looking fast glides.
+  - Marker animation also has a max visual-speed guard of about 70 km/h when reliable timestamps are available. If the timestamp/distance combination would make the displayed bus move unrealistically fast, the marker snaps instead of animating.
+  - Snap instead of long-animation when speed is very low and suggests the bus is stopped.
+  - Keep or improve the visible "Last updated" timestamp so users understand the latest verified GPS update time.
+  - ETA should remain based on the latest received/verified location and saved route data, not on new paid API calls every animation frame.
+- Final intended camera/pan behavior for live maps:
+  - On dashboard open/reload or first GPS load, center the map on the latest bus location.
+  - If the user presses refresh, Live Info, or a future recenter/follow control, center the map on the bus again.
+  - During normal live updates, the marker should glide/transition while the map camera stays still.
+  - If the bus is still visible on the map, do not pan; only move the marker.
+  - If the bus is near the visible map edge, a gentle pan is acceptable so the bus remains visible.
+  - If the bus leaves the visible map area, pan/recenter to the bus.
+  - If the user manually dragged/panned the map away, do not immediately fight the user by recentering unless they press refresh, Live Info, or a recenter/follow control.
+  - This is frontend camera behavior only. It should not add Google API calls, Firestore writes, Laravel routes, controllers, database fields, or backend work. It should not materially slow the system or affect battery compared with the existing GPS sending/listener work.
+- Implemented limited-pan behavior after the smooth-marker step:
+  - Student, Parent, Admin Live Monitoring, and Driver web maps still pan/center on the first live bus marker placement.
+  - Normal live updates no longer force `panTo` on every verified location update.
+  - If the bus stays visible, only the marker moves.
+  - If the bus is outside the current visible bounds, or within the 15% edge padding, the map may pan gently to keep it visible.
+  - If the user manually drags the map, automatic follow-pan is disabled for that map instance so the app does not fight the user's chosen view.
+  - This did not add backend work, Google API calls, database fields, Firestore writes, or paid route recalculation.
+  - Live Info/recenter button behavior remains a future optional UI control; browser refresh/page reload already recenters through first live bus marker placement.
+- Road-following / polyline animation status: guarded road-following was implemented after the limited-pan step.
+  - Student, Parent, Driver, and Admin Live Monitoring web maps now attempt to animate the bus marker along the saved route polyline instead of always gliding in a straight line.
+  - The implementation is frontend-only JS. It did not add Google API calls, Firestore writes, Laravel routes, controllers, database fields, migrations, or paid route recalculation.
+  - The existing straight/snap behavior remains the fallback.
+  - The road-follow attempt is used only when a saved route polyline/route line exists, the previous and new GPS points are close enough to that route, movement distance is reasonable, and the movement direction matches the active trip direction.
+  - Current road-follow range is intentionally conservative: about 20m to 300m. Tiny movement, very long movement, ambiguous route-index movement, and GPS jumps fall back to snap/straight behavior.
+  - Direction handling: outbound should progress toward route end/school; return should progress toward route start/barangay.
+  - Guardrails: missing route line, incomplete route data, bus too far from route, huge GPS jump, stopped/very slow bus, reversed/invalid index movement, tiny same-index movement, or ambiguous movement falls back to the existing straight/snap behavior.
+  - If the route check can tell that a movement is clearly backward for the current trip direction, the marker snaps to the new valid position instead of falling back to a straight-line animation that visually moves backward.
+  - The current implementation uses nearest polyline vertices and segment interpolation. It is safer than forcing all GPS points to a road, but it still needs browser/device visual testing on sharp turns and routes with loops or closely parallel segments.
+  - Permanent display-marker snap-to-polyline is intentionally not implemented yet. Raw GPS remains the received source for live data and safety/off-route checks; current road-following is visual animation only with straight/snap fallback.
+  - Risk remains medium UI risk because map pages also contain ETA, pickup marker, radius, wait-request, and live-listener behavior. Browser console and real route testing are required before calling this fully demo-safe.
+- Updated Laravel web files:
+  - `resources/views/driver/dashboard.blade.php`: driver web auto-send interval changed from 30 seconds to 20 seconds and status text updated; the driver's own bus marker now uses guarded distance-based smooth-marker movement after successful location sends.
+  - `resources/views/student/dashboard.blade.php`: direct bus marker jump was replaced with guarded distance-based smooth-marker movement around the existing Firestore `onSnapshot` update path.
+  - `resources/views/parent/dashboard.blade.php`: same guarded distance-based smooth-marker movement was applied around the existing Firestore `onSnapshot` update path.
+  - `resources/views/admin/live-monitoring/index.blade.php`: same guarded distance-based smooth-marker movement was applied around the existing Firestore `onSnapshot` update path.
+- Planned Flutter files for a later parity step:
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\driver\driver_dashboard_screen.dart`: optional parity change from 30-second to 20-second mobile driver location send interval.
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\student\student_live_tracking_screen.dart`: animate the displayed bus marker between Firestore snapshots after web behavior is proven.
+  - Any Flutter edit is outside the Laravel writable root in this session, so it may require a separate approved/edit step depending on permissions.
+- Risk assessment:
+  - Cost risk is still controlled, but web driver location writes are now 50% more frequent than the old 30-second interval. This is intentionally far below a 1-second loop and is expected to be reasonable for capstone/demo scale.
+  - Backend/business-logic risk is low because no controller/routes/database/Firestore schema changes are needed.
+  - UI/regression risk is low-to-medium on Laravel web maps because marker/camera timing can behave awkwardly if not guarded.
+  - Flutter map animation risk is medium because Google Maps Flutter marker updates and state timing need real-device verification.
+- Manual test checklist:
+  - Start an active trip and confirm driver web now sends real location about every 20 seconds.
+  - Confirm the Driver dashboard's own map marker transitions smoothly after successful location sends.
+  - Open student dashboard live map and confirm marker transitions smoothly without full dashboard reload.
+  - Open parent dashboard live map and confirm the same behavior.
+  - Open Admin Live Monitoring for the selected bus and confirm the same behavior.
+  - Confirm "Last updated" still reflects the real Firestore/GPS update time, not every animation frame.
+  - Confirm ETA/distance do not call Google Routes repeatedly and remain stable.
+  - Test tiny movement, normal movement, and a large simulated GPS jump.
+  - Test active trip end to confirm animation stops/clears correctly.
+  - Check browser console for errors on student and parent dashboards.
+
+PLAY CONSOLE / FIREBASE / FLUTTER AAB TESTING PLAN - 2026-07-06:
+- Google Play Developer account verification is complete enough to create the app shell.
+- Play Console app shell was created for app name `School Service Monitoring`.
+- Permanent Android package/application ID is `ph.schoolservicemonitoring.app`.
+- Play Console package-name availability was confirmed before app creation.
+- Treat `ph.schoolservicemonitoring.app` as permanent for Flutter Android `applicationId`, Firebase Android app package, Google Maps Android app restrictions, and all future Play Console releases.
+- Do not create a second Android package name unless there is a deliberate decision to publish a separate app.
+- Current Play Console stage is not final production upload. Internal testing setup has been opened, but internal testing itself is not complete until testers are selected, an AAB is uploaded, the internal release is reviewed/rolled out, and real devices install/test it through the Play testing link.
+- Firebase project shown in console is `school-service-monitoring`.
+- Firebase Android app package is `ph.schoolservicemonitoring.app`, matching Play Console and Flutter config.
+- Firebase Android App ID observed in the local `google-services.json` scan matches the Firebase console Android app.
+- Firebase SHA certificate fingerprint currently visible in console:
+  - SHA-1: `19:27:04:24:94:56:08:1e:23:99:67:f3:2b:cc:b8:3b:86:60:e4:dd`
+- SHA means Secure Hash Algorithm. In Firebase/Google Maps Android setup, a SHA-1 certificate fingerprint identifies the signing certificate used for the Android app. It is used with the package name to allow the correct signed app to use Firebase/Google services.
+- The current SHA-1 should be kept in Firebase and Google Maps restrictions if it belongs to the upload/release keystore being used for local release builds.
+- After Play App Signing is enabled and Play Console shows the App signing certificate SHA-1, add that Play App Signing SHA-1 to Firebase and Google Maps API key restrictions too. Do not remove the upload/release SHA-1 until the tested signing flow is fully understood.
+- Local Flutter scan showed `android/app/build.gradle.kts` uses:
+  - `namespace = "ph.schoolservicemonitoring.app"`
+  - `applicationId = "ph.schoolservicemonitoring.app"`
+- Local Flutter scan showed `android/app/google-services.json` has package name `ph.schoolservicemonitoring.app`.
+- Local Flutter scan showed `android/key.properties` exists and points to the upload keystore alias `school-service-upload`; passwords were not printed and must never be committed or shared.
+- Local Flutter `android/.gitignore` ignores `key.properties`, `*.jks`, and `local.properties`.
+- Google Maps key is intentionally expected outside the repo if stored in user-level Gradle properties, for example `C:\Users\thirdee\.gradle\gradle.properties` with `GOOGLE_MAPS_API_KEY=...`.
+- Do not commit Google Maps API keys into the Flutter repo. If the key is not in user-level Gradle properties, pass it during the build with a Gradle project property instead.
+- Current Flutter mobile API default remains `http://127.0.0.1:8000/api/mobile`, which is not valid for Play/internal testing on other phones because `127.0.0.1` points to the phone itself.
+- For any AAB intended for phone testing, build with a reachable API base URL using Dart defines:
+  - `--dart-define=MOBILE_API_BASE_URL=https://CURRENT-URL/api/mobile`
+  - `--dart-define=MOBILE_WEB_BASE_URL=https://CURRENT-URL`
+- Ngrok can be used for a temporary internal-testing AAB if the ngrok URL is stable/reachable and XAMPP/Laravel/ngrok remain running.
+- If ngrok stops, the app is not permanently broken; API requests will fail/disconnect until the same ngrok URL and Laravel backend are reachable again. If the ngrok URL changes, the old AAB keeps pointing to the old URL and must be rebuilt with the new URL.
+- Ngrok AABs are suitable for temporary Play Internal testing and groupmate QA, not for production.
+- Internal testers can install the AAB-generated app through Google Play only after their Google accounts are added to the Internal testing tester list and they open/accept the opt-in link.
+- Do not share the `.aab` file directly as the normal install method. AAB is for Play Console upload; Play generates device-specific install artifacts for testers. Direct side-loading is usually done with APKs, not AABs.
+- When a real hosted Laravel HTTPS domain is ready, create a new Flutter AAB pointing to the real domain. This is not back to zero: keep the same package name and Firebase app, then upload a new Play release with a higher versionCode.
+- Play Console requires each uploaded Android artifact versionCode to be unique and increasing for updates. Current Flutter version observed: `1.0.0+1`; a later hosted-domain build should use a higher versionCode, for example `1.0.1+2` or `1.0.0+2`.
+- Recommended temporary ngrok internal test flow:
+  - Keep Laravel/XAMPP/ngrok running.
+  - Confirm the ngrok web URL opens on a real phone.
+  - Confirm the mobile API base URL is reachable from a real phone.
+  - Build release AAB with ngrok `MOBILE_API_BASE_URL` and `MOBILE_WEB_BASE_URL`.
+  - Upload the AAB to Play Console Internal testing.
+  - Add testers by Gmail/Google account.
+  - Share the Play opt-in link, not the AAB file.
+  - Test login, maps, FCM token registration, notifications, role dashboards, live tracking, QR/boarding flows, wait requests, and same-barangay restrictions.
+- Recommended final/hosted flow:
+  - Host Laravel on a stable HTTPS domain.
+  - Confirm `/api/mobile` works from real phones.
+  - Rebuild Flutter AAB with the hosted Laravel URL and higher versionCode.
+  - Upload the new AAB as a new internal-testing release.
+  - Retest core flows before closed testing or production.
+- Final hosting attention items before production:
+  - Flutter currently has a development fallback API URL of `http://127.0.0.1:8000/api/mobile`. This is acceptable for now only because release/internal-test builds are built with `--dart-define=MOBILE_API_BASE_URL=...` and `--dart-define=MOBILE_WEB_BASE_URL=...`. It is not a blocker for ngrok/internal testing, but before final production consider making the release configuration stricter so a build cannot accidentally ship with the localhost fallback.
+  - `FIREBASE_CREDENTIALS_PATH` is not required locally while the default service-account file exists at `storage/app/private/firebase/firebase-service-account.json`. For hosted Laravel, make sure the service account JSON is uploaded only to private server storage, not public web storage, and set `FIREBASE_CREDENTIALS_PATH` in the hosted `.env` if the path differs from the default. This supports Laravel FCM HTTP v1 sending, Firebase custom token creation, and Firestore service-account writes.
+  - Do not add or rely on `FCM_SERVER_KEY` for this project unless the notification implementation is deliberately changed. Current Laravel push sending uses FCM HTTP v1 with service-account OAuth, so the legacy server key is not needed and adding one may confuse deployment setup.
+- These final-hosting attention items are not blockers for a temporary ngrok-based Play Internal testing AAB. They should be reviewed before hosted-domain internal testing, closed testing, and production release.
+- No Laravel code, database, route, controller, Blade, or business-logic changes were made for this Play/Firebase/ngrok planning note.
+
+IMPLEMENTED - STUDENT SELECTED BUS PERSISTENCE ACROSS QR/DASHBOARD NAVIGATION:
+- Student web dashboard bus selection is now remembered safely across page navigation, especially dashboard -> My QR -> dashboard.
+- This is a light Laravel session + URL-context implementation, not a database preference and not a Firestore/live-tracking change.
+- Updated files:
+  - `app/Http/Controllers/StudentDashboardController.php`: reads `bus_id` from the request when present, otherwise falls back to `student.selected_bus_id` in the Laravel session. The selected bus is still validated against same barangay and `status = available` before use. Valid selections are saved to session; blank, unavailable, or invalid selections clear the saved session value.
+  - `app/Http/Controllers/StudentQrController.php`: builds a validated dashboard return URL. If the remembered/query bus is still available and same-barangay, the QR page Dashboard links return to `/student/dashboard?bus_id={id}`; otherwise the saved session value is cleared and the link returns to the plain dashboard.
+  - `resources/views/student/dashboard.blade.php`: My QR links carry the current selected bus ID when available, the selected dropdown option is based on the controller-validated `$selectedBus`, and the old JavaScript that removed `bus_id` from the URL was removed so a tab can keep its explicit bus context.
+  - `resources/views/student/qr/index.blade.php`: Dashboard/nav links use the validated return URL from the controller.
+- Behavior:
+  - If a student selects a bus, opens My QR, then returns to Dashboard, the same selected bus map should still show.
+  - Firestore live tracking still resumes normally on dashboard load for that selected bus; QR page itself does not keep the map listener running because it is a separate page.
+  - If admin makes the bus unavailable while the student is away, the next dashboard/QR validation clears the saved selected bus and avoids showing a stale map.
+  - Multiple tabs are safer than plain session-only because explicit `?bus_id=` remains in each dashboard/QR URL. If a tab opens dashboard without a `bus_id`, it falls back to the latest valid session selection.
+- Risk assessment:
+  - Backend/business risk is low because no routes, migrations, Firestore writes, Google Maps API behavior, QR token generation logic, or wait-request logic changed.
+  - Performance/hosting risk is negligible; this adds only one small same-barangay bus validation query on relevant student dashboard/QR requests.
+- Manual browser testing is still required before final commit: select bus -> open My QR -> return Dashboard -> confirm same bus and map; select blank bus -> confirm saved selection clears; mark bus unavailable in admin -> refresh student dashboard/QR return -> confirm stale bus is not shown.
+
+GOOGLE MAPS JAVASCRIPT API LOADING NOTE - FUTURE HARDENING ONLY:
+- A small attempt was made to add `loading=async` to the Google Maps JavaScript API script URL on the four live-map pages: Student dashboard, Parent dashboard, Driver dashboard, and Admin Live Monitoring.
+- The URL-only change was reverted after browser/runtime behavior produced `googleMaps.Map is not a constructor`.
+- Current decision: leave `loading=async` out for now. Stable working maps are more important than removing a non-blocking Google Maps loading warning.
+- Current live-map script URL should remain in the older working form for now:
+  - `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry`
+- Do not re-add `&loading=async` as a URL-only change in the current pass.
+- If this is revisited later, treat it as a focused Google Maps loader hardening/refactor, not a quick warning cleanup. A proper future pass may need:
+  - a stricter readiness check that confirms `google.maps.Map` and required `google.maps.geometry` APIs are actually ready;
+  - possibly the newer Google Maps loader pattern or `importLibrary`;
+  - careful testing of Student, Parent, Driver, and Admin Live Monitoring map initialization;
+  - confirmation that geometry, saved route polyline decoding, ETA/distance calculations, markers, bus animation, road-follow fallback, and Firestore live tracking still work.
+- Expected benefit of `loading=async` is only loading/performance hygiene and reducing a console warning. It does not improve GPS accuracy, live tracking logic, ETA correctness, marker animation, route polyline behavior, or Firestore behavior.
+- For capstone/demo/initial hosting, the warning is acceptable as long as the live maps load and there are no fatal red console errors breaking the map, marker, polyline, ETA, or Firebase tracking.
+
+IMPLEMENTED - WEB FCM DUPLICATE SYSTEM-NOTIFICATION FIX:
+- Web Chrome notification tray duplication was investigated after screenshots showed two system notifications for one bus event.
+- Likely cause was the old web FCM display path using both:
+  - an FCM `notification` payload from Laravel, which Chrome/FCM can auto-display; and
+  - a manual `self.registration.showNotification(...)` call in `public/firebase-messaging-sw.js`.
+- Implemented safer single-display-path behavior:
+  - Web FCM tokens with `device_type = web` are now sent as data-only messages by `app/Services/FcmService.php`.
+  - Data-only web messages include `notification_title` and `notification_body` fields so the web foreground handler and service worker can display the same title/body without relying on FCM auto-display.
+  - Mobile/unknown token types still keep the normal FCM `notification` payload to avoid breaking Flutter/mobile background notification behavior before a dedicated mobile data-only implementation exists.
+  - `public/firebase-messaging-sw.js` now reads title/body from `payload.data.notification_title` and `payload.data.notification_body` first, then falls back to `payload.notification`.
+  - `resources/views/partials/fcm-init.blade.php` now does the same for foreground Bootstrap toasts.
+- Intended behavior:
+  - If the app/tab is open: show one in-app Bootstrap toast only.
+  - If the app/tab is closed/background: show one system notification only through the service worker.
+  - Notification click actions still use the existing `click_action` data and should route users directly to the relevant dashboard or management page.
+- Scope intentionally not changed:
+  - No notification event triggers, recipient audience, dedupe keys, trip logic, bus-status logic, map logic, Google Maps code, routes, controllers, migrations, database schema, QR scanner, or unrelated UI were changed for this fix.
+- Verification:
+  - PHP syntax checks passed for `app/Services/FcmService.php`, `public/firebase-messaging-sw.js`, `resources/views/partials/fcm-init.blade.php`, and `tests/Feature/PrivacyAndFcmRegressionTest.php`.
+  - Focused tests passed:
+    - `php artisan test tests/Feature/PrivacyAndFcmRegressionTest.php --filter "sends web fcm tokens as data only"`
+    - `php artisan test tests/Feature/PrivacyAndFcmRegressionTest.php --filter "keeps firebase messaging service worker click action"`
+    - `php artisan test tests/Feature/PrivacyAndFcmRegressionTest.php --filter "keeps foreground notification sound centralized"`
+    - `php artisan test tests/Feature/MobileFcmTokenTest.php`
+  - `php artisan view:clear`, `php artisan view:cache`, and final `php artisan view:clear` passed.
+  - `git diff --check` only reported the existing CRLF warning for `resources/views/admin/live-monitoring/index.blade.php`.
+- Remaining manual test required:
+  - In Chrome on a real device/browser, send one bus event while the app is backgrounded/closed and confirm only one system notification appears.
+  - Send one event while the dashboard tab is open and confirm only one in-app toast appears.
+  - Tap the notification and confirm it opens the existing role-appropriate `click_action` page.
+  - Confirm Android/Flutter mobile push still receives notifications because mobile token notification payloads were intentionally preserved.
+
+IMPLEMENTED - WEB FOREGROUND NOTIFICATION TOAST/AUDIO HARDENING:
+- Follow-up after the duplicate Chrome notification fix clarified the expected foreground behavior:
+  - When a dashboard/page is open, the system should show one in-app Bootstrap toast with the real notification message such as `bus #2 has departed for the barangay route`.
+  - It should not also show a Chrome/system notification while foregrounded, because that would bring back duplicate popups.
+- Updated files:
+  - `resources/views/partials/fcm-init.blade.php`: foreground FCM handling now resolves title/body from `payload.data.notification_title` / `payload.data.notification_body` first, then also accepts `payload.data.title` / `payload.data.body`, then falls back to `payload.notification`. This keeps current Laravel data-only web messages working and makes the foreground toast more tolerant if a future sender uses simple data keys.
+  - `resources/views/partials/toast-notifications.blade.php`: the shared foreground Web Audio beep was made moderately louder/longer by raising the gain from `0.08` to `0.16` and extending the tone to about `0.3s`. This affects only in-app foreground toast sound; Android/Chrome background notification sound remains controlled by the browser/device.
+  - `tests/Feature/PrivacyAndFcmRegressionTest.php`: focused regression coverage now checks the foreground title/body fallback and the louder centralized sound settings.
+- Scope intentionally not changed:
+  - No notification triggers, recipients, dedupe keys, notification event records, click actions, service worker background notification behavior, mobile/Flutter payload behavior, maps, routes, controllers, QR, trip controls, database, or UI redesign were changed.
+- Verification:
+  - `php -l resources\views\partials\fcm-init.blade.php` passed.
+  - `php -l resources\views\partials\toast-notifications.blade.php` passed.
+  - `php -l tests\Feature\PrivacyAndFcmRegressionTest.php` passed.
+  - `php artisan test tests\Feature\PrivacyAndFcmRegressionTest.php --filter "keeps foreground notification sound centralized"` passed.
+  - The run still printed the known local Pest result-cache permission warning for `vendor\pestphp\pest\.temp\test-results`; the focused test itself passed.
+- Manual test still required:
+  - With Student/Parent/Driver/Admin dashboard open, trigger a real bus notification and confirm exactly one in-app toast appears with the exact bus title/body.
+  - Confirm the foreground beep is audible enough after the browser has had user interaction/notification permission.
+  - With the page backgrounded/closed, confirm exactly one system notification appears and tapping it follows the existing `click_action`.
+
+IMPLEMENTED - STUDENT WAIT REQUEST / I'M HERE GPS ACCURACY HARDENING:
+- Student Wait Request / I'm Here pickup detection now accepts optional `location_accuracy_meters` from the client.
+- Web Student dashboard now sends `position.coords.accuracy` with the existing geolocation latitude/longitude for both Wait Request and I'm at the Pick-up Point forms.
+- `StudentWaitingStateController` still preserves the existing active-trip requirement, same-barangay bus filtering, available-bus requirement, route pickup-point filtering, manual fallback validation, audit log, driver notification, and one-active-state behavior.
+- Detection still uses the stored pickup point `radius_meters` as the base source of truth, but adds a capped GPS accuracy allowance:
+  - effective radius = stored pickup radius + min(reported GPS accuracy, 75 meters)
+  - if no accuracy is sent, behavior remains the old exact stored-radius behavior.
+  - very poor GPS accuracy is accepted by validation but cannot make the request unlimited because the buffer is capped at 75 meters.
+- Follow-up hardening fixed a real browser/laptop issue where some devices reported `position.coords.accuracy` greater than 5000 meters. Laravel no longer rejects that field before capping it internally.
+- Web Student dashboard also now uses a one-request-at-a-time submit guard for Wait Request / I'm Here:
+  - the active button shows `Submitting...`;
+  - the other action button is disabled but keeps its label;
+  - both buttons restore after success, validation error, fetch error, or geolocation denial.
+- This helps real phones that are physically near/inside the pickup point but report a slightly drifted GPS coordinate, especially around buildings, mobile data, or weak GPS.
+- No database column or migration was added; the accuracy value is request-only.
+- Mobile API automatically accepts the same optional field because it reuses `StudentWaitingStateController`.
+- Flutter Student Dashboard mirror is done in `C:\xampp\htdocs\school_service_mobile\lib\src\features\student\student_dashboard_screen.dart`: both automatic Wait Request / I'm Here submit and manual pickup fallback submit now send `location_accuracy_meters: position.accuracy`.
+- Tests added in `tests/Feature/MobileStudentWaitingStateTest.php`:
+  - accepted when the submitted location is just outside the stored radius but inside the capped GPS accuracy allowance.
+  - accepted when browser/device accuracy is very rough, proving the field is capped instead of rejected.
+  - still rejected when outside both stored radius and capped accuracy allowance.
+- Verification run for this step:
+  - `php -l app/Http/Controllers/StudentWaitingStateController.php`
+  - `php -l resources/views/student/dashboard.blade.php`
+  - `php artisan test tests\Feature\MobileStudentWaitingStateTest.php`
+  - `php artisan test tests\Feature\StudentDashboardStatusTest.php tests\Feature\ParentDashboardStatusTest.php`
+  - `php artisan view:cache`
+  - `php artisan view:clear`
+- Manual test recommendation:
+  - On a real phone using HTTPS/ngrok or hosted URL, select the correct bus with active trip, stand at/near a pickup point, allow precise location if available, then try I'm at the Pick-up Point and Wait Request.
+  - If it still fails, check whether the phone location dot is truly near the pickup marker, whether the selected bus route contains that pickup point, and whether the bus has an active trip.

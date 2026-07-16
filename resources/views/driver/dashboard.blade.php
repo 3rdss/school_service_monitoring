@@ -2408,6 +2408,7 @@ body > main.py-4 {
         let submittingQrValidation = false;
         let pendingQrBoarding = null;
         let driverAutoSendIntervalId = null;
+        let driverLocationUpdateInFlight = false;
         let driverLocationPermissionGranted = false;
         let lastMovementPosition = null;
         let lastMovementDetectedAt = null;
@@ -2419,7 +2420,7 @@ body > main.py-4 {
         let driverWaitingActionStatusHideTimer = null;
         let lastWaitingCount = {{ $activeWaitingStates->count() }};
 
-        const DRIVER_AUTO_SEND_INTERVAL_MS = 30000;
+        const DRIVER_AUTO_SEND_INTERVAL_MS = 5000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
         const NO_MOVEMENT_WARNING_MS = 2 * 60 * 1000;
 
@@ -2446,7 +2447,7 @@ body > main.py-4 {
             clearDriverReminderCard();
             driverReminderCardDismissedKey = null;
 
-            setDriverLocationStatus('Active trip detected. Auto-send is running every 30 seconds.', 'success');
+            setDriverLocationStatus('Active trip detected. Auto-send is running every 5 seconds.', 'success');
         }
 
         function stopDriverAutoSend() {
@@ -2486,6 +2487,22 @@ body > main.py-4 {
         window.driverRouteEndMarker = null;
         window.driverRoutePolyline = null;
         window.driverGoogleMaps = null;
+        window.driverBusMarkerAnimationFrameId = null;
+        window.driverBusMarkerLastPosition = null;
+        window.driverBusMarkerLiveSnapshotCount = 0;
+        window.driverBusMarkerLastAcceptedLocationTimestampMs = null;
+        window.driverMapUserMoved = false;
+
+        const DRIVER_BUS_MARKER_ANIMATION_MS = 4500;
+        const DRIVER_BUS_MARKER_TINY_MOVEMENT_METERS = 8;
+        const DRIVER_BUS_MARKER_MAX_ANIMATION_METERS = 350;
+        const DRIVER_BUS_MARKER_MAX_VISUAL_SPEED_KMH = 70;
+        const DRIVER_BUS_MARKER_LOW_SPEED_KMH = 3;
+        const DRIVER_BUS_MARKER_EDGE_PADDING_RATIO = 0.15;
+        const DRIVER_BUS_MARKER_ROUTE_SNAP_MAX_METERS = 180;
+        const DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK = 2;
+        const DRIVER_BUS_MARKER_ROUTE_MIN_FOLLOW_METERS = 20;
+        const DRIVER_BUS_MARKER_ROUTE_MAX_FOLLOW_METERS = 300;
 
         function setScanStatus(message, type = 'secondary') {
             if (!qrScanStatus) {
@@ -2571,6 +2588,503 @@ body > main.py-4 {
 
             driverLocationSetupStatus.className = `form-text ${typeClass}`;
             driverLocationSetupStatus.textContent = message;
+        }
+
+        function updateDriverBusMarkerPosition(latitude, longitude, speedKmh = null, locationTimestamp = null) {
+            if (!window.driverBusMarker) {
+                return;
+            }
+
+            const position = {
+                lat: Number(latitude),
+                lng: Number(longitude)
+            };
+
+            if (!Number.isFinite(position.lat) || !Number.isFinite(position.lng)) {
+                return;
+            }
+
+            const locationTimestampMs = parseDriverBusMarkerLocationTimestampMs(locationTimestamp);
+
+            const previousAcceptedLocationTimestampMs = window.driverBusMarkerLastAcceptedLocationTimestampMs;
+
+            if (
+                locationTimestampMs !== null &&
+                previousAcceptedLocationTimestampMs !== null &&
+                locationTimestampMs < previousAcceptedLocationTimestampMs
+            ) {
+                return;
+            }
+
+            if (locationTimestampMs !== null) {
+                window.driverBusMarkerLastAcceptedLocationTimestampMs = locationTimestampMs;
+            }
+
+            const previousPosition = window.driverBusMarkerLastPosition || getDriverBusMarkerPositionLiteral();
+            const distanceMeters = previousPosition
+                ? calculateDriverMapDistanceMeters(previousPosition, position)
+                : null;
+            const normalizedSpeedKmh = speedKmh === null ? null : Number(speedKmh);
+            const visualSpeedKmh = calculateDriverBusMarkerVisualSpeedKmh(
+                distanceMeters,
+                previousAcceptedLocationTimestampMs,
+                locationTimestampMs
+            );
+            const shouldSnapInitialLiveSnapshot = window.driverBusMarkerLiveSnapshotCount < 2;
+            window.driverBusMarkerLiveSnapshotCount += 1;
+
+            if (
+                distanceMeters !== null &&
+                distanceMeters <= DRIVER_BUS_MARKER_TINY_MOVEMENT_METERS
+            ) {
+                return;
+            }
+
+            const shouldSnapLargeMovement = distanceMeters !== null &&
+                distanceMeters >= DRIVER_BUS_MARKER_MAX_ANIMATION_METERS;
+            const shouldSnapUnrealisticSpeed = visualSpeedKmh !== null &&
+                visualSpeedKmh > DRIVER_BUS_MARKER_MAX_VISUAL_SPEED_KMH;
+            const shouldSnapBackwardRouteMovement = distanceMeters !== null &&
+                isDriverBusMarkerRouteMovementBackward(previousPosition, position, activeTripDirection);
+
+            if (
+                shouldSnapInitialLiveSnapshot ||
+                !previousPosition ||
+                distanceMeters === null ||
+                shouldSnapLargeMovement ||
+                shouldSnapUnrealisticSpeed ||
+                shouldSnapBackwardRouteMovement ||
+                (normalizedSpeedKmh !== null
+                    && Number.isFinite(normalizedSpeedKmh)
+                    && normalizedSpeedKmh >= 0
+                    && normalizedSpeedKmh <= DRIVER_BUS_MARKER_LOW_SPEED_KMH)
+            ) {
+                setDriverBusMarkerPosition(position);
+            } else {
+                const animationDurationMs = calculateDriverBusMarkerAnimationDurationMs(distanceMeters);
+                const canRoadFollow = distanceMeters >= DRIVER_BUS_MARKER_ROUTE_MIN_FOLLOW_METERS
+                    && distanceMeters <= DRIVER_BUS_MARKER_ROUTE_MAX_FOLLOW_METERS;
+                const roadFollowPositions = canRoadFollow
+                    ? buildDriverBusMarkerRoadFollowPositions(
+                        previousPosition,
+                        position,
+                        activeTripDirection,
+                        distanceMeters
+                    )
+                    : null;
+
+                if (roadFollowPositions && roadFollowPositions.length >= 2) {
+                    animateDriverBusMarkerPath(roadFollowPositions, position, animationDurationMs);
+                } else {
+                    animateDriverBusMarker(previousPosition, position, animationDurationMs);
+                }
+            }
+        }
+
+        function getDriverBusMarkerPositionLiteral() {
+            if (!window.driverBusMarker) {
+                return null;
+            }
+
+            const markerPosition = window.driverBusMarker.getPosition();
+
+            if (!markerPosition) {
+                return null;
+            }
+
+            return {
+                lat: markerPosition.lat(),
+                lng: markerPosition.lng()
+            };
+        }
+
+        function setDriverBusMarkerPosition(position) {
+            cancelDriverBusMarkerAnimation();
+            window.driverBusMarker.setPosition(position);
+            window.driverBusMarkerLastPosition = position;
+        }
+
+        function animateDriverBusMarker(fromPosition, toPosition, durationMs) {
+            cancelDriverBusMarkerAnimation();
+
+            const startedAt = performance.now();
+            const animationDurationMs = Number.isFinite(durationMs)
+                ? durationMs
+                : DRIVER_BUS_MARKER_ANIMATION_MS;
+
+            function step(now) {
+                const progress = Math.min((now - startedAt) / animationDurationMs, 1);
+                const easedProgress = progress;
+                const nextPosition = {
+                    lat: fromPosition.lat + ((toPosition.lat - fromPosition.lat) * easedProgress),
+                    lng: fromPosition.lng + ((toPosition.lng - fromPosition.lng) * easedProgress)
+                };
+
+                window.driverBusMarker.setPosition(nextPosition);
+                window.driverBusMarkerLastPosition = nextPosition;
+
+                if (progress < 1) {
+                    window.driverBusMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                    return;
+                }
+
+                window.driverBusMarkerAnimationFrameId = null;
+                window.driverBusMarker.setPosition(toPosition);
+                window.driverBusMarkerLastPosition = toPosition;
+            }
+
+            window.driverBusMarkerAnimationFrameId = window.requestAnimationFrame(step);
+        }
+
+        function animateDriverBusMarkerPath(pathPositions, finalPosition, durationMs) {
+            cancelDriverBusMarkerAnimation();
+
+            const positions = normalizeDriverBusMarkerPathPositions(pathPositions);
+
+            if (positions.length < 2) {
+                setDriverBusMarkerPosition(finalPosition);
+                return;
+            }
+
+            const segmentDistances = [];
+            const cumulativeDistances = [0];
+            let totalDistance = 0;
+
+            for (let index = 1; index < positions.length; index += 1) {
+                const distance = calculateDriverMapDistanceMeters(positions[index - 1], positions[index]);
+                segmentDistances.push(distance);
+                totalDistance += distance;
+                cumulativeDistances.push(totalDistance);
+            }
+
+            if (totalDistance <= 0) {
+                setDriverBusMarkerPosition(finalPosition);
+                return;
+            }
+
+            const startedAt = performance.now();
+            const animationDurationMs = Number.isFinite(durationMs)
+                ? durationMs
+                : calculateDriverBusMarkerAnimationDurationMs(totalDistance);
+
+            function step(now) {
+                const progress = Math.min((now - startedAt) / animationDurationMs, 1);
+                const easedProgress = progress;
+                const targetDistance = totalDistance * easedProgress;
+                let segmentIndex = 0;
+
+                while (
+                    segmentIndex < segmentDistances.length - 1 &&
+                    cumulativeDistances[segmentIndex + 1] < targetDistance
+                ) {
+                    segmentIndex += 1;
+                }
+
+                const segmentStart = positions[segmentIndex];
+                const segmentEnd = positions[segmentIndex + 1];
+                const segmentDistance = segmentDistances[segmentIndex] || 1;
+                const segmentProgress = Math.min(
+                    Math.max((targetDistance - cumulativeDistances[segmentIndex]) / segmentDistance, 0),
+                    1
+                );
+                const nextPosition = {
+                    lat: segmentStart.lat + ((segmentEnd.lat - segmentStart.lat) * segmentProgress),
+                    lng: segmentStart.lng + ((segmentEnd.lng - segmentStart.lng) * segmentProgress)
+                };
+
+                window.driverBusMarker.setPosition(nextPosition);
+                window.driverBusMarkerLastPosition = nextPosition;
+
+                if (progress < 1) {
+                    window.driverBusMarkerAnimationFrameId = window.requestAnimationFrame(step);
+                    return;
+                }
+
+                window.driverBusMarkerAnimationFrameId = null;
+                window.driverBusMarker.setPosition(finalPosition);
+                window.driverBusMarkerLastPosition = finalPosition;
+            }
+
+            window.driverBusMarkerAnimationFrameId = window.requestAnimationFrame(step);
+        }
+
+        function calculateDriverBusMarkerAnimationDurationMs(distanceMeters) {
+            return DRIVER_BUS_MARKER_ANIMATION_MS;
+        }
+
+        function cancelDriverBusMarkerAnimation() {
+            if (window.driverBusMarkerAnimationFrameId !== null) {
+                window.cancelAnimationFrame(window.driverBusMarkerAnimationFrameId);
+                window.driverBusMarkerAnimationFrameId = null;
+            }
+        }
+
+        function calculateDriverMapDistanceMeters(first, second) {
+            const earthRadiusMeters = 6371000;
+            const firstLat = degreesToRadians(first.lat);
+            const secondLat = degreesToRadians(second.lat);
+            const latDelta = degreesToRadians(second.lat - first.lat);
+            const lngDelta = degreesToRadians(second.lng - first.lng);
+            const angle = (Math.sin(latDelta / 2) * Math.sin(latDelta / 2))
+                + (Math.cos(firstLat) * Math.cos(secondLat)
+                    * Math.sin(lngDelta / 2) * Math.sin(lngDelta / 2));
+
+            return earthRadiusMeters * 2 * Math.atan2(Math.sqrt(angle), Math.sqrt(1 - angle));
+        }
+
+        function degreesToRadians(value) {
+            return value * Math.PI / 180;
+        }
+
+        function calculateDriverBusMarkerVisualSpeedKmh(distanceMeters, previousTimestampMs, currentTimestampMs) {
+            if (
+                !Number.isFinite(distanceMeters) ||
+                !Number.isFinite(previousTimestampMs) ||
+                !Number.isFinite(currentTimestampMs) ||
+                currentTimestampMs <= previousTimestampMs
+            ) {
+                return null;
+            }
+
+            const elapsedHours = (currentTimestampMs - previousTimestampMs) / 3600000;
+
+            if (elapsedHours <= 0) {
+                return null;
+            }
+
+            return (distanceMeters / 1000) / elapsedHours;
+        }
+
+        function parseDriverBusMarkerLocationTimestampMs(timestampValue) {
+            if (timestampValue === null || timestampValue === undefined || timestampValue === '') {
+                return null;
+            }
+
+            if (typeof timestampValue.toDate === 'function') {
+                const dateValue = timestampValue.toDate();
+                const timeValue = dateValue instanceof Date ? dateValue.getTime() : null;
+                return Number.isFinite(timeValue) ? timeValue : null;
+            }
+
+            if (timestampValue instanceof Date) {
+                const timeValue = timestampValue.getTime();
+                return Number.isFinite(timeValue) ? timeValue : null;
+            }
+
+            const secondsValue = timestampValue.seconds ?? timestampValue._seconds ?? null;
+
+            if (secondsValue !== null && secondsValue !== undefined) {
+                const secondsNumber = Number(secondsValue);
+                const nanosNumber = Number(timestampValue.nanoseconds ?? timestampValue._nanoseconds ?? 0);
+
+                if (!Number.isFinite(secondsNumber)) {
+                    return null;
+                }
+
+                return Math.floor((secondsNumber * 1000) + (Number.isFinite(nanosNumber) ? nanosNumber / 1000000 : 0));
+            }
+
+            if (typeof timestampValue === 'number') {
+                if (!Number.isFinite(timestampValue)) {
+                    return null;
+                }
+
+                return timestampValue < 100000000000 ? timestampValue * 1000 : timestampValue;
+            }
+
+            if (typeof timestampValue === 'string') {
+                const parsedValue = Date.parse(timestampValue);
+                return Number.isFinite(parsedValue) ? parsedValue : null;
+            }
+
+            return null;
+        }
+
+        function isDriverBusMarkerRouteMovementBackward(fromPosition, toPosition, tripDirection) {
+            if (!window.driverRoutePolyline || !fromPosition || !toPosition) {
+                return false;
+            }
+
+            const path = window.driverRoutePolyline.getPath();
+
+            if (!path || path.getLength() < 2) {
+                return false;
+            }
+
+            const fromRoutePoint = findNearestDriverBusMarkerRoutePoint(path, fromPosition);
+            const toRoutePoint = findNearestDriverBusMarkerRoutePoint(path, toPosition);
+
+            if (
+                !fromRoutePoint ||
+                !toRoutePoint ||
+                fromRoutePoint.distanceMeters > DRIVER_BUS_MARKER_ROUTE_SNAP_MAX_METERS ||
+                toRoutePoint.distanceMeters > DRIVER_BUS_MARKER_ROUTE_SNAP_MAX_METERS
+            ) {
+                return false;
+            }
+
+            const indexDelta = toRoutePoint.index - fromRoutePoint.index;
+
+            if (Math.abs(indexDelta) <= DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK) {
+                return false;
+            }
+
+            const normalizedDirection = tripDirection === 'return' ? 'return' : 'outbound';
+
+            return (normalizedDirection === 'return' && indexDelta > DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK) ||
+                (normalizedDirection === 'outbound' && indexDelta < -DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK);
+        }
+
+        function buildDriverBusMarkerRoadFollowPositions(fromPosition, toPosition, tripDirection, movementDistanceMeters) {
+            if (!window.driverRoutePolyline) {
+                return null;
+            }
+
+            if (
+                !Number.isFinite(movementDistanceMeters) ||
+                movementDistanceMeters < DRIVER_BUS_MARKER_ROUTE_MIN_FOLLOW_METERS ||
+                movementDistanceMeters > DRIVER_BUS_MARKER_ROUTE_MAX_FOLLOW_METERS
+            ) {
+                return null;
+            }
+
+            const path = window.driverRoutePolyline.getPath();
+
+            if (!path || path.getLength() < 2) {
+                return null;
+            }
+
+            const fromRoutePoint = findNearestDriverBusMarkerRoutePoint(path, fromPosition);
+            const toRoutePoint = findNearestDriverBusMarkerRoutePoint(path, toPosition);
+
+            if (
+                !fromRoutePoint ||
+                !toRoutePoint ||
+                fromRoutePoint.distanceMeters > DRIVER_BUS_MARKER_ROUTE_SNAP_MAX_METERS ||
+                toRoutePoint.distanceMeters > DRIVER_BUS_MARKER_ROUTE_SNAP_MAX_METERS
+            ) {
+                return null;
+            }
+
+            const normalizedDirection = tripDirection === 'return' ? 'return' : 'outbound';
+            const indexDelta = toRoutePoint.index - fromRoutePoint.index;
+            const absoluteIndexDelta = Math.abs(indexDelta);
+
+            if (absoluteIndexDelta <= DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK) {
+                return null;
+            }
+
+            if (normalizedDirection === 'return' && indexDelta > DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK) {
+                return null;
+            }
+
+            if (normalizedDirection === 'outbound' && indexDelta < -DRIVER_BUS_MARKER_ROUTE_INDEX_SLACK) {
+                return null;
+            }
+
+            const positions = [fromPosition];
+
+            if (normalizedDirection === 'return') {
+                for (let index = fromRoutePoint.index; index >= toRoutePoint.index; index -= 1) {
+                    positions.push(driverBusMarkerLatLngToLiteral(path.getAt(index)));
+                }
+            } else {
+                for (let index = fromRoutePoint.index; index <= toRoutePoint.index; index += 1) {
+                    positions.push(driverBusMarkerLatLngToLiteral(path.getAt(index)));
+                }
+            }
+
+            positions.push(toPosition);
+
+            return normalizeDriverBusMarkerPathPositions(positions);
+        }
+
+        function findNearestDriverBusMarkerRoutePoint(path, position) {
+            let nearest = null;
+
+            for (let index = 0; index < path.getLength(); index += 1) {
+                const routePosition = driverBusMarkerLatLngToLiteral(path.getAt(index));
+                const distanceMeters = calculateDriverMapDistanceMeters(position, routePosition);
+
+                if (!nearest || distanceMeters < nearest.distanceMeters) {
+                    nearest = {
+                        index: index,
+                        distanceMeters: distanceMeters
+                    };
+                }
+            }
+
+            return nearest;
+        }
+
+        function driverBusMarkerLatLngToLiteral(latLng) {
+            return {
+                lat: Number(typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat),
+                lng: Number(typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng)
+            };
+        }
+
+        function normalizeDriverBusMarkerPathPositions(pathPositions) {
+            const normalizedPositions = [];
+
+            pathPositions.forEach(function (position) {
+                const normalizedPosition = {
+                    lat: Number(position.lat),
+                    lng: Number(position.lng)
+                };
+
+                if (!Number.isFinite(normalizedPosition.lat) || !Number.isFinite(normalizedPosition.lng)) {
+                    return;
+                }
+
+                const previousPosition = normalizedPositions[normalizedPositions.length - 1] || null;
+
+                if (
+                    previousPosition &&
+                    calculateDriverMapDistanceMeters(previousPosition, normalizedPosition) <= 0.5
+                ) {
+                    return;
+                }
+
+                normalizedPositions.push(normalizedPosition);
+            });
+
+            return normalizedPositions;
+        }
+
+        function shouldPanDriverMapToBusPosition(position) {
+            const map = window.driverMapInstance;
+
+            if (!map || window.driverMapUserMoved) {
+                return false;
+            }
+
+            const bounds = map.getBounds();
+
+            if (!bounds) {
+                return true;
+            }
+
+            if (!bounds.contains(position)) {
+                return true;
+            }
+
+            const northEast = bounds.getNorthEast();
+            const southWest = bounds.getSouthWest();
+            const latSpan = northEast.lat() - southWest.lat();
+            const lngSpan = northEast.lng() - southWest.lng();
+
+            if (latSpan <= 0 || lngSpan <= 0) {
+                return false;
+            }
+
+            const latRatio = (position.lat - southWest.lat()) / latSpan;
+            const lngRatio = (position.lng - southWest.lng()) / lngSpan;
+
+            return latRatio <= DRIVER_BUS_MARKER_EDGE_PADDING_RATIO ||
+                latRatio >= (1 - DRIVER_BUS_MARKER_EDGE_PADDING_RATIO) ||
+                lngRatio <= DRIVER_BUS_MARKER_EDGE_PADDING_RATIO ||
+                lngRatio >= (1 - DRIVER_BUS_MARKER_EDGE_PADDING_RATIO);
         }
 
         function setDriverNotificationPermissionStatus(message, typeClass = 'text-muted') {
@@ -4114,7 +4628,7 @@ body > main.py-4 {
         }
 
         function sendDriverLocationUpdate() {
-            if (!driverLocationForm) {
+            if (!driverLocationForm || driverLocationUpdateInFlight) {
                 return;
             }
 
@@ -4122,6 +4636,8 @@ body > main.py-4 {
                 setDriverLocationStatus('Geolocation is not supported by your browser.', 'danger');
                 return;
             }
+
+            driverLocationUpdateInFlight = true;
 
             const submitButton = sendCurrentLocationButton;
             const speedInput = document.getElementById('speed_kmh');
@@ -4177,18 +4693,15 @@ body > main.py-4 {
 
                         lastSentLocationSample = currentSample;
 
-                        if (window.driverBusMarker) {
-                            window.driverBusMarker.setPosition({
-                                lat: latitude,
-                                lng: longitude
-                            });
-                        }
+                        updateDriverBusMarkerPosition(latitude, longitude, speedKmh, currentSample.timestamp);
 
-                        if (window.driverMapInstance) {
-                            window.driverMapInstance.panTo({
-                                lat: latitude,
-                                lng: longitude
-                            });
+                        const nextMapPosition = {
+                            lat: latitude,
+                            lng: longitude
+                        };
+
+                        if (shouldPanDriverMapToBusPosition(nextMapPosition)) {
+                            window.driverMapInstance.panTo(nextMapPosition);
                         }
 
                         updateDriverMapStats(window.driverGoogleMaps, latitude, longitude, speedKmh);
@@ -4206,6 +4719,8 @@ body > main.py-4 {
                         setDriverLocationStatus(error.message || 'Location update failed.', 'danger');
                     })
                     .finally(function () {
+                        driverLocationUpdateInFlight = false;
+
                         if (submitButton) {
                             submitButton.disabled = false;
                             submitButton.textContent = 'Send Current Location';
@@ -4213,6 +4728,7 @@ body > main.py-4 {
                     });
                 },
                 function () {
+                    driverLocationUpdateInFlight = false;
                     setDriverLocationStatus('Location access is required for this action.', 'danger');
                 },
                 {
@@ -4590,6 +5106,11 @@ body > main.py-4 {
                         fullscreenControl: true,
                     });
 
+                    window.driverMapUserMoved = false;
+                    window.driverMapInstance.addListener('dragstart', function () {
+                        window.driverMapUserMoved = true;
+                    });
+
                     const map = window.driverMapInstance;
                     const bounds = new googleMaps.LatLngBounds();
                     let hasAnyMapPoint = false;
@@ -4738,6 +5259,7 @@ body > main.py-4 {
                                         scaledSize: new googleMaps.Size(40, 40)
                                     }
                                 });
+                                window.driverBusMarkerLastPosition = busPosition;
 
                                 const busInfoWindow = new googleMaps.InfoWindow({
                                     content: `

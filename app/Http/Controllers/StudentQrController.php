@@ -4,14 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Student;
 use App\Models\StudentQrToken;
+use App\Models\Bus;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StudentQrController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $user = Auth::user();
 
@@ -20,6 +22,22 @@ class StudentQrController extends Controller
         }
 
         $student = Student::where('user_id', $user->id)->firstOrFail();
+        $rememberedBusId = $request->query('bus_id') ?: $request->session()->get('student.selected_bus_id');
+        $studentDashboardUrl = route('student.dashboard');
+
+        if ($rememberedBusId) {
+            $rememberedBus = Bus::where('barangay_id', $user->barangay_id)
+                ->where('status', 'available')
+                ->where('id', $rememberedBusId)
+                ->first();
+
+            if ($rememberedBus) {
+                $request->session()->put('student.selected_bus_id', $rememberedBus->id);
+                $studentDashboardUrl = route('student.dashboard', ['bus_id' => $rememberedBus->id]);
+            } else {
+                $request->session()->forget('student.selected_bus_id');
+            }
+        }
 
         $activeQrToken = null;
 
@@ -41,7 +59,7 @@ class StudentQrController extends Controller
                 ->first();
         }
 
-        return view('student.qr.index', compact('student', 'activeQrToken'));
+        return view('student.qr.index', compact('student', 'activeQrToken', 'studentDashboardUrl'));
     }
 
     public function refresh(): RedirectResponse

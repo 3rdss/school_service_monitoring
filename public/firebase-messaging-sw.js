@@ -24,9 +24,13 @@ function initializeFirebaseMessaging(firebaseConfig) {
         messaging.onBackgroundMessage(function (payload) {
             console.log('[firebase-messaging-sw.js] Background message received:', payload);
 
-            const notificationTitle = payload.notification?.title || 'School Service Monitoring';
+            const notificationTitle = payload.data?.notification_title
+                || payload.notification?.title
+                || 'School Service Monitoring';
             const notificationOptions = {
-                body: payload.notification?.body || 'You have a new notification.',
+                body: payload.data?.notification_body
+                    || payload.notification?.body
+                    || 'You have a new notification.',
                 icon: '/favicon.png',
                 badge: '/favicon.png',
                 vibrate: [200, 100, 200],

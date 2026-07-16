@@ -43,6 +43,7 @@ class StudentWaitingStateController extends Controller
             'action_type' => 'required|in:wait_request,im_here',
             'current_latitude' => 'required|numeric|between:-90,90',
             'current_longitude' => 'required|numeric|between:-180,180',
+            'location_accuracy_meters' => 'nullable|numeric|min:0',
         ]);
 
         $bus = Bus::with('driver')->where('id', $validated['bus_id'])
@@ -124,7 +125,12 @@ class StudentWaitingStateController extends Controller
                 (float) $resolvedPickupPoint->longitude
             );
 
-            if ($distanceMeters > $resolvedPickupPoint->radius_meters) {
+            $effectiveRadiusMeters = $this->effectivePickupRadiusMeters(
+                (float) $resolvedPickupPoint->radius_meters,
+                $validated['location_accuracy_meters'] ?? null
+            );
+
+            if ($distanceMeters > $effectiveRadiusMeters) {
                 return $this->errorResponse(
                     $request,
                     $bus->id,
@@ -153,7 +159,12 @@ class StudentWaitingStateController extends Controller
                     (float) $pickupPoint->longitude
                 );
 
-                if ($distanceMeters <= $pickupPoint->radius_meters) {
+                $effectiveRadiusMeters = $this->effectivePickupRadiusMeters(
+                    (float) $pickupPoint->radius_meters,
+                    $validated['location_accuracy_meters'] ?? null
+                );
+
+                if ($distanceMeters <= $effectiveRadiusMeters) {
                     if ($nearestMatchedPickupPoint === null || $distanceMeters < $nearestDistanceMeters) {
                         $nearestMatchedPickupPoint = $pickupPoint;
                         $nearestDistanceMeters = $distanceMeters;
@@ -376,6 +387,17 @@ class StudentWaitingStateController extends Controller
         ));
 
         return $earthRadius * $angle;
+    }
+
+    private function effectivePickupRadiusMeters(float $baseRadiusMeters, mixed $accuracyMeters = null): float
+    {
+        if (!is_numeric($accuracyMeters)) {
+            return $baseRadiusMeters;
+        }
+
+        $accuracyBufferMeters = min(max((float) $accuracyMeters, 0), 75);
+
+        return $baseRadiusMeters + $accuracyBufferMeters;
     }
 
     private function errorResponse(
