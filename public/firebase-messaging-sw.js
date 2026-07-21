@@ -7,6 +7,13 @@ importScripts('/firebase-messaging-sw-config.js');
 
 let messaging = null;
 let backgroundHandlerRegistered = false;
+const serviceWorkerDebug = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
+
+function debugLog(...args) {
+    if (serviceWorkerDebug) {
+        console.log(...args);
+    }
+}
 
 function initializeFirebaseMessaging(firebaseConfig) {
     if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.messagingSenderId || !firebaseConfig.appId) {
@@ -22,7 +29,7 @@ function initializeFirebaseMessaging(firebaseConfig) {
 
     if (!backgroundHandlerRegistered) {
         messaging.onBackgroundMessage(function (payload) {
-            console.log('[firebase-messaging-sw.js] Background message received:', payload);
+            debugLog('[firebase-messaging-sw.js] Background message received:', payload);
 
             const notificationTitle = payload.data?.notification_title
                 || payload.notification?.title
@@ -43,7 +50,7 @@ function initializeFirebaseMessaging(firebaseConfig) {
         backgroundHandlerRegistered = true;
     }
 
-    console.log('[firebase-messaging-sw.js] Firebase initialized in service worker.');
+    debugLog('[firebase-messaging-sw.js] Firebase initialized in service worker.');
 }
 
 // Initialize immediately so background pushes still work after the service worker restarts.

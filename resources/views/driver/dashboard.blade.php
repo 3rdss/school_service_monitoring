@@ -1468,15 +1468,23 @@ body > main.py-4 {
 
                     <div class="col-lg-6">
                         <div class="border rounded p-3 bg-light h-100">
-                            <h3 class="h6 fw-bold mb-3">Image Scan / Manual Fallback</h3>
+                            <h3 class="h6 fw-bold mb-3">
+                                @env('local')
+                                    Image Scan / Manual Fallback
+                                @else
+                                    Manual Token Fallback
+                                @endenv
+                            </h3>
 
-                            <div class="mb-3">
-                                <label for="qrImageFile" class="form-label">Scan QR from image file</label>
-                                <input type="file" class="form-control" id="qrImageFile" accept="image/*">
-                                <div class="form-text">
-                                    Useful when testing on laptop. Save or screenshot the student QR, then upload it here.
+                            @env('local')
+                                <div class="mb-3">
+                                    <label for="qrImageFile" class="form-label">Scan QR from image file</label>
+                                    <input type="file" class="form-control" id="qrImageFile" accept="image/*">
+                                    <div class="form-text">
+                                        Useful when testing on laptop. Save or screenshot the student QR, then upload it here.
+                                    </div>
                                 </div>
-                            </div>
+                            @endenv
 
                             <form action="{{ route('driver.qr.validate.store') }}" method="POST" class="row g-3 align-items-start" id="driverQrValidationForm">
                                 @csrf
@@ -1860,7 +1868,10 @@ body > main.py-4 {
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 mb-5 driver-fallback-panel">
+    <div
+        class="card shadow-sm border-0 mb-5 driver-fallback-panel {{ app()->environment('local') ? '' : 'd-none' }}"
+        @unless (app()->environment('local')) aria-hidden="true" @endunless
+    >
         <div class="card-body p-4">
             <h2 class="h5 fw-bold mb-3">Fallback Tracking Controls</h2>
 
@@ -2349,6 +2360,7 @@ body > main.py-4 {
     // Current dashboard constants and state
     const DRIVER_ALERT_AUTO_HIDE_MS = 5000;
     document.addEventListener('DOMContentLoaded', function () {
+        const appDebug = @json(config('app.debug'));
         const driverLocationForm = document.getElementById('driverLocationForm');
         const driverLocationStatus = document.getElementById('driverLocationStatus');
         const driverWaitingActionStatus = document.getElementById('driverWaitingActionStatus');
@@ -4689,7 +4701,9 @@ body > main.py-4 {
                         return payload;
                     })
                     .then(function (payload) {
-                        console.log('Driver location updated:', payload);
+                        if (appDebug) {
+                            console.log('Driver location updated:', payload);
+                        }
 
                         lastSentLocationSample = currentSample;
 

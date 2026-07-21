@@ -127,12 +127,14 @@ class DriverTripController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        Log::info('Trip direction saved', [
-            'request_trip_direction' => request()->input('trip_direction'),
-            'validated_trip_direction' => $validated['trip_direction'],
-            'saved_trip_direction' => $trip->trip_direction,
-            'trip_id' => $trip->id,
-        ]);
+        if (config('app.debug')) {
+            Log::info('Trip direction saved', [
+                'request_trip_direction' => request()->input('trip_direction'),
+                'validated_trip_direction' => $validated['trip_direction'],
+                'saved_trip_direction' => $trip->trip_direction,
+                'trip_id' => $trip->id,
+            ]);
+        }
 
         AuditLog::create([
             'barangay_id' => $user->barangay_id,

@@ -23,6 +23,13 @@
         };
 
         const vapidKey = @json(config('firebase.web.vapid_key'));
+        const appDebug = @json(config('app.debug'));
+
+        function debugLog(...args) {
+            if (appDebug) {
+                console.log(...args);
+            }
+        }
 
         // 1. Register the service worker
         if (!('serviceWorker' in navigator)) {
@@ -32,7 +39,7 @@
 
         navigator.serviceWorker.register('/firebase-messaging-sw.js')
             .then(function (registration) {
-                console.log('[FCM] Service worker registered:', registration.scope);
+                debugLog('[FCM] Service worker registered:', registration.scope);
 
                 // Send Firebase config to the service worker so it can initialize
                 registration.active?.postMessage({
@@ -70,7 +77,7 @@
 
                     return Notification.requestPermission().then(function (permission) {
                         if (permission === 'granted') {
-                            console.log('[FCM] Notification permission granted.');
+                            debugLog('[FCM] Notification permission granted.');
                             retrieveAndSendToken(messaging, registration, vapidKey);
                         } else {
                             console.warn('[FCM] Notification permission not granted:', permission);
@@ -111,7 +118,7 @@
                 }
 
                 onMessage(messaging, function (payload) {
-                    console.log('[FCM] Foreground message received:', payload);
+                    debugLog('[FCM] Foreground message received:', payload);
                     
                     const title = resolveNotificationText(
                         payload,
@@ -154,7 +161,7 @@
             })
             .then(function (currentToken) {
                 if (currentToken) {
-                    console.log('[FCM] Token retrieved:', currentToken);
+                    debugLog('[FCM] Token retrieved:', currentToken);
                     sendTokenToServer(currentToken);
                 } else {
                     console.warn('[FCM] No registration token available.');
@@ -182,7 +189,7 @@
             })
             .then(function (response) {
                 if (response.ok) {
-                    console.log('[FCM] Token saved to server successfully.');
+                    debugLog('[FCM] Token saved to server successfully.');
                 } else {
                     console.error('[FCM] Failed to save token. Status:', response.status);
                 }

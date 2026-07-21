@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\Log;
 
 class StudentWaitingStateController extends Controller
 {
+    private const WAIT_REQUEST_RADIUS_MULTIPLIER = 3;
+    private const WAIT_REQUEST_MIN_RADIUS_METERS = 300;
+    private const WAIT_REQUEST_MAX_RADIUS_METERS = 500;
+
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $user = Auth::user();
@@ -127,7 +131,8 @@ class StudentWaitingStateController extends Controller
 
             $effectiveRadiusMeters = $this->effectivePickupRadiusMeters(
                 (float) $resolvedPickupPoint->radius_meters,
-                $validated['location_accuracy_meters'] ?? null
+                $validated['location_accuracy_meters'] ?? null,
+                $validated['action_type']
             );
 
             if ($distanceMeters > $effectiveRadiusMeters) {
@@ -161,7 +166,8 @@ class StudentWaitingStateController extends Controller
 
                 $effectiveRadiusMeters = $this->effectivePickupRadiusMeters(
                     (float) $pickupPoint->radius_meters,
-                    $validated['location_accuracy_meters'] ?? null
+                    $validated['location_accuracy_meters'] ?? null,
+                    $validated['action_type']
                 );
 
                 if ($distanceMeters <= $effectiveRadiusMeters) {
@@ -389,15 +395,30 @@ class StudentWaitingStateController extends Controller
         return $earthRadius * $angle;
     }
 
-    private function effectivePickupRadiusMeters(float $baseRadiusMeters, mixed $accuracyMeters = null): float
-    {
+    private function effectivePickupRadiusMeters(
+        float $baseRadiusMeters,
+        mixed $accuracyMeters = null,
+        string $actionType = 'im_here'
+    ): float {
+        $actionRadiusMeters = $baseRadiusMeters;
+
+        if ($actionType === 'wait_request') {
+            $actionRadiusMeters = min(
+                max(
+                    $baseRadiusMeters * self::WAIT_REQUEST_RADIUS_MULTIPLIER,
+                    self::WAIT_REQUEST_MIN_RADIUS_METERS
+                ),
+                self::WAIT_REQUEST_MAX_RADIUS_METERS
+            );
+        }
+
         if (!is_numeric($accuracyMeters)) {
-            return $baseRadiusMeters;
+            return $actionRadiusMeters;
         }
 
         $accuracyBufferMeters = min(max((float) $accuracyMeters, 0), 75);
 
-        return $baseRadiusMeters + $accuracyBufferMeters;
+        return $actionRadiusMeters + $accuracyBufferMeters;
     }
 
     private function errorResponse(

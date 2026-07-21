@@ -48,7 +48,7 @@ class FcmService
         $tokenRecords = FcmToken::where('user_id', $userId)->get();
 
         if ($tokenRecords->isEmpty()) {
-            Log::info("[FCM] No tokens found for user {$userId}. Skipping send.");
+            $this->debugLog("[FCM] No tokens found for user {$userId}. Skipping send.");
 
             return ['sent' => 0, 'failed' => 0, 'skipped_reason' => 'no_tokens'];
         }
@@ -92,7 +92,7 @@ class FcmService
 
                 if ($response->getStatusCode() === 200) {
                     $sent++;
-                    Log::info("[FCM] Sent to token: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Sent to token: " . substr($token, 0, 20) . '...');
                 }
             } catch (RequestException $e) {
                 $failed++;
@@ -107,14 +107,14 @@ class FcmService
                 // Remove invalid/expired tokens from the database unless a diagnostics command opts out.
                 if ($deleteInvalidTokens && $this->isTokenInvalid($errorBody)) {
                     FcmToken::where('token', $token)->delete();
-                    Log::info("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
                 } elseif (!$deleteInvalidTokens && $this->isTokenInvalid($errorBody)) {
-                    Log::info("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
                 }
             }
         }
 
-        Log::info("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
+        $this->debugLog("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
 
         return ['sent' => $sent, 'failed' => $failed];
     }
@@ -169,7 +169,7 @@ class FcmService
                 if ($response->getStatusCode() === 200) {
                     $sent++;
                     $detail['sent'] = true;
-                    Log::info("[FCM] Sent to token: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Sent to token: " . substr($token, 0, 20) . '...');
                 }
             } catch (RequestException $e) {
                 $failed++;
@@ -189,18 +189,25 @@ class FcmService
 
                 if ($deleteInvalidTokens && $isInvalid) {
                     FcmToken::whereKey($tokenRecord->id)->delete();
-                    Log::info("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Removed invalid token: " . substr($token, 0, 20) . '...');
                 } elseif (!$deleteInvalidTokens && $isInvalid) {
-                    Log::info("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
+                    $this->debugLog("[FCM] Invalid token detected but cleanup was disabled for this diagnostic send: " . substr($token, 0, 20) . '...');
                 }
             }
 
             $details[] = $detail;
         }
 
-        Log::info("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
+        $this->debugLog("[FCM] Send summary for user {$userId}: sent={$sent}, failed={$failed}");
 
         return ['sent' => $sent, 'failed' => $failed, 'details' => $details];
+    }
+
+    private function debugLog(string $message, array $context = []): void
+    {
+        if (config('app.debug')) {
+            Log::info($message, $context);
+        }
     }
 
     /**

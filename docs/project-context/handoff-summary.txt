@@ -75,7 +75,7 @@ LATEST READ-ONLY PROJECT SCAN - 2026-05-18:
 
 LATEST SCAN FINDINGS / HONEST RISK NOTES:
 - No obvious route-list, migration, test, or PHP syntax failure was detected.
-- FCM/browser scripts still contain development console.log statements in public/firebase-messaging-sw.js, resources/views/partials/fcm-init.blade.php, and some dashboard scripts; reduce or guard these before production.
+- FCM/browser normal progress logs are guarded for production: web FCM page logs and driver live-location success logs follow `APP_DEBUG`, while the Firebase service worker only prints normal debug logs on localhost/127.0.0.1. Production still keeps warning/error logs for real failures.
 - Driver dashboard still has fallback/testing-oriented controls and verbose live-location logging; keep them for testing if needed, but clean or guard before release.
 - Login failed-attempt hardening has been applied as 5 attempts with a 120-second window; profile password change throttling was intentionally not changed.
 - Mobile API foundation is implemented with Sanctum token auth.
@@ -355,9 +355,10 @@ CLEANUP / HARDENING SUGGESTIONS:
 9. Before hosting/final production cleanup, separate real fallback features from development-only tools:
    - Keep Driver Non-QR fallback boarding in production if the group wants a real backup for broken phones, unreadable QR codes, camera/glare issues, or emergency boarding. It is not just a testing tool because it still requires active trip context, approved same-barangay student lookup, driver confirmation, boarding/audit logging, and notifications.
    - Hide Driver QR image upload in production if the final paper/demo says QR is scanned from the student's phone. Safe approach: wrap only the image-upload UI in a local-environment Blade guard such as `@env('local') ... @endenv`, so it stays available on the developer laptop but is hidden on hosted production.
-   - Hide the Driver temporary fallback/testing tracking controls in production if normal Start Trip / End Trip / live location behavior is already stable. These are the controls labeled as temporary fallback/testing controls near the driver tracking section, not the Non-QR fallback boarding feature.
-   - Reduce or guard verbose browser `console.log` output before production, especially FCM token logs and driver live-location debug logs. These are not visible buttons; they are developer-console messages that can expose unnecessary technical details or make debugging noisy on hosted builds.
+   - Driver temporary fallback/testing tracking controls are visually hidden outside `APP_ENV=local`. These are the controls labeled as temporary fallback/testing controls near the driver tracking section, including manual speed override, Send Current Location, Start Auto Send, and Stop Auto Send. The hidden form remains in the DOM because the existing driver live-location JavaScript uses it for the location update route and CSRF token. This is not the Non-QR fallback boarding feature.
+   - Verbose browser `console.log` output has been guarded for production, especially FCM token logs and driver live-location success logs. Keep warning/error logs available because they help diagnose real failures.
    - Keep local MySQL/phpMyAdmin SQL backup dumps out of git. Root-level `*.sql` files are ignored; if a SQL dump was already tracked, remove it from tracking with `git rm --cached {filename}` while keeping the local backup file.
+   - Production/local rule for dev-only UI and logs: do not delete useful testing tools if they may still help local debugging. Keep them in the code but hide or quiet them outside local/debug mode. On the developer laptop, keep `.env` as `APP_ENV=local` and `APP_DEBUG=true`, so local-only tools such as the Driver QR image-upload helper remain visible and debug logs can still be used. On hosted production, create a separate production `.env` with `APP_ENV=production`, `APP_DEBUG=false`, the real `APP_URL=https://your-domain.com`, hosted database credentials, Firebase/private service-account paths, and production mail/settings. Do not copy the laptop `.env` directly to hosting. The code files can be the same, but the `.env` must be different for laptop vs hosted production.
 10. Do a final Bootstrap consistency pass only after core regression is stable.
 11. Consider retention cleanup for old notification_events later, but not before deployment needs are clear.
 12. Add mobile API tests when Sanctum/API endpoints are introduced.
@@ -1890,6 +1891,7 @@ IMPLEMENTED - STUDENT WAIT REQUEST / I'M HERE GPS ACCURACY HARDENING:
 - Student Wait Request / I'm Here pickup detection now accepts optional `location_accuracy_meters` from the client.
 - Web Student dashboard now sends `position.coords.accuracy` with the existing geolocation latitude/longitude for both Wait Request and I'm at the Pick-up Point forms.
 - `StudentWaitingStateController` still preserves the existing active-trip requirement, same-barangay bus filtering, available-bus requirement, route pickup-point filtering, manual fallback validation, audit log, driver notification, and one-active-state behavior.
+- Wait Request now intentionally uses a wider pickup detection radius than I'm Here. I'm Here remains strict to prove the student is at the pickup point. Wait Request uses the larger of 3x the pickup radius or 300 meters, capped at 500 meters, plus the existing capped GPS accuracy allowance. Automatic detection still chooses the nearest valid pickup point if multiple widened pickup radii overlap; detection is not based on trip direction.
 - Detection still uses the stored pickup point `radius_meters` as the base source of truth, but adds a capped GPS accuracy allowance:
   - effective radius = stored pickup radius + min(reported GPS accuracy, 75 meters)
   - if no accuracy is sent, behavior remains the old exact stored-radius behavior.
@@ -1917,3 +1919,75 @@ IMPLEMENTED - STUDENT WAIT REQUEST / I'M HERE GPS ACCURACY HARDENING:
 - Manual test recommendation:
   - On a real phone using HTTPS/ngrok or hosted URL, select the correct bus with active trip, stand at/near a pickup point, allow precise location if available, then try I'm at the Pick-up Point and Wait Request.
   - If it still fails, check whether the phone location dot is truly near the pickup marker, whether the selected bus route contains that pickup point, and whether the bus has an active trip.
+
+IMPLEMENTED - FLUTTER DRIVER MAP MARKER ANIMATION DISPLAY FIX:
+- A read-only parity check confirmed the current Laravel web driver live-location auto-send loop is already `5000ms` / 5 seconds in `resources/views/driver/dashboard.blade.php`, with a 4.5-second marker animation target.
+- Flutter driver mobile also currently sends driver location every 5 seconds in `C:\xampp\htdocs\school_service_mobile\lib\src\features\driver\driver_dashboard_screen.dart`.
+- Flutter driver map already had a 4.5-second marker animation controller, tiny-movement guard around 8 meters, and large-jump snap guard around 350 meters.
+- Remaining bug found: `_DriverLiveMapPreviewState.build()` was still preferring the newest raw `widget.driverPosition` when choosing the marker coordinate, which could bypass the animated `_lastDriverLatLng` and make the driver's own marker appear to snap.
+- Fixed Flutter file:
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\driver\driver_dashboard_screen.dart`
+  - The marker render coordinate now prefers the animated `_lastDriverLatLng` first, falling back to `latestDriverLatLng` only when no animated/displayed coordinate exists yet.
+- Scope intentionally not changed:
+  - No Laravel controllers/routes/database, Firestore schema, notification logic, student/parent Flutter map logic, driver location interval, request/response logic, QR, boarding, or dashboard UI redesign was changed.
+- Verification:
+  - `dart format lib\src\features\driver\driver_dashboard_screen.dart` passed.
+  - `git diff --check` in the Flutter repo showed only existing LF/CRLF line-ending warnings, no whitespace errors.
+  - `dart analyze lib\src\features\driver\driver_dashboard_screen.dart` was attempted but timed out locally after 180 seconds; real-device/manual map verification is still required.
+- Manual test required:
+  - Start an active driver trip in Flutter on Android.
+  - Enable live tracking and confirm location sends about every 5 seconds.
+  - Confirm the driver's own bus marker glides over about 4.5 seconds for normal movements, ignores tiny GPS jitter, and snaps for large GPS jumps.
+  - Confirm Student/Parent live map still receives Firestore updates and still shows smooth marker movement.
+
+IMPLEMENTED - FLUTTER STUDENT SELECTED BUS PERSISTENCE:
+- Flutter student dashboard now mirrors the Laravel web selected-bus persistence behavior more closely.
+- Updated Flutter file:
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\student\student_dashboard_screen.dart`
+- Behavior:
+  - When a student selects a bus in the Flutter Student Dashboard, the selected bus ID is saved locally with a user-specific `SharedPreferences` key.
+  - When the Student Dashboard opens/reloads, the saved bus is restored only if it still exists in `available_buses`.
+  - If the saved bus is no longer available for that student/barangay, the saved value is cleared safely and the dashboard falls back to no selected bus.
+  - Selecting the blank/default bus option clears the saved value.
+  - After a valid saved bus is restored, route detail is loaded again so live tracking, pickup points, and actions can resume.
+- Scope intentionally not changed:
+  - No Laravel backend, routes, controllers, database, Firestore, Google Maps, QR token generation, wait-request submission, notification, driver response, boarding, or Flutter map animation logic was changed for this persistence step.
+- Verification:
+  - `dart format lib\src\features\student\student_dashboard_screen.dart` passed.
+  - `git diff --check` in the Flutter repo showed only existing LF/CRLF line-ending warnings.
+  - `dart analyze lib\src\features\student\student_dashboard_screen.dart` was attempted but timed out locally after 120 seconds.
+- Manual test required:
+  - Open Flutter Student Dashboard, select a bus, open My QR, return to Dashboard, and confirm the same selected bus/map remains.
+  - Fully restart the Flutter app while still logged in and confirm the same selected bus is restored.
+  - Select the blank/default bus option and confirm the saved bus is cleared.
+  - Make the selected bus unavailable from admin/web, reload Flutter Student Dashboard, and confirm the stale bus is cleared safely.
+
+IMPLEMENTED - FLUTTER GUARDED ROAD-FOLLOW MARKER ANIMATION:
+- Flutter map marker animation was polished so normal live-location movement can follow the decoded route/polyline instead of always moving in a straight line.
+- Updated Flutter files:
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\student\student_live_tracking_screen.dart`
+  - `C:\xampp\htdocs\school_service_mobile\lib\src\features\driver\driver_dashboard_screen.dart`
+- Behavior:
+  - Student and Parent live tracking share `_LiveMapPanelState`, so both now attempt guarded route/polyline-following movement.
+  - Driver live map preview now attempts the same guarded route/polyline-following movement.
+  - The marker still animates over about 4.5 seconds, matching the current 5-second driver update rhythm.
+  - Route-following is used only when the movement is reasonable and safe:
+    - movement is between about 20m and 300m;
+    - both old and new GPS points are close enough to the route/polyline, currently within about 180m;
+    - the route index movement matches the active trip direction (`outbound` or `return`);
+    - tiny jitter still stays ignored and large jumps still snap.
+  - If the route/polyline check is not safe, the app falls back to the existing straight smooth animation or snap behavior instead of forcing an incorrect road path.
+- Scope intentionally not changed:
+  - No Laravel backend, routes, controllers, database, Firestore writes, Google API usage/cost, notification logic, QR, request/response logic, trip controls, admin native Flutter live-monitoring screen, or UI redesign was changed.
+  - This is client-side marker rendering only; it does not create additional API calls and does not change the official GPS record.
+- Verification:
+  - `dart format lib\src\features\student\student_live_tracking_screen.dart lib\src\features\driver\driver_dashboard_screen.dart` passed.
+  - `git diff --check` in the Flutter repo showed only existing LF/CRLF line-ending warnings, no whitespace errors.
+  - `dart analyze lib\src\features\student\student_live_tracking_screen.dart` and `dart analyze lib\src\features\driver\driver_dashboard_screen.dart` were attempted but both timed out locally after 240 seconds.
+- Manual Android test required:
+  - Start an active route with decoded polyline visible.
+  - Move the driver normally along the route and confirm Student, Parent, and Driver maps glide along the road/polyline instead of cutting straight across turns.
+  - Confirm tiny GPS drift does not move the marker.
+  - Confirm large GPS jumps still snap instead of animating a fake long route.
+  - Test both outbound and return trip directions.
+  - Confirm wait request, I'm Here, QR, driver response, ETA display, and pickup marker taps still work.
