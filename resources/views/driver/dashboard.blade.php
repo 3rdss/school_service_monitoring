@@ -282,17 +282,15 @@ body > main.py-4 {
     }
 
     .driver-date-chip,
-    .driver-user-chip,
     .driver-summary-card,
     .driver-dashboard-main .card {
         border: 1px solid var(--driver-line);
-        border-radius: 16px;
+        border-radius: 14px;
         background: #fff;
-        box-shadow: 0 12px 30px rgba(14, 51, 33, .08);
+        box-shadow: 0 6px 18px rgba(14, 51, 33, .065);
     }
 
-    .driver-date-chip,
-    .driver-user-chip {
+    .driver-date-chip {
         display: flex;
         align-items: center;
         gap: 10px;
@@ -320,7 +318,12 @@ body > main.py-4 {
         align-items: center;
         justify-content: center;
         font-weight: 800;
+        text-decoration: none;
+        transition: transform .14s ease, box-shadow .14s ease;
     }
+
+    .driver-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+    .driver-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(1, 61, 37, .22); }
 
     .driver-summary-card {
         display: flex;
@@ -328,13 +331,6 @@ body > main.py-4 {
         gap: 14px;
         height: 100%;
         padding: 18px;
-        transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-    }
-
-    .driver-summary-card:hover {
-        transform: translateY(-2px);
-        border-color: rgba(7, 92, 54, .20);
-        box-shadow: 0 .85rem 1.5rem rgba(14, 51, 33, .10);
     }
 
     .driver-summary-mark {
@@ -344,6 +340,20 @@ body > main.py-4 {
         background: var(--driver-green-soft);
         font-size: .78rem;
         border-radius: 14px;
+    }
+
+    .driver-summary-mark svg,
+    .driver-empty-state-icon svg {
+        width: 25px;
+        height: 25px;
+        stroke: currentColor;
+    }
+
+    .driver-empty-state-icon {
+        width: 58px;
+        height: 58px;
+        color: var(--driver-green);
+        background: #fff;
     }
 
     .driver-summary-label {
@@ -453,6 +463,21 @@ body > main.py-4 {
     .driver-dashboard-main .btn {
         border-radius: 999px;
         font-weight: 700;
+        transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .driver-dashboard-main .btn:not(:disabled):hover {
+            transform: translateY(-3px);
+            box-shadow: 0 9px 18px rgba(14, 51, 33, .14);
+            filter: brightness(.98);
+        }
+    }
+
+    .driver-dashboard-main .btn:not(:disabled):active {
+        transform: scale(.97);
+        box-shadow: none;
+        filter: brightness(.94);
     }
 
     .driver-dashboard-main .btn-lg {
@@ -668,7 +693,12 @@ body > main.py-4 {
             .driver-summary-mark {
                 width: 40px !important;
                 height: 40px !important;
-                font-size: 0.7rem !important;
+                border-radius: 11px;
+            }
+
+            .driver-summary-mark svg {
+                width: 21px;
+                height: 21px;
             }
 
             .driver-summary-value {
@@ -731,14 +761,13 @@ body > main.py-4 {
                 justify-content: stretch;
             }
 
-            .driver-date-chip,
-            .driver-user-chip {
+            .driver-date-chip {
                 width: 100%;
             }
 
             #driverMap {
-                min-height: 420px;
-                height: 420px !important;
+                min-height: 360px;
+                height: 360px !important;
             }
 
             /* Mobile Card Adjustments */
@@ -792,6 +821,37 @@ body > main.py-4 {
                 content: "Route";
             }
         }
+
+        @media (max-width: 575.98px) {
+            .driver-dashboard-main {
+                padding-inline: 10px;
+            }
+
+            .driver-date-chip {
+                min-height: 48px;
+                padding: 8px 12px;
+            }
+
+            #driverMap {
+                min-height: 320px;
+                height: 320px !important;
+            }
+
+            .driver-dashboard-main .btn {
+                min-height: 44px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .driver-dashboard-main .btn {
+                transition: none !important;
+            }
+
+            .driver-dashboard-main .btn:not(:disabled):hover,
+            .driver-dashboard-main .btn:not(:disabled):active {
+                transform: none !important;
+            }
+        }
     }
 </style>
 
@@ -806,9 +866,9 @@ body > main.py-4 {
         @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
         <span class="fw-bold fs-5 text-truncate">School Service</span>
     </div>
-    <div class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;">
+    <a href="{{ route('profile.edit') }}" class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;" aria-label="Open profile">
         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-    </div>
+    </a>
 </header>
 
 <!-- Desktop Header -->
@@ -837,9 +897,9 @@ body > main.py-4 {
                 Privacy
             </a>
 
-            <form method="POST" action="{{ route('logout') }}" class="mb-0">
+            <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                 @csrf
-                <button type="submit" class="btn btn-sm btn-outline-light driver-desktop-nav-btn">
+                <button type="submit" class="btn btn-sm btn-outline-light driver-desktop-nav-btn" data-submitting-text="Logging out...">
                     Logout
                 </button>
             </form>
@@ -883,9 +943,9 @@ body > main.py-4 {
             <a href="{{ route('notifications.index') }}" class="driver-nav-link">Notifications</a>
             <a href="{{ route('profile.edit') }}" class="driver-nav-link">Profile</a>
             <a href="{{ route('privacy.agreement') }}" class="driver-nav-link">Privacy Notice & User Agreement</a>
-            <form method="POST" action="{{ route('logout') }}" class="m-0">
+            <form method="POST" action="{{ route('logout') }}" class="m-0" data-submit-guard="true">
                 @csrf
-                <button type="submit" class="driver-nav-button">Logout</button>
+                <button type="submit" class="driver-nav-button" data-submitting-text="Logging out...">Logout</button>
             </form>
         </nav>
 
@@ -931,9 +991,9 @@ body > main.py-4 {
 
             <div class="driver-mobile-sidebar-footer">
                 <hr class="text-white-50">
-                <form method="POST" action="{{ route('logout') }}" class="m-0">
+                <form method="POST" action="{{ route('logout') }}" class="m-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="driver-nav-button">Logout</button>
+                    <button type="submit" class="driver-nav-button" data-submitting-text="Logging out...">Logout</button>
                 </form>
             </div>
         </div>
@@ -960,17 +1020,15 @@ body > main.py-4 {
 
         <div class="driver-topbar-meta">
             <div class="driver-date-chip">
-                <div class="driver-summary-mark">DATE</div>
+                <div class="driver-summary-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3v3M17 3v3M4.5 9.5h15M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2Z"/>
+                        <path d="M8 13h2M14 13h2M8 16.5h2M14 16.5h2"/>
+                    </svg>
+                </div>
                 <div>
                     <div class="fw-bold">{{ now()->format('M d, Y') }}</div>
                     <div class="small driver-muted">{{ now()->format('l, h:i A') }}</div>
-                </div>
-            </div>
-            <div class="driver-user-chip">
-                <div class="driver-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                <div>
-                    <div class="fw-bold">{{ auth()->user()->name }}</div>
-                    <div class="small driver-muted">Driver</div>
                 </div>
             </div>
         </div>
@@ -979,7 +1037,12 @@ body > main.py-4 {
     <div class="row g-3 driver-summary-row">
         <div class="col-sm-6 col-xl-3">
             <div class="driver-summary-card">
-                <div class="driver-summary-mark">BUS</div>
+                <div class="driver-summary-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 17h12M7 4h10a2 2 0 0 1 2 2v11H5V6a2 2 0 0 1 2-2Z"/>
+                        <path d="M7 7h10v5H7zM7 20v-3M17 20v-3M8 14.5h.01M16 14.5h.01"/>
+                    </svg>
+                </div>
                 <div class="min-w-0">
                     <div class="driver-summary-label">Assigned Bus</div>
                     <div class="driver-summary-value">{{ $assignedBus?->bus_name ?? 'No Bus' }}</div>
@@ -995,7 +1058,12 @@ body > main.py-4 {
         </div>
         <div class="col-sm-6 col-xl-3">
             <div class="driver-summary-card">
-                <div class="driver-summary-mark">MAP</div>
+                <div class="driver-summary-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m9 18-5 2V6l5-2 6 2 5-2v14l-5 2-6-2Z"/>
+                        <path d="M9 4v14M15 6v14"/>
+                    </svg>
+                </div>
                 <div class="min-w-0">
                     <div class="driver-summary-label">Route</div>
                     <div class="driver-summary-value">{{ $assignedRoute?->route_name ?? 'No Route' }}</div>
@@ -1005,7 +1073,11 @@ body > main.py-4 {
         </div>
         <div class="col-sm-6 col-xl-3">
             <div class="driver-summary-card">
-                <div class="driver-summary-mark">RUN</div>
+                <div class="driver-summary-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2M7 4.8 5 3M17 4.8 19 3"/>
+                    </svg>
+                </div>
                 <div class="min-w-0">
                     <div class="driver-summary-label">Trip Status</div>
                     <div class="driver-summary-value fs-5">{{ $activeTrip ? 'Active Trip' : 'Not Started' }}</div>
@@ -1015,7 +1087,12 @@ body > main.py-4 {
         </div>
         <div class="col-sm-6 col-xl-3">
             <div class="driver-summary-card">
-                <div class="driver-summary-mark">LOG</div>
+                <div class="driver-summary-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3h10a2 2 0 0 1 2 2v16l-7-3-7 3V5a2 2 0 0 1 2-2Z"/>
+                        <path d="M9 8h6M9 12h6"/>
+                    </svg>
+                </div>
                 <div class="min-w-0">
                     <div class="driver-summary-label">Current Boarding</div>
                     <div class="driver-summary-value">Boarded: <span id="driverBoardedSummaryCount">{{ $boardingCount ?? '—' }}</span></div>
@@ -1094,7 +1171,7 @@ body > main.py-4 {
                             @endif
 
                             @if ($activeTripDirectionCorrectionAllowed)
-                                <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light" id="activeTripDirectionCorrectionPanel">
+                                <form action="{{ route('driver.trips.start') }}" method="POST" class="border rounded p-3 mb-3 bg-light" id="activeTripDirectionCorrectionPanel" data-submit-guard="true">
                                     @csrf
                                     <input type="hidden" name="trip_action" value="correct_direction">
 
@@ -1107,7 +1184,7 @@ body > main.py-4 {
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
 
-                                    <button type="submit" class="btn btn-outline-warning w-100 mt-3">
+                                    <button type="submit" class="btn btn-outline-warning w-100 mt-3" data-submitting-text="Correcting...">
                                         Correct Direction
                                     </button>
                                 </form>
@@ -1123,9 +1200,9 @@ body > main.py-4 {
                                         Departed for barangay route has already been recorded for this return trip.
                                     </div>
                                 @else
-                                    <form action="{{ route('driver.trips.depart-for-barangay-route') }}" method="POST" class="mb-3">
+                                    <form action="{{ route('driver.trips.depart-for-barangay-route') }}" method="POST" class="mb-3" data-submit-guard="true">
                                         @csrf
-                                        <button type="submit" class="btn btn-outline-success w-100">
+                                        <button type="submit" class="btn btn-outline-success w-100" data-submitting-text="Departing...">
                                             Depart for Barangay Route
                                         </button>
                                         <div class="form-text text-muted">
@@ -1135,9 +1212,9 @@ body > main.py-4 {
                                 @endif
                             @endif
 
-                            <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm">
+                            <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm" data-submit-guard="true">
                                 @csrf
-                                <button type="submit" class="btn btn-danger w-100">
+                                <button type="submit" class="btn btn-danger w-100" data-submitting-text="Ending...">
                                     End Trip
                                 </button>
                             </form>
@@ -1223,8 +1300,11 @@ body > main.py-4 {
         <div class="card-body p-0">
             @if ($driverMapUnavailable)
                 <div class="p-4 p-sm-5 text-center bg-light">
-                    <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border bg-white text-secondary fw-bold" style="width: 58px; height: 58px;">
-                        BUS
+                    <div class="driver-empty-state-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 17h12M7 4h10a2 2 0 0 1 2 2v11H5V6a2 2 0 0 1 2-2Z"/>
+                            <path d="M7 7h10v5H7zM7 20v-3M17 20v-3M8 14.5h.01M16 14.5h.01"/>
+                        </svg>
                     </div>
                     <h2 class="h5 fw-bold mb-2">Live tracking unavailable</h2>
                     <p class="text-muted mb-3 mx-auto" style="max-width: 520px;">
@@ -1525,8 +1605,11 @@ body > main.py-4 {
                 </div>
             @else
                 <div class="p-4 p-sm-5 text-center bg-light rounded">
-                    <div class="mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border bg-white text-secondary fw-bold" style="width: 58px; height: 58px;">
-                        QR
+                    <div class="driver-empty-state-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center border" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/>
+                            <path d="M15 14h2M20 14v3M14 18h3v2M20 20h.01"/>
+                        </svg>
                     </div>
                     <h2 class="h5 fw-bold mb-2">QR scanner unavailable</h2>
                     <p class="text-muted mb-3 mx-auto" style="max-width: 520px;">
@@ -1868,10 +1951,8 @@ body > main.py-4 {
         </div>
     </div>
 
-    <div
-        class="card shadow-sm border-0 mb-5 driver-fallback-panel {{ app()->environment('local') ? '' : 'd-none' }}"
-        @unless (app()->environment('local')) aria-hidden="true" @endunless
-    >
+    @env('local')
+    <div class="card shadow-sm border-0 mb-5 driver-fallback-panel">
         <div class="card-body p-4">
             <h2 class="h5 fw-bold mb-3">Fallback Tracking Controls</h2>
 
@@ -1964,6 +2045,13 @@ body > main.py-4 {
             </div>
         </div>
     </div>
+    @else
+        <form action="{{ route('driver.location.update') }}" method="POST" id="driverLocationForm" hidden aria-hidden="true">
+            @csrf
+            <input type="hidden" name="latitude" id="driverLatitude">
+            <input type="hidden" name="longitude" id="driverLongitude">
+        </form>
+    @endenv
     </main>
 </div>
 
@@ -2231,7 +2319,7 @@ body > main.py-4 {
             setNonQrStatus('Checking student before fallback boarding...', 'info');
 
             if (nonQrBoardingPreviewButton) {
-                nonQrBoardingPreviewButton.disabled = true;
+                setButtonPending(nonQrBoardingPreviewButton, 'Reviewing...');
             }
 
             fetch(nonQrBoardingForm.dataset.previewUrl, {
@@ -2272,7 +2360,7 @@ body > main.py-4 {
                 })
                 .finally(function () {
                     if (nonQrBoardingPreviewButton) {
-                        nonQrBoardingPreviewButton.disabled = false;
+                        restoreButton(nonQrBoardingPreviewButton);
                     }
                 });
         });
@@ -2287,8 +2375,7 @@ body > main.py-4 {
                     return;
                 }
 
-                nonQrConfirmBoardingButton.disabled = true;
-                nonQrConfirmBoardingButton.textContent = 'Confirming...';
+                setButtonPending(nonQrConfirmBoardingButton, 'Confirming...');
 
                 fetch(nonQrBoardingForm.action, {
                     method: 'POST',
@@ -2329,7 +2416,7 @@ body > main.py-4 {
                     .catch(function (error) {
                         setNonQrStatus(error.message || 'Unable to confirm non-QR fallback boarding.', 'danger');
                         nonQrConfirmBoardingButton.disabled = false;
-                        nonQrConfirmBoardingButton.textContent = 'Confirm Boarding';
+                        restoreButton(nonQrConfirmBoardingButton);
                     });
             });
         }
@@ -2422,6 +2509,7 @@ body > main.py-4 {
         let driverAutoSendIntervalId = null;
         let driverLocationUpdateInFlight = false;
         let driverLocationPermissionGranted = false;
+        let driverStartTripSubmitting = false;
         let lastMovementPosition = null;
         let lastMovementDetectedAt = null;
         let noMovementWarningShown = false;
@@ -2435,6 +2523,31 @@ body > main.py-4 {
         const DRIVER_AUTO_SEND_INTERVAL_MS = 5000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
         const NO_MOVEMENT_WARNING_MS = 2 * 60 * 1000;
+
+        function setButtonPending(button, text) {
+            if (!button) {
+                return;
+            }
+
+            if (!button.dataset.originalText) {
+                button.dataset.originalText = button.textContent.trim();
+            }
+
+            button.disabled = true;
+            button.textContent = text;
+        }
+
+        function restoreButton(button) {
+            if (!button) {
+                return;
+            }
+
+            button.disabled = false;
+
+            if (button.dataset.originalText) {
+                button.textContent = button.dataset.originalText;
+            }
+        }
 
         function startDriverAutoSend() {
             if (driverAutoSendIntervalId !== null) {
@@ -3141,6 +3254,11 @@ body > main.py-4 {
 
         function updateDriverStartTripButtonState() {
             if (!driverStartTripButton) {
+                return;
+            }
+
+            if (driverStartTripSubmitting) {
+                driverStartTripButton.disabled = true;
                 return;
             }
 
@@ -3981,6 +4099,7 @@ body > main.py-4 {
             if (qrConfirmBoardingButton) {
                 qrConfirmBoardingButton.classList.toggle('d-none', !isReviewMode);
                 qrConfirmBoardingButton.disabled = false;
+                qrConfirmBoardingButton.textContent = 'Confirm Boarding';
             }
             if (qrConfirmationCancelButton) {
                 qrConfirmationCancelButton.classList.toggle('d-none', !isReviewMode);
@@ -4050,7 +4169,7 @@ body > main.py-4 {
             setScanStatus('Confirming QR boarding...', 'info');
 
             if (qrConfirmBoardingButton) {
-                qrConfirmBoardingButton.disabled = true;
+                setButtonPending(qrConfirmBoardingButton, 'Confirming...');
             }
 
             return fetch(driverQrValidationForm.action, {
@@ -4109,7 +4228,7 @@ body > main.py-4 {
                 setScanStatus(error.message || 'QR boarding confirmation failed.', 'danger');
                 submittingQrValidation = false;
                 if (qrConfirmBoardingButton) {
-                    qrConfirmBoardingButton.disabled = false;
+                    restoreButton(qrConfirmBoardingButton);
                 }
             });
         }
@@ -4351,7 +4470,7 @@ body > main.py-4 {
                     }
 
                     if (submitButton) {
-                        submitButton.disabled = true;
+                        setButtonPending(submitButton, 'Submitting...');
                     }
 
                     fetch(form.action, {
@@ -4412,7 +4531,7 @@ body > main.py-4 {
                     })
                     .finally(function () {
                         if (submitButton) {
-                            submitButton.disabled = false;
+                            restoreButton(submitButton);
                         }
                     });
                 });
@@ -4425,7 +4544,7 @@ body > main.py-4 {
                     const submitButton = form.querySelector('button[type="submit"]');
 
                     if (submitButton) {
-                        submitButton.disabled = true;
+                        setButtonPending(submitButton, 'Marking...');
                     }
 
                     fetch(form.action, {
@@ -4482,7 +4601,7 @@ body > main.py-4 {
                     })
                     .finally(function () {
                         if (submitButton) {
-                            submitButton.disabled = false;
+                            restoreButton(submitButton);
                         }
                     });
                 });
@@ -4508,7 +4627,7 @@ body > main.py-4 {
                 const submitButton = driverQrValidationForm.querySelector('button[type="submit"]');
 
                 if (submitButton) {
-                    submitButton.disabled = true;
+                    setButtonPending(submitButton, 'Checking...');
                 }
 
                 const scannedToken = qrTokenInput.value.trim();
@@ -4556,7 +4675,7 @@ body > main.py-4 {
                 })
                 .finally(function () {
                     if (submitButton) {
-                        submitButton.disabled = false;
+                        restoreButton(submitButton);
                     }
                 });
             });
@@ -4820,13 +4939,25 @@ body > main.py-4 {
             updateDriverStartTripButtonState();
 
             driverStartTripForm.addEventListener('submit', function (event) {
+                if (driverStartTripSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+
                 if (driverLocationPermissionGranted) {
+                    driverStartTripSubmitting = true;
+                    setButtonPending(driverStartTripButton, 'Starting...');
                     return;
                 }
 
                 event.preventDefault();
+                driverStartTripSubmitting = true;
+                setButtonPending(driverStartTripButton, 'Checking location...');
 
                 if (!navigator.geolocation) {
+                    driverStartTripSubmitting = false;
+                    restoreButton(driverStartTripButton);
+                    updateDriverStartTripButtonState();
                     setDriverStartTripPermissionStatus(
                         'Geolocation is not supported by this browser. You cannot start a trip without location access.',
                         'text-danger'
@@ -4838,6 +4969,7 @@ body > main.py-4 {
                     function () {
                         driverLocationPermissionGranted = true;
                         updateDriverStartTripButtonState();
+                        setButtonPending(driverStartTripButton, 'Starting...');
                         setDriverLocationPermissionStatus(
                             'Location permission granted. Tracking is ready but will only send when trip flow requires it.',
                             'text-success'
@@ -4847,6 +4979,8 @@ body > main.py-4 {
                     },
                     function () {
                         driverLocationPermissionGranted = false;
+                        driverStartTripSubmitting = false;
+                        restoreButton(driverStartTripButton);
                         updateDriverStartTripButtonState();
                         setDriverStartTripPermissionStatus(
                             'Location permission is still blocked. Please allow location access before starting a trip.',

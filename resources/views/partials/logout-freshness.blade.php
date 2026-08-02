@@ -65,6 +65,11 @@
 
                 event.preventDefault();
                 form.dataset.logoutSubmitting = 'true';
+                form.dispatchEvent(new CustomEvent('submit-guard:activate', {
+                    detail: {
+                        submitter: event.submitter
+                    }
+                }));
 
                 signOutFirebaseIfAvailable()
                     .catch(function () {

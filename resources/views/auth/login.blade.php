@@ -242,7 +242,7 @@
                                 </div>
                             @endif
 
-                            <form method="POST" action="{{ route('login') }}" id="login-form">
+                            <form method="POST" action="{{ route('login') }}" id="login-form" data-submit-guard="true">
                                 @csrf
 
                                 <div class="mb-3">
@@ -313,7 +313,7 @@
                                 </div>
 
                                 <div class="d-grid gap-2 mb-3">
-                                    <button type="submit" id="login-submit-btn" class="btn btn-system-green btn-lg">
+                                    <button type="submit" id="login-submit-btn" class="btn btn-system-green btn-lg" data-submitting-text="Logging in...">
                                         Log In
                                     </button>
                                 </div>
@@ -342,6 +342,7 @@
             </div>
         </div>
     </main>
+    @include('partials.submit-guard')
     <script>
         window.addEventListener('pageshow', function (event) {
             if (event.persisted) {

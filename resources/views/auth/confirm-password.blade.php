@@ -35,7 +35,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('password.confirm') }}">
+                        <form method="POST" action="{{ route('password.confirm') }}" data-submit-guard="true">
                             @csrf
 
                             <div class="mb-4">
@@ -55,7 +55,7 @@
                             </div>
 
                             <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-dark btn-lg">
+                                <button type="submit" class="btn btn-dark btn-lg" data-submitting-text="Confirming...">
                                     Confirm
                                 </button>
                             </div>
@@ -65,6 +65,6 @@
             </div>
         </div>
     </div>
-
+    @include('partials.submit-guard')
 </body>
 </html>

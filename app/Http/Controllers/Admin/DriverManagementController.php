@@ -48,6 +48,9 @@ class DriverManagementController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $admin = Auth::user();
+        $request->merge([
+            'license_number' => $this->normalizeLicenseNumber($request->input('license_number')),
+        ]);
 
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
@@ -139,6 +142,10 @@ class DriverManagementController extends Controller
         if ($driver->barangay_id !== $admin->barangay_id) {
             abort(403, 'Unauthorized action.');
         }
+
+        $request->merge([
+            'license_number' => $this->normalizeLicenseNumber($request->input('license_number')),
+        ]);
 
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
@@ -232,7 +239,7 @@ class DriverManagementController extends Controller
 
         return redirect()
             ->route('admin.drivers.index')
-            ->with('success', 'Driver deleted successfully.');
+            ->with('success', 'Driver archived successfully.');
     }
 
     public function restore(int $driverId): RedirectResponse
@@ -288,5 +295,18 @@ class DriverManagementController extends Controller
             ->where('trip_status', 'active')
             ->whereNull('ended_at')
             ->exists();
+    }
+
+    private function normalizeLicenseNumber(?string $licenseNumber): ?string
+    {
+        if ($licenseNumber === null) {
+            return null;
+        }
+
+        $normalized = strtoupper(trim($licenseNumber));
+        $normalized = preg_replace('/\s+/', '', $normalized);
+        $normalized = preg_replace('/-+/', '-', $normalized);
+
+        return $normalized;
     }
 }

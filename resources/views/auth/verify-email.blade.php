@@ -35,16 +35,16 @@
                         </div>
 
                         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2">
-                            <form method="POST" action="{{ route('verification.send') }}" class="mb-0">
+                            <form method="POST" action="{{ route('verification.send') }}" class="mb-0" data-submit-guard="true">
                                 @csrf
-                                <button type="submit" class="btn btn-primary">
+                                <button type="submit" class="btn btn-primary" data-submitting-text="Sending...">
                                     Resend Verification Email
                                 </button>
                             </form>
 
-                            <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                            <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                                 @csrf
-                                <button type="submit" class="btn btn-outline-secondary">
+                                <button type="submit" class="btn btn-outline-secondary" data-submitting-text="Logging out...">
                                     Log Out
                                 </button>
                             </form>
@@ -57,5 +57,6 @@
 
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
+    @include('partials.submit-guard')
 </body>
 </html>

@@ -1,11 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
-            <h1 class="mb-1">Live Bus Monitoring</h1>
-            <p class="text-muted mb-0">Read-only live bus monitoring for your barangay.</p>
+@include('partials.admin-live-monitoring-styles')
+<div class="container py-5 admin-live-page">
+    <div class="admin-live-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div class="admin-live-heading">
+            <span class="admin-live-icon">@include('partials.admin-dashboard-icon', ['name' => 'live'])</span>
+            <div>
+                <div class="admin-live-eyebrow mb-1">Live Operations</div>
+                <h1 class="h2 fw-bold mb-1">Live Bus Monitoring</h1>
+                <p class="text-muted mb-0">Select a barangay bus to view its latest trip and map position.</p>
+            </div>
         </div>
 
         <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
@@ -27,7 +32,9 @@
 
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body p-4">
-            <h2 class="h5 fw-bold mb-3">Choose a Bus</h2>
+            <div class="admin-live-eyebrow mb-1">Bus Selection</div>
+            <h2 class="h5 fw-bold mb-1">Choose a bus</h2>
+            <p class="text-muted small mb-3">Only buses assigned to your barangay are shown.</p>
 
             <form method="GET" action="{{ route('admin.live-monitoring.index') }}" id="adminBusSelectionForm">
                 <div class="row g-3 align-items-end">
@@ -150,7 +157,8 @@
 
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-body p-4">
-                <h2 class="h5 fw-bold mb-3">Live Firestore Read Groundwork</h2>
+                <div class="admin-live-eyebrow mb-1">Live Trip Data</div>
+                <h2 class="h5 fw-bold mb-3">Current bus update</h2>
 
                 <div class="row g-3">
                     <div class="col-md-3">
@@ -211,7 +219,7 @@
 
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-body p-0">
-                <div id="adminLiveMap" style="height: 460px; width: 100%;"></div>
+                <div id="adminLiveMap" style="width: 100%;"></div>
             </div>
         </div>
     @endif

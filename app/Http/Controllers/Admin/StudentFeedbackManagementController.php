@@ -91,7 +91,7 @@ class StudentFeedbackManagementController extends Controller
 
         return redirect()
             ->route('admin.feedback.index')
-            ->with('success', 'Feedback moved to trash successfully.');
+            ->with('success', 'Feedback archived successfully.');
     }
 
     public function restore(int $id): RedirectResponse

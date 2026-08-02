@@ -7,12 +7,54 @@
         --safety-green-soft: #e8f3ec;
         --safety-red: #c93636;
         --safety-red-soft: #fff0f0;
+        --safety-line: #d7e4dc;
+        --safety-ink: #13221a;
+    }
+
+    .overspeed-page-header {
+        padding: 1.55rem 1.7rem;
+        border: 1px solid var(--safety-line);
+        border-left: 6px solid var(--safety-green);
+        border-radius: 1rem;
+        background: #fff;
+    }
+
+    .overspeed-page-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+
+    .overspeed-page-icon {
+        width: 3.35rem;
+        height: 3.35rem;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        color: var(--safety-green);
+        background: var(--safety-green-soft);
+        border-radius: .9rem;
+    }
+
+    .overspeed-page-icon svg {
+        width: 1.8rem;
+        height: 1.8rem;
+    }
+
+    .overspeed-eyebrow {
+        color: #087f48;
+        font-size: .78rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
     }
 
     .overspeed-hero {
-        background: linear-gradient(135deg, rgba(232, 243, 236, .98), rgba(255, 255, 255, .98));
-        border-left: 8px solid var(--safety-green);
+        background: #f8fbf9;
+        border: 1px solid var(--safety-line);
+        border-left: 6px solid var(--safety-green);
         border-radius: 18px;
+        box-shadow: none !important;
     }
 
     .speed-limit-sign {
@@ -32,8 +74,9 @@
 
     .safety-summary-card,
     .overspeed-panel {
-        border: 0;
+        border: 1px solid var(--safety-line);
         border-radius: 16px;
+        box-shadow: none !important;
     }
 
     .safety-summary-label {
@@ -81,6 +124,125 @@
         color: #9d2424;
     }
 
+    .overspeed-page .form-control,
+    .overspeed-page .form-select,
+    .overspeed-page .btn {
+        min-height: 44px;
+    }
+
+    .overspeed-filter-actions {
+        display: flex;
+        gap: .65rem;
+    }
+
+    .overspeed-filter-actions > * {
+        flex: 1 1 0;
+    }
+
+    .overspeed-coordinate {
+        color: #69766e;
+        font-size: .9rem;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .overspeed-page .btn {
+            transition: transform .16s ease, box-shadow .16s ease;
+        }
+
+        .overspeed-page .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 .45rem 1rem rgba(20, 70, 43, .12);
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .overspeed-page {
+            padding-top: 1.4rem !important;
+        }
+
+        .overspeed-page-header {
+            padding: 1.15rem;
+            border-radius: .85rem;
+        }
+
+        .overspeed-page-icon {
+            width: 3rem;
+            height: 3rem;
+        }
+
+        .overspeed-page-header .btn {
+            width: 100%;
+        }
+
+        .overspeed-hero,
+        .overspeed-panel,
+        .safety-summary-card {
+            border-radius: .85rem;
+        }
+
+        .overspeed-table,
+        .overspeed-table thead,
+        .overspeed-table tbody,
+        .overspeed-table tr,
+        .overspeed-table th,
+        .overspeed-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .overspeed-table thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+        }
+
+        .overspeed-table tbody tr {
+            overflow: hidden;
+            margin-bottom: .9rem;
+            border: 1px solid var(--safety-line);
+            border-radius: .8rem;
+            background: #fff;
+        }
+
+        .overspeed-table tbody tr:last-child {
+            margin-bottom: 0;
+        }
+
+        .overspeed-table td {
+            display: grid;
+            grid-template-columns: minmax(7.5rem, 38%) minmax(0, 1fr);
+            gap: .75rem;
+            align-items: start;
+            padding: .72rem .85rem;
+            border-width: 0 0 1px;
+            overflow-wrap: anywhere;
+        }
+
+        .overspeed-table td:last-child {
+            border-bottom: 0;
+        }
+
+        .overspeed-table td::before {
+            color: #607066;
+            font-size: .7rem;
+            font-weight: 800;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
+
+        .overspeed-table td:nth-child(1)::before { content: "Detected At"; }
+        .overspeed-table td:nth-child(2)::before { content: "Driver"; }
+        .overspeed-table td:nth-child(3)::before { content: "Bus"; }
+        .overspeed-table td:nth-child(4)::before { content: "Trip Reference"; }
+        .overspeed-table td:nth-child(5)::before { content: "Detected Speed"; }
+        .overspeed-table td:nth-child(6)::before { content: "Speed Limit"; }
+        .overspeed-table td:nth-child(7)::before { content: "Over By"; }
+        .overspeed-table td:nth-child(8)::before { content: "Latitude"; }
+        .overspeed-table td:nth-child(9)::before { content: "Longitude"; }
+    }
+
     @media (max-width: 575.98px) {
         .speed-limit-sign {
             width: 92px;
@@ -92,6 +254,16 @@
         .speed-limit-value {
             font-size: 1.65rem;
         }
+
+        .overspeed-filter-actions {
+            flex-direction: column;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .overspeed-page .btn {
+            transition: none !important;
+        }
     }
 </style>
 
@@ -100,10 +272,14 @@
 @endphp
 
 <div class="container py-5 overspeed-page">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h1 class="mb-1">Overspeed Monitoring</h1>
-            <p class="text-muted mb-0">Set the barangay safety threshold and review detected overspeed incidents.</p>
+    <div class="overspeed-page-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+        <div class="overspeed-page-heading">
+            <span class="overspeed-page-icon">@include('partials.admin-dashboard-icon', ['name' => 'speed'])</span>
+            <div>
+                <div class="overspeed-eyebrow mb-1">Safety Monitoring</div>
+                <h1 class="h2 fw-bold mb-1">Overspeed Monitoring</h1>
+                <p class="text-muted mb-0">Set the barangay safety threshold and review detected overspeed incidents.</p>
+            </div>
         </div>
 
         <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
@@ -186,7 +362,7 @@
                 </div>
 
                 <div class="col-lg-7">
-                    <form method="POST" action="{{ route('admin.overspeed.speed-limit.update') }}" class="h-100 d-flex flex-column justify-content-center">
+                    <form method="POST" action="{{ route('admin.overspeed.speed-limit.update') }}" class="h-100 d-flex flex-column justify-content-center" data-submit-guard="true">
                         @csrf
                         @method('PUT')
 
@@ -277,16 +453,9 @@
                     >
                 </div>
 
-                <div class="col-md-1 col-lg-1 d-grid">
-                    <button type="submit" class="btn btn-success w-100">
-                        Apply Filters
-                    </button>
-                </div>
-
-                <div class="col-md-1 col-lg-1 d-grid">
-                    <a href="{{ route('admin.overspeed.index') }}" class="btn btn-outline-secondary w-100">
-                        Reset
-                    </a>
+                <div class="col-md-4 col-lg-2 overspeed-filter-actions">
+                    <button type="submit" class="btn btn-success">Apply</button>
+                    <a href="{{ route('admin.overspeed.index') }}" class="btn btn-outline-secondary">Reset</a>
                 </div>
             </form>
 
@@ -325,8 +494,8 @@
                                             +{{ number_format($overBy, 2) }} km/h
                                         </span>
                                     </td>
-                                    <td>{{ number_format((float) $event->latitude, 7) }}</td>
-                                    <td>{{ number_format((float) $event->longitude, 7) }}</td>
+                                    <td class="overspeed-coordinate">{{ number_format((float) $event->latitude, 7) }}</td>
+                                    <td class="overspeed-coordinate">{{ number_format((float) $event->longitude, 7) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

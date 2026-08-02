@@ -31,7 +31,7 @@
                         </div>
                         <h1 class="h3 fw-bold mb-4">Edit Barangay Admin</h1>
 
-                        <form method="POST" action="{{ route('superadmin.admins.update', $admin->id) }}">
+                        <form method="POST" action="{{ route('superadmin.admins.update', $admin->id) }}" data-submit-guard="true">
                             @csrf
                             @method('PUT')
 
@@ -81,6 +81,7 @@
         </div>
     </div>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>

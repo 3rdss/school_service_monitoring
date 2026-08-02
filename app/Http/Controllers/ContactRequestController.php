@@ -23,6 +23,8 @@ class ContactRequestController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless(config('features.public_contact_requests'), 404);
+
         $validator = Validator::make($request->all(), [
             'barangay_office_name' => 'nullable|string|max:255',
             'contact_person' => 'required|string|max:255',

@@ -1,18 +1,23 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Create Bus</h1>
-        <p class="text-muted mb-0">Create a new bus for your barangay.</p>
-    </div>
+@include('partials.admin-bus-management-styles')
+<div class="bus-management container py-4 py-lg-5">
+    <div class="bus-management-header card mb-4"><div class="card-body p-4">
+        <div class="d-flex align-items-start gap-3">
+            <div class="bus-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon', ['name' => 'bus'])</div>
+            <div><div class="text-uppercase small fw-bold text-success mb-1">New Fleet Record</div><h1 class="h3 fw-bold mb-2">Create Bus</h1><p class="text-muted mb-0">Add the bus details now; route assignment can be completed later.</p></div>
+        </div>
+    </div></div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.buses.store') }}" method="POST">
+    <div class="bus-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.buses.store') }}" method="POST" data-submit-guard="true">
                 @csrf
 
-                <div class="row g-3">
+                <div class="bus-management-form-section mb-3">
+                    <div class="bus-management-section-title mb-3">Vehicle Identification</div>
+                    <div class="row g-3">
                     <div class="col-md-6">
                         <label for="bus_name" class="form-label">Bus Name</label>
                         <input
@@ -29,6 +34,17 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="capacity" class="form-label">Capacity</label>
+                        <input type="number" name="capacity" id="capacity" class="form-control @error('capacity') is-invalid @enderror" value="{{ old('capacity') }}" min="1" placeholder="Optional">
+                        @error('capacity') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    </div>
+                </div>
+
+                <div class="bus-management-form-section mb-3">
+                    <div class="bus-management-section-title mb-3">Assignment and Availability</div>
+                    <div class="row g-3">
+                    <div class="col-md-6">
                         <label for="plate_number" class="form-label">Plate Number</label>
                         <input
                             type="text"
@@ -40,6 +56,10 @@
                         >
                         @error('plate_number')
                             <div class="invalid-feedback">{{ $message }}</div>
+                        @else
+                            <div class="form-text text-secondary">
+                                Use the registered plate or conduction number. Letters are saved uppercase; examples: ABC 1234, ABC-1234, or TEMP 123.
+                            </div>
                         @enderror
                     </div>
 
@@ -84,22 +104,12 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-
-                    <div class="col-md-6">
-                        <label for="capacity" class="form-label">Capacity</label>
-                        <input
-                            type="number"
-                            name="capacity"
-                            id="capacity"
-                            class="form-control @error('capacity') is-invalid @enderror"
-                            value="{{ old('capacity') }}"
-                            min="1"
-                        >
-                        @error('capacity')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
                     </div>
+                </div>
 
+                <div class="bus-management-form-section">
+                    <div class="bus-management-section-title mb-3">Administrative Notes</div>
+                    <div class="row g-3">
                     <div class="col-12">
                         <label for="notes" class="form-label">Notes</label>
                         <textarea
@@ -112,14 +122,17 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+                    </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Save Bus</button>
-                    <a href="{{ route('admin.buses.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="mt-4 d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Saving Bus...">Save Bus</button>
+                    <a href="{{ route('admin.buses.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+@include('partials.admin-bus-form-behavior')
 @endsection

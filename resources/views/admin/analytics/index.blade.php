@@ -2,9 +2,25 @@
 
 @section('content')
 <style>
+    .analytics-page { --analytics-green:#17653b; --analytics-line:#d7e4dc; --analytics-ink:#13221a; }
+
+    .analytics-page-header {
+        padding: 1.55rem 1.7rem;
+        border: 1px solid var(--analytics-line);
+        border-left: 6px solid var(--analytics-green);
+        border-radius: 1rem;
+        background: #ffffff;
+    }
+
+    .analytics-page-heading { display:flex; align-items:flex-start; gap:1rem; }
+    .analytics-page-icon { width:3.35rem; height:3.35rem; display:grid; place-items:center; flex:0 0 auto; color:var(--analytics-green); background:#e7f3eb; border-radius:.9rem; }
+    .analytics-page-icon svg { width:1.8rem; height:1.8rem; }
+    .analytics-eyebrow { color:#087f48; font-size:.78rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+
     .analytics-chart-card {
-        border: 0;
+        border: 1px solid var(--analytics-line);
         border-radius: 16px;
+        box-shadow: none !important;
     }
 
     .analytics-chart-bar {
@@ -13,7 +29,7 @@
     }
 
     .analytics-progress {
-        height: 12px;
+        height: 9px;
         border-radius: 999px;
     }
 
@@ -29,12 +45,12 @@
     }
 
     .analytics-day-chart-track {
-        min-height: 180px;
+        min-height: 160px;
     }
 
     .analytics-day-chart-item {
-        flex: 1 0 64px;
-        min-width: 64px;
+        flex: 1 0 56px;
+        min-width: 56px;
     }
 
     .analytics-insight {
@@ -42,29 +58,260 @@
         border-radius: 12px;
         background: #f5f9ff;
     }
+
+    .analytics-donut-layout {
+        display: grid;
+        grid-template-columns: minmax(130px, 160px) 1fr;
+        gap: 1rem;
+        align-items: center;
+    }
+
+    .analytics-donut {
+        position: relative;
+        width: min(160px, 100%);
+        aspect-ratio: 1;
+        margin-inline: auto;
+        border-radius: 50%;
+        background: conic-gradient(var(--analytics-donut-segments, #e9ecef 0 100%));
+    }
+
+    .analytics-donut::after {
+        position: absolute;
+        inset: 22%;
+        border-radius: 50%;
+        background: #ffffff;
+        content: "";
+    }
+
+    .analytics-donut-center {
+        position: absolute;
+        inset: 28%;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .analytics-donut-total {
+        font-size: 1.65rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .analytics-donut-caption {
+        color: #6c757d;
+        font-size: .72rem;
+        line-height: 1.15;
+    }
+
+    .analytics-legend-dot {
+        width: .75rem;
+        height: .75rem;
+        flex: 0 0 .75rem;
+        border-radius: 999px;
+        background: var(--legend-color, #6c757d);
+    }
+
+    .analytics-print-only {
+        display: none;
+    }
+
+    @media print {
+        @page {
+            margin: 12mm;
+        }
+
+        body {
+            background: #ffffff !important;
+        }
+
+        *,
+        *::before,
+        *::after {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .admin-navbar,
+        .admin-mobile-header,
+        .admin-sidebar,
+        .admin-menu,
+        .analytics-no-print,
+        .btn,
+        form {
+            display: none !important;
+        }
+
+        .container {
+            max-width: none !important;
+            width: 100% !important;
+            padding: 0 !important;
+        }
+
+        .row {
+            display: block !important;
+            margin: 0 !important;
+        }
+
+        .row > [class*="col-"] {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin-bottom: .65rem !important;
+        }
+
+        .analytics-print-only {
+            display: block !important;
+        }
+
+        .analytics-print-section-heading {
+            break-after: avoid;
+            page-break-after: avoid;
+            margin-top: .85rem !important;
+            margin-bottom: .45rem !important;
+        }
+
+        .card,
+        .analytics-chart-card,
+        .analytics-insight {
+            break-inside: avoid;
+            box-shadow: none !important;
+            border: 1px solid #dee2e6 !important;
+            height: auto !important;
+            margin-bottom: .65rem !important;
+        }
+
+        .card-body,
+        .card-header {
+            padding: .75rem !important;
+        }
+
+        .table {
+            font-size: .78rem;
+        }
+
+        .analytics-day-chart-scroll {
+            overflow: visible !important;
+            max-width: none !important;
+        }
+
+        .analytics-day-chart-scroll + .text-muted {
+            display: none !important;
+        }
+
+        .analytics-day-chart-track {
+            min-height: 120px !important;
+            gap: .35rem !important;
+        }
+
+        .analytics-day-chart-item {
+            flex: 1 1 34px !important;
+            min-width: 34px !important;
+        }
+
+        .analytics-day-chart-item .bg-success,
+        .analytics-chart-bar,
+        .progress-bar {
+            background-color: #198754 !important;
+            opacity: 1 !important;
+        }
+
+        .analytics-progress {
+            background-color: #e9ecef !important;
+            height: 7px !important;
+        }
+
+        .analytics-donut-layout {
+            grid-template-columns: 120px 1fr !important;
+            gap: .75rem !important;
+            align-items: center !important;
+        }
+
+        .analytics-donut {
+            width: 120px !important;
+            max-width: 120px !important;
+            background: conic-gradient(var(--analytics-donut-segments, #e9ecef 0 100%)) !important;
+        }
+
+        .analytics-donut::after {
+            background: #ffffff !important;
+        }
+
+        .analytics-legend-dot {
+            background: var(--legend-color, #6c757d) !important;
+        }
+
+        .badge {
+            border: 1px solid #adb5bd;
+            color: #000000 !important;
+            background: #ffffff !important;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        .analytics-page { padding-top:1.4rem !important; }
+        .analytics-page-header { padding:1.15rem; border-radius:.85rem; }
+        .analytics-page-icon { width:3rem; height:3rem; }
+        .analytics-page-header .analytics-no-print { width:100%; }
+        .analytics-page-header .analytics-no-print .btn { flex:1 1 0; min-height:44px; }
+        .analytics-page .card { border-radius:.85rem; }
+        .analytics-page .form-select,.analytics-page .form-control,.analytics-page .btn { min-height:44px; }
+        .analytics-donut-layout {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        .analytics-donut {
+            width: 140px;
+        }
+    }
+
+    @media (hover:hover) and (pointer:fine) {
+        .analytics-page .btn { transition:transform .16s ease,box-shadow .16s ease; }
+        .analytics-page .btn:hover { transform:translateY(-2px); box-shadow:0 .45rem 1rem rgba(20,70,43,.12); }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+        .analytics-chart-bar,.analytics-page .btn { transition:none !important; }
+    }
 </style>
 
-<div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h1 class="mb-1">Analytics Dashboard</h1>
+<div class="container py-5 analytics-page">
+    <div class="analytics-page-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+        <div class="analytics-page-heading">
+            <span class="analytics-page-icon">@include('partials.admin-dashboard-icon', ['name' => 'analytics'])</span>
+            <div>
+                <div class="analytics-eyebrow mb-1">Reports and Insights</div>
+                <h1 class="h2 fw-bold mb-1">Analytics Dashboard</h1>
             <p class="text-muted mb-0">Behavioral, safety, boarding, and waiting-request reports for your barangay only.</p>
+            </div>
         </div>
 
-        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-            Back to Dashboard
-        </a>
+        <div class="d-flex gap-2 analytics-no-print">
+            <button type="button" class="btn btn-outline-success" onclick="window.print()">
+                Print Report
+            </button>
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
+                Back to Dashboard
+            </a>
+        </div>
     </div>
 
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body p-4">
             <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
                 <div>
-                    <h2 class="h5 fw-bold mb-1">Operational Analytics Filter</h2>
+                    <h2 class="h5 fw-bold mb-1">Analytics Date Range</h2>
                     <p class="text-muted mb-1">Showing analytics for: <strong>{{ $analyticsRangeLabel }}</strong></p>
-                    <p class="text-muted small mb-0">Applies to charts and latest overspeed incidents only. System overview cards remain all-time totals.</p>
+                    <p class="text-muted small mb-0">Applies to all analytics charts, tables, and insights on this page.</p>
                 </div>
-                <a href="{{ route('admin.analytics.index') }}" class="btn btn-outline-secondary rounded-pill align-self-start align-self-lg-center px-4">
+                <div class="analytics-print-only small text-muted">
+                    Printed: {{ now('Asia/Manila')->format('M d, Y h:i A') }}
+                </div>
+                <a href="{{ route('admin.analytics.index') }}" class="btn btn-outline-secondary rounded-pill align-self-start align-self-lg-center px-4 analytics-no-print">
                     Reset
                 </a>
             </div>
@@ -80,8 +327,6 @@
             @endif
 
             <form method="GET" action="{{ route('admin.analytics.index') }}" class="row g-3 align-items-end">
-                <input type="hidden" name="feedback_range" value="{{ $feedbackRange }}">
-
                 <div class="col-md-4 col-lg-3">
                     <label for="analytics_range" class="form-label">Date Range</label>
                     <select name="analytics_range" id="analytics_range" class="form-select">
@@ -123,155 +368,7 @@
         </div>
     </div>
 
-    <div class="mb-3">
-        <h2 class="h4 fw-bold mb-1">System Overview</h2>
-        <p class="text-muted mb-0">All-time barangay totals for quick context.</p>
-    </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Approved Students</div>
-                    <div class="display-6 fw-bold">{{ $studentCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Approved Parents</div>
-                    <div class="display-6 fw-bold">{{ $parentCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Drivers</div>
-                    <div class="display-6 fw-bold">{{ $driverCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Buses</div>
-                    <div class="display-6 fw-bold">{{ $busCount }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Available Buses</div>
-                    <div class="display-6 fw-bold">{{ $availableBusCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Schedules</div>
-                    <div class="display-6 fw-bold">{{ $scheduleCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Active Waiting States</div>
-                    <div class="display-6 fw-bold">{{ $activeWaitingStateCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Boarding Logs</div>
-                    <div class="display-6 fw-bold">{{ $boardingLogCount }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-lg-4 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Trips</div>
-                    <div class="display-6 fw-bold">{{ $tripCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Active Trips</div>
-                    <div class="display-6 fw-bold">{{ $activeTripCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4 col-md-12">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Audit Log Records</div>
-                    <div class="display-6 fw-bold">{{ $auditLogCount }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Overspeed Events</div>
-                    <div class="display-6 fw-bold">{{ $overspeedEventCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Overspeed Events Today</div>
-                    <div class="display-6 fw-bold">{{ $overspeedEventTodayCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Drivers With Overspeed</div>
-                    <div class="display-6 fw-bold">{{ $overspeedDriverCount }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-md-6">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Buses With Overspeed</div>
-                    <div class="display-6 fw-bold">{{ $overspeedBusCount }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3 analytics-print-section-heading">
         <div>
             <h2 class="h4 fw-bold mb-1">Operational Analytics</h2>
             <p class="text-muted mb-0">Filtered by the selected date range.</p>
@@ -294,7 +391,7 @@
                     </div>
 
                     <div class="analytics-day-chart-scroll pb-2">
-                        <div class="analytics-day-chart-track d-flex align-items-end gap-3">
+                        <div class="analytics-day-chart-track d-flex align-items-end gap-2">
                             @foreach ($overspeedByDayChart as $item)
                                 @php
                                     $barHeight = $item['total'] > 0 ? max(10, round(($item['total'] / $maxOverspeedByDay) * 150)) : 4;
@@ -333,7 +430,7 @@
                     @if ($overspeedByDriverChart->isEmpty())
                         <p class="text-muted mb-0">No overspeed driver data available yet.</p>
                     @else
-                        <div class="d-grid gap-3">
+                        <div class="d-grid gap-2">
                             @foreach ($overspeedByDriverChart as $item)
                                 @php
                                     $barWidth = max(4, round(($item['total'] / $maxOverspeedByDriver) * 100));
@@ -370,21 +467,62 @@
                         <span class="badge bg-light text-dark border">Requests</span>
                     </div>
 
-                    <div class="d-grid gap-3">
-                        @foreach ($waitRequestStatusChart as $item)
-                            @php
-                                $barWidth = $item['total'] > 0 ? max(4, round(($item['total'] / $maxWaitRequestStatus) * 100)) : 0;
-                            @endphp
-                            <div>
-                                <div class="d-flex justify-content-between gap-3 mb-1">
-                                    <span class="fw-semibold">{{ $item['label'] }}</span>
-                                    <span class="text-muted small">{{ $item['total'] }}</span>
-                                </div>
-                                <div class="progress analytics-progress">
-                                    <div class="progress-bar {{ $item['class'] }} analytics-chart-bar" style="width: {{ $barWidth }}%;"></div>
-                                </div>
+                    @php
+                        $waitRequestStatusTotal = (int) $waitRequestStatusChart->sum('total');
+                        $waitRequestDonutColors = [
+                            'Wait 5 minutes' => '#198754',
+                            'Wait 10 minutes' => '#75b798',
+                            'Cannot wait' => '#ffc107',
+                            'Done' => '#0d6efd',
+                        ];
+                        $waitRequestDonutPosition = 0;
+                        $waitRequestDonutSegments = [];
+
+                        foreach ($waitRequestStatusChart as $item) {
+                            $itemTotal = (int) $item['total'];
+                            $itemPercent = $waitRequestStatusTotal > 0 ? ($itemTotal / $waitRequestStatusTotal) * 100 : 0;
+                            $segmentEnd = $waitRequestDonutPosition + $itemPercent;
+
+                            if ($itemTotal > 0) {
+                                $waitRequestDonutSegments[] = sprintf(
+                                    '%s %.4f%% %.4f%%',
+                                    $waitRequestDonutColors[$item['label']] ?? '#6c757d',
+                                    $waitRequestDonutPosition,
+                                    $segmentEnd
+                                );
+                            }
+
+                            $waitRequestDonutPosition = $segmentEnd;
+                        }
+
+                        $waitRequestDonutStyle = $waitRequestDonutSegments === []
+                            ? '#e9ecef 0 100%'
+                            : implode(', ', $waitRequestDonutSegments);
+                    @endphp
+
+                    <div class="analytics-donut-layout">
+                        <div class="analytics-donut" style="--analytics-donut-segments: {{ $waitRequestDonutStyle }};">
+                            <div class="analytics-donut-center">
+                                <div class="analytics-donut-total">{{ $waitRequestStatusTotal }}</div>
+                                <div class="analytics-donut-caption">requests</div>
                             </div>
-                        @endforeach
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            @foreach ($waitRequestStatusChart as $item)
+                                @php
+                                    $itemTotal = (int) $item['total'];
+                                    $itemPercent = $waitRequestStatusTotal > 0 ? round(($itemTotal / $waitRequestStatusTotal) * 100) : 0;
+                                @endphp
+                                <div class="d-flex align-items-center justify-content-between gap-3">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <span class="analytics-legend-dot" style="--legend-color: {{ $waitRequestDonutColors[$item['label']] ?? '#6c757d' }};"></span>
+                                        <span class="fw-semibold text-truncate">{{ $item['label'] }}</span>
+                                    </div>
+                                    <span class="text-muted small text-nowrap">{{ $itemTotal }} ({{ $itemPercent }}%)</span>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
 
                     <div class="analytics-insight p-3 mt-4">
@@ -409,7 +547,7 @@
                     @if ($boardingByPickupPointChart->isEmpty())
                         <p class="text-muted mb-0">No pickup point boarding data available yet.</p>
                     @else
-                        <div class="d-grid gap-3">
+                        <div class="d-grid gap-2">
                             @foreach ($boardingByPickupPointChart as $item)
                                 @php
                                     $barWidth = max(4, round(($item['total'] / $maxBoardingByPickupPoint) * 100));
@@ -436,7 +574,7 @@
         </div>
     </div>
 
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3 analytics-print-section-heading">
         <div>
             <h2 class="h4 fw-bold mb-1">Route and Trip Analytics</h2>
             <p class="text-muted mb-0">Route-level usage based on existing trip and boarding records.</p>
@@ -461,7 +599,7 @@
                     @if ($tripUsageByRouteChart->isEmpty())
                         <p class="text-muted mb-0">No data available yet.</p>
                     @else
-                        <div class="d-grid gap-3">
+                        <div class="d-grid gap-2">
                             @foreach ($tripUsageByRouteChart as $item)
                                 @php
                                     $barWidth = max(4, round(($item['total'] / $maxTripUsageByRoute) * 100));
@@ -501,7 +639,7 @@
                     @if ($boardingByRouteChart->isEmpty())
                         <p class="text-muted mb-0">No data available yet.</p>
                     @else
-                        <div class="d-grid gap-3">
+                        <div class="d-grid gap-2">
                             @foreach ($boardingByRouteChart as $item)
                                 @php
                                     $barWidth = max(4, round(($item['total'] / $maxBoardingByRoute) * 100));
@@ -528,7 +666,7 @@
         </div>
     </div>
 
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3 analytics-print-section-heading">
         <div>
             <h2 class="h4 fw-bold mb-1">Missed Boarding Incidents</h2>
             <p class="text-muted mb-0">Confirmed after ended trips using wait requests, pickup presence, and boarding logs.</p>
@@ -654,7 +792,7 @@
         </div>
     </div>
 
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3 analytics-print-section-heading">
         <div>
             <h2 class="h4 fw-bold mb-1">Driver Compliance Score</h2>
             <p class="text-muted mb-0">Initial score based on completed trips and overspeed events in the selected date range.</p>
@@ -808,21 +946,62 @@
                             No boarding records in selected range.
                         </div>
                     @else
-                        <div class="d-grid gap-3">
-                            @foreach ($boardingSourceBreakdown as $item)
-                                @php
-                                    $barWidth = $item['total'] > 0 ? max(4, round(($item['total'] / $maxBoardingSourceCount) * 100)) : 0;
-                                @endphp
-                                <div>
-                                    <div class="d-flex justify-content-between gap-3 mb-1">
-                                        <span class="fw-semibold">{{ $item['label'] }}</span>
-                                        <span class="text-muted small">{{ $item['total'] }}</span>
-                                    </div>
-                                    <div class="progress analytics-progress">
-                                        <div class="progress-bar {{ $item['class'] }} analytics-chart-bar" style="width: {{ $barWidth }}%;"></div>
-                                    </div>
+                        @php
+                            $boardingSourceDonutColors = [
+                                'QR Boardings' => '#198754',
+                                'Non-QR Boardings' => '#ffc107',
+                                'Other Sources' => '#6c757d',
+                            ];
+                            $boardingSourceDonutPosition = 0;
+                            $boardingSourceDonutSegments = [];
+
+                            foreach ($boardingSourceBreakdown as $item) {
+                                $itemTotal = (int) $item['total'];
+                                $itemPercent = $totalFilteredBoardingCount > 0 ? ($itemTotal / $totalFilteredBoardingCount) * 100 : 0;
+                                $segmentEnd = $boardingSourceDonutPosition + $itemPercent;
+
+                                if ($itemTotal > 0) {
+                                    $boardingSourceDonutSegments[] = sprintf(
+                                        '%s %.4f%% %.4f%%',
+                                        $boardingSourceDonutColors[$item['label']] ?? '#6c757d',
+                                        $boardingSourceDonutPosition,
+                                        $segmentEnd
+                                    );
+                                }
+
+                                $boardingSourceDonutPosition = $segmentEnd;
+                            }
+
+                            $boardingSourceDonutStyle = $boardingSourceDonutSegments === []
+                                ? '#e9ecef 0 100%'
+                                : implode(', ', $boardingSourceDonutSegments);
+                        @endphp
+
+                        <div class="analytics-donut-layout">
+                            <div class="analytics-donut" style="--analytics-donut-segments: {{ $boardingSourceDonutStyle }};">
+                                <div class="analytics-donut-center">
+                                    <div class="analytics-donut-total">{{ $totalFilteredBoardingCount }}</div>
+                                    <div class="analytics-donut-caption">boardings</div>
                                 </div>
-                            @endforeach
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                @foreach ($boardingSourceBreakdown as $item)
+                                    @php
+                                        $itemTotal = (int) $item['total'];
+                                        $itemPercent = $totalFilteredBoardingCount > 0 ? round(($itemTotal / $totalFilteredBoardingCount) * 100) : 0;
+                                        $shouldHideEmptyOtherSource = $item['label'] === 'Other Sources' && $itemTotal === 0;
+                                    @endphp
+                                    @continue($shouldHideEmptyOtherSource)
+                                    <div class="d-flex align-items-center justify-content-between gap-3">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <span class="analytics-legend-dot" style="--legend-color: {{ $boardingSourceDonutColors[$item['label']] ?? '#6c757d' }};"></span>
+                                            <span class="fw-semibold text-truncate">{{ $item['label'] }}</span>
+                                        </div>
+                                        <span class="text-muted small text-nowrap">{{ $itemTotal }} ({{ $itemPercent }}%)</span>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -832,229 +1011,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
-            <div>
-                <strong>Latest Overspeed Incidents</strong>
-                <div class="text-muted small">Most recent overspeed detections for the selected date range.</div>
-            </div>
-            <a href="{{ route('admin.overspeed.index') }}" class="btn btn-outline-primary btn-sm">
-                Open Overspeed Monitoring
-            </a>
-        </div>
-        <div class="card-body">
-            @if ($latestOverspeedEvents->isEmpty())
-                <p class="mb-0 text-muted">No overspeed incidents found yet.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Detected At</th>
-                                <th>Driver</th>
-                                <th>Bus</th>
-                                <th>Detected Speed</th>
-                                <th>Speed Limit</th>
-                                <th>Location</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($latestOverspeedEvents as $event)
-                                <tr>
-                                    <td>{{ $event->detected_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                    <td>{{ $event->driver?->full_name ?? '—' }}</td>
-                                    <td>{{ $event->bus?->bus_name ?? '—' }}</td>
-                                    <td>{{ number_format((float) $event->detected_speed_kmh, 2) }} km/h</td>
-                                    <td>{{ number_format((float) $event->speed_limit_kmh, 2) }} km/h</td>
-                                    <td>
-                                        @if (!is_null($event->latitude) && !is_null($event->longitude))
-                                            <div class="small">
-                                                {{ $event->latitude }}, {{ $event->longitude }}
-                                            </div>
-                                            <a
-                                                href="https://www.google.com/maps?q={{ $event->latitude }},{{ $event->longitude }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="small"
-                                            >
-                                                View Map
-                                            </a>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0 mb-4">
-        <div class="card-header bg-white d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
-            <div>
-                <strong>Student Feedback Summary</strong>
-                <div class="text-muted small">Quick counts for the selected feedback time range.</div>
-            </div>
-            <span class="badge bg-light text-dark border align-self-start align-self-lg-center">
-                Range: {{ $feedbackRangeLabel }}
-            </span>
-        </div>
-
-        <div class="card-body p-4">
-            <form method="GET" action="{{ route('admin.analytics.index') }}" class="row g-3 align-items-end mb-4">
-                <input type="hidden" name="analytics_range" value="{{ $analyticsRange }}">
-                <input type="hidden" name="start_date" value="{{ $analyticsStartInput }}">
-                <input type="hidden" name="end_date" value="{{ $analyticsEndInput }}">
-
-                <div class="col-md-4 col-lg-3">
-                    <label for="feedback_range" class="form-label">Feedback Range</label>
-                    <select name="feedback_range" id="feedback_range" class="form-select">
-                        <option value="today" {{ $feedbackRange === 'today' ? 'selected' : '' }}>Today</option>
-                        <option value="this_week" {{ $feedbackRange === 'this_week' ? 'selected' : '' }}>This Week</option>
-                        <option value="this_month" {{ $feedbackRange === 'this_month' ? 'selected' : '' }}>This Month</option>
-                    </select>
-                </div>
-
-                <div class="col-md-3 col-lg-2">
-                    <button type="submit" class="btn btn-primary w-100">Apply</button>
-                </div>
-            </form>
-
-                        <div class="row g-3">
-                <div class="col-lg-4">
-                    <div class="border rounded p-3 bg-white h-100">
-                        <div class="text-muted small">Total Feedback Submitted</div>
-                        <div class="display-6 fw-bold">{{ $feedbackSubmittedCount }}</div>
-                    </div>
-                </div>
-
-                <div class="col-lg-8">
-                    <div class="border rounded p-3 bg-white h-100">
-                        <div class="text-muted small mb-3">Feedback by Category</div>
-
-                        <div class="row g-3">
-                            <div class="col-sm-6 col-lg-4">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Bus Delay</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackBusDelayCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-4">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Driver Behavior</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackDriverBehaviorCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-4">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Safety Concern</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackSafetyConcernCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-4">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Service Suggestion</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackServiceSuggestionCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-4">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Other</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackOtherCount }}</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <hr class="my-4">
-
-                        <div class="text-muted small mb-3">Feedback by Status</div>
-
-                        <div class="row g-3">
-                            <div class="col-sm-6 col-lg-3">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Submitted</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackSubmittedStatusCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-3">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">In Progress</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackInProgressStatusCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-3">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Resolved</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackResolvedStatusCount }}</div>
-                                </div>
-                            </div>
-
-                            <div class="col-sm-6 col-lg-3">
-                                <div class="border rounded p-2 h-100">
-                                    <div class="text-muted small">Dismissed</div>
-                                    <div class="h4 fw-bold mb-0">{{ $feedbackDismissedStatusCount }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white">
-            <strong>Latest Audit Activity</strong>
-        </div>
-        <div class="card-body">
-            @if ($latestAuditLogs->isEmpty())
-                <p class="mb-0 text-muted">No audit activity found yet.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Logged At</th>
-                                <th>Action Type</th>
-                                <th>Student</th>
-                                <th>Driver</th>
-                                <th>Bus</th>
-                                <th>Pickup Point</th>
-                                <th>Activity</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($latestAuditLogs as $log)
-                                <tr>
-                                    <td>{{ $log->logged_at?->format('Y-m-d h:i A') ?? '—' }}</td>
-                                    <td>
-                                        <span class="badge bg-dark">
-                                            {{ $log->action_type_label }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $log->student?->full_name ?? '—' }}</td>
-                                    <td>{{ $log->driver?->full_name ?? '—' }}</td>
-                                    <td>{{ $log->bus?->bus_name ?? '—' }}</td>
-                                    <td>{{ $log->pickupPoint?->pickup_point_name ?? '—' }}</td>
-                                    <td>{{ $log->human_readable_description }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
         </div>
     </div>
 </div>

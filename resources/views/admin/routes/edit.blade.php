@@ -1,15 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Edit Route</h1>
-        <p class="text-muted mb-0">Update route details for your barangay.</p>
-    </div>
+@include('partials.admin-route-management-styles')
+<div class="route-management container py-4 py-lg-5">
+    <div class="route-management-header card mb-4"><div class="card-body p-4"><div class="d-flex align-items-start gap-3">
+        <div class="route-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon', ['name' => 'route'])</div>
+        <div><div class="text-uppercase small fw-bold text-success mb-1">Trip Path</div><h1 class="h3 fw-bold mb-2">Edit {{ $route->route_name }}</h1><p class="text-muted mb-0">Update route details and review its saved or previewed map path.</p></div>
+    </div></div></div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.routes.update', $route) }}" method="POST">
+    <div class="route-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.routes.update', $route) }}" method="POST" data-submit-guard="true">
                 @csrf
                 @method('PUT')
 
@@ -152,9 +153,9 @@
                     </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Update Route</button>
-                    <a href="{{ route('admin.routes.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="mt-4 d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Updating Route...">Update Route</button>
+                    <a href="{{ route('admin.routes.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

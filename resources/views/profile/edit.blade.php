@@ -179,9 +179,9 @@
             <div class="ms-auto d-flex align-items-center gap-2">
                 <a href="{{ route('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -224,7 +224,7 @@
                                 </div>
                             @endif
 
-                            <form method="post" action="{{ route('profile.update') }}">
+                            <form method="post" action="{{ route('profile.update') }}" data-submit-guard="true">
                                 @csrf
                                 @method('patch')
 
@@ -277,7 +277,7 @@
                                 </div>
                             @endif
 
-                            <form method="post" action="{{ route('password.update') }}">
+                            <form method="post" action="{{ route('password.update') }}" data-submit-guard="true">
                                 @csrf
                                 @method('put')
 
@@ -386,7 +386,7 @@
                                     </div>
                                 </div>
 
-                                <button type="submit" class="btn btn-dark profile-action-btn">
+                                <button type="submit" class="btn btn-dark profile-action-btn" data-submitting-text="Changing...">
                                     Change Password
                                 </button>
                             </form>
@@ -416,5 +416,6 @@
     </script>
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
+    @include('partials.submit-guard')
 </body>
 </html>

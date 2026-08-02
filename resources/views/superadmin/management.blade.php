@@ -170,7 +170,7 @@
         #ownerBarangayManagement,
         #ownerBarangayAdminManagement,
         #activeRecords,
-        #deletedRecords,
+        #archivedRecords,
         #routeMaintenance {
             scroll-margin-top: 92px;
         }
@@ -283,7 +283,7 @@
             #ownerBarangayManagement,
             #ownerBarangayAdminManagement,
             #activeRecords,
-            #deletedRecords,
+        #archivedRecords,
             #routeMaintenance {
                 scroll-margin-top: 78px;
             }
@@ -304,9 +304,9 @@
                 <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -360,7 +360,7 @@
                 <a href="#ownerBarangayManagement" class="owner-menu-link">Create Barangay</a>
                 <a href="#ownerBarangayAdminManagement" class="owner-menu-link">Create Barangay Admin</a>
                 <a href="#activeRecords" class="owner-menu-link">Active Barangays & Admins</a>
-                <a href="#deletedRecords" class="owner-menu-link">Deleted / Restore</a>
+                <a href="#archivedRecords" class="owner-menu-link">Archived / Restore</a>
                 <a href="#routeMaintenance" class="owner-menu-link"> Maintenance</a>
 
                 <div class="owner-menu-section-label">Modules</div>
@@ -377,9 +377,9 @@
 
             <div class="mt-auto pt-4">
                 <hr class="border-light opacity-25">
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="owner-menu-button">Log Out</button>
+                    <button type="submit" class="owner-menu-button" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -429,7 +429,7 @@
         <div class="d-flex flex-wrap gap-2 mb-4">
             <a href="#createRecords" class="owner-anchor btn btn-sm px-3">Create Records</a>
             <a href="#activeRecords" class="owner-anchor btn btn-sm px-3">Active Records</a>
-            <a href="#deletedRecords" class="owner-anchor btn btn-sm px-3">Deleted Records</a>
+            <a href="#archivedRecords" class="owner-anchor btn btn-sm px-3">Archived Records</a>
             <a href="#routeMaintenance" class="owner-anchor btn btn-sm px-3">Route Maintenance</a>
         </div>
 
@@ -445,7 +445,7 @@
                     <div class="border rounded-4 p-4 h-100">
                         <h3 class="h5 fw-bold mb-4">Create Barangay</h3>
 
-                        <form method="POST" action="{{ route('superadmin.barangays.store') }}">
+                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" data-submit-guard="true">
                             @csrf
 
                             <div class="mb-3">
@@ -490,7 +490,7 @@
                     <div class="border rounded-4 p-4 h-100">
                         <h3 class="h5 fw-bold mb-4">Create Barangay Admin</h3>
 
-                        <form method="POST" action="{{ route('superadmin.admins.store') }}">
+                        <form method="POST" action="{{ route('superadmin.admins.store') }}" data-submit-guard="true">
                             @csrf
 
                             <div class="mb-3">
@@ -646,12 +646,12 @@
                                                 Edit
                                             </a>
 
-                                            <form method="POST" action="{{ route('superadmin.barangays.destroy', $barangay->id) }}">
+                                            <form method="POST" action="{{ route('superadmin.barangays.destroy', $barangay->id) }}" data-submit-guard="true">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger btn-sm"
-                                                    onclick="return confirm('Are you sure you want to delete this barangay?')">
-                                                    Delete
+                                                    onclick="return confirm('Archive this barangay? You can restore it later.')">
+                                                    Archive
                                                 </button>
                                             </form>
                                         </div>
@@ -707,12 +707,12 @@
                                                 Edit
                                             </a>
 
-                                            <form method="POST" action="{{ route('superadmin.admins.destroy', $admin->id) }}">
+                                            <form method="POST" action="{{ route('superadmin.admins.destroy', $admin->id) }}" data-submit-guard="true">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger btn-sm"
-                                                    onclick="return confirm('Are you sure you want to delete this admin?')">
-                                                    Delete
+                                                    onclick="return confirm('Archive this admin? You can restore it later.')">
+                                                    Archive
                                                 </button>
                                             </form>
                                         </div>
@@ -729,18 +729,18 @@
             </div>
         </section>
 
-        <section id="deletedRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
+        <section id="archivedRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
             <div class="mb-4">
-                <div class="owner-section-title mb-2">Deleted Records</div>
+                <div class="owner-section-title mb-2">Archived Records</div>
                 <h2 class="h4 fw-bold mb-1">Restore or Permanently Delete</h2>
-                <p class="text-muted mb-0">Soft-deleted records are kept here for recovery or final cleanup.</p>
+                <p class="text-muted mb-0">Archived records are kept here for recovery or final cleanup.</p>
             </div>
 
             <div class="row g-4">
                 <div class="col-xl-6">
                     <div class="border rounded-4 p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                            <h3 class="h5 fw-bold mb-0">Deleted Barangays</h3>
+                            <h3 class="h5 fw-bold mb-0">Archived Barangays</h3>
                             <span class="badge text-bg-light border">{{ $deletedBarangays->count() }} records</span>
                         </div>
 
@@ -760,14 +760,14 @@
                                             <td class="fw-semibold">{{ $barangay->name }}</td>
                                             <td>
                                                 <div class="d-flex flex-wrap gap-2">
-                                                    <form method="POST" action="{{ route('superadmin.barangays.restore', $barangay->id) }}">
+                                                    <form method="POST" action="{{ route('superadmin.barangays.restore', $barangay->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
                                                             Restore
                                                         </button>
                                                     </form>
 
-                                                    <form method="POST" action="{{ route('superadmin.barangays.forceDelete', $barangay->id) }}">
+                                                    <form method="POST" action="{{ route('superadmin.barangays.forceDelete', $barangay->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn btn-danger btn-sm"
@@ -780,7 +780,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="3" class="text-center text-muted py-4">No deleted barangays found.</td>
+                                            <td colspan="3" class="text-center text-muted py-4">No archived barangays found.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -792,7 +792,7 @@
                 <div class="col-xl-6">
                     <div class="border rounded-4 p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                            <h3 class="h5 fw-bold mb-0">Deleted Barangay Admins</h3>
+                            <h3 class="h5 fw-bold mb-0">Archived Barangay Admins</h3>
                             <span class="badge text-bg-light border">{{ $deletedAdmins->count() }} records</span>
                         </div>
 
@@ -814,14 +814,14 @@
                                             <td>{{ $admin->email }}</td>
                                             <td>
                                                 <div class="d-flex flex-wrap gap-2">
-                                                    <form method="POST" action="{{ route('superadmin.admins.restore', $admin->id) }}">
+                                                    <form method="POST" action="{{ route('superadmin.admins.restore', $admin->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
                                                             Restore
                                                         </button>
                                                     </form>
 
-                                                    <form method="POST" action="{{ route('superadmin.admins.forceDelete', $admin->id) }}">
+                                                    <form method="POST" action="{{ route('superadmin.admins.forceDelete', $admin->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn btn-danger btn-sm"
@@ -834,7 +834,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted py-4">No deleted admins found.</td>
+                                            <td colspan="4" class="text-center text-muted py-4">No archived admins found.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -989,6 +989,7 @@
         });
     </script>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>

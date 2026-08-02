@@ -9,6 +9,33 @@ use App\Services\FcmService;
 use App\Services\NotificationEventService;
 use Illuminate\Support\Facades\Mail;
 
+it('hides the public contact request UI and blocks direct submissions when disabled', function () {
+    config()->set('features.public_contact_requests', false);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertDontSee('Contact Us')
+        ->assertDontSee('Send Contact Request')
+        ->assertDontSee('Want to manage your barangay school service?')
+        ->assertDontSee('Contact for barangay access');
+
+    $this->post(route('contact-requests.store'), validContactRequestPayload())
+        ->assertNotFound();
+
+    expect(ContactRequest::count())->toBe(0);
+});
+
+it('shows the public contact request UI when enabled', function () {
+    config()->set('features.public_contact_requests', true);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Contact Us')
+        ->assertSee('Send Contact Request')
+        ->assertSee('Want to manage your barangay school service?')
+        ->assertSee('Contact for barangay access');
+});
+
 it('saves a valid contact request and preserves the existing email notification', function () {
     Mail::fake();
 

@@ -122,7 +122,12 @@
             color: #111827;
             background: var(--owner-gold);
             font-weight: 800;
+            text-decoration: none;
+            transition: transform .14s ease, box-shadow .14s ease;
         }
+
+        .owner-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+        .owner-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(17, 24, 39, .22); }
 
         .owner-menu-offcanvas {
             width: 300px !important;
@@ -544,9 +549,9 @@
 
                 <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3">Log Out</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -572,9 +577,9 @@
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <div class="owner-mobile-avatar" aria-hidden="true">
+        <a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open profile">
             {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
-        </div>
+        </a>
     </header>
 
     <div
@@ -622,9 +627,9 @@
 
             <div class="mt-3 pt-3">
                 <hr class="border-light opacity-25">
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="owner-menu-button">Log Out</button>
+                    <button type="submit" class="owner-menu-button" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -637,7 +642,7 @@
                 <section class="owner-panel owner-hero p-4 p-lg-5 mb-4">
                     <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
                         <div>
-                            <span class="badge rounded-pill owner-badge px-3 py-2 mb-3">System Owner Console</span>
+                            <span class="badge rounded-pill owner-badge px-3 py-2 mb-3">Owner Access</span>
                             <h1 class="display-6 fw-bold mb-3">Super Admin Dashboard</h1>
                             <p class="text-muted mb-0">
                                 Manage barangay access, review system requests, and keep ownership-level controls in one place.
@@ -876,6 +881,7 @@
         });
     </script>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 

@@ -281,7 +281,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('student.register.store') }}" enctype="multipart/form-data" data-registration-form novalidate>
+                <form method="POST" action="{{ route('student.register.store') }}" enctype="multipart/form-data" data-registration-form data-submit-guard="true" novalidate>
                     @csrf
 
                     <section class="section-panel p-4 mb-4">
@@ -573,6 +573,7 @@
         passwordInput?.addEventListener('input', validateMatchingPasswords);
         passwordConfirmationInput?.addEventListener('input', validateMatchingPasswords);
     </script>
+    @include('partials.submit-guard')
     @include('partials.registration-client-validation')
 </body>
 </html>

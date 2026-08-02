@@ -3,31 +3,30 @@
 @section('content')
 @php
     $adminUser = $user ?? auth()->user();
-    $barangayName = $adminUser?->barangay?->name ?? 'Barangay Admin';
 
     $summaryCards = [
         [
             'label' => 'Total Students',
             'value' => $totalStudents ?? '&mdash;',
-            'icon' => 'ST',
+            'icon' => 'students',
             'route' => route('admin.students.index'),
         ],
         [
             'label' => 'Total Parents',
             'value' => $totalParents ?? '&mdash;',
-            'icon' => 'PA',
+            'icon' => 'parents',
             'route' => route('admin.parents.index'),
         ],
         [
             'label' => 'Total Drivers',
             'value' => $totalDrivers ?? '&mdash;',
-            'icon' => 'DR',
+            'icon' => 'driver',
             'route' => route('admin.drivers.index'),
         ],
         [
             'label' => 'Total Buses',
             'value' => $totalBuses ?? '&mdash;',
-            'icon' => 'BU',
+            'icon' => 'bus',
             'route' => route('admin.buses.index'),
         ],
     ];
@@ -36,49 +35,49 @@
         [
             'title' => 'Manage Students',
             'description' => 'Review registrations, approvals, and student records.',
-            'icon' => 'ST',
+            'icon' => 'students',
             'meta' => ($totalStudents ?? '&mdash;') . ' students',
             'route' => route('admin.students.index'),
         ],
         [
             'title' => 'Manage Parents',
             'description' => 'Verify parent accounts and linked student requests.',
-            'icon' => 'PA',
+            'icon' => 'parents',
             'meta' => ($totalParents ?? '&mdash;') . ' parents',
             'route' => route('admin.parents.index'),
         ],
         [
             'title' => 'Manage Drivers',
             'description' => 'Create, update, restore, and maintain driver accounts.',
-            'icon' => 'DR',
+            'icon' => 'driver',
             'meta' => ($totalDrivers ?? '&mdash;') . ' drivers',
             'route' => route('admin.drivers.index'),
         ],
         [
             'title' => 'Manage Buses',
             'description' => 'Maintain bus records, status, capacity, and route assignment.',
-            'icon' => 'BU',
+            'icon' => 'bus',
             'meta' => ($totalBuses ?? '&mdash;') . ' buses',
             'route' => route('admin.buses.index'),
         ],
         [
             'title' => 'Manage Routes',
             'description' => 'Maintain route records and route map groundwork.',
-            'icon' => 'RT',
+            'icon' => 'route',
             'meta' => ($totalRoutes ?? '&mdash;') . ' routes',
             'route' => route('admin.routes.index'),
         ],
         [
             'title' => 'Manage Schedules',
             'description' => 'Set route schedules, active days, and operating times.',
-            'icon' => 'SC',
+            'icon' => 'schedule',
             'meta' => ($totalSchedules ?? '&mdash;') . ' schedules',
             'route' => route('admin.schedules.index'),
         ],
         [
             'title' => 'Pickup Points',
             'description' => 'Manage route-linked pickup points and pickup radius settings.',
-            'icon' => 'PP',
+            'icon' => 'pickup',
             'meta' => ($totalPickupPoints ?? '&mdash;') . ' pickup points',
             'route' => route('admin.pickup-points.index'),
         ],
@@ -92,19 +91,19 @@
         [
             'label' => 'Active Trips',
             'value' => $overviewActiveTrips ?? '&mdash;',
-            'icon' => 'TR',
+            'icon' => 'trip',
             'progress' => is_numeric($overviewActiveTrips) ? min(100, max(0, (int) $overviewActiveTrips * 10)) : 0,
         ],
         [
             'label' => 'Available Buses',
             'value' => $overviewAvailableBuses ?? '&mdash;',
-            'icon' => 'AV',
+            'icon' => 'available-bus',
             'progress' => is_numeric($overviewAvailableBuses) ? min(100, max(0, (int) $overviewAvailableBuses * 10)) : 0,
         ],
         [
             'label' => 'Waiting Requests',
             'value' => $overviewWaitingRequests ?? '&mdash;',
-            'icon' => 'WR',
+            'icon' => 'waiting',
             'progress' => is_numeric($overviewWaitingRequests) ? min(100, max(0, (int) $overviewWaitingRequests * 10)) : 0,
         ],
     ];
@@ -113,49 +112,49 @@
         [
             'title' => 'Announcements',
             'description' => 'Post and manage barangay service announcements.',
-            'icon' => 'AN',
+            'icon' => 'announcement',
             'meta' => ($activeAnnouncements ?? '&mdash;') . ' active',
             'route' => route('admin.announcements.index'),
         ],
         [
             'title' => 'Audit Logs',
             'description' => 'Review operational source records and system actions.',
-            'icon' => 'AL',
+            'icon' => 'audit',
             'meta' => 'Open records',
             'route' => route('admin.audit-logs.index'),
         ],
         [
             'title' => 'Trip History',
             'description' => 'Review completed trips and boarding records.',
-            'icon' => 'TH',
+            'icon' => 'history',
             'meta' => ($activeTrips ?? '&mdash;') . ' active trips',
             'route' => route('admin.trip-history.index'),
         ],
         [
             'title' => 'Analytics',
             'description' => 'Open barangay-level operational summaries.',
-            'icon' => 'AY',
+            'icon' => 'analytics',
             'meta' => 'View summaries',
             'route' => route('admin.analytics.index'),
         ],
         [
             'title' => 'Overspeed Monitoring',
             'description' => 'Manage speed limits and review overspeed events.',
-            'icon' => 'OS',
+            'icon' => 'speed',
             'meta' => ($overspeedEvents ?? '&mdash;') . ' events',
             'route' => route('admin.overspeed.index'),
         ],
         [
             'title' => 'Live Monitoring',
             'description' => 'Open read-only live bus monitoring when needed.',
-            'icon' => 'LM',
+            'icon' => 'live',
             'meta' => 'Read-only live view',
             'route' => route('admin.live-monitoring.index'),
         ],
         [
             'title' => 'Student Feedback',
             'description' => 'Review submitted reports and student concerns.',
-            'icon' => 'SF',
+            'icon' => 'feedback',
             'meta' => ($submittedFeedback ?? '&mdash;') . ' submitted',
             'route' => route('admin.feedback.index'),
         ],
@@ -187,18 +186,24 @@
         background:
             linear-gradient(135deg, rgba(232, 243, 236, 0.98), rgba(255, 255, 255, 0.98)),
             linear-gradient(90deg, var(--psau-green), var(--psau-green-dark));
-        border-left: 8px solid var(--psau-green);
+        border: 1px solid rgba(31, 95, 59, .12);
+        border-left: 7px solid var(--psau-green);
+        box-shadow: 0 7px 20px rgba(31, 95, 59, .07) !important;
     }
 
     .admin-card {
-        border: 1px solid rgba(31, 95, 59, 0.06) !important;
+        border: 1px solid rgba(31, 95, 59, 0.11) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 5px 16px rgba(31, 95, 59, .06) !important;
         transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
 
-    .admin-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .75rem 1.5rem rgba(31, 95, 59, 0.10) !important;
-        border-color: rgba(31, 95, 59, 0.22) !important;
+    @media (hover: hover) and (pointer: fine) {
+        .admin-link-card:hover .admin-card {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 22px rgba(31, 95, 59, .11) !important;
+            border-color: rgba(31, 95, 59, .25) !important;
+        }
     }
 
     .admin-link-card {
@@ -214,12 +219,17 @@
         outline-offset: 3px;
     }
 
+    .admin-link-card:active .admin-card {
+        transform: scale(.985);
+        box-shadow: 0 3px 10px rgba(31, 95, 59, .08) !important;
+    }
+
     .admin-icon {
         width: 52px;
         height: 52px;
         background-color: var(--psau-green-soft);
         color: var(--psau-green);
-        font-size: 0.95rem;
+        border-radius: 14px;
     }
 
     .admin-icon-sm {
@@ -227,7 +237,34 @@
         height: 42px;
         background-color: var(--psau-green-soft);
         color: var(--psau-green);
-        font-size: 0.82rem;
+        border-radius: 12px;
+    }
+
+    .admin-icon svg,
+    .admin-icon-sm svg,
+    .admin-date-chip-icon svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .admin-icon-sm svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .admin-date-chip {
+        border-radius: 999px;
+        background-color: #ffffff;
+        border: 1px solid rgba(31, 95, 59, .12);
+        box-shadow: 0 5px 14px rgba(31, 95, 59, .06);
+    }
+
+    .admin-date-chip-icon {
+        width: 54px;
+        height: 54px;
+        border-radius: 14px;
+        background-color: var(--psau-green-soft);
+        color: var(--psau-green);
     }
 
     .admin-action-pill {
@@ -239,6 +276,35 @@
     .admin-action-pill:hover {
         background-color: var(--psau-green-dark);
         color: #ffffff;
+    }
+
+    .admin-dashboard .btn {
+        transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .admin-dashboard .btn:not(:disabled):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 15px rgba(31, 95, 59, .12);
+        }
+    }
+
+    .admin-dashboard .btn:not(:disabled):active {
+        transform: scale(.97);
+        box-shadow: none;
+        filter: brightness(.95);
+    }
+
+    .admin-static-card {
+        border: 1px solid rgba(31, 95, 59, .10) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 5px 16px rgba(31, 95, 59, .055) !important;
+    }
+
+    .admin-overview-item {
+        border: 1px solid rgba(31, 95, 59, .08);
+        border-radius: 12px !important;
+        background: #f7faf8 !important;
     }
 
     .activity-table th {
@@ -316,20 +382,38 @@
             padding: 1rem !important;
         }
 
-        .admin-card:hover {
-            transform: none;
+        .admin-date-chip {
+            align-self: flex-start;
+            gap: .65rem !important;
+            padding: .45rem .85rem !important;
+        }
+
+        .admin-date-chip-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            font-size: .72rem;
+        }
+
+        .admin-date-chip .fw-bold.text-dark {
+            font-size: .92rem;
+            line-height: 1.15;
+        }
+
+        .admin-date-chip .small {
+            font-size: .78rem;
         }
 
         .admin-icon {
             width: 44px;
             height: 44px;
-            font-size: .78rem;
+            border-radius: 12px;
         }
 
         .admin-icon-sm {
             width: 38px;
             height: 38px;
-            font-size: .7rem;
+            border-radius: 10px;
         }
 
         .admin-dashboard .display-5 {
@@ -354,7 +438,7 @@
         }
 
         .admin-dashboard .btn {
-            min-height: 42px;
+            min-height: 44px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -419,6 +503,20 @@
             content: '';
         }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        .admin-card,
+        .admin-dashboard .btn {
+            transition: none !important;
+        }
+
+        .admin-link-card:hover .admin-card,
+        .admin-link-card:active .admin-card,
+        .admin-dashboard .btn:not(:disabled):hover,
+        .admin-dashboard .btn:not(:disabled):active {
+            transform: none !important;
+        }
+    }
 </style>
 
 <div class="admin-dashboard container py-4 py-lg-5">
@@ -437,12 +535,17 @@
                     </p>
                 </div>
 
-                <div class="text-lg-end">
-                    <span class="badge rounded-pill px-3 py-2 mb-2 shadow-sm" style="background-color: #1f5f3b;">
-                        {{ $barangayName }}
-                    </span>
-                    <div class="text-muted small">
-                        {{ now()->format('F d, Y') }}
+                <div class="admin-date-chip d-inline-flex align-items-center gap-3 px-3 py-2">
+                    <div class="admin-date-chip-icon d-flex align-items-center justify-content-center" aria-hidden="true">
+                        @include('partials.admin-dashboard-icon', ['name' => 'calendar'])
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">
+                            {{ now()->format('M d, Y') }}
+                        </div>
+                        <div class="text-muted small">
+                            {{ now()->format('l, h:i A') }}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -463,8 +566,8 @@
                                     </div>
                                     <div class="small text-muted">Open records</div>
                                 </div>
-                                <div class="admin-icon rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0">
-                                    {{ $card['icon'] }}
+                                <div class="admin-icon d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                    @include('partials.admin-dashboard-icon', ['name' => $card['icon']])
                                 </div>
                             </div>
                         </div>
@@ -488,8 +591,8 @@
                     <div class="admin-card card shadow-sm rounded-4 h-100">
                         <div class="card-body p-4 d-flex flex-column">
                             <div class="d-flex align-items-start gap-3 mb-4">
-                                <div class="admin-icon rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0">
-                                    {{ $module['icon'] }}
+                                <div class="admin-icon d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                    @include('partials.admin-dashboard-icon', ['name' => $module['icon']])
                                 </div>
                                 <div>
                                     <h3 class="h5 fw-bold mb-2">{{ $module['title'] }}</h3>
@@ -514,7 +617,7 @@
 
     <div class="row g-3 g-lg-4 mb-5">
         <div class="col-12 col-xl-5">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="admin-static-card card h-100">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center mb-4">
                         <div>
@@ -527,10 +630,10 @@
                     <div class="row g-3">
                         @foreach ($systemOverviewCards as $overview)
                             <div class="col-12 col-sm-4 col-xl-12">
-                                <div class="rounded-4 p-3 bg-light">
+                                <div class="admin-overview-item p-3">
                                     <div class="d-flex align-items-center gap-3">
-                                        <div class="admin-icon-sm rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0">
-                                            {{ $overview['icon'] }}
+                                        <div class="admin-icon-sm d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                            @include('partials.admin-dashboard-icon', ['name' => $overview['icon']])
                                         </div>
                                         <div class="flex-grow-1">
                                             <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
@@ -551,7 +654,7 @@
         </div>
 
         <div class="col-12 col-xl-7">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="admin-static-card card h-100">
                 <div class="card-body p-4">
                     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
                         <div>
@@ -620,8 +723,8 @@
                     <div class="admin-card card shadow-sm rounded-4 h-100">
                         <div class="card-body p-4 d-flex flex-column">
                             <div class="d-flex align-items-start gap-3 mb-3">
-                                <div class="admin-icon-sm rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0">
-                                    {{ $tool['icon'] }}
+                                <div class="admin-icon-sm d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                    @include('partials.admin-dashboard-icon', ['name' => $tool['icon']])
                                 </div>
                                 <div>
                                     <h3 class="h5 fw-bold mb-2">{{ $tool['title'] }}</h3>
@@ -646,7 +749,7 @@
 
     <div class="row g-3 g-lg-4 mt-1">
         <div class="col-12 col-xl-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="admin-static-card card h-100">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div>
@@ -677,7 +780,7 @@
         </div>
 
         <div class="col-12 col-xl-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="admin-static-card card h-100">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div>

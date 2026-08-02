@@ -171,9 +171,9 @@
                 <a href="{{ $studentDashboardUrl }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold">Log Out</button>
+                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -306,6 +306,7 @@
         });
     </script>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.logout-freshness')

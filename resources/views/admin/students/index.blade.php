@@ -1,166 +1,193 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
+@php
+    $studentTotal = $students->count();
+    $studentPending = $students->filter(fn ($student) => ! in_array($student->status, ['approved', 'rejected'], true))->count();
+    $studentApproved = $students->where('status', 'approved')->count();
+    $studentRejected = $students->where('status', 'rejected')->count();
+@endphp
 
-        @if (session('success'))
-            <div class="alert alert-success">
-                {{ session('success') }}
-            </div>
-        @endif
+@include('partials.admin-registration-review-styles')
 
-        @if ($errors->any())
-            <div class="alert alert-danger">
-                <strong>Please fix the following errors:</strong>
-                <ul class="mb-0 mt-2">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+<div class="registration-review container py-4 py-lg-5">
+    @if (session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
 
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
-                    <div>
-                        <h1 class="h3 fw-bold mb-3">Student Management</h1>
-                        <p class="text-muted mb-0">
-                            Review and manage student registration requests in your barangay.
-                        </p>
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <strong>Please fix the following errors:</strong>
+            <ul class="mb-0 mt-2">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="registration-review-header card mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div class="d-flex align-items-start gap-3">
+                    <div class="registration-review-heading-icon" aria-hidden="true">
+                        @include('partials.admin-dashboard-icon', ['name' => 'students'])
                     </div>
-                    <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary ms-md-auto">
-                        Back to Dashboard
-                    </a>
+                    <div>
+                        <div class="text-uppercase small fw-bold text-success mb-1">Registration Review</div>
+                        <h1 class="h3 fw-bold mb-2">Student Management</h1>
+                        <p class="text-muted mb-0">Review student registrations and supporting school information for your barangay.</p>
+                    </div>
+                </div>
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <a href="{{ route('admin.trip-history.index') }}" class="btn btn-outline-success">Trip History</a>
+                    <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a>
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h2 class="h5 fw-bold mb-4">Student Registration Requests</h2>
+    <div class="registration-review-summary mb-4" aria-label="Student registration totals">
+        <div class="registration-review-stat">
+            <div class="registration-review-stat-label">Total</div>
+            <div class="registration-review-stat-value">{{ $studentTotal }}</div>
+        </div>
+        <div class="registration-review-stat">
+            <div class="registration-review-stat-label">Pending</div>
+            <div class="registration-review-stat-value text-warning">{{ $studentPending }}</div>
+        </div>
+        <div class="registration-review-stat">
+            <div class="registration-review-stat-label">Approved</div>
+            <div class="registration-review-stat-value text-success">{{ $studentApproved }}</div>
+        </div>
+        <div class="registration-review-stat">
+            <div class="registration-review-stat-label">Rejected</div>
+            <div class="registration-review-stat-value text-danger">{{ $studentRejected }}</div>
+        </div>
+    </div>
 
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover align-middle">
-                        <thead class="table-light">
+    <div class="registration-review-panel card">
+        <div class="card-body p-4">
+            <div class="mb-4">
+                <h2 class="h5 fw-bold mb-1">Student Registration Requests</h2>
+                <p class="small text-muted mb-0">Newest records are shown first. Open the protected ID file before deciding.</p>
+            </div>
+
+            <div class="registration-review-table-wrap">
+                <table class="registration-review-table table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Contact</th>
+                            <th>School Information</th>
+                            <th>Student ID File</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($students as $student)
                             <tr>
-                                <th>ID</th>
-                                <th>Full Name</th>
-                                <th>Email</th>
-                                <th>Contact Number</th>
-                                <th style="min-width: 180px;">School Info</th>
-                                <th style="min-width: 170px;">Student ID File</th>
-                                <th>Status</th>
-                                <th>Rejection Reason</th>
-                                <th style="min-width: 260px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($students as $student)
-                                <tr>
-                                    <td>{{ $student->id }}</td>
-                                    <td>{{ \Illuminate\Support\Str::title($student->full_name) }}</td>
-                                    <td>{{ $student->email ?? 'N/A' }}</td>
-                                    <td>{{ $student->contact_number ?? 'N/A' }}</td>
-                                    <td>
-                                        <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
-                                        <div class="small text-muted">
-                                            {{ $student->course ?? 'N/A' }}
-                                            @if ($student->course || $student->year_level)
-                                                &middot;
-                                            @endif
-                                            {{ $student->year_level ?? 'N/A' }}
-                                        </div>
-                                    </td>
-                                    <td>
+                                <td data-label="Student">
+                                    <div class="fw-bold">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
+                                    <div class="small text-muted">Record #{{ $student->id }}</div>
+                                </td>
+                                <td data-label="Contact">
+                                    <div>
+                                        <div class="small fw-semibold text-break">{{ $student->email ?? 'N/A' }}</div>
+                                        <div class="small text-muted mt-1">{{ $student->contact_number ?? 'N/A' }}</div>
+                                    </div>
+                                </td>
+                                <td data-label="School Info">
+                                    <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
+                                    <div class="small text-muted">
+                                        {{ $student->course ?? 'N/A' }}
+                                        @if ($student->course || $student->year_level)&middot;@endif
+                                        {{ $student->year_level ?? 'N/A' }}
+                                    </div>
+                                </td>
+                                <td data-label="ID File">
+                                    <div class="registration-review-file">
                                         @if ($student->student_id_photo)
-                                            <div class="mb-1">
-                                                <small class="text-muted d-block text-truncate" style="max-width: 150px;" title="{{ basename($student->student_id_photo) }}">
-                                                    {{ basename($student->student_id_photo) }}
-                                                </small>
+                                            <div class="registration-review-file-name small text-muted mb-2" title="{{ basename($student->student_id_photo) }}">
+                                                {{ basename($student->student_id_photo) }}
                                             </div>
-                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm">
-                                                View File
-                                            </a>
+                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">View File</a>
                                         @else
-                                            <span class="text-muted">No file uploaded</span>
+                                            <span class="small text-muted">No file uploaded</span>
                                         @endif
-                                    </td>
-                                    <td>
+                                    </div>
+                                </td>
+                                <td data-label="Status">
+                                    @if ($student->status === 'approved')
+                                        <span class="registration-review-status bg-success-subtle text-success">Approved</span>
+                                    @elseif ($student->status === 'rejected')
+                                        <span class="registration-review-status bg-danger-subtle text-danger">Rejected</span>
+                                    @else
+                                        <span class="registration-review-status bg-warning-subtle text-warning-emphasis">Pending</span>
+                                    @endif
+                                    @if ($student->rejection_reason)
+                                        <div class="registration-review-reason mt-2"><span class="fw-semibold">Reason:</span> {{ $student->rejection_reason }}</div>
+                                    @endif
+                                </td>
+                                <td data-label="Actions">
+                                    <div class="registration-review-actions d-flex flex-column gap-2">
+                                        @if ($student->status !== 'approved')
+                                            <form method="POST" action="{{ route('admin.students.approve', $student->id) }}" data-submit-guard="true">
+                                                @csrf
+                                                <button type="submit" class="btn btn-success btn-sm w-100">Approve</button>
+                                            </form>
+                                        @endif
+
+                                        @if ($student->status !== 'rejected')
+                                            <button class="btn btn-outline-danger btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#rejectStudent{{ $student->id }}">Reject</button>
+                                        @endif
+
                                         @if ($student->status === 'approved')
-                                            <span class="badge bg-success">Approved</span>
+                                            <span class="small text-muted">Registration already approved.</span>
                                         @elseif ($student->status === 'rejected')
-                                            <span class="badge bg-danger">Rejected</span>
-                                        @else
-                                            <span class="badge bg-warning text-dark">Pending</span>
+                                            <span class="small text-muted">Approve to restore account access.</span>
                                         @endif
-                                    </td>
-                                    <td>
-                                        {{ $student->rejection_reason ?? 'N/A' }}
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-column gap-2">
-                                            @if ($student->status !== 'approved')
-                                                <form method="POST" action="{{ route('admin.students.approve', $student->id) }}">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-primary btn-sm w-100">
-                                                        Approve
-                                                    </button>
-                                                </form>
-                                            @endif
-
-                                            @if ($student->status !== 'rejected')
-                                                <button
-                                                    class="btn btn-danger btn-sm w-100"
-                                                    type="button"
-                                                    data-bs-toggle="collapse"
-                                                    data-bs-target="#rejectStudent{{ $student->id }}"
-                                                    aria-expanded="false"
-                                                    aria-controls="rejectStudent{{ $student->id }}"
-                                                >
-                                                    Reject
-                                                </button>
-
-                                                <div class="collapse mt-2" id="rejectStudent{{ $student->id }}">
-                                                    <form method="POST" action="{{ route('admin.students.reject', $student->id) }}">
-                                                        @csrf
-                                                        <div class="mb-2">
-                                                            <textarea
-                                                                name="rejection_reason"
-                                                                class="form-control form-control-sm"
-                                                                rows="2"
-                                                                placeholder="Enter rejection reason"
-                                                                required
-                                                            ></textarea>
-                                                        </div>
-                                                        <button type="submit" class="btn btn-danger btn-sm w-100">
-                                                            Confirm Reject
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="9" class="text-center">No students found.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="mt-3 d-flex gap-2">
-                    <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-                        Back to Dashboard
-                    </a>
-                    <a href="{{ route('admin.trip-history.index') }}" class="btn btn-outline-primary">
-                        View Trip History
-                    </a>
-                </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="registration-review-empty">No student registrations found for this barangay.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-        </div>
 
+            @foreach ($students as $student)
+                @if ($student->status !== 'rejected')
+                    <div class="modal fade" id="rejectStudent{{ $student->id }}" tabindex="-1" aria-labelledby="rejectStudentTitle{{ $student->id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <form method="POST" action="{{ route('admin.students.reject', $student->id) }}" data-submit-guard="true">
+                                    @csrf
+                                    <div class="modal-header">
+                                        <div>
+                                            <div class="small text-danger fw-bold text-uppercase mb-1">Reject Registration</div>
+                                            <h2 class="modal-title h5 fw-bold" id="rejectStudentTitle{{ $student->id }}">{{ \Illuminate\Support\Str::title($student->full_name) }}</h2>
+                                        </div>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p class="text-muted small">Provide a clear reason. The student will be notified and account access will be rejected.</p>
+                                        <label for="studentRejectionReason{{ $student->id }}" class="form-label fw-semibold">Rejection reason</label>
+                                        <textarea id="studentRejectionReason{{ $student->id }}" name="rejection_reason" class="form-control" rows="4" maxlength="1000" placeholder="Explain why this registration is rejected" required></textarea>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        <button type="submit" class="btn btn-danger" data-submitting-text="Rejecting...">Confirm Reject</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @endforeach
+        </div>
+    </div>
 </div>
 @endsection

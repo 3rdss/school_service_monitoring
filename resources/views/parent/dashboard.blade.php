@@ -87,7 +87,12 @@
         color: #0f2f22;
         background: #dbeafe;
         font-weight: 800;
+        text-decoration: none;
+        transition: transform .14s ease, box-shadow .14s ease;
     }
+
+    .parent-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+    .parent-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(15, 47, 34, .2); }
 
     .parent-menu-offcanvas {
         width: 280px !important;
@@ -185,16 +190,16 @@
 
     .parent-hero,
     .parent-card {
-        border: 0;
-        border-radius: 1rem;
-        box-shadow: 0 12px 30px rgba(20, 83, 45, .08);
+        border: 1px solid rgba(20, 83, 45, .09);
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(20, 83, 45, .06);
     }
 
     .parent-hero {
         background:
             linear-gradient(135deg, rgba(236, 253, 245, .98), rgba(255, 255, 255, .96)),
             linear-gradient(90deg, var(--parent-green), var(--parent-green-mid));
-        border-left: 8px solid var(--parent-green);
+        border-left: 6px solid var(--parent-green);
     }
 
     .parent-status-card {
@@ -203,7 +208,7 @@
 
     .parent-mini-card {
         border: 1px solid var(--parent-line);
-        border-radius: .85rem;
+        border-radius: 11px;
         background: #ffffff;
     }
 
@@ -218,6 +223,42 @@
         background: #d1fae5;
         font-weight: 800;
         font-size: .8rem;
+    }
+
+    .parent-icon svg {
+        width: 52%;
+        height: 52%;
+        stroke: currentColor;
+    }
+
+    .parent-interactive-control,
+    .parent-menu-action {
+        transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .parent-interactive-control:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 .65rem 1.15rem rgba(20, 83, 45, .2);
+        }
+    }
+
+    .parent-interactive-control:active {
+        transform: translateY(1px) scale(.97);
+        box-shadow: none !important;
+        filter: brightness(.96);
+    }
+
+    .parent-menu-action:active {
+        background-color: rgba(255, 255, 255, .16);
+        transform: scale(.98);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .parent-interactive-control,
+        .parent-menu-action {
+            transition: none;
+        }
     }
 
     .parent-blue {
@@ -294,7 +335,7 @@
         .parent-hero {
             padding: 1rem !important;
             border-left-width: 6px;
-            border-radius: 14px;
+            border-radius: 11px;
         }
 
         .parent-hero .display-6 {
@@ -307,7 +348,7 @@
         }
 
         .parent-card {
-            border-radius: 14px;
+            border-radius: 11px;
         }
 
         .parent-card .card-body,
@@ -316,7 +357,7 @@
         }
 
         .parent-mini-card {
-            border-radius: 12px;
+            border-radius: 10px;
         }
 
         .parent-mini-card.p-3 {
@@ -382,12 +423,12 @@
             --bs-gutter-y: .65rem;
         }
 
-        .parent-card.overflow-hidden .row.g-3 > .col-md-3 {
+        .parent-live-summary > .col-md-6 {
             flex: 0 0 auto;
             width: 38%;
         }
 
-        .parent-card.overflow-hidden .row.g-3 > .col-md-3:first-child {
+        .parent-live-summary > .col-md-6:first-child {
             width: 62%;
         }
 
@@ -400,9 +441,9 @@
         }
 
         .parent-map-frame {
-            min-height: 340px;
-            height: 340px;
-            border-radius: 0 0 14px 14px;
+            min-height: 320px;
+            height: 320px;
+            border-radius: 0 0 11px 11px;
         }
     }
 </style>
@@ -427,9 +468,9 @@
             <div class="parent-mobile-subtitle text-truncate">Parent Dashboard</div>
         </div>
     </div>
-    <div class="parent-mobile-avatar" aria-hidden="true">
+    <a href="{{ route('profile.edit') }}" class="parent-mobile-avatar" aria-label="Open profile">
         {{ strtoupper(substr(auth()->user()->name ?? 'P', 0, 1)) }}
-    </div>
+    </a>
 </header>
 
 <div
@@ -462,8 +503,8 @@
             @endif
 
             <div class="parent-menu-section-label">Account</div>
-            <a href="{{ route('notifications.index') }}" class="parent-menu-link">Notifications</a>
-            <a href="{{ route('profile.edit') }}" class="parent-menu-link">Profile</a>
+            <a href="{{ route('notifications.index') }}" class="parent-menu-link parent-menu-action">Notifications</a>
+            <a href="{{ route('profile.edit') }}" class="parent-menu-link parent-menu-action">Profile</a>
             @if (Route::has('privacy.agreement'))
                 <a href="{{ route('privacy.agreement') }}" class="parent-menu-link">Privacy Notice & User Agreement</a>
             @endif
@@ -471,9 +512,9 @@
 
         <div class="mt-3 pt-3">
             <hr class="border-light opacity-25">
-            <form method="POST" action="{{ route('logout') }}" class="mb-0">
+            <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                 @csrf
-                <button type="submit" class="parent-menu-button">Logout</button>
+                <button type="submit" class="parent-menu-button" data-submitting-text="Logging out...">Logout</button>
             </form>
         </div>
     </div>
@@ -520,7 +561,7 @@
                         Your registration is currently pending approval. You cannot use parent features yet.
                     </div>
 
-                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
+                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4 parent-interactive-control">
                         Review / Edit Registration
                     </a>
                 </div>
@@ -556,7 +597,7 @@
                         Reason: {{ $parent->rejection_reason ?? 'No reason provided.' }}
                     </div>
 
-                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4">
+                    <a href="{{ route('parent.registration.edit') }}" class="btn btn-success rounded-pill px-4 parent-interactive-control">
                         Review / Edit Registration
                     </a>
                 </div>
@@ -651,12 +692,6 @@
                             Monitoring {{ $studentName }} with calm, read-only transport updates.
                         </p>
                     </div>
-
-                    <div class="text-lg-end">
-                        <div class="text-muted small mb-1">Linked Student</div>
-                        <div class="h5 fw-bold mb-1">{{ $studentName }}</div>
-                        <span id="parentHeroChildStatusBadge" class="badge {{ $childStatusClass }} rounded-pill px-3 py-2">{{ $childStatus }}</span>
-                    </div>
                 </div>
             </section>
 
@@ -666,7 +701,11 @@
                         <div class="card-body p-4">
                             <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
                                 <div class="d-flex align-items-center gap-3">
-                                    <div class="parent-icon">CH</div>
+                                    <div class="parent-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="12" cy="8" r="3"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0M8 20v-2M16 20v-2"/>
+                                        </svg>
+                                    </div>
                                     <div>
                                         <p class="text-uppercase text-success fw-semibold small mb-1">Child Status Summary</p>
                                         <h2 class="h4 fw-bold mb-0">{{ $studentName }}</h2>
@@ -676,12 +715,6 @@
                             </div>
 
                             <div class="row g-3">
-                                <div class="col-sm-6 col-lg-4">
-                                    <div class="parent-mini-card p-3 h-100">
-                                        <div class="text-muted small mb-1">Student Name</div>
-                                        <div class="fw-semibold">{{ $studentName }}</div>
-                                    </div>
-                                </div>
                                 <div class="col-sm-6 col-lg-4">
                                     <div class="parent-mini-card p-3 h-100">
                                         <div class="text-muted small mb-1">Student ID</div>
@@ -728,7 +761,12 @@
                     <div class="card parent-card h-100">
                         <div class="card-body p-4">
                             <div class="d-flex align-items-center gap-3 mb-4">
-                                <div class="parent-icon">BUS</div>
+                                <div class="parent-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M6 17h12M7 17v2M17 17v2M5 14V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z"/>
+                                        <path d="M5 10h14M8 13h.01M16 13h.01"/>
+                                    </svg>
+                                </div>
                                 <div>
                                     <p class="text-uppercase text-success fw-semibold small mb-1">Bus / Trip Summary</p>
                                     <h2 class="h5 fw-bold mb-0">{{ $busName }}</h2>
@@ -768,21 +806,28 @@
                 <div class="card parent-card mb-4 overflow-hidden" id="parentLiveTrackingSection">
                     <div class="card-body p-4">
                         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-4">
-                            <div>
-                                <h3 class="h5 fw-bold mb-1">Live Tracking</h3>
-                                <p class="text-muted mb-0">Read-only live bus status and ETA for your child.</p>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="parent-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m3 6 5-2 8 3 5-2v13l-5 2-8-3-5 2V6Z"/><path d="M8 4v13M16 7v13"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="h5 fw-bold mb-1">Live Tracking</h3>
+                                    <p class="text-muted mb-0">Read-only live bus status and ETA for your child.</p>
+                                </div>
                             </div>
                             <span class="badge rounded-pill px-3 py-2 text-bg-primary">Live Info</span>
                         </div>
 
-                        <div class="row g-3">
-                            <div class="col-md-3">
+                        <div class="row g-3 parent-live-summary">
+                            <div class="col-md-6">
                                 <div class="parent-mini-card p-3 h-100">
                                     <div class="text-muted small">Bus Status</div>
                                     <div class="fw-semibold" id="parentLiveTripStatus">Waiting for live data...</div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <div class="parent-mini-card p-3 h-100">
                                     <div class="text-muted small">Speed (km/h)</div>
                                     <div class="fw-semibold" id="parentLiveSpeed">N/A</div>
@@ -829,9 +874,16 @@
                     <div class="card parent-card h-100">
                         <div class="card-body p-4">
                             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-2 mb-3">
-                                <div>
-                                    <h2 class="h5 fw-bold mb-1">Barangay Announcements</h2>
-                                    <p class="text-muted small mb-0">Transport updates and reminders from your barangay.</p>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="parent-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M4 13V9l11-4v12L4 13Z"/><path d="M15 9a4 4 0 0 1 0 4M6 13l1 6h3l-1-5"/>
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h2 class="h5 fw-bold mb-1">Barangay Announcements</h2>
+                                        <p class="text-muted small mb-0">Transport updates and reminders from your barangay.</p>
+                                    </div>
                                 </div>
                                 <span class="badge text-bg-light border rounded-pill px-3 py-2">{{ $announcements->count() }} active</span>
                             </div>

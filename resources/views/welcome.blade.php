@@ -33,10 +33,9 @@
         }
 
         .hero-section {
-            min-height: 620px;
-            background:
-                linear-gradient(135deg, rgba(236, 253, 245, .96), rgba(255, 255, 255, .92)),
-                linear-gradient(90deg, var(--site-green), var(--site-green-mid));
+            min-height: 560px;
+            background: linear-gradient(110deg, #e9f6ee 0%, #f8fbf9 100%);
+            border-bottom: 1px solid var(--site-line);
         }
 
         .hero-panel,
@@ -44,14 +43,25 @@
         .contact-card,
         .office-card,
         .step-card {
-            border: 0;
-            border-radius: 1rem;
-            box-shadow: 0 14px 34px rgba(20, 83, 45, .10);
+            border: 1px solid var(--site-line);
+            border-radius: .75rem;
+            box-shadow: 0 6px 18px rgba(20, 83, 45, .06);
         }
 
         .hero-panel {
-            border-left: 8px solid var(--site-green);
+            border-left: 6px solid var(--site-green);
+            border-radius: .6rem;
             background: #ffffff;
+            box-shadow: 0 3px 10px rgba(20, 83, 45, .05);
+        }
+
+        .section-label {
+            display: inline-block;
+            color: var(--site-green);
+            font-size: .78rem;
+            font-weight: 800;
+            letter-spacing: .08em;
+            text-transform: uppercase;
         }
 
         .accent-badge {
@@ -71,6 +81,36 @@
         .feature-icon {
             color: var(--site-green);
             background: #d1fae5;
+        }
+
+        .feature-icon svg {
+            width: 23px;
+            height: 23px;
+            stroke: currentColor;
+        }
+
+        .service-point {
+            display: flex;
+            align-items: flex-start;
+            gap: .75rem;
+            padding: .85rem 0;
+            border-top: 1px solid var(--site-line);
+        }
+
+        .service-point:first-child {
+            padding-top: 0;
+            border-top: 0;
+        }
+
+        .service-point .feature-icon {
+            width: 38px;
+            height: 38px;
+            flex: 0 0 38px;
+        }
+
+        .service-point .feature-icon svg {
+            width: 19px;
+            height: 19px;
         }
 
         .office-card {
@@ -112,19 +152,32 @@
             border-color: #0f3f23;
         }
 
-        .feature-card,
-        .step-card,
-        .contact-item,
-        .hero-panel {
-            transition: transform .16s ease, box-shadow .16s ease;
+        .hero-action-btn {
+            transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
         }
 
-        .feature-card:hover,
-        .step-card:hover,
-        .contact-item:hover,
-        .hero-panel:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 16px 38px rgba(20, 83, 45, .13);
+        .hero-action-btn:focus-visible {
+            outline: 3px solid rgba(244, 197, 66, .7);
+            outline-offset: 3px;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            .hero-action-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 18px rgba(20, 83, 45, .16);
+            }
+        }
+
+        .hero-action-btn:active {
+            transform: translateY(1px) scale(.97);
+            box-shadow: none !important;
+            filter: brightness(.96);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .hero-action-btn {
+                transition: none;
+            }
         }
 
         @media (max-width: 767.98px) {
@@ -210,13 +263,6 @@
                 border-radius: 14px;
             }
 
-            .feature-card:hover,
-            .step-card:hover,
-            .contact-item:hover,
-            .hero-panel:hover {
-                transform: none;
-            }
-
             .feature-card .card-body,
             .step-card .card-body {
                 padding: 1rem !important;
@@ -279,9 +325,11 @@
                 <a href="{{ route('login') }}" class="btn btn-sm btn-system-green rounded-pill px-3">
                     Log In
                 </a>
+                @if (config('features.public_contact_requests'))
                 <a href="#contact-us" class="btn btn-sm btn-link text-secondary text-decoration-none px-2">
                     Contact Us
                 </a>
+                @endif
             </div>
         </div>
     </nav>
@@ -295,19 +343,19 @@
                             Barangay School Transport Service
                         </span>
                         <h1 class="display-4 fw-bold mb-3">
-                            Safer school service monitoring for college students.
+                            Know your school service status before and during every trip.
                         </h1>
                         <p class="lead text-muted mb-4">
                             A web-based system for barangay-provided school service buses, helping students, parents, drivers, and barangay admins stay connected from route start to boarding.
                         </p>
                         <div class="d-flex flex-wrap gap-3">
-                            <a href="{{ route('student.register.create') }}" class="btn btn-system-green btn-lg rounded-pill px-4">
+                            <a href="{{ route('student.register.create') }}" class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn">
                                 Register as Student
                             </a>
-                            <a href="{{ route('parent.register.create') }}" class="btn btn-outline-success btn-lg rounded-pill px-4">
+                            <a href="{{ route('parent.register.create') }}" class="btn btn-outline-success btn-lg rounded-pill px-4 hero-action-btn">
                                 Register as Parent
                             </a>
-                            <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4">
+                            <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4 hero-action-btn">
                                 Log In
                             </a>
                         </div>
@@ -316,40 +364,42 @@
                     <div class="col-lg-5">
                         <div class="hero-panel p-4 p-lg-5">
                             <div class="d-flex align-items-center gap-3 mb-4">
-                                <div class="feature-icon d-inline-flex align-items-center justify-content-center">BUS</div>
+                                <div class="feature-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M6 17h12M7 17v2M17 17v2M5 14V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z"/>
+                                        <path d="M5 10h14M8 13h.01M16 13h.01"/>
+                                    </svg>
+                                </div>
                                 <div>
-                                    <div class="text-uppercase text-success fw-semibold small">Live Transport View</div>
-                                    <h2 class="h4 fw-bold mb-0">Barangay-managed routes</h2>
+                                    <div class="text-success fw-semibold small">Trip information</div>
+                                    <h2 class="h4 fw-bold mb-0">What you can check during a trip</h2>
                                 </div>
                             </div>
-                            <div class="row g-3">
-                                <div class="col-6">
-                                    <div class="bg-light rounded-4 p-3 h-100">
-                                        <div class="small text-muted">Tracking</div>
-                                        <div class="fw-bold">Live Bus</div>
+                            <div>
+                                <div class="service-point">
+                                    <div class="feature-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>
+                                        </svg>
                                     </div>
+                                    <div><div class="fw-bold">Bus location</div><div class="small text-muted">View the assigned bus and available location updates.</div></div>
                                 </div>
-                                <div class="col-6">
-                                    <div class="bg-light rounded-4 p-3 h-100">
-                                        <div class="small text-muted">Boarding</div>
-                                        <div class="fw-bold">QR Verified</div>
+                                <div class="service-point">
+                                    <div class="feature-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 18h3M20 20h.01"/>
+                                        </svg>
                                     </div>
+                                    <div><div class="fw-bold">Boarding record</div><div class="small text-muted">Check whether student boarding was recorded through QR verification.</div></div>
                                 </div>
-                                <div class="col-6">
-                                    <div class="bg-light rounded-4 p-3 h-100">
-                                        <div class="small text-muted">Parents</div>
-                                        <div class="fw-bold">Read-only</div>
+                                <div class="service-point">
+                                    <div class="feature-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M4 20v-7a8 8 0 0 1 16 0v7M8 20v-6M16 20v-6M9 8a3 3 0 0 1 6 0"/>
+                                        </svg>
                                     </div>
+                                    <div><div class="fw-bold">Barangay access</div><div class="small text-muted">Records and approvals are limited to the assigned barangay.</div></div>
                                 </div>
-                                <div class="col-6">
-                                    <div class="bg-light rounded-4 p-3 h-100">
-                                        <div class="small text-muted">Admin</div>
-                                        <div class="fw-bold">Barangay Scope</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="border-top mt-4 pt-4 small text-muted">
-                                Built for daily school service coordination within the barangay.
                             </div>
                         </div>
                     </div>
@@ -357,12 +407,13 @@
             </div>
         </section>
 
+        @if (config('features.public_contact_requests'))
         <section class="py-4 bg-white">
             <div class="container py-4">
                 <div class="office-card p-4 p-lg-5">
                     <div class="row align-items-center g-4">
                         <div class="col-lg-5">
-                            <span class="badge rounded-pill accent-badge px-3 py-2 mb-3">For Barangay and SK Offices</span>
+                            <span class="section-label mb-3">For Barangay and SK Offices</span>
                             <h2 class="fw-bold mb-3">Want to manage your barangay school service?</h2>
                             <p class="text-muted mb-0">
                                 Barangay or SK officers who manage student transport can request access from the system owner. Once your admin account is created, your barangay can manage its own records and daily operations.
@@ -397,11 +448,12 @@
                 </div>
             </div>
         </section>
+        @endif
 
         <section class="py-4 bg-white">
             <div class="container py-4">
-                <div class="text-center mb-4">
-                    <span class="badge rounded-pill accent-badge px-3 py-2 mb-2">System Features</span>
+                <div class="text-start mb-4">
+                    <span class="section-label mb-2">System Features</span>
                     <h2 class="fw-bold mb-2">Designed for safe daily operations</h2>
                     <p class="text-muted mb-0">Core tools for transport visibility, boarding records, and barangay oversight.</p>
                 </div>
@@ -410,7 +462,11 @@
                     <div class="col-md-4">
                         <div class="feature-card card h-100">
                             <div class="card-body p-4">
-                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3">TR</div>
+                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>
+                                    </svg>
+                                </div>
                                 <h3 class="h5 fw-bold">Live bus tracking</h3>
                                 <p class="text-muted mb-0">Students and parents can view selected live bus movement when tracking is available.</p>
                             </div>
@@ -419,7 +475,11 @@
                     <div class="col-md-4">
                         <div class="feature-card card h-100">
                             <div class="card-body p-4">
-                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3">QR</div>
+                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 18h3M20 20h.01"/>
+                                    </svg>
+                                </div>
                                 <h3 class="h5 fw-bold">QR boarding</h3>
                                 <p class="text-muted mb-0">Drivers can verify student boarding using QR records handled through the Laravel system.</p>
                             </div>
@@ -428,7 +488,11 @@
                     <div class="col-md-4">
                         <div class="feature-card card h-100">
                             <div class="card-body p-4">
-                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3">BR</div>
+                                <div class="feature-icon d-inline-flex align-items-center justify-content-center mb-3" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M8 11h.01M16 11h.01"/>
+                                    </svg>
+                                </div>
                                 <h3 class="h5 fw-bold">Barangay-managed routes</h3>
                                 <p class="text-muted mb-0">Admins manage buses, drivers, routes, pickup points, and student approvals by barangay.</p>
                             </div>
@@ -442,7 +506,7 @@
             <div class="container py-4">
                 <div class="row align-items-center g-4">
                     <div class="col-lg-4">
-                        <span class="badge rounded-pill accent-badge px-3 py-2 mb-2">How It Works</span>
+                        <span class="section-label mb-2">How It Works</span>
                         <h2 class="fw-bold mb-3">Simple steps for Students and Parents</h2>
                         <p class="text-muted mb-0">Registration is reviewed by the barangay admin before accounts can use the transport monitoring tools.</p>
                     </div>
@@ -474,12 +538,13 @@
             </div>
         </section>
 
+        @if (config('features.public_contact_requests'))
         <section id="contact-us" class="py-4 bg-white">
             <div class="container py-4">
                 <div class="row align-items-stretch g-4">
                     <div class="col-lg-5">
                         <div class="contact-card h-100 p-4 p-lg-5">
-                            <span class="badge rounded-pill accent-badge px-3 py-2 mb-3">Contact Us</span>
+                            <span class="section-label mb-3">Contact Us</span>
                             <h2 class="fw-bold mb-3">Contact the System Owner</h2>
                             <p class="text-muted mb-4">
                                 For barangay or SK offices that want to use this system, contact the system owner first. Admin accounts are created manually after verification.
@@ -551,7 +616,7 @@
                         <div class="collapse {{ $errors->any() ? 'show' : '' }}" id="contactRequestForm">
                             <div class="contact-form-card p-4 p-lg-5 mt-4">
                                 <h3 class="h5 fw-bold mb-3">Send a contact request</h3>
-                                <form method="POST" action="{{ route('contact-requests.store') }}">
+                                <form method="POST" action="{{ route('contact-requests.store') }}" data-submit-guard="true">
                                     @csrf
 
                                     <div class="row g-3">
@@ -640,6 +705,7 @@
                 </div>
             </div>
         </section>
+        @endif
     </main>
 
     <footer class="py-4 bg-white border-top">
@@ -648,7 +714,9 @@
             <a href="{{ route('privacy.agreement') }}" class="link-primary text-decoration-underline">
                 Privacy Notice & User Agreement
             </a>
-            <a href="#contact-us" class="link-primary text-decoration-underline">Contact for barangay access</a>
+            @if (config('features.public_contact_requests'))
+                <a href="#contact-us" class="link-primary text-decoration-underline">Contact for barangay access</a>
+            @endif
         </div>
     </footer>
 </body>

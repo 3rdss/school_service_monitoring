@@ -41,7 +41,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('password.email') }}">
+                        <form method="POST" action="{{ route('password.email') }}" data-submit-guard="true">
                             @csrf
 
                             <div class="mb-4">
@@ -58,7 +58,7 @@
                             </div>
 
                             <div class="d-grid gap-2 mb-3">
-                                <button type="submit" class="btn btn-primary btn-lg">
+                                <button type="submit" class="btn btn-primary btn-lg" data-submitting-text="Sending...">
                                     Email Password Reset Link
                                 </button>
                             </div>
@@ -74,6 +74,6 @@
             </div>
         </div>
     </div>
-
+    @include('partials.submit-guard')
 </body>
 </html>

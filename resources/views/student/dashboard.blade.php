@@ -79,12 +79,27 @@
             color: #17211b;
             font-weight: 800;
             flex: 0 0 42px;
+            text-decoration: none;
+            transition: transform .14s ease, box-shadow .14s ease;
         }
+
+        .student-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+        .student-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(23, 33, 27, .2); }
 
         .student-navbar-subtitle {
             color: rgba(255, 255, 255, .74);
             font-size: .78rem;
             line-height: 1;
+        }
+
+        .student-navbar-copy {
+            min-height: 46px;
+            justify-content: center;
+            gap: .18rem;
+        }
+
+        .student-navbar-title {
+            line-height: 1.05;
         }
 
         .student-mobile-menu-btn {
@@ -210,20 +225,13 @@
             background:
                 linear-gradient(135deg, rgba(236, 253, 245, 0.98), rgba(255, 255, 255, 0.96)),
                 linear-gradient(90deg, var(--student-green), var(--student-green-mid));
-            border-left: 8px solid var(--student-green);
-            border-radius: 16px;
+            border-left: 6px solid var(--student-green);
+            border-radius: 12px;
         }
 
         .student-card {
             border: 1px solid rgba(20, 83, 45, 0.08) !important;
-            border-radius: 16px;
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-        }
-
-        .student-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, 0.10) !important;
-            border-color: rgba(20, 83, 45, 0.18) !important;
+            border-radius: 12px;
         }
 
         .student-status-card {
@@ -233,7 +241,7 @@
         .student-main-feature {
             background: linear-gradient(180deg, #ffffff, #f7fffb);
             border-color: rgba(20, 83, 45, 0.16) !important;
-            box-shadow: 0 1rem 2rem rgba(20, 83, 45, 0.14) !important;
+            box-shadow: 0 .5rem 1.25rem rgba(20, 83, 45, 0.09) !important;
         }
 
         .student-feedback-card {
@@ -258,6 +266,13 @@
             font-size: .78rem;
         }
 
+        .student-icon svg,
+        .student-icon-sm svg {
+            width: 52%;
+            height: 52%;
+            stroke: currentColor;
+        }
+
         .student-badge {
             background-color: rgba(244, 197, 66, 0.18);
             color: #6f5200;
@@ -268,6 +283,15 @@
             background-color: var(--student-green);
             border-color: var(--student-green);
             color: #ffffff;
+        }
+
+        .student-btn,
+        .student-outline-btn,
+        .student-action-panel,
+        .student-interactive-control,
+        .student-menu-action,
+        .student-action-panel .student-icon-sm {
+            transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease;
         }
 
         .student-btn:hover,
@@ -292,7 +316,50 @@
         .student-soft-panel {
             background-color: var(--student-green-soft);
             border: 1px solid rgba(20, 83, 45, 0.08);
-            border-radius: 14px;
+            border-radius: 11px;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            .student-interactive-control:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 .65rem 1.15rem rgba(20, 83, 45, .2);
+            }
+
+            .student-action-panel:hover {
+                transform: translateY(-3px);
+                border-color: rgba(20, 83, 45, .26);
+                box-shadow: 0 .65rem 1.15rem rgba(20, 83, 45, .12);
+            }
+
+            .student-action-panel:hover .student-icon-sm {
+                background-color: #b7f3d3;
+                transform: scale(1.07);
+            }
+        }
+
+        .student-btn:active,
+        .student-outline-btn:active,
+        .student-action-panel:active {
+            transform: translateY(1px) scale(.99);
+        }
+
+        .student-interactive-control:active {
+            transform: translateY(1px) scale(.97);
+            box-shadow: none !important;
+            filter: brightness(.96);
+        }
+
+        .student-menu-action:active {
+            background-color: rgba(255, 255, 255, .16);
+            transform: scale(.98);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .student-btn,
+            .student-outline-btn,
+            .student-action-panel {
+                transition: none;
+            }
         }
 
         .student-activity-item {
@@ -414,7 +481,7 @@
                 margin-bottom: 0 !important;
                 padding: 1rem !important;
                 border-left-width: 6px;
-                border-radius: 14px;
+                border-radius: 11px;
             }
 
             .student-hero .display-6 {
@@ -427,7 +494,7 @@
             }
 
             .student-card {
-                border-radius: 14px;
+                border-radius: 11px;
             }
 
             .student-card .card-body,
@@ -439,7 +506,7 @@
             .student-main-feature {
                 margin-top: 0 !important;
                 margin-bottom: 1rem !important;
-                box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, 0.10) !important;
+                box-shadow: 0 .4rem 1rem rgba(20, 83, 45, 0.08) !important;
             }
 
             .student-icon {
@@ -456,16 +523,27 @@
 
             .student-soft-panel {
                 padding: .85rem !important;
-                border-radius: 12px;
+                border-radius: 10px;
             }
 
             .student-map-frame {
-                height: 360px;
-                border-radius: 0 0 14px 14px;
+                height: 320px;
+                border-radius: 0 0 11px 11px;
             }
 
             .student-action-panel {
                 padding: 1rem !important;
+            }
+
+            .student-action-panel:active {
+                transform: scale(.985);
+                border-color: rgba(20, 83, 45, .24);
+                background-color: #e7f8ef;
+            }
+
+            .student-action-panel:active .student-icon-sm {
+                background-color: #b7f3d3;
+                transform: scale(1.06);
             }
 
             .student-action-panel .alert {
@@ -540,22 +618,22 @@
         <div class="container student-navbar-inner">
             <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
                 @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
-                <span class="d-flex flex-column min-w-0">
-                    <span class="text-truncate">School Service Monitoring</span>
+                <span class="student-navbar-copy d-flex flex-column min-w-0">
+                    <span class="student-navbar-title text-truncate">School Service Monitoring</span>
                     <span class="student-navbar-subtitle text-truncate">Student Dashboard</span>
                 </span>
             </a>
 
             <div class="student-desktop-actions ms-auto d-none d-md-flex gap-2">
-                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Notifications</a>
+                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 student-interactive-control">Notifications</a>
 
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Profile</a>
+                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 student-interactive-control">Profile</a>
 
                 <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold">Log Out</button>
+                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -581,9 +659,9 @@
                 <div class="student-mobile-subtitle text-truncate">Student Dashboard</div>
             </div>
         </div>
-        <div class="student-mobile-avatar" aria-hidden="true">
+        <a href="{{ route('profile.edit') }}" class="student-mobile-avatar" aria-label="Open profile">
             {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
-        </div>
+        </a>
     </header>
 
     <div
@@ -630,17 +708,17 @@
                 @endif
 
                 <div class="student-menu-section-label">Account</div>
-                <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="student-menu-link">My QR</a>
-                <a href="{{ route('notifications.index') }}" class="student-menu-link">Notifications</a>
-                <a href="{{ route('profile.edit') }}" class="student-menu-link">Profile</a>
+                <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="student-menu-link student-menu-action">My QR</a>
+                <a href="{{ route('notifications.index') }}" class="student-menu-link student-menu-action">Notifications</a>
+                <a href="{{ route('profile.edit') }}" class="student-menu-link student-menu-action">Profile</a>
                 <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
             </nav>
 
             <div class="mt-3 pt-3">
                 <hr class="border-light opacity-25">
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="student-menu-button">Log Out</button>
+                    <button type="submit" class="student-menu-button" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -832,20 +910,19 @@
                             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
                                 <div>
                                     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                        <span class="badge rounded-pill student-badge px-3 py-2">Student</span>
+                                        <span class="badge rounded-pill student-badge px-3 py-2">Approved</span>
                                         <span class="text-muted small">{{ $todayDate }}</span>
                                     </div>
                                     <h1 class="display-6 fw-bold text-success-emphasis mb-2">
-                                        Welcome back, {{ \Illuminate\Support\Str::title($student->full_name) }} 👋
+                                        Welcome back, {{ \Illuminate\Support\Str::title($student->full_name) }}.
                                     </h1>
                                     <p class="lead text-muted mb-0">Here's your transport status today.</p>
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="btn student-outline-btn rounded-pill px-4">
+                                    <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="btn student-outline-btn rounded-pill px-4 student-interactive-control">
                                         My QR
                                     </a>
-                                    <span class="badge bg-success rounded-pill fs-6 px-3 py-2">Approved</span>
                                 </div>
                             </div>
                         </section>
@@ -856,7 +933,12 @@
                                     <div class="card-body p-4 p-lg-5">
                                         <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
                                             <div class="d-flex align-items-center gap-3">
-                                                <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">BUS</div>
+                                                <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M6 17h12M7 17v2M17 17v2M5 14V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z"/>
+                                                        <path d="M5 10h14M8 13h.01M16 13h.01"/>
+                                                    </svg>
+                                                </div>
                                                 <div>
                                                     <p class="text-uppercase text-success fw-semibold small mb-1">Today Status</p>
                                                     <h2 class="h3 fw-bold mb-0">{{ $busLabel }}</h2>
@@ -949,7 +1031,11 @@
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
-                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">PIN</div>
+                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/>
+                                                </svg>
+                                            </div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Pickup Details</p>
                                                 <div class="text-muted small">Selected Pickup Point</div>
@@ -1014,7 +1100,11 @@
                                 <div class="card-body p-4">
                                     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
                                         <div class="d-flex align-items-center gap-3">
-                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">MAP</div>
+                                            <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="m3 6 5-2 8 3 5-2v13l-5 2-8-3-5 2V6Z"/><path d="M8 4v13M16 7v13"/>
+                                                </svg>
+                                            </div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Main Feature</p>
                                                 <h2 class="h4 fw-bold mb-0">Live Bus Tracking</h2>
@@ -1024,31 +1114,22 @@
                                     </div>
 
                                     <div class="row g-3">
-                                        <div class="col-md-3">
+                                        <div class="col-md-6">
                                             <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Trip Status</div>
                                                 <div class="fw-semibold" id="liveTripStatus">Waiting for live data...</div>
                                             </div>
                                         </div>
-                                        <div class="col-md-3">
-                                            <div class="student-soft-panel p-3 h-100">
-                                                <div class="text-muted small">Latitude</div>
-                                                <div class="fw-semibold" id="liveLatitude">&mdash;</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-3">
-                                            <div class="student-soft-panel p-3 h-100">
-                                                <div class="text-muted small">Longitude</div>
-                                                <div class="fw-semibold" id="liveLongitude">&mdash;</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-3">
+                                        <div class="col-md-6">
                                             <div class="student-soft-panel p-3 h-100">
                                                 <div class="text-muted small">Speed (km/h)</div>
                                                 <div class="fw-semibold" id="liveSpeed">&mdash;</div>
                                             </div>
                                         </div>
                                     </div>
+
+                                    <span class="d-none" id="liveLatitude" aria-hidden="true">&mdash;</span>
+                                    <span class="d-none" id="liveLongitude" aria-hidden="true">&mdash;</span>
 
                                     <div class="row g-3 mt-1">
                                         <div class="col-md-6">
@@ -1101,14 +1182,18 @@
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Quick Actions</p>
                                                 <h2 class="h5 fw-bold mb-0">What do you need today?</h2>
                                             </div>
-                                            <a href="#studentSchedules" class="btn student-outline-btn rounded-pill px-4">View Schedule</a>
+                                            <a href="#studentSchedules" class="btn student-outline-btn rounded-pill px-4 student-interactive-control">View Schedule</a>
                                         </div>
 
                                         <div class="row g-3">
                                             <div class="col-md-6">
                                                 <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
-                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">OK</div>
+                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                                                <path d="M12 21s6-5.2 6-11a6 6 0 1 0-12 0c0 5.8 6 11 6 11Z"/><path d="m9.5 10 1.6 1.6 3.4-3.4"/>
+                                                            </svg>
+                                                        </div>
                                                         <h3 class="h6 fw-bold mb-0">I'm at the Pick-up Point</h3>
                                                     </div>
 
@@ -1146,7 +1231,7 @@
                                                             </div>
                                                         </div>
 
-                                                        <button type="submit" class="btn student-btn rounded-pill w-100 fw-semibold action-submit-button">
+                                                        <button type="submit" class="btn student-btn rounded-pill w-100 fw-semibold action-submit-button student-interactive-control">
                                                             I'm at the Pick-up Point
                                                         </button>
                                                     </form>
@@ -1156,7 +1241,11 @@
                                             <div class="col-md-6">
                                                 <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
-                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">REQ</div>
+                                                        <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                                                <circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/>
+                                                            </svg>
+                                                        </div>
                                                         <h3 class="h6 fw-bold mb-0">Wait Request</h3>
                                                     </div>
 
@@ -1194,7 +1283,7 @@
                                                             </div>
                                                         </div>
 
-                                                        <button type="submit" class="btn btn-warning rounded-pill w-100 text-white fw-semibold action-submit-button">
+                                                        <button type="submit" class="btn btn-warning rounded-pill w-100 text-white fw-semibold action-submit-button student-interactive-control">
                                                             Wait Request
                                                         </button>
                                                     </form>
@@ -1215,7 +1304,11 @@
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
-                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">SCH</div>
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                                    <rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01"/>
+                                                </svg>
+                                            </div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Schedule</p>
                                                 <h2 class="h5 fw-bold mb-0">Visible Trips</h2>
@@ -1272,7 +1365,11 @@
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
-                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">ANN</div>
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M4 13V9l11-4v12L4 13Z"/><path d="M15 9a4 4 0 0 1 0 4M6 13l1 6h3l-1-5"/>
+                                                </svg>
+                                            </div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Announcements</p>
                                                 <h2 class="h5 fw-bold mb-0">Barangay Updates</h2>
@@ -1313,7 +1410,7 @@
                                             <span class="badge bg-light text-dark border rounded-pill px-3 py-2">Max 2 per day</span>
                                         </div>
 
-                                        <form action="{{ route('student.feedback.store') }}" method="POST">
+                                        <form action="{{ route('student.feedback.store') }}" method="POST" data-submit-guard="true">
                                             @csrf
 
                                             <div class="mb-3">
@@ -1369,7 +1466,7 @@
                                                 @enderror
                                             </div>
 
-                                            <button type="submit" class="btn student-btn rounded-pill px-4">
+                                            <button type="submit" class="btn student-btn rounded-pill px-4 student-interactive-control">
                                                 Submit Feedback
                                             </button>
                                         </form>
@@ -1381,7 +1478,11 @@
                                 <div class="card student-card shadow-sm border-0 mb-4">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
-                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">FB</div>
+                                            <div class="student-icon-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 13h5"/>
+                                                </svg>
+                                            </div>
                                             <div>
                                                 <p class="text-uppercase text-success fw-semibold small mb-1">Feedback Status</p>
                                                 <h3 class="h6 fw-bold mb-0">Latest Report Updates</h3>
@@ -1399,9 +1500,9 @@
                                             <div class="d-grid gap-3">
                                                 @foreach ($recentFeedbackItems as $feedbackItem)
                                                     <div class="student-activity-item student-recent-activity-item border p-3 bg-white position-relative pe-5">
-                                                        <form method="POST" action="{{ route('student.feedback.dismiss', $feedbackItem) }}" class="mb-0">
+                                                        <form method="POST" action="{{ route('student.feedback.dismiss', $feedbackItem) }}" class="mb-0" data-submit-guard="true">
                                                             @csrf
-                                                            <button type="submit" class="btn-close position-absolute top-0 end-0 mt-3 me-3 dismiss-recent-activity" aria-label="Hide feedback update"></button>
+                                                            <button type="submit" class="btn-close position-absolute top-0 end-0 mt-3 me-3 dismiss-recent-activity" aria-label="Hide feedback update" data-submitting-text=""></button>
                                                         </form>
                                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                                             <div class="fw-semibold small">
@@ -3191,6 +3292,7 @@
             }
         });
     </script>
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.logout-freshness')

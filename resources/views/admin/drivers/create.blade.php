@@ -1,69 +1,25 @@
 @extends('layouts.app')
 
 @section('content')
-<style>
-    .driver-password-field {
-        position: relative;
-    }
+@include('partials.admin-driver-management-styles')
 
-    .driver-password-field .form-control {
-        padding-right: 3.25rem;
-    }
-
-    .driver-password-toggle {
-        position: absolute;
-        top: 50%;
-        right: .35rem;
-        z-index: 5;
-        width: 2.5rem;
-        height: 2.5rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        color: #6c757d;
-        background: transparent;
-        border: 0;
-        transform: translateY(-50%);
-    }
-
-    .driver-password-toggle:hover,
-    .driver-password-toggle:focus {
-        color: #14532d;
-        background: transparent;
-        box-shadow: none;
-    }
-
-    .driver-password-toggle .icon-visible {
-        display: none;
-    }
-
-    .driver-password-toggle.is-visible .icon-hidden {
-        display: none;
-    }
-
-    .driver-password-toggle.is-visible .icon-visible {
-        display: inline-flex;
-    }
-
-    .driver-password-field .form-control::-ms-reveal,
-    .driver-password-field .form-control::-ms-clear {
-        display: none;
-    }
-</style>
-
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Create Driver</h1>
-        <p class="text-muted mb-0">Create a driver account for your barangay.</p>
+<div class="driver-management container py-4 py-lg-5">
+    <div class="driver-management-header card mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex align-items-start gap-3">
+                <div class="driver-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon', ['name' => 'driver'])</div>
+                <div><div class="text-uppercase small fw-bold text-success mb-1">New Driver Account</div><h1 class="h3 fw-bold mb-2">Create Driver</h1><p class="text-muted mb-0">Add the driver’s account, credentials, and optional bus assignment for your barangay.</p></div>
+            </div>
+        </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.drivers.store') }}" method="POST">
+    <div class="driver-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.drivers.store') }}" method="POST" data-submit-guard="true">
                 @csrf
 
                 <div class="row g-3">
+                    <div class="col-12"><div class="driver-form-section-title">Account Information</div><div class="driver-form-section-rule"></div></div>
                     <div class="col-md-6">
                         <label for="full_name" class="form-label">Full Name</label>
                         <input
@@ -95,6 +51,8 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+
+                    <div class="col-12"><div class="driver-form-section-title">Driver Credentials</div><div class="driver-form-section-rule"></div></div>
 
                     <div class="col-md-6">
                         <label for="contact_number" class="form-label">Contact Number</label>
@@ -210,6 +168,8 @@
                         </div>
                     </div>
 
+                    <div class="col-12"><div class="driver-form-section-title">Assignment and Status</div><div class="driver-form-section-rule"></div></div>
+
                     <div class="col-md-6">
                         <label for="bus_id" class="form-label">Assigned Bus</label>
                         <select
@@ -256,6 +216,8 @@
                         @enderror
                     </div>
 
+                    <div class="col-12"><div class="driver-form-section-title">Administrative Notes</div><div class="driver-form-section-rule"></div></div>
+
                     <div class="col-12">
                         <label for="notes" class="form-label">Notes</label>
                         <textarea
@@ -271,60 +233,14 @@
                     </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Save Driver</button>
-                    <a href="{{ route('admin.drivers.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="driver-form-actions mt-4">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Saving...">Save Driver</button>
+                    <a href="{{ route('admin.drivers.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const contactNumberInput = document.getElementById('contact_number');
-        const licenseNumberInput = document.getElementById('license_number');
-
-        if (contactNumberInput) {
-            contactNumberInput.addEventListener('input', function () {
-                this.value = this.value.replace(/\D/g, '').slice(0, 11);
-            });
-
-            contactNumberInput.addEventListener('paste', function (event) {
-                event.preventDefault();
-
-                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
-                this.value = pastedText.replace(/\D/g, '').slice(0, 11);
-            });
-        }
-
-        if (licenseNumberInput) {
-            licenseNumberInput.addEventListener('input', function () {
-                this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);
-            });
-
-            licenseNumberInput.addEventListener('paste', function (event) {
-                event.preventDefault();
-
-                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
-                this.value = pastedText.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);
-            });
-        }
-
-        document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
-            const input = document.getElementById(button.getAttribute('data-password-toggle'));
-
-            if (!input) {
-                return;
-            }
-
-            button.addEventListener('click', function () {
-                const showPassword = input.type === 'password';
-                input.type = showPassword ? 'text' : 'password';
-                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
-                button.classList.toggle('is-visible', showPassword);
-            });
-        });
-    });
-</script>
+@include('partials.admin-driver-form-behavior')
 @endsection

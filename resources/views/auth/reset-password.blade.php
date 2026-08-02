@@ -35,7 +35,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('password.store') }}">
+                        <form method="POST" action="{{ route('password.store') }}" data-submit-guard="true">
                             @csrf
 
                             <input type="hidden" name="token" value="{{ request()->route('token') }}">
@@ -76,7 +76,7 @@
                             </div>
 
                             <div class="d-grid gap-2 mb-3">
-                                <button type="submit" class="btn btn-dark btn-lg">
+                                <button type="submit" class="btn btn-dark btn-lg" data-submitting-text="Resetting...">
                                     Reset Password
                                 </button>
                             </div>
@@ -92,6 +92,6 @@
             </div>
         </div>
     </div>
-
+    @include('partials.submit-guard')
 </body>
 </html>

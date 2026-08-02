@@ -1,5 +1,391 @@
 PROJECT HANDOFF SUMMARY - CURRENT STATE
 
+PERMANENT DEPLOYMENT CHECKLIST:
+- The canonical Phase 0-9 hardening/deployment checklist is `docs/project-context/deployment-hardening-plan.md`. Use that file to mark progress; do not rely on conversation history or recreate competing deployment plans. Phase 0 was verified complete on 2026-08-02: fresh SQL/private backups matched the baseline, Blade/Vite/diff checks passed, and the protected full suite passed 366 tests / 1,980 assertions using normal Windows test-folder permissions. Super Admin visual work is recorded there as a deferred post-readiness backlog.
+- Permanent collaboration/data rule: Codex handles and tests repository code; the user performs external account/credential actions with exact guided instructions. Every coding step must include a detailed explanation, affected scope, commands, manual tests, rollback notes, and next step. The current local SQL backup is for recovery and may contain test data; final production should start from reviewed migrations and required real bootstrap accounts, not from the local test dataset. Any temporary production smoke-test records must be clearly identified and safely removed/archived before official real-user implementation, with a backup first and no database-wide wipe after real data exists.
+
+READ-ONLY PRODUCTION/HOSTINGER HARDENING AUDIT AND SUPER ADMIN BACKLOG - 2026-08-02:
+- Super Admin remaining UI work is intentionally deferred until after deployment readiness/stability work: replace six native confirms with local modals; refine the dense combined Barangay/Admin Management page; align Edit Barangay/Edit Admin pages with the Super Admin shell; review Barangay Summary; then final Dashboard consistency. Existing pages are already responsive, local/offline for base UI, and usable, so this is polish rather than a deployment blocker.
+- Current local environment remains development-oriented: APP_ENV=local, APP_DEBUG=true, local HTTP APP_URL, stack/debug logging, file sessions/cache, sync queue. APP_TIMEZONE is already Asia/Manila, MAIL_MAILER is already smtp, and PUBLIC_CONTACT_REQUESTS_ENABLED is currently true locally. Production values must be separate; local `.env` must not be overwritten merely to simulate hosting.
+- Three ignored SQL recovery dumps remain in the Laravel project root. They are not tracked by Git but must be excluded from every deployment package and kept outside the public website root.
+- Confirmed missing explicit throttles: public Student registration, Parent registration, Contact Request submission, and `/api/mobile/login`. Web login already has a custom 5-attempt/120-second limiter. Add targeted named limiters/tests before public rollout.
+- Confirmed Flutter Sanctum token is stored in SharedPreferences and production API defaults to local HTTP unless overridden at build time. Move the token to secure storage, preserve SharedPreferences for non-sensitive preferences, test cleanup/logout, and build release against the HTTPS production API. Flutter `.gitignore` already ignores key.properties, keystore, and JKS files; no extra ignore change is currently needed.
+- Confirmed sample seeder credentials (`password123`) exist. Never run sample seeders in production; create the real Super Admin deliberately with a strong unique password.
+- Confirmed no Firestore rules file is present locally, so deployed Firebase Console rules must be inspected externally. Google API application/API restrictions and quotas also require console verification.
+- Confirmed no central basic security-header middleware and no transaction/row-lock usage in the critical driver trip/boarding/waiting controllers. Rate limiting and deployment configuration come first; targeted transaction/idempotency hardening follows with regression tests before real multi-device use.
+- Database sessions/cache/queues are not automatic security requirements. File sessions/cache can remain valid on one shared server if storage is private/writable. A database queue must not be selected unless a reliable worker or cron-based processing strategy is configured and tested; sync is acceptable for an initial controlled rollout if request latency is measured.
+- Hostinger verification: current official public pricing emphasizes multi-year terms paid upfront; an advertised monthly equivalent is not proof that a one-month checkout is available. Verify the actual checkout duration and total before purchase. Current official docs confirm SSH for Web Premium or higher, cron jobs in hPanel (UTC schedule), Composer availability, automatic/free SSL with HTTPS normally forced, and `public_html` as the default web root.
+- Critical deployment rule: never upload the entire working folder wholesale. Laravel 12 requires PHP >=8.2 and only the `public` entry point should be web-accessible. Choose and test the exact Hostinger directory layout before migration; keep `.env`, SQL dumps, private uploads, Firebase service credentials, logs, source tests, and Git metadata outside public exposure.
+- Recommended next sequence: Phase 0 backup/baseline; Phase 1 local abuse protection and registration atomicity; Phase 2 mobile secure token/release configuration; Phase 3 targeted trip/boarding concurrency hardening; Phase 4 production package/config checklist; only then purchase/activate a compatible Hostinger term, deploy to a temporary domain, configure MySQL/SSL/SMTP/cron/external consoles, smoke-test all roles, and point the final domain. Super Admin polish resumes after stable hosting unless a defense-visible defect is found.
+
+NOTIFICATIONS CONFIRMATION AND CONDITIONAL PRIVACY COPY POLISH - 2026-08-02:
+- The shared Privacy Notice now renders its Contact Request section only when `features.public_contact_requests` is enabled. This uses the same explicit feature switch as the Welcome UI and guarded POST controller; disabled production output no longer includes that section, while enabling the feature restores it automatically.
+- Notifications shortened the visible action from `Remove from Inbox` to `Remove`, retained an accessible per-notification label, and replaced the native browser confirm with a local Bootstrap modal that clearly states the action hides only the user's inbox item and does not delete the official notification event.
+- Preserved notification ownership enforcement, dismissal records, pagination, underlying notification events, contact request records, privacy acceptance/version behavior, controllers, routes, models, database schema, and feature-switch value.
+- Verification passed: Blade cache, Vite production build, native-confirm/old-label scan, NotificationInboxTest, ContactRequestFcmAlertTest, and registration privacy modal tests: 29 tests / 190 assertions. Pest emitted only the known result-cache permission warning after tests passed.
+- Manual check: disabled/enabled feature states on public agreement, required acceptance page, and registration modal; Notifications Remove/Cancel/confirm on desktop and real phone; modal focus/backdrop; another user's notification remains forbidden.
+
+ADMIN ANNOUNCEMENT MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Completed a focused presentation refinement of Announcement Management after inspecting its controller, model, seven routes, soft-delete migrations, dashboard consumers, and notification regression coverage.
+- Preserved same-barangay ownership checks, title/message validation, immediate publishing, approved-active Student and Parent recipients, notification deduplication, edit-without-resend behavior, archive/restore/permanent-delete lifecycle, database fields, and all route methods.
+- Added a consistent local announcement icon/header, clear recipient note, restrained bordered panels, published/archived counts derived from already-loaded collections, long-text wrapping, 44px controls, action-only desktop hover, reduced-motion support, and mobile full-width actions.
+- Replaced native archive/permanent-delete browser confirms with local Bootstrap modals. Restore remains a direct reversible action. Submit guards remain active on mutations.
+- The shared `admin-announcement-styles` partial is intentional because both the index/create form and separate edit page reuse the same visual system; it contains CSS only and no business logic.
+- Offline audit: Announcement pages and icon have zero external URL/CDN references. Their complete design and modals use the existing local Vite Bootstrap bundle and inline SVG.
+- Verification passed: Blade cache, all seven announcement routes, Vite production build, whitespace/external/native-confirm scans, announcement notification regression (2 tests / 17 assertions), and Student/Parent/Driver mobile dashboard regression (31 tests / 184 assertions). Total focused result: 33 tests / 201 assertions. Pest emitted only the known result-cache permission warning after tests passed.
+- Honest browser check still required: create validation and success; published/archived empty and populated states; edit without duplicate notification; Archive/Cancel; Restore; Permanent Delete/Cancel; long title/message wrapping; modal focus/backdrop; desktop and 360/390-412px mobile.
+- All primary Barangay Admin modules linked from the dashboard have now received the planned module-by-module UI pass. Next recommended step is a read-only cross-module consistency and remaining-page inventory before touching Super Admin or final deployment work.
+
+ADMIN AUDIT LOGS UI REFINEMENT COMPLETED - 2026-08-02:
+- Mobile action hierarchy follow-up: `Back to Dashboard` now spans the full first row, while `Print Logs` and `View Trip History` share the row below. Desktop order/layout remains unchanged. Action-type badges intentionally remain one restrained green style; no rainbow/severity meaning was introduced. Per-action summary counts were intentionally not added because the filtered page count plus Action Type filter is sufficient and avoids unnecessary grouped queries/dashboard clutter.
+- Completed the approved presentation-only refinement of `resources/views/admin/audit-logs/index.blade.php` after scanning AuditLogController, the complete AuditLog model/human-readable mappings, route, migration references, and every known log-writing workflow reference.
+- Preserved the same-barangay base query, archived relation visibility through `withTrashed`, action/date/search filters, newest-first ordering, 20-record pagination with query strings, available action types, all human-readable descriptions, print metadata/report behavior, and every stored log value.
+- Added the established local Audit icon/header, restrained bordered panels, clearer filter/actions layout, 44px controls, filtered page count, local action labels, long-activity wrapping, action-only hover, reduced-motion support, and mobile labeled audit cards.
+- Removed only the visible raw audit-log ID. The database ID and all relation IDs remain untouched; no log was created, updated, or deleted.
+- Offline audit: Audit Logs UI/icon has zero external URL/CDN references. Its complete design and print presentation use local Vite Bootstrap, scoped CSS, and inline SVG.
+- Verification passed: Blade cache, Admin Audit Logs route, Vite production build, whitespace check, eight visible table/mobile fields, external-reference scan, and empty controller/model/route/migration diff for this step.
+- Honest test limitation: the repository has many tests verifying that operational workflows create audit records, but no dedicated Admin Audit Logs page/filter test. No unrelated broad test suite was run for this presentation-only change; unchanged controller/model logic was inspected directly.
+- Manual browser check: no records/many records; each action type; exact date; searches by student/ID, driver, bus/plate, route, pickup point, and description; filter reset; pagination retention; archived relations; long descriptions; Print Logs; desktop and 360/390-412px mobile.
+- Next recommended Admin module: Announcement Management, scanned read-only first to preserve audience/notification behavior, archive lifecycle, validation, and same-barangay scope.
+
+ADMIN STUDENT FEEDBACK MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Feedback summary follow-up: replaced the filter-dependent `Shown` summary box with the missing `Dismissed` workflow status. The filtered count now appears beside `Active Feedback` as `N record(s) shown`, keeping five balanced boxes while honestly representing both the complete status workflow and current filter result.
+- Completed the approved presentation-only refinement of `resources/views/admin/feedback/index.blade.php` after scanning the complete Admin controller, StudentFeedback model, five routes, migrations, student web/mobile workflow, notification service references, and feedback regression tests.
+- Preserved same-barangay current/archived queries and all mutation lookups; subject/message search; category/status filters; four allowed statuses; status-change-only student notification; active same-barangay student recipient checks; archive/restore/permanent-delete behavior; CSRF, HTTP methods, submit guards, and database records.
+- Kept page-specific CSS inside the single Feedback Blade because it has no long sensitive script and no second page reusing the design. This intentionally avoids an unnecessary partial. Live Monitoring uses a style partial despite being one page because separating CSS keeps its very long Firebase/Google Maps JavaScript easier and safer to inspect without moving live behavior.
+- Added the established local Feedback icon/header, restrained bordered panels, counts derived only from already-loaded collections, 44px controls, status pills, long-message wrapping, mobile labeled cards, action-only hover, and reduced-motion support. The first count is labeled `Shown` because filters can narrow the current collection; no misleading total query was added.
+- Removed visible raw feedback IDs while retaining IDs in route targets and unique modal IDs. Replaced native Archive/Permanent Delete confirms with local Bootstrap modals; Restore remains a direct reversible action.
+- Offline audit: Feedback UI/icon has zero external URL/CDN references; complete design and modals use local Vite Bootstrap and inline SVG.
+- Verification passed: Blade cache, all five Feedback routes, Vite production build, whitespace/external/native-confirm scans, MobileStudentFeedbackTest 12 tests / 56 assertions, and feedback notification regression 4 tests / 24 assertions. Total focused result: 16 tests / 80 assertions. Pest emitted only the known sandbox result-cache warning after tests passed.
+- Manual browser check: empty/current/archived states; every category/status filter; subject/message search/reset; long names/messages; status update unchanged/changed; Archive/Cancel; Restore; Permanent Delete/Cancel; modal backdrop/scroll; desktop and 360/390-412px mobile.
+- Next recommended Admin module: Audit Logs, scanned read-only first to preserve same-barangay scope, filters, human-readable descriptions, and relation history.
+
+ADMIN OVERSPEED MONITORING UI REFINEMENT COMPLETED - 2026-08-02:
+- Completed the approved presentation-only refinement of `resources/views/admin/overspeed/index.blade.php` after scanning the controller, model, routes, migrations, driver detection flow references, and dedicated tests.
+- Preserved same-barangay summary/list filtering, driver/bus search, date presets/custom dates, 20-record pagination with query strings, authenticated barangay speed-limit ownership, whole-number 1-300 km/h validation, event records, future-detection wording, cooldown/detection behavior, notifications, coordinates, database, and all business logic.
+- Added the established local Admin header with the existing inline speedometer icon; retained the familiar circular road speed-limit sign; replaced the template-like gradient/heavy shadows with restrained local borders and a quieter background.
+- Improved Apply/Reset layout, minimum 44px controls, action-only desktop hover, reduced-motion support, and mobile labeled incident cards. Latitude/longitude remain visible but are visually secondary; no record value was removed.
+- Offline audit: Overspeed UI and its icon contain zero external URL/CDN references. Its complete Bootstrap design is available through the local Vite build. Whole redesigned-UI audit reconfirmed that basic page design/icons/assets are local; only Google Maps/Routes/marker images, Firebase/Firestore/FCM/Auth, Student QR CDN, and Driver QR CDN remain intentionally online-dependent features.
+- Verification passed: Blade cache, both Overspeed routes, Vite production build, whitespace check, external-reference scan, and `AdminOverspeedMonitoringTest` with 4 tests / 21 assertions. Pest emitted only the known sandbox result-cache permission warning after all tests passed.
+- Manual browser check: desktop and 360/390-412px; zero/many records; long driver/bus names; all presets and date combinations; search/reset; pagination retention; Save Limit success and invalid 0/301/decimal values; coordinates and status badges.
+- Next recommended Admin module: Student Feedback Management or Audit Logs, chosen one at a time after a read-only scan.
+
+ADMIN ANALYTICS VISUAL REFINEMENT COMPLETED - 2026-08-02:
+- Read-only scan confirmed Analytics validates Today/This Week/This Month/Custom ranges and applies the selected range to all server-computed charts, insights, exception records, driver compliance, bus utilization, and boarding-source summaries. Queries remain restricted to the logged-in admin's barangay.
+- Refined only `resources/views/admin/analytics/index.blade.php` presentation and the shared local SVG icon partial. No Analytics controller, model, route, migration, database, calculation, filter, print behavior, table value, or business logic was changed in this step.
+- Added the established Admin header with a local bar-chart icon, consistent low-shadow bordered cards, mobile 44px controls, balanced compact header actions, action-only hover, and reduced-motion support. Existing print CSS and all report content remain intact.
+- Replaced the shared Live Monitoring broadcast-only glyph with a more recognizable local inline SVG map pin plus signal waves. This changes icon presentation only.
+- Offline audit: Analytics has no external URL/CDN dependency; its Bootstrap UI, CSS charts/donuts, tables, and inline icons render from local project files. Live Monitoring's UI shell/icons also remain local, while the actual map/live position still intentionally requires Google Maps, Firebase modules/Auth/Firestore, configured credentials, and internet. The Google-hosted bus marker image also remains an online map asset.
+- Verification passed: Blade view compilation/cache, Admin Analytics route registration, Vite production build, whitespace check, and external-dependency scan.
+- Manual browser check: all four date ranges, invalid/missing custom dates, Reset, Print Report, empty/non-empty charts, long labels, missed-boardings table, driver compliance, bus utilization, QR/non-QR donut, desktop, 360px, and 390-412px mobile.
+- Next recommended Admin module: Overspeed Monitoring, scanned read-only first to preserve speed-limit update validation, filters, event records, and same-barangay restrictions.
+
+ADMIN LIVE MONITORING UI REFINEMENT COMPLETED - 2026-08-02:
+- Trip History follow-up: removed the remaining mobile left padding from the Morning/Afternoon route subtitle, so `School to barangay` and `Barangay to school` align with the left edge of the direction badge. No trip data or behavior changed.
+- Completed a presentation-only refinement of `resources/views/admin/live-monitoring/index.blade.php`, supported by `resources/views/partials/admin-live-monitoring-styles.blade.php`.
+- Read-only scan confirmed the controller restricts both bus selection and pickup points to the logged-in admin's barangay. The page performs no database mutation.
+- Added the established local Admin live icon/header, clearer bus-selection and live-data hierarchy, restrained borders, 44px controls, mobile pickup-point cards, and responsive map heights of 500px desktop, 330px mobile, and 290px compact mobile.
+- Preserved the controller, route, models, database, bus/route/pickup queries, Firebase custom-token request, Firebase Auth, Firestore document path/listener, Google Maps loading, route/pickup rendering, bus marker animation, and all existing JavaScript.
+- All 11 JavaScript-dependent element IDs remain present exactly once. Blade compilation and route checks passed.
+- Honest offline limitation: the new layout and inline SVG icon are local, but the live map and position updates still require Google Maps, Firebase modules/Auth, Firestore, valid configuration, and internet.
+- Manual browser check: no bus selected, valid/invalid barangay bus selection, no-route/no-pickup states, unavailable bus warning, live/no-live/error connection states, marker movement, desktop, 360px, and 390-412px widths.
+- Next recommended Admin module after this manual pass: Analytics, scanned read-only first because its filters, calculations, charts, compliance data, and exports must remain unchanged.
+
+ADMIN TRIP HISTORY UI REFINEMENT COMPLETED - 2026-08-02:
+- Mobile alignment follow-up: Direction badge and Barangay/School subtitle now share one right-column value stack; Completed and duration minutes share a centered stack; Boarded number and singular/plural student label share one right-column stack. No trip/query/data behavior changed. Blade cache and diff checks passed.
+- Completed the approved presentation-only refinement of `resources/views/admin/trip-history/index.blade.php` and `show.blade.php`, supported by `resources/views/partials/admin-trip-history-styles.blade.php`.
+- Read-only scan confirmed `AdminTripHistoryController` has only index/show behavior: same-barangay base query, same-barangay detail lookup, GET filters for date/bus/driver/direction, active-first ordering, 15-record pagination with query strings, and eager-loaded boarding relationships.
+- No controller, Trip/BoardingLog model, route, migration, database write, trip lifecycle, active-trip restriction, driver action, boarding confirmation, Firestore, Firebase, map, export, or business logic was changed.
+- Index now uses the established offline Admin design family: local inline History icon, restrained green header/panels, clearer GET filter area, user-facing Morning/Afternoon labels, Active/Completed/Needs Cleanup states, grouped bus/driver data, boarded count, and mobile labeled cards below 768px.
+- Detail now presents the raw trip ID only as a small troubleshooting reference, adds a structured read-only trip summary, and converts boarding records to mobile cards. Existing `scan_source` is shown as QR Scan or Manual Confirmation without changing stored values.
+- Missing optional relations display as unavailable/not recorded; active and invalid end-time states remain honestly represented. Pagination and all filter query values remain intact.
+- Offline check: no external URL/CDN or new JavaScript was introduced; Bootstrap/Vite and inline SVG provide the complete Trip History UI presentation offline.
+- Verification passed while MySQL/XAMPP was unavailable: Blade view cache, both Trip History routes, Vite production build, diff checks, no forbidden external/destructive markup, and direct runtime rendering of index/show using safe in-memory model objects (27,764 and 27,020 rendered bytes). Controller/model/route/migration diff remained empty.
+- MySQL connection refusal during the read-only real-data metrics query means the XAMPP MySQL service was stopped/unavailable, not that data was deleted. Start MySQL manually before browser testing; no service or database mutation was attempted.
+- Manual browser check after MySQL starts: unfiltered and filtered index; pagination retaining filters; active/completed/bad-time trips; Morning/Afternoon; missing optional relations; long names; detail with zero/multiple boardings; QR/manual method; desktop and 360/390-412px widths.
+- Next recommended Admin module: Live Monitoring or Analytics should not be mixed into this step. First complete the Trip History manual browser pass; then choose the next module deliberately.
+
+STOP-POINT WHOLE-SYSTEM SAFETY AUDIT COMPLETED - 2026-08-02:
+- Paused new UI work and performed read-only/static/isolated verification. No migrate, seed, refresh, reset, import, restore, archive, or delete command was run against the real database.
+- Confirmed PHPUnit forces `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:` and clears DB_URL; `tests/TestCase.php` independently aborts before RefreshDatabase if those exact safe values are absent.
+- Real MySQL counts before and after tests matched exactly: 11 users, 3 barangays, 3 students, 2 parents, 3 drivers, 3 buses, 5 routes, 7 pickup points, 4 schedules, 124 trips, 41 boarding logs.
+- Integrity checks all returned zero: Student/Parent/Driver profiles missing users, Drivers missing assigned buses, Buses missing routes, Pickup Points missing routes, and Schedules missing routes.
+- All 43 migrations report Ran; 187 non-vendor routes register; Composer validation passed; Vite production build passed; all Blade views compiled; 170 app/route/config/migration PHP files passed syntax lint; diff whitespace checks passed.
+- Full isolated suite: 364 tests passed directly; two accepted-upload assertions were blocked only by sandbox filesystem permissions. The full upload file was rerun with temporary test-storage permission and all 12 tests / 64 assertions passed. Combined functional result remains 366 tests / 1980 assertions.
+- Production-data runtime rendering succeeded for Admin Bus, Route, Pickup Point, Schedule, Driver, Student, and Parent index modules. Student/Parent CLI rendering required injecting the normal empty `$errors` session bag absent from direct CLI rendering; both then rendered successfully.
+- Local build manifest and expected CSS/JS asset files exist. No Bootstrap CDN reference or `CarbonCarbon` typo remains. Welcome placeholder contact values remain only inside the feature-switched contact markup and are not rendered while `PUBLIC_CONTACT_REQUESTS_ENABLED=false`.
+- Latest log review after the Schedule fix found no new production web error. Remaining newer entries were the read-only Tinker/PsySH sandbox history error and intentional testing-only FCM failure simulations.
+- Stop point: do not start Trip History/UI work until the user resumes. On resume, first manually reload Admin Schedules and the recently polished Admin modules in a real browser; then continue with Trip History read-only scan.
+
+PRODUCTION-MODE SCHEDULE 500 AND OFFLINE AUDIT - 2026-08-02:
+- The Admin Schedule 500 was a presentation-only typo in the new index (`CarbonCarbon` class reference), not a database/configuration failure. It was replaced with safe PHP time formatting; direct production-config view rendering succeeded afterward.
+- Current environment audit: `APP_ENV=production`, `APP_DEBUG=false`, `PUBLIC_CONTACT_REQUESTS_ENABLED=false`, MySQL active. These settings do not migrate, refresh, seed, or delete data.
+- Read-only count audit at that moment: 11 users, 3 barangays, 3 students, 2 parents, 3 drivers, 3 buses, 5 routes, 7 pickup points, 4 schedules, and 124 trips. This confirms the database was not wiped, but users/students/parents are below the post-recovery 15/5/3 snapshot; do not restore/merge without explicit user approval and a fresh backup because later removals may be intentional.
+- Offline audit: Bootstrap CSS/JS and all newly added SVG icons are local/offline. `xmlns="http://www.w3.org/2000/svg"` in inline SVG is a namespace declaration and does not make a network request.
+- Intentionally online dependencies remain: Google Maps/Routes; Firebase/Firestore/FCM/Auth browser modules; Driver `html5-qrcode` from unpkg; Student QR generator `qrcodejs` from cdnjs; remote Google map marker image URLs. Therefore basic UI/design works offline, but maps, live tracking, push/auth coordination, and both QR library functions are not yet guaranteed offline.
+- A separate dependency-localization step is required if QR generation/scanning must work offline. Do not mix that with current dashboard visual polishing without focused tests.
+
+ADMIN SCHEDULE MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Immediate production-mode render fix: corrected a presentation-only `CarbonCarbon` class typo in the new schedule index time display by using safe PHP time formatting. The 500 affected only page rendering; MySQL remained connected with 11 users and 4 schedules at verification time, and no records/migrations were changed.
+- Refined only `resources/views/admin/schedules/index.blade.php`, `create.blade.php`, and `edit.blade.php`, supported by `resources/views/partials/admin-schedule-management-styles.blade.php`.
+- Preserved ScheduleManagementController, Schedule model helpers, all eight routes, same-barangay route ownership, allowed outbound/return directions, at-least-one-day validation, arrival-after-departure validation, notes limits, change snapshots, student/parent notification behavior, archive/restore/force-delete, and database logic.
+- Removed raw schedule IDs from display. Current records prioritize schedule/route, Morning or Afternoon direction, active days, departure-to-arrival window, notes, and actions.
+- Added Current/Morning/Afternoon/Archived totals from already-loaded collections only.
+- Replaced native archive/permanent-delete confirms with local Bootstrap modals while retaining CSRF, HTTP methods, submit guards, pending text, and accurate notification wording.
+- Create/Edit retain every original field, name, old value, validation error, checkbox, and time conversion; added shared styling, larger touch-friendly day selectors, responsive actions, and pending Save/Update labels.
+- Mobile records render as labeled cards with 44px actions; static records remain stable while interaction feedback applies only to actual controls.
+- Verification passed: Blade cache/clear, all eight Admin Schedule routes, Vite production build, diff checks, and schedule NotificationEvent regression with 4 tests / 27 assertions. The known sandbox-only Pest result-cache warning appeared after successful tests.
+- Manual check: long schedule/route names, Morning/Afternoon, all weekday combinations, no-day error, arrival-before-departure error, notes, Create/Update pending text, Archive/Cancel/Restore/Permanent Delete, and 360/390-412px mobile.
+- Next recommended Admin module: Trip History / operational trip records, first read-only scanning active-trip restrictions, filters, direction/status presentation, and any export behavior.
+
+ADMIN PICKUP POINT MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/admin/pickup-points/index.blade.php`, `create.blade.php`, and `edit.blade.php`, supported by `resources/views/partials/admin-pickup-management-styles.blade.php`.
+- Preserved PickupPointManagementController, PickupPoint/RouteModel behavior, all eight routes, same-barangay ownership, unique active stop-order validation, 1-3000m radius validation, coordinate fields, route-path recalculation after all mutations, Google Routes fallback, map element IDs, and complete existing Create/Edit map JavaScript.
+- Removed raw pickup-point database IDs from the visible list. Current records prioritize pickup point, route and stop order, location state/coordinates, geofence radius, description, and actions.
+- Added Current/Routes Used/Archived totals from already-loaded collections only. A redundant `With Location` total was removed because properly configured pickup points are expected to have map coordinates; individual records still honestly show Location Set or Not Set.
+- Replaced native archive/permanent-delete confirms with local Bootstrap modals, including accurate route-recalculation and restore stop-order wording, while retaining CSRF/methods/submit guards/pending text.
+- Mobile records now render as labeled cards; map height reduces from 460px to 320px/285px, with 44px actions and reduced-motion support.
+- Verification passed: Blade cache/clear, all eight Admin Pickup Point routes, Vite production build, diff checks, and Mobile Student Route Detail regression with 7 tests / 36 assertions. The known sandbox-only Pest result-cache warning appeared after tests passed.
+- Honest limitation: layout/icons work offline, but map placement and road-path refresh require configured Google services/internet. Manually test stop-order conflicts, route changes, map click/radius updates, create/edit validation, archive/cancel/restore conflict/permanent delete, and mobile widths.
+- Next recommended Admin module: Schedule Management, separately preserving route/time/direction rules and downstream trip behavior.
+
+ADMIN ROUTE MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Route summary wording follow-up: simplified the totals to Current, Saved Paths, and Archived; removed the `Needs Path` summary. Per-record status now uses the easier terms Saved Path, Straight Preview, and Points Not Set without changing `routePathStatus()` or saved-polyline behavior.
+- Refined only Route Management presentation in `resources/views/admin/routes/index.blade.php`, `create.blade.php`, and `edit.blade.php`, supported by `resources/views/partials/admin-route-management-styles.blade.php`.
+- Preserved `RouteManagementController`, RouteModel, all eight routes, same-barangay authorization, coordinate validation, Google Routes refresh/failure fallback, saved polyline, pickup-point leg refresh, map element IDs, markers/radius rings, and existing Create/Edit JavaScript behavior.
+- Removed raw route database IDs from the visible list. Current records now prioritize route name, description, start/end coordinates, path readiness, and actions.
+- Added Current/Road Ready/Needs Path/Archived totals from already-loaded collections; no new queries or mutations.
+- Replaced native archive/permanent-delete confirms with local Bootstrap modals while preserving routes, CSRF, methods, submit guards, and pending text.
+- Mobile route records render as labeled cards and map height reduces to 320px/285px; buttons retain 44px tap targets and action-only feedback.
+- Create/Edit received consistent offline icon/header/panel styling and pending Save/Update text without changing any map scripting or external Google Maps requirement.
+- Verification passed: Blade cache/clear, all eight Admin Route routes, Vite production build, diff checks, and Mobile Student Route Detail regression with 7 tests / 36 assertions. Pest emitted only the known sandbox result-cache write warning after successful tests.
+- Honest limitation: Bootstrap/layout/icons work offline, but Google Maps and Google Routes still require internet and configured API access. Manually test Create/Edit map picking, saved path, fallback/error states, long route names/descriptions, all statuses, and archive/restore/permanent-delete on desktop and 360/390-412px mobile.
+- Next recommended Admin module: Pickup Point Management, handled separately because stop ordering, route ownership, geofence radius, coordinates/map selection, and trip/waiting behavior require focused preservation.
+
+ADMIN BUS MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/admin/buses/index.blade.php`, `create.blade.php`, and `edit.blade.php`, with final shared presentation/behavior partials `resources/views/partials/admin-bus-management-styles.blade.php` and `resources/views/partials/admin-bus-form-behavior.blade.php`.
+- Preserved `BusManagementController`, Bus/Route/Driver relationships, all eight routes, field names/old values/errors, plate normalization, same-barangay authorization, status-change notifications, archive/restore/permanent-delete behavior, and database schema.
+- Removed raw database IDs from the visible fleet list. Current mobile/desktop records group bus name with plate number, capacity, assigned route, operational status, notes, and actions.
+- Added compact Available/Maintenance/Unavailable/With Route/Archived totals calculated only from already-loaded same-barangay collections.
+- Replaced native archive/permanent-delete confirms with local Bootstrap modals while retaining CSRF, method spoofing, submit guards, and pending button text.
+- Create/Edit now use Vehicle Identification, Assignment and Availability, and Administrative Notes sections. Duplicate plate-normalization scripts were consolidated into one shared Blade partial; no new package or CDN was added.
+- Mobile below 768px uses labeled cards, 44px actions, stable non-interactive records, action-only press/hover feedback, and reduced-motion support.
+- Driver list follow-up: removed visible `Record #...` labels without changing stored IDs, and grouped assigned bus name/note in one mobile value block.
+- Bus form follow-up: Capacity now shows an `Optional` placeholder on Create/Edit; Plate Number remains blank and uses the existing helper text because the system accepts multiple permanent/conduction formats.
+- Verification passed: Blade view cache/clear, all eight Admin Bus routes, Vite production build, diff checks, and bus-focused NotificationEvent regression with 19 tests / 109 assertions. Pest emitted only a sandbox result-cache write warning after the tests passed.
+- Manual visual check remains: Bus index/create/edit at desktop, 360px, and 390-412px; long names/plates/routes/notes; each status; no-route/no-capacity states; plate typing/paste; validation; Create/Update pending text; Archive/Cancel/Restore/Permanent Delete modals.
+- Next recommended module: Route Management, scanned and refined separately because route locations, pickup-point/trip dependencies, same-barangay restrictions, and archive behavior need their own focused preservation and tests.
+
+ADMIN DRIVER MANAGEMENT UI REFINEMENT COMPLETED - 2026-08-02:
+- Refined the complete Driver Management Blade module only: `resources/views/admin/drivers/index.blade.php`, `create.blade.php`, and `edit.blade.php`.
+- Added final shared partials `resources/views/partials/admin-driver-management-styles.blade.php` and `resources/views/partials/admin-driver-form-behavior.blade.php` to remove duplicated Create/Edit CSS and JavaScript while preserving the exact contact/license normalization and password visibility behavior.
+- No `DriverManagementController`, Driver/User/Bus/Trip model, route, validation, password hashing, one-driver-per-bus restriction, same-barangay authorization, active-trip exception, token revocation, archive/restore/permanent-delete, or database behavior was changed.
+- Driver list now has a restrained offline Driver icon/header and compact Active/Inactive/Assigned/Unassigned/Archived totals calculated only from the already-loaded same-barangay collections.
+- Regrouped the active list into Driver, Contact, License, Bus Assignment, Status, and Actions. Archived records remain a separate stable section. Below 768px both tables render as labeled cards rather than horizontal tables.
+- Replaced native browser Archive and Permanent Delete confirmations with local Bootstrap modals. Archive clearly states it is restorable; Permanent Delete displays an irreversible warning. Existing routes, CSRF, method spoofing, submit guards, and pending text remain intact.
+- Create/Edit retain every original field/name/value/error/helper and now use four restrained sections: Account Information, Driver Credentials, Assignment and Status, and Administrative Notes. Save/Update/Cancel actions and all mobile fields use comfortable tap sizing.
+- Interaction remains action-only: restrained desktop hover, mobile press feedback, stable data panels, and reduced-motion support. Icons and modal behavior work offline through inline SVG and the local Bootstrap/Vite bundle.
+- Verification passed: Blade view cache/clear, Vite production build, eight Driver Management routes, diff whitespace checks, and 39 tests / 232 assertions across Privacy/FCM and Mobile Driver Trip regressions.
+- Honest visual limit: automated browser rendering remains unavailable. Manually inspect index/create/edit at desktop, 360px, and 390-412px; test long names/emails/license/bus labels, Active/Inactive/Assigned/Unassigned/Archived counts, password toggles, contact/license paste normalization, validation errors, bus conflicts, Save/Update pending states, Archive/Cancel/Restore/Permanent Delete modals, and active-trip deactivation behavior.
+- Mobile alignment follow-up: email and contact number are now grouped as one value block in Driver, Student, and Parent management cards, keeping both on the right/value side beneath the Contact label. Blade compilation and diff checks passed.
+- Next recommended Admin module is Bus Management, handled separately because bus status, route assignment, driver assignment, archive/restore, and active-trip restrictions need their own focused regression pass.
+
+ADMIN STUDENT AND PARENT REGISTRATION-REVIEW UI REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/admin/students/index.blade.php` and `resources/views/admin/parents/index.blade.php`, supported by the shared final style partial `resources/views/partials/admin-registration-review-styles.blade.php` and the existing offline admin icon partial.
+- No Student/Parent management controller, model, route, validation, mail, FCM/token revocation, private file authorization/storage, same-barangay filtering, approval/rejection behavior, or database logic was changed.
+- Both pages now share the Admin Dashboard visual language: calmer 14px panels, lighter shadows, a restrained green header, distinct Student/Parent offline SVG icons, keyboard focus, desktop pointer feedback, mobile press feedback, and reduced-motion support.
+- Added compact Total/Pending/Approved/Rejected summaries calculated only from each page's already-loaded same-barangay collection; no new query or record mutation was introduced.
+- Regrouped the same visible data from 9/10 wide columns into six clearer columns. No student/parent field, status, rejection reason, relationship, school detail, contact detail, record ID, or protected document link was removed.
+- Below 768px, records render as stacked labeled cards instead of relying on a horizontally scrolling table. Actions use 44px minimum tap targets and remain grouped per record.
+- Standardized Approve as green and Reject as outlined red; the required rejection-reason collapse and guarded Confirm Reject submit remain intact. Removed duplicate bottom Back to Dashboard links; Student Trip History remains available in the header.
+- Verification passed: Blade view cache/clear, Vite production build, diff whitespace checks, and `PrivacyAndFcmRegressionTest` with 23 tests / 146 assertions, covering same-barangay isolation, protected files, approval/rejection synchronization, and token revocation.
+- Honest visual limit: automated browser rendering remains unavailable. Manually inspect both pages on desktop, 360px, and 390-412px widths with pending, approved, rejected, long-name/email/file/rejection-reason records; open protected files; expand/cancel/submit rejection; approve; and confirm pending button text.
+- Search/status filters and pagination remain intentionally out of scope because they require controller/query behavior changes. Consider them as a separate production-readiness improvement if record volume will grow.
+- Mobile follow-up polish completed: each protected filename and its View File button are now wrapped as one value block, keeping the button aligned below the filename instead of dropping into the left label column.
+- Follow-up button alignment: shared registration-review buttons now use inline-flex centering with a controlled line-height, keeping `View File` and other short labels centered horizontally and vertically inside their pill outlines on desktop and mobile.
+- Replaced the inline Bootstrap rejection collapse with a centered Bootstrap modal on both pages. Opening Reject no longer expands the record card or pushes the page content downward. Each modal preserves the same POST route, CSRF token, required 1,000-character rejection reason, submit guard, and `Rejecting...` pending text.
+- The rejection modal uses the already-local Bootstrap 5.3.8 Vite bundle and therefore does not require internet access. No new CDN, package, script, route, controller, or database behavior was added.
+- Follow-up verification passed again: Blade view cache/clear, Vite production build, diff whitespace checks, and `PrivacyAndFcmRegressionTest` with 23 tests / 146 assertions.
+
+BARANGAY ADMIN MAIN DASHBOARD FOCUSED VISUAL REFINEMENT COMPLETED - 2026-08-02:
+- Refined only the main Barangay Admin dashboard presentation in `resources/views/dashboards/admin.blade.php` and added the reusable offline SVG partial `resources/views/partials/admin-dashboard-icon.blade.php`.
+- Preserved `DashboardController::adminDashboard()`, the `role:admin` route group, all same-barangay `barangay_id` query filters, counts, recent activity data, routes, links, permissions, management behavior, and database logic.
+- Replaced all visible two-letter dashboard placeholders (`ST`, `PA`, `DR`, `BU`, `RT`, `SC`, `PP`, `TR`, `AV`, `WR`, `AN`, `AL`, `TH`, `AY`, `OS`, `LM`, `SF`) and the `DATE` marker with consistent inline SVG icons. The icons require no CDN/package and remain available offline.
+- Reduced generic SaaS-style card weight using smaller 14px radii, lighter borders/shadows, a calmer hero, stable non-interactive overview/activity/announcement/feedback panels, and restrained hover only on linked management/tool cards.
+- Added mobile-visible press feedback to linked cards/buttons, 44px minimum mobile button height, keyboard focus visibility, and `prefers-reduced-motion` support. No information or action was removed.
+- Verification passed: old letter-placeholder scan, Blade view cache/clear, Vite production build, route listing, and diff whitespace checks. Full suite reached 359 passing tests; 7 upload tests were initially blocked only by sandbox folder permissions. The isolated permission-enabled rerun of the complete upload test file passed 12 tests / 64 assertions.
+- Honest visual limit: automated browser rendering remains unavailable in the current Windows environment. Manually review the Admin Dashboard at desktop, 360px, and 390-412px widths, including long admin/barangay names, all summary/module/tool cards, Recent Activity, Latest Announcements, and Latest Feedback.
+- Follow-up icon distinction: Student now uses a learner/graduation-cap symbol, Parent uses an adult-and-child symbol, and Driver uses a driver/steering-wheel symbol. Summary and Management cards intentionally reuse the same icon for the same entity, while the three roles are now visually distinct.
+- Next Admin work should remain module-by-module. Recommended next batch: Students and Parents list/approval pages because they share the same registration-review workflow. Do not redesign all Admin modules at once.
+
+DRIVER DASHBOARD FOCUSED VISUAL REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/driver/dashboard.blade.php`; no Driver controller, route, model, validation, trip, GPS/location, Firebase/Firestore, Maps, QR/non-QR boarding, waiting-state AJAX/polling, notification, authentication, or database logic was changed.
+- Replaced the visible `DATE`, `BUS`, `MAP`, `RUN`, `LOG`, and unavailable-state `BUS`/`QR` letter placeholders with consistent inline SVG calendar, bus, route, trip-time, boarding-log, and QR icons. These icons are embedded in Blade, add no dependency/CDN, and remain visible offline.
+- Reduced generic card radii and shadows and removed lift animation from non-clickable Driver summary cards.
+- Added restrained feedback to real Driver buttons only: desktop pointer hover uses a 3px lift and slightly stronger shadow; touch/active feedback uses a small press scale and brightness change. `prefers-reduced-motion` disables movement.
+- Improved small-phone usability with 44px minimum button height, slightly tighter horizontal page padding, a 360px tablet/mobile map, and a 320px map below 576px. Existing responsive tables, offcanvas navigation, element IDs, and section ordering remain intact.
+- Verification passed: no old Driver letter placeholders remain, Blade view cache/clear passed, Vite production build passed, diff whitespace check passed, and 50 Driver-focused tests passed with 276 assertions.
+- Honest visual limit: the available in-app browser could not start in the Windows environment (`CreateProcessWithLogonW` failure), so desktop/phone screenshot approval remains manual.
+- Manual browser checklist: Driver dashboard at desktop, 360px, and 390-412px; Start Trip with GPS allowed/denied; Correct Direction; Depart; End Trip; waiting response/Mark as Done; QR preview/confirm; non-QR preview/confirm; live map; responsive logs/tables; button press feedback; and Logout pending text.
+
+LOGOUT SUBMIT-GUARD INTEGRATION FIX COMPLETED - 2026-08-02:
+- A read-only completeness scan found 25 logout forms across the Laravel Blade UI. Every logout form still had `data-submit-guard="true"`, and every logout button still had `data-submitting-text="Logging out..."`; no logout button markup had been removed.
+- Root cause of the missing pending text on the main dashboards: `partials.logout-freshness` intentionally prevented the first native submit while awaiting Firebase sign-out, while `partials.submit-guard` correctly ignored already-cancelled submit events. The later direct Laravel form submission bypassed submit listeners, so the pending text was never applied.
+- Fixed only the shared frontend coordination:
+  - `resources/views/partials/submit-guard.blade.php` now exposes its existing guarded pending-state behavior through the local `submit-guard:activate` form event.
+  - `resources/views/partials/logout-freshness.blade.php` dispatches that event before the Firebase sign-out wait and final Laravel logout submission.
+- Laravel logout/session behavior, Firebase sign-out timing/fallback, routes, controllers, middleware, authentication rules, FCM, database, and dashboard business logic were not changed.
+- Parent and Student desktop brand alignment was rechecked and kept. There are no duplicate alignment rules. Both desktop logos are 46px; mobile header logos are 36px; offcanvas/menu logos are 52px. The small copy-container alignment rules are harmless and keep the two-line labels consistent.
+- Manual browser verification required: click Logout once from Student, Parent, Driver, Barangay Admin, Notifications, and Student QR on desktop/mobile; confirm `Logging out...` appears, the button disables, and normal logout completes.
+
+CURRENT EXECUTION PLAN - WELCOME REFINEMENT THEN HOSTINGER DEPLOYMENT - 2026-08-01:
+
+PARENT DASHBOARD FOCUSED VISUAL REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/parent/dashboard.blade.php`; existing Parent controller queries, parent-child linkage, same-barangay restrictions, read-only behavior, waiting-state polling, boarding context, Firebase/Firestore, Google Maps/ETA, routes, models, and database logic were not changed.
+- Preserved the pre-existing user edits in the dirty worktree that removed duplicate linked-student/name summary markup and added the mobile logout submit guard.
+- Replaced the `CH` and `BUS` letter placeholders with inline SVG child and bus icons, and added matching offline map and announcement icons to the relevant headers. No CDN or new icon package was added.
+- Reduced Parent card shadows/radii and kept non-interactive status, ETA, map, schedule/announcement content still. Added restrained desktop lift and mobile press feedback only to legitimate account/edit controls and mobile Notifications/Profile links.
+- Balanced the visible live summary as Bus Status + Speed. Existing raw latitude/longitude elements remain hidden with the same IDs because the live JavaScript updates them.
+- Reduced the Parent mobile map from 340px to 320px and preserved long-text wrapping, mobile offcanvas, responsive status stacking, and minimum button height.
+- Verification passed: Blade compilation/cache-clear, 12 Parent routes, 10 Parent status tests / 51 assertions, Vite production build, full guarded Laravel suite with 366 tests / 1980 assertions, and diff checks.
+- Real MySQL safety verification after the guarded full suite remained exactly 15 users.
+- Remaining visual check: approved Parent screenshots at 360px and 390-412px widths with active trip/live data, active Wait Request or I'm Here, boarding context, long child/bus/pickup names, map, and announcements.
+
+MYSQL TEST-RESET INCIDENT AND RECOVERY COMPLETED - 2026-08-02:
+- Incident cause: a stale `bootstrap/cache/config.php` contained the local/MySQL configuration when the first full Pest run started. The `phpunit.xml` testing SQLite environment was therefore bypassed, and Feature tests using `RefreshDatabase` recreated the real `school_service_monitoring` MySQL tables. This was an automated-test safety failure, not a dashboard/UI change and not caused merely by setting `APP_ENV=production` or disabling feature flags.
+- The empty/recreated main database was snapshotted to `database/backups/pre_recovery_empty_2026-08-02.sql` before recovery.
+- `school_service_monitoring_recovery_2026-07-12.sql` was imported first into the isolated `school_service_monitoring_recovery_stage_20260802` database and validated before the main database was touched.
+- Staging validation found 15 users, 3 barangays, 5 students, 3 parents, 3 drivers, 3 buses, 5 routes, 10 pickup points, 4 schedules, 124 trips, 54 boarding logs, and the related QR/waiting/notification/audit data. Core Student/Parent/Driver user and barangay orphan checks were all zero.
+- The recovered Sta. Lucia admin is present, active, approved, belongs to barangay 1, and its stored password matches the original seeded `password123` value.
+- The validated July 12 data was restored to the main `school_service_monitoring` database. A second verified snapshot is `database/backups/post_recovery_verified_2026-08-02.sql`.
+- All current migrations are marked Ran after recovery. Laravel application/config/view caches were cleared, and the main database still had 15 users after cleanup.
+- Permanent test protection was added:
+  - `phpunit.xml` now forces `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`, and an empty `DB_URL`.
+  - `tests/TestCase.php` validates those values during application creation and throws before `RefreshDatabase` if the test target is not testing/in-memory SQLite.
+  - A deliberate cached-local/MySQL simulation was run. The guard stopped the Feature test with `Unsafe test database blocked before RefreshDatabase`, and the real MySQL user count remained 15.
+- Full guarded suite passed after recovery: 366 tests / 1980 assertions.
+- The temporary staging database and rewritten staging SQL were removed after verification. The original July 12 recovery dump and both pre/post recovery snapshots remain.
+- Honest data limit: the newest verified backup is from July 12, so records created or changed after that backup are not guaranteed to be recoverable. No usable MariaDB binary log was found during the read-only recovery scan.
+- Required operational rule: never run `php artisan test` against a cached production/local configuration. The new guard should block it, but still clear config cache and confirm testing SQLite before test work. Never deploy the test suite or run it against the production database.
+
+STUDENT DASHBOARD FOCUSED VISUAL REFINEMENT COMPLETED - 2026-08-02:
+- Refined only `resources/views/student/dashboard.blade.php`; no Student controller, route, model, validation, polling, Firebase/Firestore, Maps, QR, waiting-state, feedback, or database logic was changed.
+- Replaced the visible `BUS`, `PIN`, `MAP`, `OK`, `REQ`, `SCH`, `ANN`, and `FB` letter placeholders with consistent inline SVG icons that require no CDN or new package and remain available offline.
+- Reduced generic card-hover movement, heavy shadows, and large radii while retaining restrained hover/tap feedback on actual buttons and Student action panels. Reduced-motion preferences are respected.
+- Simplified the live-tracking summary to show Trip Status and Speed plus the existing ETA/distance panels. Raw latitude and longitude are no longer visible to ordinary students, but their existing DOM IDs remain hidden so the live JavaScript update path is preserved.
+- Tightened Student mobile padding/radii and reduced the mobile map height from 360px to 320px. Existing offcanvas, forms, IDs, action states, and responsive Bootstrap structure remain intact.
+- Welcome-page mobile CSS was reviewed and left unchanged because it already stacks navigation/actions, compacts padding/type, and avoids hover-only motion on touch layouts.
+- Verification passed: Blade compilation/cache-clear, Vite production build, diff whitespace checks, and the full Laravel suite with 366 tests / 1980 assertions.
+- Remaining honest visual check: capture Student dashboard screenshots at desktop and phone width with an approved student, selected bus, active trip/live data, and both request actions visible. Automated browser startup remains unavailable in the current Windows tool environment.
+
+WELCOME-PAGE REFINEMENT COMPLETED - 2026-08-01:
+- Refined only `resources/views/welcome.blade.php`; no dashboard or backend implementation was changed.
+- Replaced the temporary `BUS`, `TR`, `QR`, and `BR` letter treatments with small inline SVG transport, location, QR, and barangay icons.
+- The icons are embedded in the Blade markup, require no CDN or new npm package, and remain visible offline.
+- Simplified the hero background, panel contents, shadows, radii, repeated badge treatment, hover movement, and marketing-style wording so the page feels more locally grounded and less like a generic SaaS template.
+- Preserved Student Registration, Parent Registration, Log In, Privacy, and the complete feature-switched Contact Request markup, routes, CSRF token, fields, validation display, and submission behavior.
+- Verification passed: Blade compilation, Vite production build, diff whitespace check, and the full Laravel suite with 366 tests / 1978 assertions.
+- Automated browser rendering could not be completed because the available Windows browser runtime failed to start. A desktop/mobile screenshot review is still required before the visual design is considered final.
+
+COMPLETED BEFORE THE NEXT DESIGN STEP:
+- Bootstrap 5.3.8 is now loaded locally through the existing Vite bundle for the shared dashboards, Notifications page, and both Privacy pages. No Bootstrap CDN references remain under `resources/views`.
+- Driver development/testing UI is environment-controlled:
+  - `APP_ENV=local` shows QR image-upload testing and the Driver Fallback Tracking Controls.
+  - `APP_ENV=production` does not render those testing controls.
+  - Production still renders the minimal hidden CSRF/location form required by normal Start Trip/live-location behavior; do not remove it.
+- Public Contact Requests now use a permanent independent feature switch instead of `APP_ENV`:
+  - config key: `features.public_contact_requests` in `config/features.php`.
+  - environment key: `PUBLIC_CONTACT_REQUESTS_ENABLED`.
+  - `true` renders the Welcome navigation link, Contact section/form, and footer link and allows submission.
+  - `false` removes the public Contact UI and makes direct `POST /contact-requests` submission return 404 without creating a record.
+  - Controllers, validation, database records, notifications, archive/restore behavior, and Super Admin Contact Requests inbox remain implemented.
+- Local development currently uses `PUBLIC_CONTACT_REQUESTS_ENABLED=true`; final defense/production should use `false` unless public barangay onboarding is deliberately approved.
+- The updated operator guide is `Development and Production Feature Guide.docx` in the project workspace and the owner's OneDrive Documents folder. The older misspelled guide remains only as a backup.
+- Verification after the feature-switch work passed: 366 tests and 1978 assertions.
+
+NEXT STEP - FOCUSED WELCOME-PAGE DESIGN REFINEMENT:
+- Work only on `resources/views/welcome.blade.php` and directly required shared brand/assets if a specific need is confirmed.
+- Goal: make the public page feel more human-designed, locally grounded, and easier to scan while remaining Bootstrap-only, responsive, accessible, and familiar to students/parents.
+- Preserve these permanent public actions and routes:
+  - Student Registration.
+  - Parent Registration.
+  - Log In.
+  - Privacy Notice & User Agreement.
+- Preserve the complete Contact Request markup and behavior behind `PUBLIC_CONTACT_REQUESTS_ENABLED`; do not delete the module while it is disabled for defense/production.
+- Proposed design changes, to be reviewed visually before implementation:
+  1. Simplify the hero and make the main message more specific to the actual barangay college school-service workflow.
+  2. Reduce repeated pill badges, excessive rounded cards, uniform shadows, hover lifting, and repetitive helper copy.
+  3. Remove or replace temporary letter-icon treatments such as `BUS`, `TR`, and `BR`; do not add a new icon dependency unless explicitly approved.
+  4. Combine or shorten overlapping feature/how-it-works explanations so the page does not repeat the same message.
+  5. Keep the established green/gold identity, readable contrast, mobile tap targets, and current registration/login hierarchy.
+  6. When Contact Requests are enabled locally, ensure that section remains visually balanced and never displays placeholder email/phone information in a production-facing configuration.
+- Not included in this next step:
+  - No dashboard redesign.
+  - No controller, route, model, migration, validation, authentication, Firebase, Firestore, FCM, Maps, QR, waiting-state, trip, or database changes.
+  - No Tailwind, Breeze UI, new frontend framework, or broad asset rewrite.
+- Required verification for the Welcome refinement:
+  - Desktop and mobile visual review.
+  - Test with `PUBLIC_CONTACT_REQUESTS_ENABLED=true` and `false`.
+  - Confirm Student Registration, Parent Registration, Log In, Privacy, and enabled Contact submission still work.
+  - Run `npm.cmd run build`, Blade cache/clear, route listing, scoped tests, full Laravel tests, and diff checks.
+
+AFTER WELCOME REFINEMENT - RELEASE READINESS GATE:
+1. Freeze broad visual changes. Fix only confirmed defects found during manual testing.
+2. Perform a production-like local rehearsal with:
+   - `APP_ENV=production`
+   - `APP_DEBUG=false`
+   - `PUBLIC_CONTACT_REQUESTS_ENABLED=false` unless onboarding is approved.
+3. Manually test every web role on desktop and mobile:
+   - Student, Parent, Driver, Barangay Admin, and Super Admin.
+   - Login/logout, privacy acceptance, registrations, approvals, wait requests, driver responses, trip start/end/direction, live maps, QR and non-QR boarding, notifications, archives/restores, and same-barangay restrictions.
+4. Retest Firebase Auth, Firestore rules/live tracking, FCM foreground/background delivery, Google Maps/Routes behavior, and real-device permissions on the final HTTPS domain/configuration.
+5. Confirm the production scheduler/cron runs `php artisan schedule:run` so delayed-bus notifications can execute.
+6. Review deployment secrets and restrictions without exposing them:
+   - MySQL credentials, APP_KEY, APP_URL, mail, Firebase service account path, Firebase web values, Maps/Routes keys, allowed domains, and production logging.
+7. Back up the local MySQL database and private uploads before migration/deployment.
+8. Build final Vite assets and confirm `public/build/manifest.json` points to the intended current files.
+9. Run final release checks:
+   - `composer validate --no-check-publish`
+   - `npm.cmd run build`
+   - `php artisan test`
+   - `php artisan route:list --except-vendor`
+   - `php artisan migrate:status`
+   - Blade cache/clear and deployment cache rehearsal.
+
+FINAL HOSTINGER DEPLOYMENT SEQUENCE - DO NOT START UNTIL THE RELEASE READINESS GATE PASSES:
+1. Confirm the Hostinger plan supports the required PHP version/extensions, Laravel document-root arrangement, SSH/Composer workflow, cron jobs, and persistent writable storage.
+2. Create the production MySQL database/user and import or migrate the approved data using a verified backup/restore procedure.
+3. Deploy the Laravel application with the web root pointing safely to `public`; do not expose `.env`, storage, private uploads, vendor internals, or the project root.
+4. Configure the production `.env`, generate/use the correct APP_KEY, keep `APP_DEBUG=false`, and set `PUBLIC_CONTACT_REQUESTS_ENABLED` deliberately.
+5. Install production Composer dependencies, deploy the built Vite assets, link storage only where appropriate, set writable permissions for `storage` and `bootstrap/cache`, and run migrations deliberately.
+6. Run Laravel production cache commands only after the final environment values are correct.
+7. Configure HTTPS/domain redirects, Hostinger cron/scheduler, mail, Firebase authorized domains/rules, FCM, and Google API domain restrictions.
+8. Perform hosted smoke tests for every role and critical workflow before real implementation use.
+9. Confirm backups, recovery steps, logs, scheduler execution, and rollback access before declaring deployment complete.
+
+CURRENT STOP POINT:
+- Do not deploy yet.
+- The next approved work item is the focused Welcome-page design refinement and visual review described above.
+- After that step passes verification, continue with the release readiness gate, then Hostinger deployment.
+
+LATEST ARCHIVE WORDING CLEANUP - 2026-07-30:
+- Soft-delete user-facing wording now uses Archive/Archived instead of Delete/Deleted where records can be restored.
+- Barangay Admin module pages updated: buses, routes, drivers, pickup points, schedules, announcements, and student feedback.
+- Super Admin management page updated: barangay and barangay-admin soft-delete actions now say Archive, and the restore section is labeled Archived Records.
+- Controller flash messages for soft-delete actions now say archived successfully / cannot archive where appropriate.
+- Permanent delete wording and behavior intentionally remain as Permanent Delete / permanently deleted.
+- Internal Laravel route/controller method names such as `destroy`, internal variables like `$deletedBuses`, and database field `deleted_at` were intentionally not renamed because they are conventional soft-delete implementation details and changing them would be unnecessary risk.
+- Contact Requests already used Archive/Archived wording and were not changed.
+- No database, route, model, authorization, same-barangay filtering, restore behavior, permanent delete behavior, dashboard business logic, or Flutter code changed.
+
+LATEST BARANGAY ADMIN ANALYTICS CLEANUP - 2026-07-29:
+- Analytics now focuses on date-filtered operational charts, tables, and system insights.
+- Removed the duplicate all-time System Overview, Latest Overspeed Incidents, Student Feedback Summary, and Latest Audit Activity sections.
+- Physically removed the old Blade-commented duplicate markup from the analytics page so no dead source clutter remains.
+- Removed only controller queries, compact variables, and model imports that served those sections.
+- Preserved same-barangay filtering and all overspeed chart, wait-request, boarding, route/trip, missed-boarding, driver-compliance, bus-utilization, and QR/non-QR analytics formulas.
+- Barangay Admin Dashboard, Overspeed Monitoring, Student Feedback, and Audit Logs modules were not changed.
+
 PROJECT:
 School Service Monitoring System
 
@@ -1991,3 +2377,158 @@ IMPLEMENTED - FLUTTER GUARDED ROAD-FOLLOW MARKER ANIMATION:
   - Confirm large GPS jumps still snap instead of animating a fake long route.
   - Test both outbound and return trip directions.
   - Confirm wait request, I'm Here, QR, driver response, ETA display, and pickup marker taps still work.
+
+IMPLEMENTED - LARAVEL WEB SUBMIT GUARD PHASE 2B:
+- Phase 2B extends the existing submit guard to admin/superadmin action forms that can be double-clicked, such as approve/reject/delete/restore/permanent-delete/archive/read.
+- Scope intentionally stayed frontend/Blade-only:
+  - No controllers, routes, models, database, validation rules, authorization, QR, maps, trip controls, notifications, or business logic changed.
+  - Logout forms were intentionally not touched.
+- Updated shared partial:
+  - `resources/views/partials/submit-guard.blade.php`
+  - The guard now exits early if the submit event is already cancelled, so confirmation-dialog cancel actions do not lock buttons.
+- Admin action forms now guarded:
+  - `resources/views/admin/students/index.blade.php`: student approve/reject.
+  - `resources/views/admin/parents/index.blade.php`: parent approve/reject.
+  - `resources/views/admin/buses/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/routes/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/drivers/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/pickup-points/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/schedules/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/announcements/index.blade.php`: delete/restore/permanent delete.
+  - `resources/views/admin/feedback/index.blade.php`: soft delete/restore/permanent delete.
+- Superadmin action forms now guarded:
+  - `resources/views/superadmin/management.blade.php`: barangay/admin delete/restore/permanent delete.
+  - `resources/views/superadmin/contact-requests/index.blade.php`: mark as read/archive.
+  - `resources/views/superadmin/contact-requests/archived.blade.php`: restore/permanent delete.
+  - The two standalone contact-request pages now include `partials.submit-guard`.
+- Verification:
+  - PHP syntax checks passed for the shared partial and all touched Blade files.
+  - Admin/superadmin POST-form scan confirms the only unguarded POST forms in this scope are logout forms.
+  - `php artisan view:cache`, `php artisan view:clear`, and `php artisan route:list --except-vendor` passed.
+  - `git diff --check` only reported existing Windows CRLF warnings, not logic/syntax errors.
+- Manual browser test recommendation:
+  - Double-click approve/reject/delete/restore/archive actions and confirm only one submit is sent.
+  - Cancel a confirmation dialog and confirm the button does not remain disabled.
+  - Confirm successful actions still redirect/show flash messages as before.
+
+IMPLEMENTED - LARAVEL WEB LOGOUT SUBMIT-GUARD POLISH:
+- Logout forms now use the shared submit guard for visual double-click protection.
+- Behavior:
+  - Before submit, Logout works normally.
+  - After submit starts, the Logout button is disabled and shows `Logging out...`.
+  - This is UI-only polish; Laravel logout/session behavior remains the source of truth.
+  - Existing Firebase logout freshness helper remains unchanged and still performs Firebase sign-out before native Laravel logout submit where included.
+- Scope intentionally not changed:
+  - No routes, controllers, middleware, authentication logic, database, FCM token logic, trip logic, QR, maps, or dashboard business behavior changed.
+- Updated logout shells/pages:
+  - `resources/views/layouts/app.blade.php`
+  - `resources/views/driver/dashboard.blade.php`
+  - `resources/views/student/dashboard.blade.php`
+  - `resources/views/parent/dashboard.blade.php`
+  - `resources/views/notifications/index.blade.php`
+  - `resources/views/profile/edit.blade.php`
+  - `resources/views/privacy/accept.blade.php`
+  - `resources/views/auth/verify-email.blade.php`
+  - `resources/views/student/qr/index.blade.php`
+  - `resources/views/superadmin/management.blade.php`
+  - `resources/views/superadmin/barangay-summary.blade.php`
+  - `resources/views/superadmin/contact-requests/index.blade.php`
+  - `resources/views/superadmin/contact-requests/archived.blade.php`
+  - `resources/views/dashboards/super-admin.blade.php`
+- Standalone pages that needed the shared guard include now include `partials.submit-guard`.
+- Manual browser test recommendation:
+  - Open desktop and mobile menus for each role and click Logout once.
+  - Confirm the clicked Logout button changes to `Logging out...` and cannot be clicked repeatedly.
+  - Confirm user still lands on the normal logged-out/login page.
+
+IMPLEMENTED - DRIVER DASHBOARD BUTTON GUARD POLISH:
+- Driver dashboard trip/action buttons were polished without changing backend behavior.
+- Full-page trip forms now use the shared submit guard:
+  - Correct Direction -> `Correcting...`
+  - Depart for Barangay Route -> `Departing...`
+  - End Trip -> `Ending...`
+- Start Trip keeps its custom GPS permission flow instead of using the generic guard:
+  - If location permission is already granted, it shows `Starting...` and blocks duplicate submits.
+  - If location permission is still needed, it shows `Checking location...` while requesting GPS.
+  - If GPS is denied/unsupported, the button restores instead of getting stuck.
+- Driver AJAX actions keep existing fetch behavior but now show clearer pending text:
+  - Wait response -> `Submitting...`
+  - Mark as Done -> `Marking...`
+  - QR token preview -> `Checking...`
+  - QR/Non-QR confirm -> `Confirming...`
+  - Non-QR fallback preview -> `Reviewing...`
+- Scope intentionally not changed:
+  - No controllers, routes, database, validation, trip rules, QR rules, wait-request rules, maps, notifications, FCM, Firestore, or driver dashboard layout redesign changed.
+- Manual browser test recommendation:
+  - Start Trip with location already allowed.
+  - Start Trip when browser asks location permission, then deny once and confirm the button restores.
+  - Correct Direction, Depart, and End Trip should disable after click and show action-specific text.
+  - Submit wait response, Mark as Done, QR preview/confirm, and Non-QR preview/confirm should keep AJAX behavior and restore correctly after an error.
+
+IMPLEMENTED - DRIVER DASHBOARD HERO PROFILE CHIP CLEANUP:
+- Removed the duplicate right-side profile chip from the driver dashboard hero/topbar.
+- Reason:
+  - The hero already says `Welcome back, {Driver}.`
+  - The removed chip repeated the same driver initial/name/role in the same visual area.
+- Scope intentionally not changed:
+  - No routes, controllers, authentication, profile page, logout, trip controls, maps, QR, notifications, wait requests, database, or mobile behavior changed.
+  - Driver profile/account navigation remains available through the existing header/menu links.
+- Related redundancy scan:
+  - Mobile/header avatar and desktop nav role pill still exist as navigation/account context, not the same hero display chip.
+  - Bus/route/direction details still appear in both summary and active-trip context where useful; do not remove without a separate UI review.
+
+IMPLEMENTED - PARENT DASHBOARD REDUNDANT STUDENT DISPLAY CLEANUP:
+- Removed duplicate student display blocks from the parent dashboard:
+  - Removed the hero-side `Linked Student` name/status block because the hero text already says which student is being monitored and the child status card shows status.
+  - Removed the `Student Name` mini-card inside Child Status Summary because the card heading already shows the student name.
+- Scope intentionally not changed:
+  - No controllers, routes, parent/student linking logic, waiting-state polling, live map, ETA, notifications, auth, database, or mobile behavior changed.
+  - The JS status badge updater already safely skips missing hero badge elements, so removing the hero badge does not break status polling.
+- Remaining parent dashboard details kept:
+  - Student ID, current status, wait pickup point, last boarding pickup/time, bus/trip/route/driver context.
+
+IMPLEMENTED - STUDENT DASHBOARD HERO REDUNDANCY CLEANUP:
+- Removed the duplicate hero `Student` badge from the approved Student dashboard hero.
+- Kept one clear green `Approved` badge beside the date and kept the `My QR` action in the hero.
+- Cleaned the hero greeting punctuation for a more formal demo/panel look.
+- Scope intentionally not changed:
+  - No controllers, routes, auth, QR generation, wait request / I'm Here behavior, selected-bus logic, live map, ETA, notifications, database, or mobile behavior changed.
+- Remaining student dashboard details kept:
+  - Student ID, bus status, driver, ETA, pickup details, selected bus, live tracking, QR access, request controls, feedback/status, announcements, and schedule context.
+
+IMPLEMENTED - BARANGAY ADMIN DASHBOARD HERO REDUNDANCY CLEANUP:
+- Removed the hero-side barangay badge from the Barangay Admin dashboard and kept the date as a compact DATE chip.
+- Reason:
+  - The shared admin topbar already shows the admin account and barangay context.
+  - The date/time chip remains useful lightweight context and does not duplicate the topbar.
+  - Keeping the hero focused on the greeting and admin responsibility avoids repeating nearby identity/location information.
+- Scope intentionally not changed:
+  - No controllers, routes, counts, summary cards, management modules, system tools, recent activity, announcements, feedback, mobile menu behavior, notifications, database, or admin business logic changed.
+- Remaining Barangay Admin dashboard details kept:
+  - Welcome greeting, dashboard purpose copy, summary counts, management modules, system overview, recent activity, system tools, latest announcements, and latest feedback.
+
+IMPLEMENTED - BARANGAY ADMIN ANALYTICS CSS-ONLY DONUT POLISH:
+- Converted only two existing analytics cards from horizontal progress bars to compact CSS-only donut breakdowns:
+  - Wait Request Status Breakdown.
+  - QR vs Non-QR Boarding.
+- Scope intentionally stayed UI/Blade-only:
+  - No controller, route, model, database, query, same-barangay filter, formula, insight text source, analytics computation, or backend behavior changed.
+  - No JavaScript chart library or new dependency was added.
+- The cards still use the existing counts from the controller and compute display percentages in Blade.
+- Existing System Insight boxes remain below the charts.
+- Empty-state behavior remains for QR vs Non-QR when there are no boarding records.
+- Follow-up polish:
+  - Donut size and spacing were slightly tightened to reduce vertical space.
+  - QR vs Non-QR still keeps QR and Non-QR visible as the real comparison, but hides the `Other Sources` legend row when its count is 0 to avoid panel/demo confusion.
+  - Progress/bar chart spacing was slightly tightened:
+    - shared progress bar height changed from 12px to 9px.
+    - progress-list chart gaps changed from `gap-3` to `gap-2`.
+    - overspeed day chart minimum height and item width were reduced slightly.
+  - Overspeed-by-driver historical labels now include archived driver names:
+    - active linked driver: `{Driver Name}`.
+    - soft-deleted/archived driver: `{Driver Name} (Archived)`.
+    - permanently deleted/missing driver record: `Deleted Driver Record`.
+- Manual browser test recommendation:
+  - Open Barangay Admin Analytics with records and confirm both donut charts render with matching counts and percentages.
+  - Change the date range and confirm the donuts still match the filtered counts.
+  - Check mobile width and confirm legends wrap cleanly.

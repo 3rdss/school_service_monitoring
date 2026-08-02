@@ -22,6 +22,7 @@ Thumbs.db
 
 # Local database backups / phpMyAdmin exports
 /*.sql
+/database/backups/*.sql
 
 /public/hot
 /public/mix-manifest.json

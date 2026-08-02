@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Accept Privacy Notice & User Agreement</title>
     @include('partials.brand-head')
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    @vite('resources/js/app.js')
     <style>
         :root {
             --site-green: #14532d;
@@ -204,16 +204,16 @@
                 </div>
 
                 <div class="d-flex flex-column flex-sm-row gap-2">
-                    <form method="POST" action="{{ route('privacy.accept.store') }}">
+                    <form method="POST" action="{{ route('privacy.accept.store') }}" data-submit-guard="true">
                         @csrf
-                        <button type="submit" class="btn btn-system-green rounded-pill px-4">
+                        <button type="submit" class="btn btn-system-green rounded-pill px-4" data-submitting-text="Continuing...">
                             I Agree & Continue
                         </button>
                     </form>
 
-                    <form method="POST" action="{{ route('logout') }}">
+                    <form method="POST" action="{{ route('logout') }}" data-submit-guard="true">
                         @csrf
-                        <button type="submit" class="btn btn-outline-secondary rounded-pill px-4">
+                        <button type="submit" class="btn btn-outline-secondary rounded-pill px-4" data-submitting-text="Logging out...">
                             Log Out
                         </button>
                     </form>
@@ -223,5 +223,6 @@
     </main>
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
+    @include('partials.submit-guard')
 </body>
 </html>

@@ -40,7 +40,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('parent.registration.update') }}" enctype="multipart/form-data">
+                        <form method="POST" action="{{ route('parent.registration.update') }}" enctype="multipart/form-data" data-submit-guard="true">
                             @csrf
                             @method('PUT')
 
@@ -175,6 +175,7 @@
         </div>
     </div>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>

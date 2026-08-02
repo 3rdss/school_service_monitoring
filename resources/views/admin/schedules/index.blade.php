@@ -1,156 +1,24 @@
 @extends('layouts.app')
-
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <h1 class="mb-1">Schedule Management</h1>
-            <p class="text-muted mb-0">Manage schedules for your barangay only.</p>
-        </div>
-        <a href="{{ route('admin.schedules.create') }}" class="btn btn-success ms-auto">
-            Create Schedule
-        </a>
-    </div>
-
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Active Schedules</strong>
-        </div>
-        <div class="card-body">
-            @if ($schedules->isEmpty())
-                <p class="mb-0 text-muted">No schedules found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Schedule Name</th>
-                                <th>Trip Direction</th>
-                                <th>Route</th>
-                                <th>Days</th>
-                                <th>Departure</th>
-                                <th>Arrival</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($schedules as $schedule)
-                                <tr>
-                                    <td>{{ $schedule->id }}</td>
-                                    <td>{{ $schedule->schedule_name }}</td>
-                                    <td>{{ $schedule->tripDirectionLabel() }}</td>
-                                    <td>{{ $schedule->route?->route_name ?? '—' }}</td>
-                                    <td>{{ $schedule->activeDaysText() }}</td>
-                                    <td>{{ \Carbon\Carbon::createFromFormat('H:i:s', $schedule->departure_time)->format('h:i A') }}</td>
-                                    <td>{{ \Carbon\Carbon::createFromFormat('H:i:s', $schedule->arrival_time)->format('h:i A') }}</td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <a href="{{ route('admin.schedules.edit', $schedule) }}" class="btn btn-sm btn-warning">
-                                                Edit
-                                            </a>
-
-                                            <form action="{{ route('admin.schedules.destroy', $schedule) }}" method="POST" onsubmit="return confirm('Delete this schedule?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger">
-                                                    Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                @if ($schedule->notes)
-                                    <tr>
-                                        <td></td>
-                                        <td colspan="7">
-                                            <strong>Notes:</strong> {{ $schedule->notes }}
-                                        </td>
-                                    </tr>
-                                @endif
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Deleted Schedules</strong>
-        </div>
-        <div class="card-body">
-            @if ($deletedSchedules->isEmpty())
-                <p class="mb-0 text-muted">No deleted schedules found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Schedule Name</th>
-                                <th>Trip Direction</th>
-                                <th>Route</th>
-                                <th>Days</th>
-                                <th>Deleted At</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($deletedSchedules as $schedule)
-                                <tr>
-                                    <td>{{ $schedule->id }}</td>
-                                    <td>{{ $schedule->schedule_name }}</td>
-                                    <td>{{ $schedule->tripDirectionLabel() }}</td>
-                                    <td>{{ $schedule->route?->route_name ?? '—' }}</td>
-                                    <td>{{ $schedule->activeDaysText() }}</td>
-                                    <td>{{ $schedule->deleted_at }}</td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <form action="{{ route('admin.schedules.restore', $schedule->id) }}" method="POST">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    Restore
-                                                </button>
-                                            </form>
-
-                                            <form action="{{ route('admin.schedules.forceDelete', $schedule->id) }}" method="POST" onsubmit="return confirm('Permanently delete this schedule? This cannot be undone.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-dark">
-                                                    Permanent Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                @if ($schedule->notes)
-                                    <tr>
-                                        <td></td>
-                                        <td colspan="6">
-                                            <strong>Notes:</strong> {{ $schedule->notes }}
-                                        </td>
-                                    </tr>
-                                @endif
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div>
-        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-            Back to Dashboard
-        </a>
-    </div>
+@php
+    $morningCount=$schedules->where('trip_direction','outbound')->count();
+    $afternoonCount=$schedules->where('trip_direction','return')->count();
+@endphp
+@include('partials.admin-schedule-management-styles')
+<div class="schedule-management container py-4 py-lg-5">
+    @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+    <div class="schedule-management-header card mb-4"><div class="card-body p-4"><div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+        <div class="d-flex align-items-start gap-3"><div class="schedule-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon',['name'=>'schedule'])</div><div><div class="text-uppercase small fw-bold text-success mb-1">Service Timetable</div><h1 class="h3 fw-bold mb-2">Schedule Management</h1><p class="text-muted mb-0">Manage route schedules, service days, trip direction, and expected times.</p></div></div>
+        <div class="d-flex flex-column flex-sm-row gap-2"><a href="{{ route('admin.schedules.create') }}" class="btn btn-success">Create Schedule</a><a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a></div>
+    </div></div></div>
+    <div class="schedule-management-summary mb-4"><div class="schedule-management-stat"><div class="schedule-management-stat-label">Current</div><div class="schedule-management-stat-value">{{ $schedules->count() }}</div></div><div class="schedule-management-stat"><div class="schedule-management-stat-label">Morning</div><div class="schedule-management-stat-value text-success">{{ $morningCount }}</div></div><div class="schedule-management-stat"><div class="schedule-management-stat-label">Afternoon</div><div class="schedule-management-stat-value text-primary">{{ $afternoonCount }}</div></div><div class="schedule-management-stat"><div class="schedule-management-stat-label">Archived</div><div class="schedule-management-stat-value text-danger">{{ $deletedSchedules->count() }}</div></div></div>
+    <section class="schedule-management-panel card mb-4"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Schedules</h2><p class="small text-muted mb-0">Active timetable records shown newest first.</p></div>
+    @if($schedules->isEmpty())<div class="text-center text-muted py-5">No current schedules found.</div>@else<div class="schedule-management-table-wrap"><table class="schedule-management-table table align-middle"><thead><tr><th>Schedule</th><th>Direction</th><th>Active Days</th><th>Time</th><th>Notes</th><th>Actions</th></tr></thead><tbody>
+    @foreach($schedules as $schedule)<tr><td data-label="Schedule"><div><div class="fw-bold">{{ $schedule->schedule_name }}</div><div class="small text-muted mt-1">{{ $schedule->route?->route_name ?? 'Route unavailable' }}</div></div></td><td data-label="Direction">@if($schedule->trip_direction==='outbound')<span class="schedule-management-direction bg-success-subtle text-success">Morning Trip</span><div class="small text-muted mt-1">Barangay to school</div>@else<span class="schedule-management-direction bg-primary-subtle text-primary">Afternoon Trip</span><div class="small text-muted mt-1">School to barangay</div>@endif</td><td data-label="Active Days"><span class="fw-semibold">{{ $schedule->activeDaysText() }}</span></td><td data-label="Time"><div><div class="fw-semibold">{{ date('g:i A', strtotime($schedule->departure_time)) }}</div><div class="small text-muted mt-1">to {{ date('g:i A', strtotime($schedule->arrival_time)) }}</div></div></td><td data-label="Notes"><div class="small text-break">{{ $schedule->notes ?: 'No notes' }}</div></td><td data-label="Actions"><div class="schedule-management-actions d-flex flex-column gap-2"><a href="{{ route('admin.schedules.edit',$schedule) }}" class="btn btn-outline-success btn-sm w-100">Edit Schedule</a><button type="button" class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#archiveSchedule{{ $schedule->id }}">Archive</button></div></td></tr>@endforeach
+    </tbody></table></div>@endif</div></section>
+    <section class="schedule-management-panel card"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Archived Schedules</h2><p class="small text-muted mb-0">Restore a timetable or permanently remove it when no longer required.</p></div>
+    @if($deletedSchedules->isEmpty())<div class="text-center text-muted py-4">No archived schedules found.</div>@else<div class="schedule-management-table-wrap"><table class="schedule-management-table table align-middle"><thead><tr><th>Schedule</th><th>Direction</th><th>Active Days</th><th>Archived At</th><th>Actions</th></tr></thead><tbody>@foreach($deletedSchedules as $schedule)<tr><td data-label="Schedule"><div><div class="fw-bold">{{ $schedule->schedule_name }}</div><div class="small text-muted mt-1">{{ $schedule->route?->route_name ?? 'Route unavailable' }}</div></div></td><td data-label="Direction">{{ $schedule->tripDirectionLabel() }}</td><td data-label="Active Days">{{ $schedule->activeDaysText() }}</td><td data-label="Archived At"><span class="small">{{ $schedule->deleted_at?->format('M d, Y h:i A') ?? '—' }}</span></td><td data-label="Actions"><div class="schedule-management-actions d-flex flex-column gap-2"><form action="{{ route('admin.schedules.restore',$schedule->id) }}" method="POST" data-submit-guard="true">@csrf<button type="submit" class="btn btn-success btn-sm w-100" data-submitting-text="Restoring...">Restore</button></form><button type="button" class="btn btn-outline-dark btn-sm w-100" data-bs-toggle="modal" data-bs-target="#deleteSchedule{{ $schedule->id }}">Permanent Delete</button></div></td></tr>@endforeach</tbody></table></div>@endif</div></section>
+    @foreach($schedules as $schedule)<div class="modal fade" id="archiveSchedule{{ $schedule->id }}" tabindex="-1" aria-labelledby="archiveScheduleTitle{{ $schedule->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.schedules.destroy',$schedule) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Archive Schedule</div><h2 class="modal-title h5 fw-bold" id="archiveScheduleTitle{{ $schedule->id }}">{{ $schedule->schedule_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><p class="mb-0">This schedule will be archived and users may receive a schedule update. You can restore it later.</p></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger" data-submitting-text="Archiving...">Archive Schedule</button></div></form></div></div></div>@endforeach
+    @foreach($deletedSchedules as $schedule)<div class="modal fade" id="deleteSchedule{{ $schedule->id }}" tabindex="-1" aria-labelledby="deleteScheduleTitle{{ $schedule->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.schedules.forceDelete',$schedule->id) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Permanent Delete</div><h2 class="modal-title h5 fw-bold" id="deleteScheduleTitle{{ $schedule->id }}">{{ $schedule->schedule_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><div class="alert alert-danger mb-0"><strong>This cannot be undone.</strong> The archived schedule will be permanently removed.</div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-dark" data-submitting-text="Deleting...">Delete Permanently</button></div></form></div></div></div>@endforeach
 </div>
 @endsection

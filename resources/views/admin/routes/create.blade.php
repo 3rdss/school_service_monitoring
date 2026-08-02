@@ -1,15 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Create Route</h1>
-        <p class="text-muted mb-0">Create a new route for your barangay.</p>
-    </div>
+@include('partials.admin-route-management-styles')
+<div class="route-management container py-4 py-lg-5">
+    <div class="route-management-header card mb-4"><div class="card-body p-4"><div class="d-flex align-items-start gap-3">
+        <div class="route-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon', ['name' => 'route'])</div>
+        <div><div class="text-uppercase small fw-bold text-success mb-1">New Trip Path</div><h1 class="h3 fw-bold mb-2">Create Route</h1><p class="text-muted mb-0">Name the route and set its start and end points on the map.</p></div>
+    </div></div></div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.routes.store') }}" method="POST">
+    <div class="route-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.routes.store') }}" method="POST" data-submit-guard="true">
                 @csrf
 
                 <div class="row g-3">
@@ -127,9 +128,9 @@
                     </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Save Route</button>
-                    <a href="{{ route('admin.routes.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="mt-4 d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Saving Route...">Save Route</button>
+                    <a href="{{ route('admin.routes.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

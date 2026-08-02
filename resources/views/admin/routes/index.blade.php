@@ -1,166 +1,38 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <h1 class="mb-1">Route Management</h1>
-            <p class="text-muted mb-0">Manage routes for your barangay only.</p>
-        </div>
-        <a href="{{ route('admin.routes.create') }}" class="btn btn-success ms-auto">
-            Create Route
-        </a>
+@php
+    $readyCount = $routes->filter(fn ($route) => $route->routePathStatus() === 'road_following_ready')->count();
+@endphp
+@include('partials.admin-route-management-styles')
+<div class="route-management container py-4 py-lg-5">
+    @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
+    <div class="route-management-header card mb-4"><div class="card-body p-4"><div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+        <div class="d-flex align-items-start gap-3"><div class="route-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon', ['name' => 'route'])</div><div><div class="text-uppercase small fw-bold text-success mb-1">Trip Paths</div><h1 class="h3 fw-bold mb-2">Route Management</h1><p class="text-muted mb-0">Manage route details, map coordinates, and saved road-following paths.</p></div></div>
+        <div class="d-flex flex-column flex-sm-row gap-2"><a href="{{ route('admin.routes.create') }}" class="btn btn-success">Create Route</a><a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a></div>
+    </div></div></div>
+    <div class="route-management-summary mb-4" aria-label="Route record totals">
+        <div class="route-management-stat"><div class="route-management-stat-label">Current</div><div class="route-management-stat-value">{{ $routes->count() }}</div></div>
+        <div class="route-management-stat"><div class="route-management-stat-label">Saved Paths</div><div class="route-management-stat-value text-success">{{ $readyCount }}</div></div>
+        <div class="route-management-stat"><div class="route-management-stat-label">Archived</div><div class="route-management-stat-value text-danger">{{ $deletedRoutes->count() }}</div></div>
     </div>
-
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Active Routes</strong>
-        </div>
-        <div class="card-body">
-            @if ($routes->isEmpty())
-                <p class="mb-0 text-muted">No routes found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Route Name</th>
-                                <th>Description</th>
-                                <th>Start / End Coordinates</th>
-                                <th>Route Path Status</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($routes as $route)
-                                <tr>
-                                    <td>{{ $route->id }}</td>
-                                    <td>{{ $route->route_name }}</td>
-                                    <td>{{ $route->route_description ?: '—' }}</td>
-                                    <td>
-                                        <div class="small">
-                                            <div>
-                                                <strong>Start:</strong>
-                                                @if (!is_null($route->start_latitude) && !is_null($route->start_longitude))
-                                                    {{ $route->start_latitude }}, {{ $route->start_longitude }}
-                                                @else
-                                                    —
-                                                @endif
-                                            </div>
-                                            <div>
-                                                <strong>End:</strong>
-                                                @if (!is_null($route->end_latitude) && !is_null($route->end_longitude))
-                                                    {{ $route->end_latitude }}, {{ $route->end_longitude }}
-                                                @else
-                                                    —
-                                                @endif
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        @if ($route->routePathStatus() === 'road_following_ready')
-                                            <span class="badge bg-success">Road-Following Ready</span>
-                                            <div class="small text-muted mt-1">
-                                                Saved polyline is available.
-                                            </div>
-                                        @elseif ($route->routePathStatus() === 'straight_fallback_only')
-                                            <span class="badge bg-warning text-dark">Straight Fallback Only</span>
-                                            <div class="small text-muted mt-1">
-                                                Coordinates exist, but no saved polyline yet.
-                                            </div>
-                                        @else
-                                            <span class="badge bg-secondary">Missing Coordinates</span>
-                                            <div class="small text-muted mt-1">
-                                                Saved path cannot be generated yet.
-                                            </div>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <a href="{{ route('admin.routes.edit', $route) }}" class="btn btn-sm btn-warning">
-                                                Edit
-                                            </a>
-
-                                            <form action="{{ route('admin.routes.destroy', $route) }}" method="POST" onsubmit="return confirm('Delete this route?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger">
-                                                    Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Deleted Routes</strong>
-        </div>
-        <div class="card-body">
-            @if ($deletedRoutes->isEmpty())
-                <p class="mb-0 text-muted">No deleted routes found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Route Name</th>
-                                <th>Description</th>
-                                <th>Deleted At</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($deletedRoutes as $route)
-                                <tr>
-                                    <td>{{ $route->id }}</td>
-                                    <td>{{ $route->route_name }}</td>
-                                    <td>{{ $route->route_description ?: '—' }}</td>
-                                    <td>{{ $route->deleted_at }}</td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <form action="{{ route('admin.routes.restore', $route->id) }}" method="POST">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    Restore
-                                                </button>
-                                            </form>
-
-                                            <form action="{{ route('admin.routes.forceDelete', $route->id) }}" method="POST" onsubmit="return confirm('Permanently delete this route? This cannot be undone.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-dark">
-                                                    Permanent Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div>
-        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-            Back to Dashboard
-        </a>
-    </div>
+    <section class="route-management-panel card mb-4"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Routes</h2><p class="small text-muted mb-0">Check route information and whether a saved road-following path is ready.</p></div>
+    @if($routes->isEmpty())<div class="text-center text-muted py-5">No current routes found for this barangay.</div>@else
+    <div class="route-management-table-wrap"><table class="route-management-table table align-middle"><thead><tr><th>Route</th><th>Description</th><th>Start and End</th><th>Path Status</th><th>Actions</th></tr></thead><tbody>
+    @foreach($routes as $route)<tr>
+        <td data-label="Route"><div class="fw-bold">{{ $route->route_name }}</div></td>
+        <td data-label="Description"><div class="small text-break">{{ $route->route_description ?: 'No description' }}</div></td>
+        <td data-label="Start and End"><div class="small"><div><strong>Start:</strong> {{ !is_null($route->start_latitude) && !is_null($route->start_longitude) ? $route->start_latitude.', '.$route->start_longitude : 'Not set' }}</div><div class="mt-1"><strong>End:</strong> {{ !is_null($route->end_latitude) && !is_null($route->end_longitude) ? $route->end_latitude.', '.$route->end_longitude : 'Not set' }}</div></div></td>
+        <td data-label="Path Status">@if($route->routePathStatus()==='road_following_ready')<span class="route-management-status bg-success-subtle text-success">Saved Path</span><div class="small text-muted mt-1">Road-following path available</div>@elseif($route->routePathStatus()==='straight_fallback_only')<span class="route-management-status bg-warning-subtle text-warning-emphasis">Straight Preview</span><div class="small text-muted mt-1">Save again to refresh the road path</div>@else<span class="route-management-status bg-secondary-subtle text-secondary">Points Not Set</span><div class="small text-muted mt-1">Set the start and end points</div>@endif</td>
+        <td data-label="Actions"><div class="route-management-actions d-flex flex-column gap-2"><a href="{{ route('admin.routes.edit',$route) }}" class="btn btn-outline-success btn-sm w-100">Edit Route</a><button type="button" class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#archiveRoute{{ $route->id }}">Archive</button></div></td>
+    </tr>@endforeach</tbody></table></div>@endif</div></section>
+    <section class="route-management-panel card"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Archived Routes</h2><p class="small text-muted mb-0">Restore a route or permanently remove it when no longer required.</p></div>
+    @if($deletedRoutes->isEmpty())<div class="text-center text-muted py-4">No archived routes found.</div>@else
+    <div class="route-management-table-wrap"><table class="route-management-table table align-middle"><thead><tr><th>Route</th><th>Description</th><th>Archived At</th><th>Actions</th></tr></thead><tbody>@foreach($deletedRoutes as $route)<tr>
+        <td data-label="Route"><div class="fw-bold">{{ $route->route_name }}</div></td><td data-label="Description"><div class="small text-break">{{ $route->route_description ?: 'No description' }}</div></td><td data-label="Archived At"><span class="small">{{ $route->deleted_at?->format('M d, Y h:i A') ?? '—' }}</span></td>
+        <td data-label="Actions"><div class="route-management-actions d-flex flex-column gap-2"><form action="{{ route('admin.routes.restore',$route->id) }}" method="POST" data-submit-guard="true">@csrf<button type="submit" class="btn btn-success btn-sm w-100" data-submitting-text="Restoring...">Restore</button></form><button type="button" class="btn btn-outline-dark btn-sm w-100" data-bs-toggle="modal" data-bs-target="#deleteRoute{{ $route->id }}">Permanent Delete</button></div></td>
+    </tr>@endforeach</tbody></table></div>@endif</div></section>
+    @foreach($routes as $route)<div class="modal fade" id="archiveRoute{{ $route->id }}" tabindex="-1" aria-labelledby="archiveRouteTitle{{ $route->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.routes.destroy',$route) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Archive Route</div><h2 class="modal-title h5 fw-bold" id="archiveRouteTitle{{ $route->id }}">{{ $route->route_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><p class="mb-0">This route will move to Archived Routes. You can restore it later.</p></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger" data-submitting-text="Archiving...">Archive Route</button></div></form></div></div></div>@endforeach
+    @foreach($deletedRoutes as $route)<div class="modal fade" id="deleteRoute{{ $route->id }}" tabindex="-1" aria-labelledby="deleteRouteTitle{{ $route->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.routes.forceDelete',$route->id) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Permanent Delete</div><h2 class="modal-title h5 fw-bold" id="deleteRouteTitle{{ $route->id }}">{{ $route->route_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><div class="alert alert-danger mb-0"><strong>This cannot be undone.</strong> The archived route will be permanently removed.</div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-dark" data-submitting-text="Deleting...">Delete Permanently</button></div></form></div></div></div>@endforeach
 </div>
 @endsection

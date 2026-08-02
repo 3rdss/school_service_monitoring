@@ -1,15 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Edit Schedule</h1>
-        <p class="text-muted mb-0">Update schedule details for your barangay.</p>
-    </div>
+@include('partials.admin-schedule-management-styles')
+<div class="schedule-management container py-4 py-lg-5">
+    <div class="schedule-management-header card mb-4"><div class="card-body p-4"><div class="d-flex align-items-start gap-3">
+        <div class="schedule-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon',['name'=>'schedule'])</div>
+        <div><div class="text-uppercase small fw-bold text-success mb-1">Timetable Record</div><h1 class="h3 fw-bold mb-2">Edit {{ $schedule->schedule_name }}</h1><p class="text-muted mb-0">Update its route, direction, service days, and expected travel time.</p></div>
+    </div></div></div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.schedules.update', $schedule) }}" method="POST">
+    <div class="schedule-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.schedules.update', $schedule) }}" method="POST" data-submit-guard="true">
                 @csrf
                 @method('PUT')
 
@@ -150,9 +151,9 @@
                     </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Update Schedule</button>
-                    <a href="{{ route('admin.schedules.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="mt-4 d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Updating Schedule...">Update Schedule</button>
+                    <a href="{{ route('admin.schedules.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

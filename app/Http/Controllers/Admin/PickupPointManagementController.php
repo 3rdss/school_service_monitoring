@@ -193,7 +193,7 @@ class PickupPointManagementController extends Controller
 
         return redirect()
             ->route('admin.pickup-points.index')
-            ->with('success', $this->routePathMessage('Pickup point deleted successfully.', $routePathRefreshed));
+            ->with('success', $this->routePathMessage('Pickup point archived successfully.', $routePathRefreshed));
     }
 
     public function restore(int $pickupPointId, GoogleRoutesService $googleRoutesService): RedirectResponse

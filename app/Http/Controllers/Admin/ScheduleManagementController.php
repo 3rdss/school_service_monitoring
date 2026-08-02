@@ -218,7 +218,7 @@ class ScheduleManagementController extends Controller
 
         return redirect()
             ->route('admin.schedules.index')
-            ->with('success', 'Schedule deleted successfully.');
+            ->with('success', 'Schedule archived successfully.');
     }
 
     public function restore(int $scheduleId): RedirectResponse
@@ -341,7 +341,7 @@ class ScheduleManagementController extends Controller
 
         return match ($action) {
             'created' => "The {$directionLabel} schedule is now available. Refresh your dashboard to see the latest schedule.",
-            'deleted' => "The {$directionLabel} schedule is no longer active. Refresh your dashboard to see the latest schedule.",
+            'deleted' => "The {$directionLabel} schedule was archived and is no longer active. Refresh your dashboard to see the latest schedule.",
             'restored' => "The {$directionLabel} schedule is available again. Refresh your dashboard to see the latest schedule.",
             default => "The {$directionLabel} schedule has changed. Refresh your dashboard to see the latest schedule.",
         };

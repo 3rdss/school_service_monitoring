@@ -1,140 +1,24 @@
 @extends('layouts.app')
-
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <h1 class="mb-1">Pickup Point Management</h1>
-            <p class="text-muted mb-0">Manage pickup points for your barangay only.</p>
-        </div>
-        <a href="{{ route('admin.pickup-points.create') }}" class="btn btn-success ms-auto">
-            Create Pickup Point
-        </a>
-    </div>
-
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
-    @if (session('error'))
-        <div class="alert alert-danger">{{ session('error') }}</div>
-    @endif
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Active Pickup Points</strong>
-        </div>
-        <div class="card-body">
-            @if ($pickupPoints->isEmpty())
-                <p class="mb-0 text-muted">No pickup points found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Pickup Point Name</th>
-                                <th>Route</th>
-                                <th>Stop Order</th>
-                                <th>Latitude</th>
-                                <th>Longitude</th>
-                                <th>Radius (m)</th>
-                                <th>Description</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($pickupPoints as $pickupPoint)
-                                <tr>
-                                    <td>{{ $pickupPoint->id }}</td>
-                                    <td>{{ $pickupPoint->pickup_point_name }}</td>
-                                    <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->stop_order }}</td>
-                                    <td>{{ $pickupPoint->latitude ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->longitude ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->radius_meters ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->pickup_point_description ?: '—' }}</td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <a href="{{ route('admin.pickup-points.edit', $pickupPoint) }}" class="btn btn-sm btn-warning">
-                                                Edit
-                                            </a>
-                                            <form action="{{ route('admin.pickup-points.destroy', $pickupPoint) }}" method="POST" onsubmit="return confirm('Delete this pickup point?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger">
-                                                    Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Deleted Pickup Points</strong>
-        </div>
-        <div class="card-body">
-            @if ($deletedPickupPoints->isEmpty())
-                <p class="mb-0 text-muted">No deleted pickup points found.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ID</th>
-                                <th>Pickup Point Name</th>
-                                <th>Route</th>
-                                <th>Stop Order</th>
-                                <th>Deleted At</th>
-                                <th style="width: 220px;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($deletedPickupPoints as $pickupPoint)
-                                <tr>
-                                    <td>{{ $pickupPoint->id }}</td>
-                                    <td>{{ $pickupPoint->pickup_point_name }}</td>
-                                    <td>{{ $pickupPoint->route?->route_name ?? '—' }}</td>
-                                    <td>{{ $pickupPoint->stop_order }}</td>
-                                    <td>{{ $pickupPoint->deleted_at }}</td>
-                                    <td>
-                                        <div class="d-flex gap-2 flex-wrap">
-                                            <form action="{{ route('admin.pickup-points.restore', $pickupPoint->id) }}" method="POST">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    Restore
-                                                </button>
-                                            </form>
-                                            <form action="{{ route('admin.pickup-points.forceDelete', $pickupPoint->id) }}" method="POST" onsubmit="return confirm('Permanently delete this pickup point? This cannot be undone.');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-dark">
-                                                    Permanent Delete
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div>
-        <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
-            Back to Dashboard
-        </a>
-    </div>
+@php
+    $routeCount = $pickupPoints->pluck('route_model_id')->filter()->unique()->count();
+@endphp
+@include('partials.admin-pickup-management-styles')
+<div class="pickup-management container py-4 py-lg-5">
+    @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
+    <div class="pickup-management-header card mb-4"><div class="card-body p-4"><div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+        <div class="d-flex align-items-start gap-3"><div class="pickup-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon',['name'=>'pickup'])</div><div><div class="text-uppercase small fw-bold text-success mb-1">Route Stops</div><h1 class="h3 fw-bold mb-2">Pickup Point Management</h1><p class="text-muted mb-0">Manage ordered stops, map locations, and pickup geofence areas.</p></div></div>
+        <div class="d-flex flex-column flex-sm-row gap-2"><a href="{{ route('admin.pickup-points.create') }}" class="btn btn-success">Create Pickup Point</a><a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a></div>
+    </div></div></div>
+    <div class="pickup-management-summary mb-4"><div class="pickup-management-stat"><div class="pickup-management-stat-label">Current</div><div class="pickup-management-stat-value">{{ $pickupPoints->count() }}</div></div><div class="pickup-management-stat"><div class="pickup-management-stat-label">Routes Used</div><div class="pickup-management-stat-value text-success">{{ $routeCount }}</div></div><div class="pickup-management-stat"><div class="pickup-management-stat-label">Archived</div><div class="pickup-management-stat-value text-danger">{{ $deletedPickupPoints->count() }}</div></div></div>
+    <section class="pickup-management-panel card mb-4"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Pickup Points</h2><p class="small text-muted mb-0">Stops are listed by route and stop order.</p></div>
+    @if($pickupPoints->isEmpty())<div class="text-center text-muted py-5">No current pickup points found.</div>@else<div class="pickup-management-table-wrap"><table class="pickup-management-table table align-middle"><thead><tr><th>Pickup Point</th><th>Route and Order</th><th>Location</th><th>Radius</th><th>Description</th><th>Actions</th></tr></thead><tbody>
+    @foreach($pickupPoints as $point)<tr><td data-label="Pickup Point"><div class="fw-bold">{{ $point->pickup_point_name }}</div></td><td data-label="Route and Order"><div><div class="fw-semibold">{{ $point->route?->route_name ?? 'Route unavailable' }}</div><div class="small text-muted mt-1">Stop {{ $point->stop_order }}</div></div></td><td data-label="Location">@if(!is_null($point->latitude)&&!is_null($point->longitude))<div><span class="pickup-management-location bg-success-subtle text-success">Location Set</span><div class="small text-muted mt-1 text-break">{{ $point->latitude }}, {{ $point->longitude }}</div></div>@else<span class="pickup-management-location bg-secondary-subtle text-secondary">Not Set</span>@endif</td><td data-label="Radius"><span class="fw-semibold">{{ $point->radius_meters }} meters</span></td><td data-label="Description"><div class="small text-break">{{ $point->pickup_point_description ?: 'No description' }}</div></td><td data-label="Actions"><div class="pickup-management-actions d-flex flex-column gap-2"><a href="{{ route('admin.pickup-points.edit',$point) }}" class="btn btn-outline-success btn-sm w-100">Edit Pickup Point</a><button type="button" class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#archivePoint{{ $point->id }}">Archive</button></div></td></tr>@endforeach
+    </tbody></table></div>@endif</div></section>
+    <section class="pickup-management-panel card"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Archived Pickup Points</h2><p class="small text-muted mb-0">Restore a stop when its order remains available, or remove it permanently.</p></div>
+    @if($deletedPickupPoints->isEmpty())<div class="text-center text-muted py-4">No archived pickup points found.</div>@else<div class="pickup-management-table-wrap"><table class="pickup-management-table table align-middle"><thead><tr><th>Pickup Point</th><th>Previous Route</th><th>Stop Order</th><th>Archived At</th><th>Actions</th></tr></thead><tbody>@foreach($deletedPickupPoints as $point)<tr><td data-label="Pickup Point"><div class="fw-bold">{{ $point->pickup_point_name }}</div></td><td data-label="Previous Route">{{ $point->route?->route_name ?? 'Route unavailable' }}</td><td data-label="Stop Order">{{ $point->stop_order }}</td><td data-label="Archived At"><span class="small">{{ $point->deleted_at?->format('M d, Y h:i A') ?? '—' }}</span></td><td data-label="Actions"><div class="pickup-management-actions d-flex flex-column gap-2"><form action="{{ route('admin.pickup-points.restore',$point->id) }}" method="POST" data-submit-guard="true">@csrf<button type="submit" class="btn btn-success btn-sm w-100" data-submitting-text="Restoring...">Restore</button></form><button type="button" class="btn btn-outline-dark btn-sm w-100" data-bs-toggle="modal" data-bs-target="#deletePoint{{ $point->id }}">Permanent Delete</button></div></td></tr>@endforeach</tbody></table></div>@endif</div></section>
+    @foreach($pickupPoints as $point)<div class="modal fade" id="archivePoint{{ $point->id }}" tabindex="-1" aria-labelledby="archivePointTitle{{ $point->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.pickup-points.destroy',$point) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Archive Pickup Point</div><h2 class="modal-title h5 fw-bold" id="archivePointTitle{{ $point->id }}">{{ $point->pickup_point_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><p class="mb-0">This stop will move to Archived Pickup Points and its route path will be refreshed. You can restore it later if the stop order is still available.</p></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger" data-submitting-text="Archiving...">Archive</button></div></form></div></div></div>@endforeach
+    @foreach($deletedPickupPoints as $point)<div class="modal fade" id="deletePoint{{ $point->id }}" tabindex="-1" aria-labelledby="deletePointTitle{{ $point->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form action="{{ route('admin.pickup-points.forceDelete',$point->id) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<div class="modal-header"><div><div class="small text-danger fw-bold text-uppercase mb-1">Permanent Delete</div><h2 class="modal-title h5 fw-bold" id="deletePointTitle{{ $point->id }}">{{ $point->pickup_point_name }}</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><div class="alert alert-danger mb-0"><strong>This cannot be undone.</strong> The archived pickup point will be permanently removed and its route path recalculated.</div></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-dark" data-submitting-text="Deleting...">Delete Permanently</button></div></form></div></div></div>@endforeach
 </div>
 @endsection

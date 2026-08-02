@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Notifications</title>
     @include('partials.brand-head')
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    @vite('resources/js/app.js')
     <style>
         body {
             min-height: 100vh;
@@ -152,9 +152,9 @@
                 <a href="{{ route('dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('notifications.index') }}" class="btn btn-light btn-sm">Notifications</a>
 
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm" data-submitting-text="Logging out...">Logout</button>
                 </form>
             </div>
         </div>
@@ -193,20 +193,39 @@
                                 <p class="mb-0 notification-body">{{ $notification->body }}</p>
                             </div>
 
-                            <form
-                                method="POST"
-                                action="{{ route('notifications.dismiss', $notification) }}"
-                                class="mb-0 align-self-start flex-shrink-0"
-                                onsubmit="return confirm('Remove this notification from your inbox? This only hides it from this page.');"
+                            <button
+                                type="button"
+                                class="btn btn-sm remove-inbox-btn align-self-start flex-shrink-0"
+                                data-bs-toggle="modal"
+                                data-bs-target="#removeNotificationModal{{ $notification->id }}"
+                                aria-label="Remove {{ $notification->title }} from inbox"
                             >
-                                @csrf
-                                <button type="submit" class="btn btn-sm remove-inbox-btn">
-                                    <span class="remove-inbox-icon" aria-hidden="true">&times;</span>
-                                    <span>Remove from Inbox</span>
-                                </button>
-                            </form>
+                                <span class="remove-inbox-icon" aria-hidden="true">&times;</span>
+                                <span>Remove</span>
+                            </button>
                         </div>
                     </article>
+
+                    <div class="modal fade" id="removeNotificationModal{{ $notification->id }}" tabindex="-1" aria-labelledby="removeNotificationLabel{{ $notification->id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h2 class="modal-title fs-5" id="removeNotificationLabel{{ $notification->id }}">Remove notification?</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    This hides "{{ $notification->title }}" from your inbox only. It does not delete the official notification record.
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <form method="POST" action="{{ route('notifications.dismiss', $notification) }}" data-submit-guard="true">
+                                        @csrf
+                                        <button type="submit" class="btn btn-danger" data-submitting-text="Removing...">Remove</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 @empty
                     <div class="text-center text-muted py-5">
                         <h2 class="h5 fw-bold text-dark mb-2">No notifications yet.</h2>
@@ -221,7 +240,7 @@
         </div>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.logout-freshness')

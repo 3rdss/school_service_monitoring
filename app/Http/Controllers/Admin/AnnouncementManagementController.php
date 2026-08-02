@@ -110,7 +110,7 @@ class AnnouncementManagementController extends Controller
 
         return redirect()
             ->route('admin.announcements.index')
-            ->with('success', 'Announcement deleted successfully.');
+            ->with('success', 'Announcement archived successfully.');
     }
 
     public function restore(int $announcementId): RedirectResponse

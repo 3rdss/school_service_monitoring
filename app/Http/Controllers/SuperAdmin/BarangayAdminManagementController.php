@@ -98,14 +98,14 @@ class BarangayAdminManagementController extends Controller
         if ($linkedAdminsCount > 0) {
             return redirect()
                 ->route('superadmin.management')
-                ->with('error', 'Cannot delete barangay because it still has linked admin accounts.');
+                ->with('error', 'Cannot archive barangay because it still has linked admin accounts.');
         }
 
         $barangay->delete();
 
         return redirect()
             ->route('superadmin.management')
-            ->with('success', 'Barangay deleted successfully.');
+            ->with('success', 'Barangay archived successfully.');
     }
 
     public function restoreBarangay(int $id): RedirectResponse
@@ -221,7 +221,7 @@ class BarangayAdminManagementController extends Controller
         if ($remainingAdminsInBarangay < 1) {
             return redirect()
                 ->route('superadmin.management')
-                ->with('error', 'Cannot delete this admin because each barangay must have at least one admin.');
+                ->with('error', 'Cannot archive this admin because each barangay must have at least one admin.');
         }
 
         $admin->delete();
@@ -229,7 +229,7 @@ class BarangayAdminManagementController extends Controller
 
         return redirect()
             ->route('superadmin.management')
-            ->with('success', 'Barangay admin deleted successfully.');
+            ->with('success', 'Barangay admin archived successfully.');
     }
 
     public function restoreAdmin(int $id): RedirectResponse

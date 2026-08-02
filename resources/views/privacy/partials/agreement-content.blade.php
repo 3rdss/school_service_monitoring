@@ -113,15 +113,17 @@
     </div>
 </section>
 
-<section class="privacy-section">
-    <div class="d-flex gap-3">
-        <span class="privacy-section-icon">9</span>
-        <div>
-            <h2 class="fw-bold mb-2">Contact Request Privacy Notice</h2>
-            <p class="mb-0">
-                When a visitor submits the public contact form, the provided contact details and message are used
-                only to respond to the request and discuss possible system access or support.
-            </p>
+@if (config('features.public_contact_requests'))
+    <section class="privacy-section">
+        <div class="d-flex gap-3">
+            <span class="privacy-section-icon">9</span>
+            <div>
+                <h2 class="fw-bold mb-2">Contact Request Privacy Notice</h2>
+                <p class="mb-0">
+                    When a visitor submits the public contact form, the provided contact details and message are used
+                    only to respond to the request and discuss possible system access or support.
+                </p>
+            </div>
         </div>
-    </div>
-</section>
+    </section>
+@endif

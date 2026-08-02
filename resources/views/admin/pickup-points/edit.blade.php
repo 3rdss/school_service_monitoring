@@ -1,15 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="mb-3">
-        <h1 class="mb-1">Edit Pickup Point</h1>
-        <p class="text-muted mb-0">Update pickup point location and radius using route context.</p>
-    </div>
+@include('partials.admin-pickup-management-styles')
+<div class="pickup-management container py-4 py-lg-5">
+    <div class="pickup-management-header card mb-4"><div class="card-body p-4"><div class="d-flex align-items-start gap-3">
+        <div class="pickup-management-icon" aria-hidden="true">@include('partials.admin-dashboard-icon',['name'=>'pickup'])</div>
+        <div><div class="text-uppercase small fw-bold text-success mb-1">Route Stop</div><h1 class="h3 fw-bold mb-2">Edit {{ $pickupPoint->pickup_point_name }}</h1><p class="text-muted mb-0">Update its route order, pickup location, and geofence radius.</p></div>
+    </div></div></div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="{{ route('admin.pickup-points.update', $pickupPoint) }}" method="POST">
+    <div class="pickup-management-panel card">
+        <div class="card-body p-4">
+            <form action="{{ route('admin.pickup-points.update', $pickupPoint) }}" method="POST" data-submit-guard="true">
                 @csrf
                 @method('PUT')
 
@@ -148,9 +149,9 @@
                     </div>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-success">Update Pickup Point</button>
-                    <a href="{{ route('admin.pickup-points.index') }}" class="btn btn-secondary">Cancel</a>
+                <div class="mt-4 d-flex flex-column flex-sm-row gap-2">
+                    <button type="submit" class="btn btn-success" data-submitting-text="Updating Pickup Point...">Update Pickup Point</button>
+                    <a href="{{ route('admin.pickup-points.index') }}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

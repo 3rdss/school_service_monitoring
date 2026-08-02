@@ -6,8 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('app.name', 'School Service Monitoring System') }}</title>
     @include('partials.brand-head')
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    @vite('resources/js/app.js')
 
     <style>
         .admin-topbar {
@@ -95,7 +94,12 @@
             color: #17211b;
             background: #f4c542;
             font-weight: 800;
+            text-decoration: none;
+            transition: transform .14s ease, box-shadow .14s ease;
         }
+
+        .admin-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+        .admin-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(23, 33, 27, .2); }
 
         .admin-menu-offcanvas {
             width: 300px !important;
@@ -243,6 +247,16 @@
             line-height: 1;
         }
 
+        .parent-brand-copy {
+            min-height: 46px;
+            justify-content: center;
+            gap: .18rem;
+        }
+
+        .parent-brand-title {
+            line-height: 1.05;
+        }
+
         .parent-account-pill {
             border-radius: 999px;
             border: 1px solid rgba(255, 255, 255, 0.22);
@@ -279,8 +293,8 @@
             @if ($isParentTopbar)
                 <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('parent.dashboard') }}">
                     @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
-                    <span class="d-flex flex-column min-w-0">
-                        <span class="text-truncate">School Service Monitoring</span>
+                    <span class="parent-brand-copy d-flex flex-column min-w-0">
+                        <span class="parent-brand-title text-truncate">School Service Monitoring</span>
                         <span class="parent-brand-subtitle text-truncate">Parent Dashboard</span>
                     </span>
                 </a>
@@ -313,9 +327,9 @@
                             Privacy
                         </a>
 
-                        <form method="POST" action="{{ route('logout') }}" class="d-inline">
+                        <form method="POST" action="{{ route('logout') }}" class="d-inline" data-submit-guard="true">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light admin-nav-btn">
+                            <button type="submit" class="btn btn-sm btn-outline-light admin-nav-btn" data-submitting-text="Logging out...">
                                 Logout
                             </button>
                         </form>
@@ -337,9 +351,9 @@
                             Privacy
                         </a>
 
-                        <form method="POST" action="{{ route('logout') }}" class="d-inline">
+                        <form method="POST" action="{{ route('logout') }}" class="d-inline" data-submit-guard="true">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light parent-nav-btn">
+                            <button type="submit" class="btn btn-sm btn-outline-light parent-nav-btn" data-submitting-text="Logging out...">
                                 Logout
                             </button>
                         </form>
@@ -360,9 +374,9 @@
                             Privacy Notice & User Agreement
                         </a>
 
-                        <form method="POST" action="{{ route('logout') }}" class="d-inline">
+                        <form method="POST" action="{{ route('logout') }}" class="d-inline" data-submit-guard="true">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light">
+                            <button type="submit" class="btn btn-sm btn-outline-light" data-submitting-text="Logging out...">
                                 Logout
                             </button>
                         </form>
@@ -395,9 +409,9 @@
                     </div>
                 </div>
             </div>
-            <div class="admin-mobile-avatar" aria-hidden="true">
+            <a href="{{ route('profile.edit') }}" class="admin-mobile-avatar" aria-label="Open profile">
                 {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 1)) }}
-            </div>
+            </a>
         </header>
 
         <div
@@ -448,9 +462,9 @@
 
                 <div class="mt-3 pt-3">
                     <hr class="border-light opacity-25">
-                    <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                         @csrf
-                        <button type="submit" class="admin-menu-button">Logout</button>
+                        <button type="submit" class="admin-menu-button" data-submitting-text="Logging out...">Logout</button>
                     </form>
                 </div>
             </div>
@@ -460,283 +474,6 @@
     <main class="py-4">
         @yield('content')
     </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <script>
-        (function () {
-            const dashboardOffcanvasSelector = [
-                '.parent-menu-offcanvas',
-                '.admin-menu-offcanvas',
-                '#driverMobileSidebar',
-            ].join(', ');
-            const dashboardOffcanvasBodySelector = [
-                '.parent-menu-offcanvas .offcanvas-body',
-                '.admin-menu-offcanvas .offcanvas-body',
-                '#driverMobileSidebar .offcanvas-body',
-            ].join(', ');
-
-            let dashboardOffcanvasScrollY = 0;
-            let dashboardOffcanvasLocked = false;
-            let dashboardScrollAnimationFrame = null;
-            let dashboardTouchMoveController = null;
-            let dashboardOriginalHtmlOverflow = '';
-            let dashboardOriginalBodyOverflow = '';
-            let dashboardOriginalBodyWidth = '';
-
-            var getDashboardScrollY = function () {
-                return window.scrollY || document.documentElement.scrollTop || 0;
-            };
-
-            var easeDashboardScroll = function (progress) {
-                return 1 - Math.pow(1 - progress, 3);
-            };
-
-            var animateDashboardScrollTo = function (targetTop) {
-                if (dashboardScrollAnimationFrame !== null) {
-                    window.cancelAnimationFrame(dashboardScrollAnimationFrame);
-                }
-
-                var startTop = getDashboardScrollY();
-                var endTop = Math.max(Math.round(targetTop), 0);
-                var distance = Math.abs(endTop - startTop);
-                var duration = Math.min(500, Math.max(400, distance * 0.35));
-                var startedAt = performance.now();
-
-                if (distance < 2) {
-                    window.scrollTo(0, endTop);
-                    dashboardScrollAnimationFrame = null;
-                    return;
-                }
-
-                var step = function (now) {
-                    var progress = Math.min((now - startedAt) / duration, 1);
-                    var eased = easeDashboardScroll(progress);
-                    var nextTop = startTop + ((endTop - startTop) * eased);
-
-                    window.scrollTo(0, nextTop);
-
-                    if (progress < 1) {
-                        dashboardScrollAnimationFrame = window.requestAnimationFrame(step);
-                        return;
-                    }
-
-                    window.scrollTo(0, endTop);
-                    dashboardScrollAnimationFrame = null;
-                };
-
-                dashboardScrollAnimationFrame = window.requestAnimationFrame(step);
-            };
-
-            var getDashboardTargetTop = function (targetElement, headerSelector, headerGap) {
-                var headerElement = headerSelector ? document.querySelector(headerSelector) : null;
-                var headerOffset = headerElement && window.getComputedStyle(headerElement).display !== 'none'
-                    ? headerElement.getBoundingClientRect().height + headerGap
-                    : 0;
-
-                return targetElement.getBoundingClientRect().top + getDashboardScrollY() - headerOffset;
-            };
-
-            var lockDashboardPageScroll = function (offcanvasElement) {
-                dashboardOriginalHtmlOverflow = document.documentElement.style.overflow;
-                dashboardOriginalBodyOverflow = document.body.style.overflow;
-                dashboardOriginalBodyWidth = document.body.style.width;
-
-                document.documentElement.style.overflow = 'hidden';
-                document.body.style.overflow = 'hidden';
-                document.body.style.width = '100%';
-
-                dashboardTouchMoveController = new AbortController();
-
-                document.addEventListener('touchmove', function (event) {
-                    if (!dashboardOffcanvasLocked) {
-                        return;
-                    }
-
-                    var scrollArea = event.target.closest(dashboardOffcanvasBodySelector);
-
-                    if (!scrollArea || !offcanvasElement.contains(scrollArea)) {
-                        event.preventDefault();
-                    }
-                }, {
-                    passive: false,
-                    signal: dashboardTouchMoveController.signal
-                });
-            };
-
-            var unlockDashboardPageScroll = function () {
-                if (dashboardTouchMoveController) {
-                    dashboardTouchMoveController.abort();
-                    dashboardTouchMoveController = null;
-                }
-
-                document.documentElement.style.overflow = dashboardOriginalHtmlOverflow;
-                document.body.style.overflow = dashboardOriginalBodyOverflow;
-                document.body.style.width = dashboardOriginalBodyWidth;
-            };
-
-            document.addEventListener('show.bs.offcanvas', function (event) {
-                if (!event.target.matches(dashboardOffcanvasSelector) || dashboardOffcanvasLocked) {
-                    return;
-                }
-
-                if (dashboardScrollAnimationFrame !== null) {
-                    window.cancelAnimationFrame(dashboardScrollAnimationFrame);
-                    dashboardScrollAnimationFrame = null;
-                }
-
-                dashboardOffcanvasScrollY = getDashboardScrollY();
-                dashboardOffcanvasLocked = true;
-                lockDashboardPageScroll(event.target);
-            });
-
-            document.addEventListener('hidden.bs.offcanvas', function (event) {
-                if (!event.target.matches(dashboardOffcanvasSelector) || !dashboardOffcanvasLocked) {
-                    return;
-                }
-
-                var targetSelector = event.target.dataset.dashboardScrollTarget || '';
-                var targetElement = targetSelector ? document.querySelector(targetSelector) : null;
-                var topTarget = event.target.dataset.dashboardScrollTopTarget || '';
-                var headerSelector = event.target.dataset.dashboardScrollHeader || '';
-                var headerGap = Number.parseInt(event.target.dataset.dashboardScrollHeaderGap || '16', 10);
-                var previousScrollY = dashboardOffcanvasScrollY;
-                var shouldScrollToTarget = Boolean(targetElement);
-
-                unlockDashboardPageScroll();
-
-                delete event.target.dataset.dashboardScrollTarget;
-                delete event.target.dataset.dashboardScrollTopTarget;
-                delete event.target.dataset.dashboardScrollHeader;
-                delete event.target.dataset.dashboardScrollHeaderGap;
-
-                dashboardOffcanvasLocked = false;
-                dashboardOffcanvasScrollY = 0;
-
-                if (!shouldScrollToTarget) {
-                    window.scrollTo(0, previousScrollY);
-                    return;
-                }
-
-                if (targetElement) {
-                    var targetTop = targetSelector === topTarget
-                        ? 0
-                        : getDashboardTargetTop(targetElement, headerSelector, headerGap);
-
-                    animateDashboardScrollTo(targetTop);
-                }
-            });
-
-            window.registerDashboardMobileMenuNavigation = function (options) {
-                var offcanvasElement = document.querySelector(options.menuSelector);
-                var sectionLinks = offcanvasElement
-                    ? offcanvasElement.querySelectorAll(options.linkSelector || 'a[href^="#"]')
-                    : [];
-
-                if (!offcanvasElement || typeof bootstrap === 'undefined') {
-                    return;
-                }
-
-                var offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
-                var activeClass = options.activeClass || 'section-active';
-                var sectionItems = Array.from(sectionLinks).map(function (link) {
-                    var targetId = link.getAttribute('href');
-                    var targetElement = targetId && targetId.startsWith('#')
-                        ? document.querySelector(targetId)
-                        : null;
-
-                    return targetElement ? {
-                        link: link,
-                        targetId: targetId,
-                        targetElement: targetElement
-                    } : null;
-                }).filter(Boolean);
-
-                var setActiveSectionLink = function (activeLink) {
-                    sectionItems.forEach(function (item) {
-                        var isActive = item.link === activeLink;
-
-                        item.link.classList.toggle(activeClass, isActive);
-
-                        if (isActive) {
-                            item.link.setAttribute('aria-current', 'location');
-                            return;
-                        }
-
-                        if (item.link.getAttribute('aria-current') === 'location') {
-                            item.link.removeAttribute('aria-current');
-                        }
-                    });
-                };
-
-                var updateActiveSectionLink = function () {
-                    if (!sectionItems.length) {
-                        return;
-                    }
-
-                    var headerElement = options.headerSelector ? document.querySelector(options.headerSelector) : null;
-                    var headerOffset = headerElement && window.getComputedStyle(headerElement).display !== 'none'
-                        ? headerElement.getBoundingClientRect().height + (options.headerGap || 16)
-                        : 0;
-                    var markerTop = getDashboardScrollY() + headerOffset + 24;
-                    var activeItem = sectionItems[0];
-
-                    sectionItems.forEach(function (item) {
-                        var itemTop = item.targetElement.getBoundingClientRect().top + getDashboardScrollY();
-
-                        if (itemTop <= markerTop) {
-                            activeItem = item;
-                        }
-                    });
-
-                    setActiveSectionLink(activeItem.link);
-                };
-
-                var scrollToSection = function (targetId) {
-                    var targetElement = document.querySelector(targetId);
-
-                    if (!targetElement) {
-                        return;
-                    }
-
-                    if (targetId === options.topTarget) {
-                        animateDashboardScrollTo(0);
-                        return;
-                    }
-
-                    animateDashboardScrollTo(getDashboardTargetTop(targetElement, options.headerSelector || '', options.headerGap || 16));
-                };
-
-                sectionLinks.forEach(function (link) {
-                    link.addEventListener('click', function (event) {
-                        var targetId = link.getAttribute('href');
-
-                        if (!targetId || !targetId.startsWith('#') || !document.querySelector(targetId)) {
-                            return;
-                        }
-
-                        event.preventDefault();
-                        setActiveSectionLink(link);
-
-                        if (!offcanvasElement.classList.contains('show')) {
-                            scrollToSection(targetId);
-                            return;
-                        }
-
-                        offcanvasElement.dataset.dashboardScrollTarget = targetId;
-                        offcanvasElement.dataset.dashboardScrollTopTarget = options.topTarget || '';
-                        offcanvasElement.dataset.dashboardScrollHeader = options.headerSelector || '';
-                        offcanvasElement.dataset.dashboardScrollHeaderGap = String(options.headerGap || 16);
-                        offcanvas.hide();
-                    });
-                });
-
-                updateActiveSectionLink();
-                window.addEventListener('scroll', updateActiveSectionLink, { passive: true });
-                window.addEventListener('resize', updateActiveSectionLink);
-            };
-        })();
-    </script>
 
     @if ($isAdminTopbar)
         <script>
@@ -759,6 +496,7 @@
         </script>
     @endif
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.logout-freshness')

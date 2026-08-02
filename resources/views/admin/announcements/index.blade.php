@@ -1,11 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container py-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-            <h1 class="mb-1">Announcements</h1>
-            <p class="text-muted mb-0">Manage announcements for your barangay only.</p>
+@include('partials.admin-announcement-styles')
+<div class="container py-5 announcement-admin-page">
+    <div class="announcement-admin-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+        <div class="announcement-admin-heading">
+            <span class="announcement-admin-icon">@include('partials.admin-dashboard-icon', ['name' => 'announcement'])</span>
+            <div>
+                <div class="announcement-admin-eyebrow mb-1">Barangay Updates</div>
+                <h1 class="h2 fw-bold mb-1">Announcements</h1>
+                <p class="text-muted mb-0">Post and manage transport updates for students and parents.</p>
+            </div>
         </div>
 
         <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
@@ -19,12 +24,13 @@
         </div>
     @endif
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
+    <div class="card announcement-admin-panel mb-4">
+        <div class="card-header bg-white">
             <strong>Create Announcement</strong>
         </div>
         <div class="card-body">
-            <form action="{{ route('admin.announcements.store') }}" method="POST">
+            <div class="announcement-admin-recipient-note p-3 mb-3"><strong>Recipients:</strong> Approved active students and parents in your barangay are notified when a new announcement is posted.</div>
+            <form action="{{ route('admin.announcements.store') }}" method="POST" data-submit-guard="true">
                 @csrf
 
                 <div class="mb-3">
@@ -35,6 +41,7 @@
                         id="title"
                         class="form-control @error('title') is-invalid @enderror"
                         value="{{ old('title') }}"
+                        maxlength="255"
                         required
                     >
                     @error('title')
@@ -49,23 +56,26 @@
                         id="message"
                         rows="4"
                         class="form-control @error('message') is-invalid @enderror"
+                        maxlength="5000"
                         required
                     >{{ old('message') }}</textarea>
                     @error('message')
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 </div>
+                <div class="form-text mb-3">Maximum 5,000 characters. Editing later does not resend the original notification.</div>
 
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-success">
                     Post Announcement
                 </button>
             </form>
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
+    <div class="card announcement-admin-panel mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
             <strong>Published Announcements</strong>
+            <span class="announcement-admin-count"><strong>{{ $announcements->count() }}</strong> published</span>
         </div>
         <div class="card-body">
             @if ($announcements->isEmpty())
@@ -73,75 +83,66 @@
             @else
                 <div class="d-grid gap-3">
                     @foreach ($announcements as $announcement)
-                        <div class="border rounded p-3">
+                        <article class="announcement-admin-record">
                             <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                                 <div class="flex-grow-1">
-                                    <h2 class="h5 mb-1">{{ $announcement->title }}</h2>
+                                    <h2 class="h5 mb-1 announcement-admin-record-title">{{ $announcement->title }}</h2>
                                     <div class="text-muted small mb-2">
                                         Published: {{ optional($announcement->published_at)->format('M d, Y h:i A') ?? '—' }}
                                     </div>
-                                    <p class="mb-0">{{ $announcement->message }}</p>
+                                    <p class="mb-0 announcement-admin-message">{{ $announcement->message }}</p>
                                 </div>
 
-                                <div class="d-flex gap-2 flex-wrap">
+                                <div class="announcement-admin-record-actions">
                                     <a href="{{ route('admin.announcements.edit', $announcement) }}" class="btn btn-sm btn-warning">
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" onsubmit="return confirm('Delete this announcement?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-danger">
-                                            Delete
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#archiveAnnouncementModal{{ $announcement->id }}">Archive</button>
                                 </div>
                             </div>
-                        </div>
+                        </article>
+                        <div class="modal fade" id="archiveAnnouncementModal{{ $announcement->id }}" tabindex="-1" aria-labelledby="archiveAnnouncementLabel{{ $announcement->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="archiveAnnouncementLabel{{ $announcement->id }}">Archive announcement?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body">Archive “{{ $announcement->title }}”? You can restore it later.</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<button type="submit" class="btn btn-warning">Archive Announcement</button></form></div></div></div></div>
                     @endforeach
                 </div>
             @endif
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header">
-            <strong>Deleted Announcements</strong>
+    <div class="card announcement-admin-panel mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <strong>Archived Announcements</strong>
+            <span class="announcement-admin-count"><strong>{{ $deletedAnnouncements->count() }}</strong> archived</span>
         </div>
         <div class="card-body">
             @if ($deletedAnnouncements->isEmpty())
-                <p class="text-muted mb-0">No deleted announcements found.</p>
+                <p class="text-muted mb-0">No archived announcements found.</p>
             @else
                 <div class="d-grid gap-3">
                     @foreach ($deletedAnnouncements as $announcement)
-                        <div class="border rounded p-3">
+                        <article class="announcement-admin-record">
                             <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                                 <div class="flex-grow-1">
-                                    <h2 class="h5 mb-1">{{ $announcement->title }}</h2>
+                                    <h2 class="h5 mb-1 announcement-admin-record-title">{{ $announcement->title }}</h2>
                                     <div class="text-muted small mb-2">
-                                        Deleted At: {{ optional($announcement->deleted_at)->format('M d, Y h:i A') ?? '—' }}
+                                        Archived At: {{ optional($announcement->deleted_at)->format('M d, Y h:i A') ?? '—' }}
                                     </div>
-                                    <p class="mb-0">{{ $announcement->message }}</p>
+                                    <p class="mb-0 announcement-admin-message">{{ $announcement->message }}</p>
                                 </div>
 
-                                <div class="d-flex gap-2 flex-wrap">
-                                    <form action="{{ route('admin.announcements.restore', $announcement->id) }}" method="POST">
+                                <div class="announcement-admin-record-actions">
+                                    <form action="{{ route('admin.announcements.restore', $announcement->id) }}" method="POST" data-submit-guard="true">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-success">
                                             Restore
                                         </button>
                                     </form>
 
-                                    <form action="{{ route('admin.announcements.forceDelete', $announcement->id) }}" method="POST" onsubmit="return confirm('Permanently delete this announcement? This cannot be undone.');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-dark">
-                                            Permanent Delete
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAnnouncementModal{{ $announcement->id }}">Delete</button>
                                 </div>
                             </div>
-                        </div>
+                        </article>
+                        <div class="modal fade" id="deleteAnnouncementModal{{ $announcement->id }}" tabindex="-1" aria-labelledby="deleteAnnouncementLabel{{ $announcement->id }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="deleteAnnouncementLabel{{ $announcement->id }}">Permanently delete announcement?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body">This permanently deletes “{{ $announcement->title }}” and cannot be undone.</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><form action="{{ route('admin.announcements.forceDelete', $announcement->id) }}" method="POST" data-submit-guard="true">@csrf @method('DELETE')<button type="submit" class="btn btn-danger">Permanently Delete</button></form></div></div></div></div>
                     @endforeach
                 </div>
             @endif

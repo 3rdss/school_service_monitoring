@@ -54,14 +54,19 @@ class BusManagementController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $admin = Auth::user();
+        $request->merge([
+            'plate_number' => $this->normalizePlateNumber($request->input('plate_number')),
+        ]);
 
         $validated = $request->validate([
             'bus_name' => 'required|string|max:255',
-            'plate_number' => 'required|string|max:255|unique:buses,plate_number',
+            'plate_number' => ['required', 'string', 'max:255', 'regex:/^[A-Z0-9 -]+$/', 'unique:buses,plate_number'],
             'route_id' => 'nullable|exists:route_models,id',
             'status' => 'required|in:available,maintenance,not_available',
             'capacity' => 'nullable|integer|min:1',
             'notes' => 'nullable|string|max:2000',
+        ], [
+            'plate_number.regex' => 'Plate number may only contain letters, numbers, spaces, and hyphens.',
         ]);
 
         $routeId = null;
@@ -112,13 +117,19 @@ class BusManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $request->merge([
+            'plate_number' => $this->normalizePlateNumber($request->input('plate_number')),
+        ]);
+
         $validated = $request->validate([
             'bus_name' => 'required|string|max:255',
-            'plate_number' => 'required|string|max:255|unique:buses,plate_number,' . $bus->id,
+            'plate_number' => ['required', 'string', 'max:255', 'regex:/^[A-Z0-9 -]+$/', 'unique:buses,plate_number,' . $bus->id],
             'route_id' => 'nullable|exists:route_models,id',
             'status' => 'required|in:available,maintenance,not_available',
             'capacity' => 'nullable|integer|min:1',
             'notes' => 'nullable|string|max:2000',
+        ], [
+            'plate_number.regex' => 'Plate number may only contain letters, numbers, spaces, and hyphens.',
         ]);
 
         $routeId = null;
@@ -164,7 +175,7 @@ class BusManagementController extends Controller
 
         return redirect()
             ->route('admin.buses.index')
-            ->with('success', 'Bus deleted successfully.');
+            ->with('success', 'Bus archived successfully.');
     }
 
     public function restore(int $busId): RedirectResponse
@@ -296,5 +307,19 @@ class BusManagementController extends Controller
             'available' => "{$bus->bus_name} is available again.",
             default => "{$bus->bus_name} status has changed.",
         };
+    }
+
+    private function normalizePlateNumber(?string $plateNumber): ?string
+    {
+        if ($plateNumber === null) {
+            return null;
+        }
+
+        $normalized = strtoupper(trim($plateNumber));
+        $normalized = preg_replace('/\s+/', ' ', $normalized);
+        $normalized = preg_replace('/-+/', '-', $normalized);
+        $normalized = preg_replace('/\s*-\s*/', '-', $normalized);
+
+        return $normalized;
     }
 }

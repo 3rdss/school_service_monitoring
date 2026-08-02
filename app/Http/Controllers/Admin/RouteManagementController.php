@@ -128,7 +128,7 @@ class RouteManagementController extends Controller
 
         return redirect()
             ->route('admin.routes.index')
-            ->with('success', 'Route deleted successfully.');
+            ->with('success', 'Route archived successfully.');
     }
 
     public function restore(int $routeId): RedirectResponse

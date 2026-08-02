@@ -214,9 +214,9 @@
                 <span class="text-white small">Super Admin</span>
                 <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
                 <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm">Log Out</button>
+                    <button type="submit" class="btn btn-outline-light btn-sm" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -291,9 +291,9 @@
 
             <div class="mt-auto pt-4">
                 <hr class="border-light opacity-25">
-                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
                     @csrf
-                    <button type="submit" class="owner-menu-button">Log Out</button>
+                    <button type="submit" class="owner-menu-button" data-submitting-text="Logging out...">Log Out</button>
                 </form>
             </div>
         </div>
@@ -365,7 +365,7 @@
                         </div>
 
                         <div class="d-flex flex-wrap gap-2 align-self-lg-start">
-                            <form method="POST" action="{{ route('superadmin.contact-requests.restore', $contactRequest) }}" class="mb-0">
+                            <form method="POST" action="{{ route('superadmin.contact-requests.restore', $contactRequest) }}" class="mb-0" data-submit-guard="true">
                                 @csrf
                                 @method('PATCH')
                                 <button type="submit" class="btn btn-outline-secondary">
@@ -378,6 +378,7 @@
                                 action="{{ route('superadmin.contact-requests.destroy', $contactRequest) }}"
                                 class="mb-0"
                                 onsubmit="return confirm('Delete this archived contact request permanently? This cannot be undone.');"
+                                data-submit-guard="true"
                             >
                                 @csrf
                                 @method('DELETE')
@@ -417,6 +418,7 @@
         </section>
     </main>
 
+    @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>
