@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class DriverBoardingController extends Controller
@@ -233,61 +234,105 @@ class DriverBoardingController extends Controller
                 ->with('error', 'No approved student was found with that Student ID Number in your barangay.');
         }
 
-        $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
-            ->where('bus_id', $operationalBusId)
-            ->where('is_active', true)
-            ->first();
+        $existingWaitingState = null;
+        $pickupPointId = null;
+        $boardingLog = null;
 
-        $pickupPointId = $existingWaitingState?->pickup_point_id;
+        $boardingResult = DB::transaction(function () use (
+            $activeTrip,
+            $student,
+            $driver,
+            $operationalBusId,
+            $operationalRouteModelId,
+            $operationalBusName,
+            &$existingWaitingState,
+            &$pickupPointId,
+            &$boardingLog
+        ): string {
+            $lockedTrip = Trip::whereKey($activeTrip->id)
+                ->where('driver_id', $driver->id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->lockForUpdate()
+                ->first();
 
-        if ($activeTrip) {
+            if (!$lockedTrip) {
+                return 'trip_ended';
+            }
+
+            Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
+
             $alreadyBoarded = BoardingLog::where('student_id', $student->id)
-                ->where('trip_id', $activeTrip->id)
+                ->where('trip_id', $lockedTrip->id)
                 ->where('boarding_status', 'boarded')
                 ->exists();
 
             if ($alreadyBoarded) {
-                if ($this->shouldReturnJson($request)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Student already boarded for this trip.',
-                    ], 422);
-                }
-
-                return redirect()
-                    ->route('driver.dashboard')
-                    ->with('error', 'Student already boarded for this trip.');
+                return 'already_boarded';
             }
+
+            $existingWaitingState = StudentWaitingState::where('student_id', $student->id)
+                ->where('bus_id', $operationalBusId)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->first();
+            $pickupPointId = $existingWaitingState?->pickup_point_id;
+
+            $boardingLog = BoardingLog::create([
+                'barangay_id' => $driver->barangay_id,
+                'student_id' => $student->id,
+                'driver_id' => $driver->id,
+                'bus_id' => $operationalBusId,
+                'trip_id' => $lockedTrip->id,
+                'route_model_id' => $operationalRouteModelId,
+                'pickup_point_id' => $pickupPointId,
+                'boarded_at' => now(),
+                'boarding_status' => 'boarded',
+                'scan_source' => 'manual',
+            ]);
+
+            AuditLog::create([
+                'barangay_id' => $driver->barangay_id,
+                'student_id' => $student->id,
+                'driver_id' => $driver->id,
+                'bus_id' => $operationalBusId,
+                'route_model_id' => $operationalRouteModelId,
+                'pickup_point_id' => $pickupPointId,
+                'trip_id' => $lockedTrip->id,
+                'boarding_log_id' => $boardingLog->id,
+                'action_type' => 'manual_boarding_logged',
+                'description' => 'Student ' . $student->full_name . ' boarded '
+                    . $operationalBusName . ' after manual validation by Driver '
+                    . $driver->full_name . '.',
+                'logged_at' => now(),
+            ]);
+
+            if ($existingWaitingState) {
+                $existingWaitingState->update([
+                    'is_active' => false,
+                    'completed_at' => now(),
+                ]);
+            }
+
+            return 'created';
+        }, 3);
+
+        if ($boardingResult !== 'created') {
+            $message = $boardingResult === 'already_boarded'
+                ? 'Student already boarded for this trip.'
+                : 'Start an active trip before using non-QR fallback boarding.';
+
+            if ($this->shouldReturnJson($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                ], 422);
+            }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', $message);
         }
-
-        $boardingLog = BoardingLog::create([
-            'barangay_id' => $driver->barangay_id,
-            'student_id' => $student->id,
-            'driver_id' => $driver->id,
-            'bus_id' => $operationalBusId,
-            'trip_id' => $activeTrip?->id,
-            'route_model_id' => $operationalRouteModelId,
-            'pickup_point_id' => $pickupPointId,
-            'boarded_at' => now(),
-            'boarding_status' => 'boarded',
-            'scan_source' => 'manual',
-        ]);
-
-        AuditLog::create([
-            'barangay_id' => $driver->barangay_id,
-            'student_id' => $student->id,
-            'driver_id' => $driver->id,
-            'bus_id' => $operationalBusId,
-            'route_model_id' => $operationalRouteModelId,
-            'pickup_point_id' => $pickupPointId,
-            'trip_id' => $activeTrip?->id,
-            'boarding_log_id' => $boardingLog->id,
-            'action_type' => 'manual_boarding_logged',
-            'description' => 'Student ' . $student->full_name . ' boarded '
-                . $operationalBusName . ' after manual validation by Driver '
-                . $driver->full_name . '.',
-            'logged_at' => now(),
-        ]);
 
         // Trigger 3: Notify parent about boarding confirmation
         $parents = ParentModel::where('student_id_number', $student->student_id_number)
@@ -353,13 +398,6 @@ class DriverBoardingController extends Controller
                     ]);
                 }
             }
-        }
-
-        if ($existingWaitingState) {
-            $existingWaitingState->update([
-                'is_active' => false,
-                'completed_at' => now(),
-            ]);
         }
 
         if ($this->shouldReturnJson($request)) {

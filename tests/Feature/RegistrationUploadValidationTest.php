@@ -280,6 +280,116 @@ it('keeps parent edit upload required when no existing proof document is present
         ->assertSessionHasErrors('proof_document');
 });
 
+it('rejects a student registration that reuses an existing account email', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $existingUser = registrationUploadUser('student', $barangay->id);
+    $existingUser->update(['email' => 'existing-registration-email@example.test']);
+
+    $this->post(route('student.register.store'), studentRegistrationPayload($barangay, [
+        'email' => 'existing-registration-email@example.test',
+    ]))
+        ->assertSessionHasErrors('email');
+
+    expect(Storage::disk('local')->allFiles('student_id_photos'))->toBe([]);
+});
+
+it('rejects a student registration that reuses an existing student id number', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $existingUser = registrationUploadUser('student', $barangay->id);
+    $existingStudent = registrationUploadStudent($barangay, $existingUser);
+
+    $this->post(route('student.register.store'), studentRegistrationPayload($barangay, [
+        'student_id_number' => $existingStudent->student_id_number,
+    ]))
+        ->assertSessionHasErrors('student_id_number');
+
+    expect(Storage::disk('local')->allFiles('student_id_photos'))->toBe([]);
+});
+
+it('rejects another parent registration for a student that already has a parent record', function () {
+    Storage::fake('local');
+
+    $context = parentRegistrationUploadContext();
+    $existingParentUser = registrationUploadUser('parent', $context['barangay']->id);
+
+    ParentModel::create([
+        'user_id' => $existingParentUser->id,
+        'barangay_id' => $context['barangay']->id,
+        'full_name' => $existingParentUser->name,
+        'email' => $existingParentUser->email,
+        'contact_number' => $existingParentUser->contact_number,
+        'student_id_number' => $context['student']->student_id_number,
+        'relationship' => 'Guardian',
+        'proof_document' => 'parent_proof_documents/existing-proof.pdf',
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $this->post(route('parent.register.store'), parentRegistrationPayload(
+        $context['barangay'],
+        $context['student'],
+    ))
+        ->assertSessionHasErrors('student_id_number');
+
+    expect(Storage::disk('local')->allFiles('parent_proof_documents'))->toBe([]);
+});
+
+it('rolls back a student user and removes the new upload when student creation fails', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $payload = studentRegistrationPayload($barangay, [
+        'email' => 'student-registration-rollback@example.test',
+    ]);
+
+    Student::creating(function (): void {
+        throw new RuntimeException('Simulated student write failure.');
+    });
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->post(route('student.register.store'), $payload))
+        ->toThrow(RuntimeException::class, 'Simulated student write failure.');
+
+    $this->assertDatabaseMissing('users', [
+        'email' => 'student-registration-rollback@example.test',
+    ]);
+    $this->assertDatabaseMissing('students', [
+        'email' => 'student-registration-rollback@example.test',
+    ]);
+    expect(Storage::disk('local')->allFiles('student_id_photos'))->toBe([]);
+});
+
+it('rolls back a parent user and removes the new upload when parent creation fails', function () {
+    Storage::fake('local');
+
+    $context = parentRegistrationUploadContext();
+    $payload = parentRegistrationPayload($context['barangay'], $context['student'], [
+        'email' => 'parent-registration-rollback@example.test',
+    ]);
+
+    ParentModel::creating(function (): void {
+        throw new RuntimeException('Simulated parent write failure.');
+    });
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->post(route('parent.register.store'), $payload))
+        ->toThrow(RuntimeException::class, 'Simulated parent write failure.');
+
+    $this->assertDatabaseMissing('users', [
+        'email' => 'parent-registration-rollback@example.test',
+    ]);
+    $this->assertDatabaseMissing('parents', [
+        'email' => 'parent-registration-rollback@example.test',
+    ]);
+    expect(Storage::disk('local')->allFiles('parent_proof_documents'))->toBe([]);
+});
+
 function registrationUploadBarangay(): Barangay
 {
     return Barangay::create([

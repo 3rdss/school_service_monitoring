@@ -52,58 +52,123 @@ Exit condition: a fresh recoverable backup exists and the current system has a d
 
 ## Phase 1 — Abuse protection and registration integrity
 
-Status: `[ ]` pending
+Status: `[x]` verified complete
 
-- [ ] Define named rate limiters for mobile login, Student registration, Parent registration, and Contact Request submission.
-- [ ] Apply reasonable per-IP/per-identity limits and return understandable retry messages.
-- [ ] Add tests for allowed requests, exhausted limits, reset windows, and unaffected authenticated workflows.
-- [ ] Wrap Student registration database writes in a transaction.
-- [ ] Remove a newly uploaded Student ID file if registration fails.
-- [ ] Wrap Parent registration database writes in a transaction.
-- [ ] Remove a newly uploaded Parent proof file if registration fails.
-- [ ] Test duplicate email, Student ID, parent linkage, upload validation, and simulated write failures.
+- [x] Define named rate limiters for mobile login, Student registration, Parent registration, and Contact Request submission.
+- [x] Apply reasonable per-IP/per-identity limits and return understandable retry messages.
+- [x] Add tests for allowed requests, exhausted limits, reset windows, and unaffected authenticated workflows.
+- [x] Wrap Student registration database writes in a transaction.
+- [x] Remove a newly uploaded Student ID file if registration fails.
+- [x] Wrap Parent registration database writes in a transaction.
+- [x] Remove a newly uploaded Parent proof file if registration fails.
+- [x] Test duplicate email, Student ID, parent linkage, upload validation, and simulated write failures.
+
+### Phase 1 verification recorded on 2026-08-02
+
+- Mobile login allows 5 attempts per 2 minutes per normalized email+IP and 30 per minute per IP. A blocked API request returns HTTP 429 with a retry message; an existing authenticated token remains usable.
+- Student and Parent registration each allow 5 submissions per 10 minutes per normalized email+IP and 30 per hour per IP. Their limiter buckets are separate so one form cannot block the other.
+- Contact Request allows 3 submissions per 10 minutes per normalized email+IP and 15 per hour per IP. The feature switch continues to block the endpoint when disabled.
+- New Student and Parent User/profile writes are atomic database transactions. A database exception rolls both records back and removes only the newly uploaded private file. Admin notification failures remain intentionally non-blocking after the committed registration.
+- Focused verification passed 45 tests / 347 assertions before final edge cases; final focused verification passed 30 tests / 220 assertions. The complete regression suite then passed 375 tests / 2,078 assertions.
+- Blade compilation, production Vite build, route discovery, and `git diff --check` passed. No migration, production environment change, real-MySQL write, or existing private-upload modification occurred.
+- Affected implementation files: `app/Providers/AppServiceProvider.php`, `routes/web.php`, `routes/api.php`, `app/Http/Controllers/StudentRegistrationController.php`, and `app/Http/Controllers/ParentRegistrationController.php`. Tests are in `tests/Feature/PublicEndpointRateLimitTest.php`, `tests/Feature/MobileAuthTest.php`, and `tests/Feature/RegistrationUploadValidationTest.php`.
+- Rollback scope, if ever required: revert these Phase 1 files together. Do not remove only the route middleware while leaving tests/limiters inconsistent, and do not revert registration transactions independently from their upload-cleanup catch blocks.
 
 Exit condition: public endpoints resist basic flooding and registration cannot leave partial database/file records.
 
 ## Phase 2 — Flutter credential and release security
 
-Status: `[ ]` pending
+Status: `[~]` in progress
 
-- [ ] Add `flutter_secure_storage`.
-- [ ] Move the Sanctum bearer token out of SharedPreferences.
-- [ ] Keep only non-sensitive UI preferences in SharedPreferences.
-- [ ] Clear secure credentials on logout, invalid token, and account deactivation.
-- [ ] Verify cold-start session restoration and logout behavior.
-- [ ] Confirm signing files remain ignored and create the protected release keystore.
-- [ ] Configure the production API base URL through `--dart-define` using HTTPS.
-- [ ] Build and test a signed release APK; do not use localhost, LAN HTTP, or ngrok.
+- [x] Add `flutter_secure_storage`.
+- [x] Move the Sanctum bearer token out of SharedPreferences.
+- [x] Keep only non-sensitive UI preferences in SharedPreferences.
+- [x] Clear secure credentials on logout, invalid token, and account deactivation.
+- [~] Verify cold-start session restoration and logout behavior. Automated storage/startup/logout tests pass; final real-device verification remains pending.
+- [~] Confirm signing files remain ignored and create the protected release keystore. The external keystore exists and project references are ignored; a separate protected backup remains pending explicit user authorization.
+- [ ] Configure the production API base URL through `--dart-define` using HTTPS. **Deferred dependency:** resume only after the final Hostinger HTTPS domain/API is live and verified in Phase 7/8.
+- [ ] Build and test a signed release APK; do not use localhost, LAN HTTP, or ngrok. **Deferred dependency:** resume in Phase 8/9 after the final URL, keystore backup, and deployed API are ready.
+
+### Phase 2 secure-storage checkpoint recorded on 2026-08-02
+
+- Added stable `flutter_secure_storage` 10.3.1 to `C:\xampp\htdocs\school_service_mobile`. Android uses the package's default Keystore-backed RSA OAEP/AES-GCM storage; no biometric prompt was added.
+- Only the Sanctum bearer token is now persisted. The cached User/profile JSON is no longer stored because startup already refreshes `/api/mobile/me` before opening an authenticated dashboard.
+- A legacy `mobile_auth_token` is migrated once from SharedPreferences to encrypted storage. Legacy token and `mobile_auth_payload` entries are then removed. Logout, failed session refresh, invalid token, and inactive-account responses clear encrypted and legacy credentials.
+- FCM state and Student UI preferences remain in SharedPreferences because they are not bearer credentials. No unrelated dashboard preference or notification behavior was migrated.
+- Android application backup is disabled to prevent cloud restoration of encrypted values without their device-bound key. The Android debug APK compiled successfully after integration.
+- `flutter analyze` reported no issues. Four secure-session tests and four existing widget tests passed (8 total). They cover encrypted-token loading, legacy migration, plaintext cleanup, logout cleanup during API failure, startup login rendering, privacy menu behavior, and privacy gating.
+- Existing `android/key.properties` remains ignored and its contents were not read. No `.jks` or `.keystore` file was found inside the mobile repository. The external keystore location/backup, final HTTPS `--dart-define`, signed release build, and real-device cold-start/logout verification remain pending.
+- Phase-order decision: hosting-dependent Phase 2 items are intentionally not blockers for local Phase 3-6 hardening. Resume the final HTTPS dart-defines, signed release APK, compiled URL inspection, and real-device cold-start/logout/revocation checks during Phase 8/9. Do not mark Phase 2 complete until those deferred checks pass.
+- Phase 2 implementation files: `pubspec.yaml`, `pubspec.lock`, generated Flutter plugin registrants, `lib/src/services/credential_storage.dart`, `lib/src/services/auth_session.dart`, `lib/main.dart`, `android/app/src/main/AndroidManifest.xml`, `test/auth_session_test.dart`, and `test/widget_test.dart`.
+- Rollback scope: revert the secure-storage dependency/registrants, credential wrapper, AuthSession/Main injection, manifest backup flag, and secure-session tests together. Do not revert only `auth_session.dart`, because that could strand encrypted credentials or restore plaintext token storage.
+
+### Web and Flutter behavior-mirroring audit recorded on 2026-08-02
+
+- Flutter is not intended to duplicate every web management screen. Barangay Admin/Super Admin maintenance is fuller on web, while Flutter concentrates on role dashboards and operational actions. This is intentional feature allocation, not conflicting business logic.
+- Web and mobile Student waiting-state create/clear, Student feedback submission, Driver waiting response/done, trip start/depart/end, manual boarding preview/confirmation, QR preview/confirmation, and Driver location updates call the same Laravel controllers. Therefore validation, role checks, barangay scope, active-trip rules, MySQL writes, audit logs, and notification triggers are shared.
+- Separate mobile read/JSON controllers for dashboards, waiting snapshots/status, route detail, notifications, privacy, FCM, Firebase custom tokens, and QR presentation were inspected. They use the authenticated Sanctum user and preserve role/ownership/barangay/approval/active/privacy restrictions. Web and mobile notification dismissals both create per-user dismissal records rather than deleting official notification events.
+- Web and mobile QR presentation controllers are separate, but both require an approved Student, deactivate prior active tokens, and create the same `StudentQrToken` fields and expiry behavior. FCM controllers apply the same Student/Parent approval requirement and token ownership. Firebase custom-token controllers issue the same role, barangay, active, approved, and approval-status claims.
+- Existing protected Laravel regression coverage includes dedicated mobile tests for authentication, active/privacy middleware, every role dashboard, Student waiting/feedback/QR/route detail, Parent status, Driver waiting/trips/location/manual and QR boarding, notifications, FCM, Firebase token, and same-barangay/role restrictions. The latest full suite passed 375 tests / 2,078 assertions; Flutter analysis was clean and all 8 Flutter tests passed.
+- Honest remaining risk: shared application-level duplicate checks are not sufficient against two nearly simultaneous web/mobile requests. That is the purpose of Phase 3 transactions, row locks, and idempotency. Do not claim simultaneous-submit safety until Phase 3 passes.
+- Release signing reference was checked without reading passwords: `android/key.properties` points to `C:\Users\thirdee\Documents\SchoolServiceRelease\school-service-upload.jks`; the file exists (2,838 bytes, modified 2026-06-15) outside the repository. The property file is ignored. A OneDrive copy was not made because exporting signing material requires explicit authorization of the exact destination.
 
 Exit condition: the production APK stores credentials securely and communicates only with the production HTTPS API.
 
 ## Phase 3 — Critical workflow concurrency and idempotency
 
-Status: `[ ]` pending
+Status: `[x]` verified complete
 
-- [ ] Harden QR boarding confirmation with a transaction/row lock and duplicate-safe response.
-- [ ] Harden non-QR boarding confirmation.
-- [ ] Harden trip start, departure, and trip end.
-- [ ] Harden driver waiting-state response and completion where retries can duplicate work.
-- [ ] Add database constraints or idempotency keys only where the business rule is unambiguous.
-- [ ] Add double-submit and multi-request regression tests.
-- [ ] Reconfirm audit logs and notifications are not duplicated incorrectly.
+- [x] Harden QR boarding confirmation with a transaction/row lock and duplicate-safe response.
+- [x] Harden non-QR boarding confirmation.
+- [x] Harden trip start, departure, and trip end.
+- [x] Harden driver waiting-state response and completion where retries can duplicate work.
+- [x] Add database constraints or idempotency keys only where the business rule is unambiguous.
+- [x] Add double-submit and multi-request regression tests.
+- [x] Reconfirm audit logs and notifications are not duplicated incorrectly.
+
+### Phase 3 verification recorded on 2026-08-02
+
+- Manual and QR boarding now use short database transactions. They lock only the exact active Trip and Student involved; QR confirmation additionally locks its exact token, and an active waiting-state row is locked only when present. The boarding log, matching audit log, QR consumption, and waiting-state completion commit atomically.
+- Manual and QR submissions for different Students or trips do not share these row locks. Parent/Student notification delivery remains after commit, so FCM does not extend lock duration. Existing web redirects, JSON payloads, validation, role/barangay checks, QR expiry/reuse messages, and boarding rules remain intact.
+- Trip start locks only the assigned Driver and Bus while rechecking active Driver/Bus trips and creating the Trip plus start audit. Return-trip departure and Trip end lock only the exact active Trip; audit creation and waiting-state closure commit atomically. Firestore synchronization and notification delivery remain after commit.
+- Driver waiting responses and Done actions lock only the exact waiting-state row. A repeated action for the current request returns the already-completed state without duplicating audit logs or notifications. The intentional reuse of the same waiting-state row for a later new Student request remains supported by comparing request/response timestamps.
+- No new database constraint or migration was added. The current unambiguous protection is achieved with existing Student, Trip, QR-token, and waiting-state rows, avoiding deployment risk from imposing a new constraint on historical records without a production-data audit.
+- Focused verification passed: manual boarding 15 tests / 90 assertions; QR boarding 13 / 121; Trip lifecycle 16 / 86; waiting plus notification regression 55 / 309; explicit repeated waiting-response/Done coverage 10 / 46. The complete Laravel regression passed 377 tests / 2,089 assertions.
+- Blade compilation, Driver route discovery, Vite production build, PHP syntax checks, and `git diff --check` passed. No real MySQL record, private upload, environment value, external service, or production database was changed by verification.
+- Phase 3 implementation files: `app/Http/Controllers/Driver/DriverBoardingController.php`, `DriverQrValidationController.php`, `DriverTripController.php`, `DriverWaitingStateController.php`, and `tests/Feature/MobileDriverWaitingStateTest.php`.
+- Rollback scope: revert all four Phase 3 Driver controllers and the retry tests together. Do not remove only one lock layer because manual and QR boarding deliberately share the Student-row serialization rule.
+
+### Phase 3 pre-deployment manual concurrency check
+
+- [ ] Using test data only, prepare the same boarding confirmation in the web dashboard and Flutter app, submit them nearly simultaneously, and confirm exactly one boarding record is created.
+- [ ] Repeat with two different test Students on the same active Trip and confirm both receive their own boarding record. Different Students must never be classified as duplicates.
+- [ ] Back up the test database first. Do not perform this experiment on official implementation data.
+- This is a final real-device verification, not another feature or optimization. Keep the current short Trip lock because it prevents boarding from committing after the same Trip has ended.
 
 Exit condition: simultaneous or retried requests cannot create conflicting trip, boarding, or waiting records.
 
 ## Phase 4 — Safe web hardening
 
-Status: `[ ]` pending
+Status: `[x]` verified complete
 
-- [ ] Add and test safe basic response headers: `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy`.
-- [ ] Add only the Permissions Policy directives that do not block required camera/geolocation behavior.
-- [ ] Defer strict CSP until Google Maps, Firebase, FCM, inline scripts, camera, and geolocation sources are inventoried.
-- [ ] Recheck logs for passwords, bearer tokens, full FCM tokens, service credentials, and unnecessary precise GPS data.
-- [ ] Verify private-file responses remain authorization-protected and `no-store`.
-- [ ] Run the full regression suite again.
+- [x] Add and test safe basic response headers: `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy`.
+- [x] Add only the Permissions Policy directives that do not block required camera/geolocation behavior.
+- [x] Defer strict CSP until Google Maps, Firebase, FCM, inline scripts, camera, and geolocation sources are inventoried.
+- [x] Recheck logs for passwords, bearer tokens, full FCM tokens, service credentials, and unnecessary precise GPS data.
+- [x] Verify private-file responses remain authorization-protected and `no-store`.
+- [x] Run the full regression suite again.
+
+### Phase 4 verification recorded on 2026-08-02
+
+- Added global `AddSecurityHeaders` middleware with `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and `Referrer-Policy: strict-origin-when-cross-origin` for Laravel web and API responses.
+- Added the deliberately narrow Permissions Policy `camera=(self), geolocation=(self), microphone=()`. Same-origin camera QR scanning and Student/Driver geolocation remain permitted; microphone is unused and disabled. No broad feature restrictions were introduced.
+- Strict Content Security Policy remains intentionally deferred. Current pages use Google Maps, Firebase/FCM modules, an external QR scanner, a service worker, and inline Blade scripts; adding CSP without a complete nonce/source migration would risk breaking required production workflows.
+- Server logging call sites were reviewed. No intentional password, bearer token, Firebase service credential, or full FCM token logging was found. Existing FCM failure diagnostics expose only a shortened token prefix and errors use operational record IDs rather than precise GPS coordinates.
+- Existing `FileAccessController` authorization and `Cache-Control: no-store` behavior was preserved. Regression coverage reconfirmed wrong-role/wrong-owner private document denial and protected authenticated-page no-cache behavior.
+- Added `tests/Feature/SecurityHeadersTest.php` for web and API headers and to ensure no premature CSP is emitted. Focused verification passed 37 tests / 233 assertions. The complete Laravel regression passed 379 tests / 2,100 assertions.
+- PHP syntax, Blade compilation, and `git diff --check` passed. Phase 4 changes do not alter routes, controllers, database schema, business logic, camera/geolocation JavaScript, Firebase, Firestore, Maps, or private files.
+- Phase 4 implementation files: `app/Http/Middleware/AddSecurityHeaders.php`, `bootstrap/app.php`, and `tests/Feature/SecurityHeadersTest.php`.
+- Rollback scope: remove the middleware append and the middleware/test files together. Do not replace this safe header set with a strict CSP without a separate source/nonce inventory and real-browser regression pass.
 
 Exit condition: basic browser hardening is active without breaking required web features.
 

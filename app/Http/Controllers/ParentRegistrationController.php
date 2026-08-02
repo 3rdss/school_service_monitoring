@@ -10,6 +10,7 @@ use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -81,31 +82,41 @@ class ParentRegistrationController extends Controller
             $proofDocumentPath = $request->file('proof_document')->store('parent_proof_documents', 'local');
         }
 
-        $user = User::create([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'parent',
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'is_active' => true,
-            'privacy_terms_accepted_at' => now(),
-            'privacy_terms_version' => config('privacy.terms_version'),
-        ]);
+        try {
+            $parent = DB::transaction(function () use ($validated, $proofDocumentPath): ParentModel {
+                $user = User::create([
+                    'name' => $validated['full_name'],
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'parent',
+                    'barangay_id' => $validated['barangay_id'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'is_active' => true,
+                    'privacy_terms_accepted_at' => now(),
+                    'privacy_terms_version' => config('privacy.terms_version'),
+                ]);
 
-        $parent = ParentModel::create([
-            'user_id' => $user->id,
-            'barangay_id' => $validated['barangay_id'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_number' => $validated['student_id_number'],
-            'relationship' => $validated['relationship'] ?? null,
-            'proof_document' => $proofDocumentPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
+                return ParentModel::create([
+                    'user_id' => $user->id,
+                    'barangay_id' => $validated['barangay_id'],
+                    'full_name' => $validated['full_name'],
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'student_id_number' => $validated['student_id_number'],
+                    'relationship' => $validated['relationship'] ?? null,
+                    'proof_document' => $proofDocumentPath,
+                    'status' => 'pending',
+                    'is_approved' => false,
+                    'rejection_reason' => null,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($proofDocumentPath && Storage::disk('local')->exists($proofDocumentPath)) {
+                Storage::disk('local')->delete($proofDocumentPath);
+            }
+
+            throw $exception;
+        }
 
         $this->notifyBarangayAdminsOfNewParentRegistration($parent);
 

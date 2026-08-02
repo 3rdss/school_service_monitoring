@@ -54,15 +54,18 @@ Route::get('/student/register', [StudentRegistrationController::class, 'create']
     ->name('student.register.create');
 
 Route::post('/student/register', [StudentRegistrationController::class, 'store'])
+    ->middleware('throttle:student-registration')
     ->name('student.register.store');
 
 Route::get('/parent/register', [ParentRegistrationController::class, 'create'])
     ->name('parent.register.create');
 
 Route::post('/parent/register', [ParentRegistrationController::class, 'store'])
+    ->middleware('throttle:parent-registration')
     ->name('parent.register.store');
 
 Route::post('/contact-requests', [ContactRequestController::class, 'store'])
+    ->middleware('throttle:contact-request')
     ->name('contact-requests.store');
 
 Route::middleware(['auth', 'auth.nocache'])->group(function () {

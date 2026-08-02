@@ -9,6 +9,7 @@ use App\Services\NotificationEventService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -55,32 +56,42 @@ class StudentRegistrationController extends Controller
             $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
         }
 
-        $user = User::create([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'student',
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'is_active' => true,
-            'privacy_terms_accepted_at' => now(),
-            'privacy_terms_version' => config('privacy.terms_version'),
-        ]);
+        try {
+            $student = DB::transaction(function () use ($validated, $studentIdPhotoPath): Student {
+                $user = User::create([
+                    'name' => $validated['full_name'],
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'student',
+                    'barangay_id' => $validated['barangay_id'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'is_active' => true,
+                    'privacy_terms_accepted_at' => now(),
+                    'privacy_terms_version' => config('privacy.terms_version'),
+                ]);
 
-        $student = Student::create([
-            'user_id' => $user->id,
-            'barangay_id' => $validated['barangay_id'],
-            'student_id_number' => $validated['student_id_number'],
-            'course' => $validated['course'],
-            'year_level' => $validated['year_level'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_photo' => $studentIdPhotoPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
+                return Student::create([
+                    'user_id' => $user->id,
+                    'barangay_id' => $validated['barangay_id'],
+                    'student_id_number' => $validated['student_id_number'],
+                    'course' => $validated['course'],
+                    'year_level' => $validated['year_level'],
+                    'full_name' => $validated['full_name'],
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'student_id_photo' => $studentIdPhotoPath,
+                    'status' => 'pending',
+                    'is_approved' => false,
+                    'rejection_reason' => null,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($studentIdPhotoPath && Storage::disk('local')->exists($studentIdPhotoPath)) {
+                Storage::disk('local')->delete($studentIdPhotoPath);
+            }
+
+            throw $exception;
+        }
 
         $this->notifyBarangayAdminsOfNewStudentRegistration($student);
 

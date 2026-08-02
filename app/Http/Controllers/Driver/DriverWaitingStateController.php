@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class DriverWaitingStateController extends Controller
@@ -41,7 +42,7 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $operationalBusId || !$studentWaitingState->is_active) {
+        if ($studentWaitingState->bus_id !== $operationalBusId) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -62,57 +63,122 @@ class DriverWaitingStateController extends Controller
             'driver_response' => 'required|in:wait_5_minutes,wait_10_minutes,cannot_wait',
         ]);
 
-        $updateData = [
-            'driver_response' => $validated['driver_response'],
-            'driver_responded_at' => now(),
-        ];
+        $isSameCompletedResponse = !$studentWaitingState->is_active
+            && $studentWaitingState->driver_response === $validated['driver_response']
+            && $studentWaitingState->completed_at !== null;
 
-        if ($validated['driver_response'] === 'cannot_wait') {
-            $updateData['is_active'] = false;
-            $updateData['completed_at'] = now();
+        if (!$studentWaitingState->is_active && !$isSameCompletedResponse) {
+            abort(403, 'Unauthorized action.');
         }
 
-        $studentWaitingState->update($updateData);
-        $studentWaitingState->loadMissing(['student', 'bus']);
+        $responseResult = DB::transaction(function () use (
+            $studentWaitingState,
+            $operationalBusId,
+            $validated,
+            $driver
+        ): string {
+            $lockedState = StudentWaitingState::with(['student', 'bus'])
+                ->whereKey($studentWaitingState->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $studentLabel = $studentWaitingState->student?->full_name
-            ? 'Student ' . $studentWaitingState->student->full_name
-            : 'the student';
-        $busLabel = $studentWaitingState->bus?->bus_name ?: 'the assigned bus';
-        $responseLabel = match ($validated['driver_response']) {
-            'wait_5_minutes' => 'wait 5 minutes',
-            'wait_10_minutes' => 'wait 10 minutes',
-            'cannot_wait' => 'cannot wait',
-        };
+            $sameCompletedResponse = !$lockedState->is_active
+                && $lockedState->action_type === 'wait_request'
+                && $lockedState->driver_response === $validated['driver_response'];
 
-        AuditLog::create([
-            'barangay_id' => $studentWaitingState->barangay_id,
-            'student_id' => $studentWaitingState->student_id,
-            'driver_id' => $driver->id,
-            'bus_id' => $studentWaitingState->bus_id,
-            'route_model_id' => $studentWaitingState->route_model_id,
-            'pickup_point_id' => $studentWaitingState->pickup_point_id,
-            'action_type' => 'driver_wait_response',
-            'description' => 'Driver ' . $driver->full_name . ' responded to '
-                . $studentLabel . '\'s wait request for ' . $busLabel . ': '
-                . $responseLabel . '.',
-            'logged_at' => now(),
-        ]);
+            if ($sameCompletedResponse) {
+                return 'unchanged';
+            }
 
-        if ($validated['driver_response'] === 'cannot_wait') {
+            if ($lockedState->bus_id !== $operationalBusId || !$lockedState->is_active) {
+                return 'unauthorized';
+            }
+
+            if ($lockedState->action_type !== 'wait_request') {
+                return 'invalid_action';
+            }
+
+            $responseAlreadyRecordedForCurrentRequest = $lockedState->driver_responded_at !== null
+                && ($lockedState->requested_at === null
+                    || $lockedState->driver_responded_at->greaterThanOrEqualTo($lockedState->requested_at));
+
+            if ($lockedState->driver_response === $validated['driver_response']
+                && $responseAlreadyRecordedForCurrentRequest) {
+                return 'unchanged';
+            }
+
+            $updateData = [
+                'driver_response' => $validated['driver_response'],
+                'driver_responded_at' => now(),
+            ];
+
+            if ($validated['driver_response'] === 'cannot_wait') {
+                $updateData['is_active'] = false;
+                $updateData['completed_at'] = now();
+            }
+
+            $lockedState->update($updateData);
+
+            $studentLabel = $lockedState->student?->full_name
+                ? 'Student ' . $lockedState->student->full_name
+                : 'the student';
+            $busLabel = $lockedState->bus?->bus_name ?: 'the assigned bus';
+            $responseLabel = match ($validated['driver_response']) {
+                'wait_5_minutes' => 'wait 5 minutes',
+                'wait_10_minutes' => 'wait 10 minutes',
+                'cannot_wait' => 'cannot wait',
+            };
+
             AuditLog::create([
-                'barangay_id' => $studentWaitingState->barangay_id,
-                'student_id' => $studentWaitingState->student_id,
+                'barangay_id' => $lockedState->barangay_id,
+                'student_id' => $lockedState->student_id,
                 'driver_id' => $driver->id,
-                'bus_id' => $studentWaitingState->bus_id,
-                'route_model_id' => $studentWaitingState->route_model_id,
-                'pickup_point_id' => $studentWaitingState->pickup_point_id,
-                'action_type' => 'waiting_state_auto_closed_cannot_wait',
-                'description' => $studentLabel . '\'s wait request for ' . $busLabel
-                    . ' was closed because Driver ' . $driver->full_name . ' cannot wait.',
+                'bus_id' => $lockedState->bus_id,
+                'route_model_id' => $lockedState->route_model_id,
+                'pickup_point_id' => $lockedState->pickup_point_id,
+                'action_type' => 'driver_wait_response',
+                'description' => 'Driver ' . $driver->full_name . ' responded to '
+                    . $studentLabel . '\'s wait request for ' . $busLabel . ': '
+                    . $responseLabel . '.',
                 'logged_at' => now(),
             ]);
+
+            if ($validated['driver_response'] === 'cannot_wait') {
+                AuditLog::create([
+                    'barangay_id' => $lockedState->barangay_id,
+                    'student_id' => $lockedState->student_id,
+                    'driver_id' => $driver->id,
+                    'bus_id' => $lockedState->bus_id,
+                    'route_model_id' => $lockedState->route_model_id,
+                    'pickup_point_id' => $lockedState->pickup_point_id,
+                    'action_type' => 'waiting_state_auto_closed_cannot_wait',
+                    'description' => $studentLabel . '\'s wait request for ' . $busLabel
+                        . ' was closed because Driver ' . $driver->full_name . ' cannot wait.',
+                    'logged_at' => now(),
+                ]);
+            }
+
+            return 'changed';
+        }, 3);
+
+        if ($responseResult === 'unauthorized') {
+            abort(403, 'Unauthorized action.');
         }
+
+        if ($responseResult === 'invalid_action') {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Driver responses are only allowed for wait requests.',
+                ], 422);
+            }
+
+            return redirect()
+                ->route('driver.dashboard')
+                ->with('error', 'Driver responses are only allowed for wait requests.');
+        }
+
+        $studentWaitingState->refresh()->loadMissing(['student', 'bus']);
 
         // Trigger 2: Notify the student about driver response.
         $studentWaitingState->loadMissing('student');
@@ -126,7 +192,7 @@ class DriverWaitingStateController extends Controller
         $studentBody = "Driver {$driver->full_name} responded: " .
             str_replace('_', ' ', $validated['driver_response']) . ".";
 
-        if ($studentUserId) {
+        if ($studentUserId && $responseResult === 'changed') {
             $this->sendDriverResponseNotification(
                 userId: (int) $studentUserId,
                 title: $title,
@@ -189,33 +255,55 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $operationalBusId || !$studentWaitingState->is_active) {
+        if ($studentWaitingState->bus_id !== $operationalBusId) {
             abort(403, 'Unauthorized action.');
         }
 
-        $studentWaitingState->update([
-            'is_active' => false,
-            'completed_at' => now(),
-        ]);
-        $studentWaitingState->loadMissing(['student', 'bus']);
+        $doneResult = DB::transaction(function () use ($studentWaitingState, $operationalBusId, $driver): string {
+            $lockedState = StudentWaitingState::with(['student', 'bus'])
+                ->whereKey($studentWaitingState->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $studentLabel = $studentWaitingState->student?->full_name
-            ? 'Student ' . $studentWaitingState->student->full_name
-            : 'the student';
-        $busLabel = $studentWaitingState->bus?->bus_name ?: 'the assigned bus';
+            if (!$lockedState->is_active && $lockedState->completed_at !== null) {
+                return 'unchanged';
+            }
 
-        AuditLog::create([
-            'barangay_id' => $studentWaitingState->barangay_id,
-            'student_id' => $studentWaitingState->student_id,
-            'driver_id' => $driver->id,
-            'bus_id' => $studentWaitingState->bus_id,
-            'route_model_id' => $studentWaitingState->route_model_id,
-            'pickup_point_id' => $studentWaitingState->pickup_point_id,
-            'action_type' => 'waiting_state_done',
-            'description' => 'Driver ' . $driver->full_name . ' marked '
-                . $studentLabel . '\'s waiting state done for ' . $busLabel . '.',
-            'logged_at' => now(),
-        ]);
+            if ($lockedState->bus_id !== $operationalBusId || !$lockedState->is_active) {
+                return 'unauthorized';
+            }
+
+            $lockedState->update([
+                'is_active' => false,
+                'completed_at' => now(),
+            ]);
+
+            $studentLabel = $lockedState->student?->full_name
+                ? 'Student ' . $lockedState->student->full_name
+                : 'the student';
+            $busLabel = $lockedState->bus?->bus_name ?: 'the assigned bus';
+
+            AuditLog::create([
+                'barangay_id' => $lockedState->barangay_id,
+                'student_id' => $lockedState->student_id,
+                'driver_id' => $driver->id,
+                'bus_id' => $lockedState->bus_id,
+                'route_model_id' => $lockedState->route_model_id,
+                'pickup_point_id' => $lockedState->pickup_point_id,
+                'action_type' => 'waiting_state_done',
+                'description' => 'Driver ' . $driver->full_name . ' marked '
+                    . $studentLabel . '\'s waiting state done for ' . $busLabel . '.',
+                'logged_at' => now(),
+            ]);
+
+            return 'changed';
+        }, 3);
+
+        if ($doneResult === 'unauthorized') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $studentWaitingState->refresh()->loadMissing(['student', 'bus']);
 
         if ($request->expectsJson()) {
             return response()->json([

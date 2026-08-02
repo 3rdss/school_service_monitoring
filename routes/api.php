@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('mobile')->group(function (): void {
     Route::post('/login', [MobileAuthController::class, 'login'])
+        ->middleware('throttle:mobile-login')
         ->name('api.mobile.login');
 
     Route::middleware('auth:sanctum')->group(function (): void {

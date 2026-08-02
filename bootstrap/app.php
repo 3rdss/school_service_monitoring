@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         SendBusDelayedNotifications::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\AddSecurityHeaders::class);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'privacy.terms' => \App\Http\Middleware\EnsurePrivacyTermsAccepted::class,

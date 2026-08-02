@@ -56,6 +56,40 @@ it('rejects mobile login with a wrong password', function () {
     expect(PersonalAccessToken::query()->count())->toBe(0);
 });
 
+it('rate limits repeated mobile login attempts and allows retry after the window', function () {
+    $barangay = mobileAuthBarangay();
+    $user = mobileAuthUser('student', $barangay->id, [
+        'email' => 'mobile-throttled-login@example.test',
+    ]);
+    $existingToken = $user->createToken('already-authenticated-phone', ['mobile:student'])->plainTextToken;
+
+    $payload = [
+        'email' => 'mobile-throttled-login@example.test',
+        'password' => 'wrong-password',
+    ];
+
+    foreach (range(1, 5) as $attempt) {
+        $this->postJson('/api/mobile/login', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
+    $this->postJson('/api/mobile/login', $payload)
+        ->assertTooManyRequests()
+        ->assertJsonPath('message', 'Too many login attempts. Please wait before trying again.');
+
+    $this->withToken($existingToken)
+        ->getJson('/api/mobile/me')
+        ->assertOk()
+        ->assertJsonPath('user.id', $user->id);
+
+    $this->travel(121)->seconds();
+
+    $this->postJson('/api/mobile/login', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});
+
 it('rejects mobile login for inactive users', function () {
     $barangay = mobileAuthBarangay();
     mobileAuthUser('student', $barangay->id, [

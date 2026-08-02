@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -92,40 +93,78 @@ class DriverTripController extends Controller
             return $this->tripErrorResponse($request, 'You cannot start a trip because your assigned bus is not available.');
         }
 
-        $existingDriverTrip = Trip::where('driver_id', $driver->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->exists();
-
-        if ($existingDriverTrip) {
-            return $this->tripErrorResponse($request, 'You already have an active trip.');
-        }
-
-        $existingBusTrip = Trip::where('bus_id', $bus->id)
-            ->where('trip_status', 'active')
-            ->whereNull('ended_at')
-            ->exists();
-
-        if ($existingBusTrip) {
-            return $this->tripErrorResponse($request, 'This bus already has an active trip.');
-        }
-
         $validated = request()->validate([
             'trip_direction' => 'required|in:outbound,return',
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $trip = Trip::create([
-            'barangay_id' => $user->barangay_id,
-            'driver_id' => $driver->id,
-            'bus_id' => $bus->id,
-            'route_model_id' => $bus->route_id,
-            'trip_status' => 'active',
-            'trip_direction' => $validated['trip_direction'],
-            'started_at' => now(),
-            'ended_at' => null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        $startResult = DB::transaction(function () use ($user, $driver, $bus, $validated): array {
+            $lockedDriver = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            $lockedBus = Bus::whereKey($bus->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedDriver->bus_id !== $lockedBus->id) {
+                return ['error' => 'You do not have an assigned bus yet.'];
+            }
+
+            if ($lockedBus->status !== 'available') {
+                return ['error' => 'You cannot start a trip because your assigned bus is not available.'];
+            }
+
+            if (!$lockedBus->route_id) {
+                return ['error' => 'Your assigned bus does not have an assigned route yet.'];
+            }
+
+            $existingDriverTrip = Trip::where('driver_id', $driver->id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->exists();
+
+            if ($existingDriverTrip) {
+                return ['error' => 'You already have an active trip.'];
+            }
+
+            $existingBusTrip = Trip::where('bus_id', $lockedBus->id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->exists();
+
+            if ($existingBusTrip) {
+                return ['error' => 'This bus already has an active trip.'];
+            }
+
+            $trip = Trip::create([
+                'barangay_id' => $user->barangay_id,
+                'driver_id' => $driver->id,
+                'bus_id' => $lockedBus->id,
+                'route_model_id' => $lockedBus->route_id,
+                'trip_status' => 'active',
+                'trip_direction' => $validated['trip_direction'],
+                'started_at' => now(),
+                'ended_at' => null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            AuditLog::create([
+                'barangay_id' => $user->barangay_id,
+                'driver_id' => $driver->id,
+                'bus_id' => $lockedBus->id,
+                'route_model_id' => $lockedBus->route_id,
+                'trip_id' => $trip->id,
+                'action_type' => 'trip_started',
+                'description' => 'Driver ' . $driver->full_name . ' started '
+                    . $validated['trip_direction'] . ' trip on ' . $lockedBus->bus_name . '.',
+                'logged_at' => now(),
+            ]);
+
+            return ['trip' => $trip];
+        }, 3);
+
+        if (isset($startResult['error'])) {
+            return $this->tripErrorResponse($request, $startResult['error']);
+        }
+
+        /** @var Trip $trip */
+        $trip = $startResult['trip'];
 
         if (config('app.debug')) {
             Log::info('Trip direction saved', [
@@ -135,18 +174,6 @@ class DriverTripController extends Controller
                 'trip_id' => $trip->id,
             ]);
         }
-
-        AuditLog::create([
-            'barangay_id' => $user->barangay_id,
-            'driver_id' => $driver->id,
-            'bus_id' => $bus->id,
-            'route_model_id' => $bus->route_id,
-            'trip_id' => $trip->id,
-            'action_type' => 'trip_started',
-            'description' => 'Driver ' . $driver->full_name . ' started '
-                . $validated['trip_direction'] . ' trip on ' . $bus->bus_name . '.',
-            'logged_at' => now(),
-        ]);
 
         $successMessage = 'Trip started successfully.';
 
@@ -207,22 +234,39 @@ class DriverTripController extends Controller
             return $this->tripErrorResponse($request, 'No active return trip was found.');
         }
 
-        if ($this->hasDepartedForBarangayRoute($trip)) {
+        $departed = DB::transaction(function () use ($trip, $driver): bool {
+            $lockedTrip = Trip::with('bus')
+                ->whereKey($trip->id)
+                ->where('driver_id', $driver->id)
+                ->where('trip_status', 'active')
+                ->where('trip_direction', 'return')
+                ->whereNull('ended_at')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$lockedTrip || $this->hasDepartedForBarangayRoute($lockedTrip)) {
+                return false;
+            }
+
+            AuditLog::create([
+                'barangay_id' => $lockedTrip->barangay_id,
+                'driver_id' => $lockedTrip->driver_id,
+                'bus_id' => $lockedTrip->bus_id,
+                'route_model_id' => $lockedTrip->route_model_id,
+                'trip_id' => $lockedTrip->id,
+                'action_type' => 'trip_departed_barangay_route',
+                'description' => 'Driver ' . $driver->full_name . ' marked '
+                    . ($lockedTrip->bus?->bus_name ?: 'the assigned bus')
+                    . ' as departed for the barangay route.',
+                'logged_at' => now(),
+            ]);
+
+            return true;
+        }, 3);
+
+        if (!$departed) {
             return $this->tripErrorResponse($request, 'This return trip has already been marked departed for the barangay route.');
         }
-
-        AuditLog::create([
-            'barangay_id' => $trip->barangay_id,
-            'driver_id' => $trip->driver_id,
-            'bus_id' => $trip->bus_id,
-            'route_model_id' => $trip->route_model_id,
-            'trip_id' => $trip->id,
-            'action_type' => 'trip_departed_barangay_route',
-            'description' => 'Driver ' . $driver->full_name . ' marked '
-                . ($trip->bus?->bus_name ?: 'the assigned bus')
-                . ' as departed for the barangay route.',
-            'logged_at' => now(),
-        ]);
 
         $this->notifyBusDepartedForBarangayRoute($trip->fresh());
 
@@ -511,35 +555,56 @@ class DriverTripController extends Controller
             return $this->tripErrorResponse($request, 'No active trip was found.');
         }
 
-        $endedAt = now();
+        $ended = DB::transaction(function () use ($trip, $driver): bool {
+            $lockedTrip = Trip::with('bus')
+                ->whereKey($trip->id)
+                ->where('driver_id', $driver->id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->lockForUpdate()
+                ->first();
 
-        $trip->update([
-            'trip_status' => 'ended',
-            'ended_at' => $endedAt,
-        ]);
+            if (!$lockedTrip) {
+                return false;
+            }
 
-        StudentWaitingState::where('barangay_id', $trip->barangay_id)
-            ->where('bus_id', $trip->bus_id)
-            ->where('route_model_id', $trip->route_model_id)
-            ->whereIn('action_type', ['wait_request', 'im_here'])
-            ->where('is_active', true)
-            ->whereBetween('requested_at', [$trip->started_at, $endedAt])
-            ->update([
-                'is_active' => false,
-                'completed_at' => $endedAt,
+            $endedAt = now();
+            $lockedTrip->update([
+                'trip_status' => 'ended',
+                'ended_at' => $endedAt,
             ]);
 
-        AuditLog::create([
-            'barangay_id' => $trip->barangay_id,
-            'driver_id' => $trip->driver_id,
-            'bus_id' => $trip->bus_id,
-            'route_model_id' => $trip->route_model_id,
-            'trip_id' => $trip->id,
-            'action_type' => 'trip_ended',
-            'description' => 'Driver ' . $driver->full_name . ' ended trip on '
-                . ($trip->bus?->bus_name ?: 'the assigned bus') . '.',
-            'logged_at' => now(),
-        ]);
+            StudentWaitingState::where('barangay_id', $lockedTrip->barangay_id)
+                ->where('bus_id', $lockedTrip->bus_id)
+                ->where('route_model_id', $lockedTrip->route_model_id)
+                ->whereIn('action_type', ['wait_request', 'im_here'])
+                ->where('is_active', true)
+                ->whereBetween('requested_at', [$lockedTrip->started_at, $endedAt])
+                ->update([
+                    'is_active' => false,
+                    'completed_at' => $endedAt,
+                ]);
+
+            AuditLog::create([
+                'barangay_id' => $lockedTrip->barangay_id,
+                'driver_id' => $lockedTrip->driver_id,
+                'bus_id' => $lockedTrip->bus_id,
+                'route_model_id' => $lockedTrip->route_model_id,
+                'trip_id' => $lockedTrip->id,
+                'action_type' => 'trip_ended',
+                'description' => 'Driver ' . $driver->full_name . ' ended trip on '
+                    . ($lockedTrip->bus?->bus_name ?: 'the assigned bus') . '.',
+                'logged_at' => now(),
+            ]);
+
+            return true;
+        }, 3);
+
+        if (!$ended) {
+            return $this->tripErrorResponse($request, 'No active trip was found.');
+        }
+
+        $trip->refresh();
 
         $successMessage = 'Trip ended successfully.';
 

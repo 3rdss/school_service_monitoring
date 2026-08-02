@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\AuditLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\PickupPoint;
@@ -200,6 +201,42 @@ it('lets the assigned mobile driver mark an active waiting state as done', funct
         'student_id' => $context['student']->id,
         'action_type' => 'waiting_state_done',
     ]);
+});
+
+it('treats a repeated cannot wait response as the same completed action', function () {
+    $context = mobileDriverWaitingStateContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $route = route('api.mobile.driver.waiting-states.respond', $context['waitingState']);
+    $payload = ['driver_response' => 'cannot_wait'];
+
+    $this->withToken($token)->postJson($route, $payload)->assertOk();
+    $this->withToken($token)->postJson($route, $payload)
+        ->assertOk()
+        ->assertJsonPath('data.driver_response', 'cannot_wait')
+        ->assertJsonPath('data.is_active', false);
+
+    expect(AuditLog::where('action_type', 'driver_wait_response')->count())->toBe(1)
+        ->and(AuditLog::where('action_type', 'waiting_state_auto_closed_cannot_wait')->count())->toBe(1);
+});
+
+it('treats repeated mark done requests as the same completed action', function () {
+    $context = mobileDriverWaitingStateContext(['action_type' => 'im_here']);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $route = route('api.mobile.driver.waiting-states.done', $context['waitingState']);
+
+    $this->withToken($token)->postJson($route)->assertOk();
+    $this->withToken($token)->postJson($route)
+        ->assertOk()
+        ->assertJsonPath('data.is_active', false);
+
+    expect(AuditLog::where('action_type', 'waiting_state_done')->count())->toBe(1);
 });
 
 function mobileDriverWaitingStateContext(array $waitingStateOverrides = []): array
