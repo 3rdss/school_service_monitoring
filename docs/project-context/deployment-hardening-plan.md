@@ -174,27 +174,39 @@ Exit condition: basic browser hardening is active without breaking required web 
 
 ## Phase 5 — Production configuration and deployment package
 
-Status: `[ ]` pending
+Status: `[~]` in progress
 
-- [ ] Update `.env.example` with required variable names and safe placeholders only.
-- [ ] Prepare a separate production `.env` checklist; never commit the real production `.env`.
-- [ ] Set production mode, debug off, HTTPS application URL, Manila timezone, warning-level daily logs, and secure cookies.
-- [ ] Choose session/cache drivers based on one-server Hostinger behavior; database drivers are optional, not mandatory.
-- [ ] Keep `QUEUE_CONNECTION=sync` for the controlled rollout unless a tested worker/cron strategy exists.
-- [ ] Prepare a deployment manifest that excludes SQL dumps, local `.env`, Git, logs, tests, Node modules, private local uploads, and local Firebase credentials.
-- [ ] Build Vite assets locally and install Composer production dependencies with the lock file.
-- [ ] Verify Laravel 12 PHP 8.2+ and required extensions.
-- [ ] Decide the Hostinger directory layout so only Laravel's public entry point is web-accessible.
-- [ ] Prepare maintenance-mode, migration, cache, health-check, and rollback commands.
+- [x] Update `.env.example` with required variable names and safe placeholders only.
+- [x] Prepare a separate production `.env` checklist; never commit the real production `.env`.
+- [x] Prepare production mode, debug-off, HTTPS URL, Manila timezone, warning-level daily logs, and secure-cookie values for private entry after hosting exists.
+- [x] Choose session/cache drivers based on one-server Hostinger behavior; database drivers are optional, not mandatory.
+- [x] Keep `QUEUE_CONNECTION=sync` for the controlled rollout unless a tested worker/cron strategy exists.
+- [x] Prepare a deployment manifest that excludes SQL dumps, local `.env`, Git, logs, tests, Node modules, private local uploads, and local Firebase credentials.
+- [x] Build Vite assets locally and install Composer production dependencies with the lock file.
+- [~] Verify Laravel 12 PHP 8.2+ and required extensions: local PHP 8.2.12 and Composer production requirements pass; repeat on Hostinger after activation.
+- [x] Prepare the preferred Hostinger directory layout so only Laravel's public entry point is web-accessible; verify the account's exact path after activation.
+- [x] Prepare maintenance-mode, migration, cache, health-check, and rollback commands.
+
+### Phase 5 local preparation recorded on 2026-08-02
+
+- Added `docs/project-context/deployment-file-inventory.md`, classifying production-required files, repository-only files, sensitive/local exclusions, and cleanup candidates. No file was deleted or moved.
+- Corrected `.gitignore` so `.env.example` is trackable while real `.env` variants remain ignored. Rebuilt `.env.example` with safe local placeholders and every project-specific production variable; no real credential or key was copied.
+- Added `docs/project-context/production-deployment-guide.md` with the production environment checklist, explicit include/exclude manifest, preferred private-app/public-root layout, Composer/Vite preparation, migration/maintenance/rollback commands, scheduler guidance, smoke tests, and the production seeder prohibition.
+- For the initial single-server controlled rollout, the prepared choice is file sessions, file cache, synchronous queues, daily warning logs, secure HTTP-only SameSite=Lax cookies, and `PUBLIC_CONTACT_REQUESTS_ENABLED=false`. These become real only in the private Hostinger `.env`; the local `.env` was not changed.
+- Local PHP 8.2.12 and all Composer non-development platform requirements pass. `composer validate --strict`, placeholder-secret scan, and `git diff --check` pass.
+- A split-layout deployment rehearsal was built under the Git-ignored `storage/framework/testing/deployment-rehearsal/` directory. Its private `school_service_app/` contains the explicit Laravel allowlist plus a successful `composer install --no-dev --optimize-autoloader`; its `public_html/` contains only the approved public assets. Final audit measured 6,468 private files / 26.14 MB and 10 public files / 0.61 MB, with zero `.env`, SQL, logs, signing files, local private payloads, `public/storage`, or known development-package directories.
+- The rehearsal caught and verified one required split-layout detail: deployed `public_html/index.php` must load the sibling private application and call `$app->usePublicPath(__DIR__)` so Laravel/Vite resolves `public_html/build/manifest.json`. With a temporary process-only key, array session/cache, in-memory SQLite, and disabled public Contact UI, the isolated HTTP smoke test returned 200, rendered the Welcome page and local Vite CSS, and retained the nosniff/SAMEORIGIN headers. No real `.env`, MySQL database, migration, seeder, credential, or Hostinger account was used.
+- Local Phase 5 work is complete. Overall Phase 5 remains `[~]` only because the final archive names/entry paths and Hostinger PHP/extensions cannot be truthfully verified before the selected hosting account exists.
+- Remaining Phase 5 completion gates: inspect the rehearsal folder with the user, create/list the final archive only after the selected Hostinger account's real paths are known, then repeat PHP/extensions/path checks on Hostinger. Do not mark complete before those pass.
 
 Exit condition: a reproducible production package and configuration checklist exist without secrets or public private files.
 
 ## Phase 6 — External service verification
 
-Status: `[ ]` pending
+Status: `[~]` in progress
 
-- [ ] Inspect deployed Firestore Security Rules in Firebase Console.
-- [ ] Require authenticated same-barangay reads and deny client writes.
+- [x] Inspect deployed Firestore Security Rules in Firebase Console.
+- [x] Require authenticated same-barangay reads and deny client writes; hardened rules were published by the user on 2026-08-03 and remain pending real-browser/device role verification.
 - [ ] Verify Laravel service-account write behavior and store credentials outside public access.
 - [ ] Restrict the browser Maps key by production referrer and required APIs.
 - [ ] Restrict the backend Routes key to the required API and strongest Hostinger-compatible restriction.
@@ -202,6 +214,34 @@ Status: `[ ]` pending
 - [ ] Set Google/Firebase quotas, billing alerts, and authorized domains.
 - [ ] Configure and test production SMTP.
 - [ ] Document key rotation and credential ownership.
+
+### Phase 6 Firestore inventory and local rules verification — 2026-08-02
+
+- Laravel issues Firebase custom tokens with `user_id`, `role`, `barangay_id`, `is_active`, `is_approved`, and `approval_status` claims for both authenticated web and Sanctum mobile users.
+- Current client live reads target only `barangays/{barangay_id}/live_buses/{bus_id}` and `barangays/{barangay_id}/active_trips/{trip_id}`. Laravel performs Firestore writes through the private service-account flow; no client-write requirement was found.
+- Firebase Console history was inspected: the expired Apr 6 test-mode rule is historical/inactive, while the starred May 8 rule is active and already provides authenticated same-barangay reads, denies all client writes, and defaults every other path to deny. It does not check active/approval state or allowed reader roles, so a pending same-barangay account with a custom token could still read a known live document path.
+- Added tracked `firestore.rules` hardening that preserves the two existing live paths and Laravel service-account writes while requiring `is_active=true`, `is_approved=true`, `approval_status='approved'`, same barangay, and role `student`, `parent`, or `admin`. Driver/Super Admin direct reads remain denied because no current web/Flutter client uses them.
+- Added isolated Firebase Emulator configuration and 16 Node rules tests using the non-production `demo-school-service-monitoring` project ID. Tests passed for approved Student/Parent/Admin same-barangay reads and active-trip reads; every unauthenticated, other-barangay, pending, rejected, inactive, unsupported-role, missing-claim, unknown-path, and client create/update/delete case was denied. No Firebase login, production read/write, deployment, or Publish occurred.
+- Android Studio's bundled Java is used only for the emulator process; no system Java installation or permanent PATH change was made. `npm audit --omit=dev` reports zero production dependency vulnerabilities. The Firebase/build development toolchain reports advisories that are not shipped in the minimal production package; no broad automatic dependency upgrade was applied during the rules step.
+- The hardened local rule was published by the user on 2026-08-03. The known May 8 version remains available in Firebase Rules history as the deliberate rollback option; if rollback is ever required, republish it and repeat all live-read checks.
+- Post-change automated regression passed: complete Laravel suite 379 tests / 2,100 assertions; Firestore Emulator 16 / 16; Flutter analysis no issues; Flutter tests 8 / 8; Vite production build; and Flutter debug APK build. One Laravel fake-upload test initially hit the restricted sandbox directory permission and passed when rerun with normal workspace permission. These checks do not replace real-browser, real-device, external-console, or production-service verification.
+- Remaining verification is external and credential-bearing: Firebase Rules/authorized domains/quotas, Google browser/backend/Android key restrictions and quotas, production SMTP, and ownership/rotation records. The user performs those console actions with exact reviewed guidance.
+
+### Phase 6 local live-service incident and recovery — 2026-08-03
+
+- The user published the locally tested hardened Firestore rules. During the first physical test, the Driver map showed the browser's correct GPS position while Student, Parent, and Barangay Admin retained an old PSAU Firestore position. Logs proved this was not a rules denial or UI-redesign regression: the Laravel development server could not connect to `oauth2.googleapis.com`, `firestore.googleapis.com`, or `routes.googleapis.com` and emitted cURL error 7 for Trip start/end, Driver location, FCM OAuth, and route refresh.
+- Port 8000 was owned by a PHP development-server process started in a restricted network context. Only that exact server process was stopped and Laravel was restarted outside the restricted context; XAMPP MySQL, source, accounts, and records were not restarted or cleared. Authenticated read-only verification then passed for Firebase OAuth and Google Routes, producing a 151-character Route #4 polyline with four legs.
+- Existing command `routes:backfill-polylines 4 --force` regenerated Route #4 successfully. The stored `route_polyline` length is now 151. A guarded one-time sync first verified Trip #244 was ended in MySQL, then republished only its ended state to Firestore so stale Bus #2 coordinates were cleared. Both temporary scripts were deleted immediately.
+- Notification history was functioning. Parent user 19 and Student user 39 had no current FCM tokens; earlier Student sends also failed during the same OAuth outage. Foreground/background handlers were present and unchanged. Physical login/permission/token registration plus a new event are still required; old history is not resent automatically.
+- A real assignment gap was hardened without changing Trip behavior: Admin can no longer change/unassign a Driver's active-trip bus, assign a bus held by another active trip, archive an active-trip Driver, or permanently delete a legacy archived Driver with an active trip. Keeping the same active-trip bus while editing other Driver details remains allowed, and an inactive Driver may still finish the current trip.
+- Implementation: `app/Http/Controllers/Admin/DriverManagementController.php` and `tests/Feature/AdminDriverActiveTripAssignmentTest.php`. No migration or database constraint was added. Focused verification passed 28 tests / 144 assertions across the five new assignment guards plus existing Driver Trip and Location regressions; an earlier broader run passed 49 relevant tests and hit only the known sandbox fake-upload directory permission on one unrelated private-file test. Blade compilation, Vite production build, syntax, and diff checks passed.
+- [x] Local physical live-service checkpoint completed on 2026-08-04. The user verified a fresh Driver trip through Trip #250, current-location and saved-route behavior across the applicable Student/Parent/Admin views, Student wait-request/Driver-response flow, foreground/background notification delivery, Parent notification delivery, and Trip End behavior. The corresponding recent Laravel logs show successful Parent and Driver FCM sends and no recurrence of the earlier Firestore/Routes outbound-connectivity failure. Google key restrictions may now proceed. Production HTTPS retesting, including Brave, remains required later.
+- False-overspeed hardening now preserves every valid location/map update while requiring official overspeed evidence to have GPS accuracy of 50 meters or better, meet or exceed the Barangay Admin's configured speed limit, and remain at or above that limit for two consecutive samples within 30 seconds. Confirmation state is short-lived cache only; MySQL remains the source of truth for confirmed events. A cache-lock timeout fails safe by skipping only the candidate and never blocking live tracking. The existing 120-second confirmed-event cooldown remains unchanged. Web and Flutter Driver send `location_accuracy_meters`; requests without accuracy can still update location but cannot create an official overspeed event.
+- Browser notification readiness now distinguishes permission, service-worker readiness, and saved device registration instead of claiming that permission alone guarantees delivery. The Notifications page provides a retry action and permanent Inbox fallback; Student and Driver setup messages consume the same shared state. New web tokens are labeled by detected browser family for troubleshooting. Chrome/desktop Edge/Firefox are the supported targets, Brave remains best effort subject to Shields/privacy policy, and Safari remains Inbox fallback unless a separate Apple Web Push/APNs implementation is later authorized.
+- Browser-labeled token compatibility was corrected after physical testing: legacy `web` and diagnostic labels such as `web:chrome`, `web:edge`, `web:firefox`, and `web:brave` all remain on the existing web data-only FCM payload path. Android/mobile payload behavior, recipients, Inbox records, foreground sound/toasts, and notification click targets remain unchanged. Regression coverage now prevents a future browser label from accidentally entering the mobile notification-payload branch.
+- **Production HTTPS browser-push blocker:** Brave local testing currently reaches granted permission and a ready service worker but fails device-token registration. Do not claim Brave support from the local HTTP loopback test. After Hostinger HTTPS is live, retest Brave with Shields enabled and disabled, verify token registration plus foreground/background delivery, and document the result. Chrome and Edge plus the permanent Notification Inbox remain the required supported web paths; Brave may remain documented as best effort if its privacy policy still blocks FCM. Do not close the final production browser-notification checkpoint without this retest/result being recorded.
+- Chrome background push, Windows banner display, and notification delivery to the registered Student were physically confirmed after Windows Do Not Disturb was disabled. A reported pair of banners was verified against MySQL as two separate official events (`bus_arrived_pickup` and `driver_response`) created/sent one second apart, not duplicate delivery; Student user 39 had exactly one `web:chrome` token. Edge device registration is also confirmed. Parent browser registration/delivery and the approved Student/Parent/Admin live-read plus current-route/location checks were subsequently physically confirmed by the user during the Trip #250 checkpoint.
+- Focused Laravel location/notification regression covers weak accuracy, at-limit two-sample confirmation, single-sample rejection, cooldown, recipients, continued map updates, and readiness UI. PHP syntax, Blade cache, Vite production build, diff checks, Dart formatting, and direct analysis of the changed Flutter Driver file passed. The bounded full Flutter test runner did not initialize before its 240-second timeout and produced no test failure; repeat the full Flutter suite during the next normal Flutter/IDE verification checkpoint.
 
 Exit condition: externally deployed rules/keys are verified, not merely assumed secure from source code.
 
@@ -264,6 +304,42 @@ Status: `[ ]` pending
 - [ ] Resume the deferred Super Admin module-by-module visual polish after production stability unless required before defense.
 
 Exit condition: production is validated on the final domain and can be maintained or rolled back using documented procedures.
+
+## Post-Phase 9 — Safe local tool/cache cleanup gate
+
+Status: `[ ]` BLOCKED until production proof is complete
+
+This is a reminder and release gate, not a current deletion instruction. Do not uninstall or delete the Firestore testing toolchain, Flutter build output, or deployment rehearsal while Phase 6-9 verification is still in progress. Cleanup becomes eligible only after all of the following are true:
+
+- [ ] The hardened Firestore rules were deliberately published and approved Student, Parent, and Barangay Admin live reads were verified; unauthenticated, cross-barangay, pending/rejected/inactive, unsupported-role, unknown-path, and client-write checks remain denied.
+- [ ] The Laravel site is stable on Hostinger HTTPS and every role completed the Phase 9 production regression checklist.
+- [ ] The signed Flutter release was tested on a real Android phone against the production HTTPS API.
+- [ ] A fresh Git commit/remote copy preserves all tracked source/config/test files, and required APK/AAB artifacts plus keystore backups are stored separately.
+- [ ] A fresh production database backup and the documented deployment rollback package exist.
+
+### Safe/regeneratable local cleanup candidates after the gate passes
+
+- [ ] Laravel `node_modules/` — generated dependency installation; restore with `npm ci`. This can also remove the local copies of `firebase-tools`, `firebase`, and `@firebase/rules-unit-testing` without removing their reproducible declarations.
+- [ ] Firebase Emulator download cache `C:\Users\thirdee\.cache\firebase\emulators\cloud-firestore-emulator-v1.22.0.jar` — generated testing software; Firebase CLI downloads it again when a future emulator test needs it.
+- [ ] Flutter `C:\xampp\htdocs\school_service_mobile\build\` — generated build output and the largest disposable cache. Preserve any required signed APK/AAB somewhere safe first; regenerate using the documented Flutter build command.
+- [ ] Flutter `C:\xampp\htdocs\school_service_mobile\.dart_tool\` — generated tool cache; restore with `flutter pub get`. Remove only while Flutter/IDE processes are stopped.
+- [ ] Laravel generated Blade/cache/session/log contents under `storage/framework/` and `storage/logs/` — clear only using reviewed Laravel cache commands and never remove tracked `.gitignore` placeholders. Clearing local sessions logs local browsers out but does not delete accounts.
+- [ ] Git-ignored `storage/framework/testing/deployment-rehearsal/` — delete only after the exact deployed/rollback archives have been preserved and the Hostinger split layout has passed production verification.
+
+### Keep permanently; these are not cleanup junk
+
+- `firestore.rules`, `firebase.json`, `tests/firestore/`, `package.json`, and `package-lock.json` must remain tracked. They are the reproducible Firestore security specification and regression suite.
+- Laravel/Flutter source tests must remain in the repositories. They are small maintenance assets and are excluded from the production upload package.
+- Do not uninstall the Firestore dev dependencies from `package.json` merely to reduce the working-folder size. Keeping them in `devDependencies` does not place them in the approved production package; deleting `node_modules/` is the reversible space-saving action.
+- Keep production APK/AAB releases, Android keystore and its separate backup, database backups, deployment rollback archives, and recovery documentation in protected non-public locations.
+
+### Never treat these as routine cleanup targets
+
+- Never delete application source, migrations, production `.env`, the production Firebase service credential, private user uploads, keystores, real-user database records, audit records, or production backups through this cleanup checklist.
+- Never run `migrate:fresh`, `migrate:refresh`, `db:wipe`, broad table truncation, or an unreviewed recursive deletion after real-user use begins.
+- Resolve every cleanup target to its exact absolute path, confirm it is a known generated/cache location, back up required artifacts, and rerun the relevant Laravel/Firestore/Flutter checks afterward.
+
+Exit condition: only reproducible generated local caches have been removed, permanent source/test/credential/backup assets remain protected, and production behavior is unchanged.
 
 ## Deferred Super Admin visual backlog
 

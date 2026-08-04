@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function canReadLiveBarangay(barangayId) {
+      return signedIn()
+        && request.auth.token.barangay_id == int(barangayId)
+        && request.auth.token.is_active == true
+        && request.auth.token.is_approved == true
+        && request.auth.token.approval_status == 'approved'
+        && request.auth.token.role in ['student', 'parent', 'admin'];
+    }
+
+    match /barangays/{barangayId}/live_buses/{busId} {
+      allow read: if canReadLiveBarangay(barangayId);
+      allow write: if false;
+    }
+
+    match /barangays/{barangayId}/active_trips/{tripId} {
+      allow read: if canReadLiveBarangay(barangayId);
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

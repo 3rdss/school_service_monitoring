@@ -77,6 +77,17 @@
             font-weight: 700;
         }
 
+        .notification-readiness-panel {
+            border: 1px solid rgba(23, 95, 59, .18);
+            border-left: 4px solid #1f8f5f;
+            border-radius: 12px;
+            background: #ffffff;
+        }
+
+        .notification-readiness-status {
+            overflow-wrap: anywhere;
+        }
+
         .remove-inbox-btn {
             display: inline-flex;
             align-items: center;
@@ -175,6 +186,22 @@
                 </div>
             @endif
 
+            <section class="notification-readiness-panel p-3 mb-4" aria-labelledby="notificationReadinessTitle">
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                    <div>
+                        <h2 class="h6 fw-bold mb-1" id="notificationReadinessTitle">Browser notification readiness</h2>
+                        <p class="small text-muted mb-1">Push alerts are device- and browser-specific. Your Notification Inbox remains available as the permanent fallback.</p>
+                        <div class="small fw-semibold notification-readiness-status text-muted" id="notificationReadinessStatus" role="status" aria-live="polite">
+                            Checking permission, service worker, and device registration...
+                        </div>
+                        <div class="small text-muted mt-1" id="notificationReadinessDetails"></div>
+                    </div>
+                    <button type="button" class="btn btn-outline-success flex-shrink-0" id="retryNotificationRegistrationButton">
+                        Retry Device Registration
+                    </button>
+                </div>
+            </section>
+
             <section class="notifications-panel bg-white p-3 p-md-4">
                 @forelse ($notifications as $notification)
                     <article class="notification-card bg-white p-3 mb-3">
@@ -244,5 +271,76 @@
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.logout-freshness')
+    <script>
+        (function () {
+            const statusElement = document.getElementById('notificationReadinessStatus');
+            const detailsElement = document.getElementById('notificationReadinessDetails');
+            const retryButton = document.getElementById('retryNotificationRegistrationButton');
+
+            function renderReadiness(readiness) {
+                if (!statusElement || !readiness) return;
+
+                statusElement.textContent = readiness.message || 'Notification readiness is unavailable.';
+                statusElement.className = `small fw-semibold notification-readiness-status ${
+                    readiness.deviceRegistration === 'registered'
+                        ? 'text-success'
+                        : ['blocked', 'error', 'unsupported'].includes(readiness.deviceRegistration)
+                            ? 'text-danger'
+                            : 'text-muted'
+                }`;
+
+                if (detailsElement) {
+                    detailsElement.textContent = `${readiness.browser || 'Browser'} · Permission: ${readiness.permission || 'unknown'} · Service worker: ${readiness.serviceWorker || 'unknown'} · Device: ${readiness.deviceRegistration || 'unknown'}`;
+                }
+            }
+
+            window.addEventListener('app-notification-readiness-changed', function (event) {
+                renderReadiness(event.detail);
+            });
+
+            if (retryButton) {
+                retryButton.addEventListener('click', function () {
+                    retryButton.disabled = true;
+                    statusElement.textContent = 'Retrying this browser registration...';
+
+                    const retry = window.retryAppNotificationRegistration || window.requestAppNotificationPermission;
+
+                    if (typeof retry !== 'function') {
+                        renderReadiness({
+                            browser: 'Browser',
+                            permission: 'Notification' in window ? Notification.permission : 'unsupported',
+                            serviceWorker: 'unavailable',
+                            deviceRegistration: 'error',
+                            message: 'Firebase Messaging did not load. Check browser Shields/privacy settings, then reload this page.'
+                        });
+                        retryButton.disabled = false;
+                        return;
+                    }
+
+                    Promise.resolve(retry())
+                        .catch(function () {})
+                        .finally(function () {
+                            retryButton.disabled = false;
+                            renderReadiness(window.appNotificationReadiness);
+                        });
+                });
+            }
+
+            window.setTimeout(function () {
+                if (window.appNotificationReadiness) {
+                    renderReadiness(window.appNotificationReadiness);
+                    return;
+                }
+
+                renderReadiness({
+                    browser: 'Browser',
+                    permission: 'Notification' in window ? Notification.permission : 'unsupported',
+                    serviceWorker: 'unavailable',
+                    deviceRegistration: 'error',
+                    message: 'Firebase Messaging did not load. Check browser Shields/privacy settings, then reload this page.'
+                });
+            }, 4000);
+        })();
+    </script>
 </body>
 </html>

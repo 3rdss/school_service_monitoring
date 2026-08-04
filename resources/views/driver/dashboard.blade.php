@@ -3222,6 +3222,18 @@ body > main.py-4 {
         }
 
         function refreshDriverNotificationPermissionStatus() {
+            const readiness = window.appNotificationReadiness;
+
+            if (readiness?.deviceRegistration === 'registered') {
+                setDriverNotificationPermissionStatus(readiness.message, 'text-success');
+                return;
+            }
+
+            if (readiness && ['blocked', 'error', 'unsupported'].includes(readiness.deviceRegistration)) {
+                setDriverNotificationPermissionStatus(readiness.message, 'text-danger');
+                return;
+            }
+
             if (!('Notification' in window)) {
                 setDriverNotificationPermissionStatus(
                     'Notifications are not supported by this browser.',
@@ -3232,8 +3244,8 @@ body > main.py-4 {
 
             if (Notification.permission === 'granted') {
                 setDriverNotificationPermissionStatus(
-                    'Notification permission granted. This phone can receive alerts.',
-                    'text-success'
+                    readiness?.message || 'Permission allowed. Registering this browser for alerts...',
+                    'text-muted'
                 );
                 return;
             }
@@ -4777,6 +4789,9 @@ body > main.py-4 {
                 function (position) {
                     const latitude = position.coords.latitude;
                     const longitude = position.coords.longitude;
+                    const locationAccuracyMeters = Number.isFinite(Number(position.coords.accuracy))
+                        ? Number(Number(position.coords.accuracy).toFixed(2))
+                        : null;
                     const currentSample = {
                         latitude: latitude,
                         longitude: longitude,
@@ -4807,7 +4822,8 @@ body > main.py-4 {
                         body: JSON.stringify({
                             latitude: latitude,
                             longitude: longitude,
-                            speed_kmh: speedKmh
+                            speed_kmh: speedKmh,
+                            location_accuracy_meters: locationAccuracyMeters
                         })
                     })
                     .then(async function (response) {
@@ -5086,6 +5102,7 @@ body > main.py-4 {
 
         if (driverRequestNotificationPermission) {
             refreshDriverNotificationPermissionStatus();
+            window.addEventListener('app-notification-readiness-changed', refreshDriverNotificationPermissionStatus);
 
             driverRequestNotificationPermission.addEventListener('click', function () {
                 setDriverNotificationPermissionStatus('Requesting notification permission...', 'text-muted');

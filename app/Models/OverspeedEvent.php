@@ -9,6 +9,9 @@ class OverspeedEvent extends Model
 {
     public const SPEED_LIMIT_KMH = 40.00;
     public const COOLDOWN_SECONDS = 120;
+    public const MAX_LOCATION_ACCURACY_METERS = 50.00;
+    public const REQUIRED_CONSECUTIVE_SAMPLES = 2;
+    public const CONFIRMATION_WINDOW_SECONDS = 30;
 
     protected $fillable = [
         'barangay_id',

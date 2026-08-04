@@ -1706,6 +1706,18 @@
                 }
 
                 function refreshStudentNotificationPermissionStatus() {
+                    const readiness = window.appNotificationReadiness;
+
+                    if (readiness?.deviceRegistration === 'registered') {
+                        setStudentNotificationPermissionStatus(readiness.message, 'text-success');
+                        return;
+                    }
+
+                    if (readiness && ['blocked', 'error', 'unsupported'].includes(readiness.deviceRegistration)) {
+                        setStudentNotificationPermissionStatus(readiness.message, 'text-danger');
+                        return;
+                    }
+
                     if (!('Notification' in window)) {
                         setStudentNotificationPermissionStatus(
                             'Notifications are not supported by this browser.',
@@ -1716,8 +1728,8 @@
 
                     if (Notification.permission === 'granted') {
                         setStudentNotificationPermissionStatus(
-                            'Notifications are enabled on this phone.',
-                            'text-success'
+                            readiness?.message || 'Permission allowed. Registering this browser for alerts...',
+                            'text-muted'
                         );
                         return;
                     }
@@ -2001,6 +2013,7 @@
 
                 if (studentRequestNotificationPermission) {
                     refreshStudentNotificationPermissionStatus();
+                    window.addEventListener('app-notification-readiness-changed', refreshStudentNotificationPermissionStatus);
 
                     studentRequestNotificationPermission.addEventListener('click', function () {
                         setStudentNotificationPermissionStatus('Requesting notification permission...', 'text-muted');

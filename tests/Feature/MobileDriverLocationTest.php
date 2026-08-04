@@ -11,8 +11,13 @@ use App\Services\FcmService;
 use App\Services\Firestore\LiveTrackingFirestoreService;
 use App\Services\NotificationEventService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    Cache::flush();
+});
 
 it('requires a bearer token for the mobile driver location update endpoint', function () {
     $this->postJson('/api/mobile/driver/location/update', [
@@ -82,6 +87,7 @@ it('accepts a valid mobile driver location update and updates the active trip ti
             'latitude' => 14.6100000,
             'longitude' => 121.0100000,
             'speed_kmh' => 35.5,
+            'location_accuracy_meters' => 12.5,
         ])
         ->assertOk()
         ->assertJsonPath('success', true)
@@ -102,7 +108,7 @@ it('preserves mobile overspeed cooldown behavior', function () {
     $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
 
     $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
-        $mock->shouldReceive('syncDriverLocation')->twice()->andReturnNull();
+        $mock->shouldReceive('syncDriverLocation')->times(3)->andReturnNull();
     });
 
     $this->mock(FcmService::class, function ($mock): void {
@@ -115,17 +121,26 @@ it('preserves mobile overspeed cooldown behavior', function () {
         'latitude' => 14.6000000,
         'longitude' => 121.0000000,
         'speed_kmh' => 55,
+        'location_accuracy_meters' => 12,
     ];
 
     $this->withToken($token)
         ->postJson('/api/mobile/driver/location/update', $payload)
         ->assertOk()
-        ->assertJsonPath('data.overspeed_event_logged', true);
+        ->assertJsonPath('data.overspeed_event_logged', false);
 
     $this->withToken($token)
         ->postJson('/api/mobile/driver/location/update', array_merge($payload, [
             'latitude' => 14.6000001,
             'longitude' => 121.0000001,
+        ]))
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', true);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', array_merge($payload, [
+            'latitude' => 14.6000002,
+            'longitude' => 121.0000002,
             'speed_kmh' => 58,
         ]))
         ->assertOk()
@@ -133,6 +148,68 @@ it('preserves mobile overspeed cooldown behavior', function () {
 
     expect(OverspeedEvent::query()->count())->toBe(1)
         ->and(\App\Models\NotificationEvent::where('type', NotificationEventService::TYPE_OVERSPEED_ALERT)->count())->toBe(1);
+});
+
+it('keeps map tracking but rejects weak gps and single-sample overspeed evidence', function () {
+    $context = mobileDriverLocationContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
+        $mock->shouldReceive('syncDriverLocation')->times(3)->andReturnNull();
+    });
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->never();
+    });
+
+    foreach ([
+        ['speed_kmh' => 80, 'location_accuracy_meters' => 120],
+        ['speed_kmh' => 39, 'location_accuracy_meters' => 10],
+        ['speed_kmh' => 55, 'location_accuracy_meters' => 10],
+    ] as $sample) {
+        $this->withToken($token)
+            ->postJson('/api/mobile/driver/location/update', array_merge([
+                'latitude' => 14.6000000,
+                'longitude' => 121.0000000,
+            ], $sample))
+            ->assertOk()
+            ->assertJsonPath('data.overspeed_event_logged', false);
+    }
+
+    expect(OverspeedEvent::query()->count())->toBe(0)
+        ->and($context['trip']->fresh()->last_location_at)->not->toBeNull();
+});
+
+it('confirms overspeed at the configured limit after two accurate samples', function () {
+    $context = mobileDriverLocationContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
+        $mock->shouldReceive('syncDriverLocation')->twice()->andReturnNull();
+    });
+
+    $this->mock(FcmService::class, function ($mock): void {
+        $mock->shouldReceive('sendToUser')->once()->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $payload = [
+        'latitude' => 14.6000000,
+        'longitude' => 121.0000000,
+        'speed_kmh' => 40,
+        'location_accuracy_meters' => 10,
+    ];
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', $payload)
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', false);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', $payload)
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', true);
+
+    expect((float) OverspeedEvent::firstOrFail()->detected_speed_kmh)->toBe(40.0);
 });
 
 it('keeps the existing web driver location route redirecting', function () {

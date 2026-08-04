@@ -22,6 +22,7 @@ use App\Services\FcmService;
 use App\Services\NotificationEventService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
@@ -1485,7 +1486,7 @@ it('stores qr boarding confirmations as durable parent notification events', fun
     ]);
 });
 
-it('does not send overspeed notifications when speed is within the limit', function () {
+it('does not send overspeed notifications from only one at-limit sample', function () {
     $context = notificationEventTripContext();
 
     $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
@@ -1510,6 +1511,7 @@ it('does not send overspeed notifications when speed is within the limit', funct
 });
 
 it('sends overspeed alerts only to the involved driver and same barangay admins', function () {
+    Cache::flush();
     $context = notificationEventTripContext();
     $sameBarangayAdmin = notificationEventUser('admin', $context['barangay']->id, 'overspeed-admin@example.test');
     $otherBarangay = Barangay::create([
@@ -1524,7 +1526,7 @@ it('sends overspeed alerts only to the involved driver and same barangay admins'
     $expectedRecipients = collect([$context['driverUser']->id, $sameBarangayAdmin->id]);
 
     $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
-        $mock->shouldReceive('syncDriverLocation')->once();
+        $mock->shouldReceive('syncDriverLocation')->twice();
     });
 
     $this->mock(FcmService::class, function ($mock) use ($expectedRecipients, $otherBarangayAdmin, $studentUser, $parentUser): void {
@@ -1544,12 +1546,20 @@ it('sends overspeed alerts only to the involved driver and same barangay admins'
             ->never();
     });
 
-    $this->actingAs($context['driverUser'])
-        ->postJson(route('driver.location.update'), [
+    $overspeedPayload = [
             'latitude' => 14.6000000,
             'longitude' => 121.0000000,
             'speed_kmh' => 55,
-        ])
+            'location_accuracy_meters' => 10,
+    ];
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), $overspeedPayload)
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', false);
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), $overspeedPayload)
         ->assertOk()
         ->assertJsonPath('data.overspeed_event_logged', true);
 
@@ -1586,11 +1596,12 @@ it('sends overspeed alerts only to the involved driver and same barangay admins'
 });
 
 it('does not send repeated overspeed alerts while the overspeed cooldown prevents a new event', function () {
+    Cache::flush();
     $context = notificationEventTripContext();
     $sameBarangayAdmin = notificationEventUser('admin', $context['barangay']->id, 'overspeed-cooldown-admin@example.test');
 
     $this->mock(LiveTrackingFirestoreService::class, function ($mock): void {
-        $mock->shouldReceive('syncDriverLocation')->twice();
+        $mock->shouldReceive('syncDriverLocation')->times(3);
     });
 
     $this->mock(FcmService::class, function ($mock): void {
@@ -1604,6 +1615,17 @@ it('does not send repeated overspeed alerts while the overspeed cooldown prevent
             'latitude' => 14.6000000,
             'longitude' => 121.0000000,
             'speed_kmh' => 55,
+            'location_accuracy_meters' => 10,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.overspeed_event_logged', false);
+
+    $this->actingAs($context['driverUser'])
+        ->postJson(route('driver.location.update'), [
+            'latitude' => 14.6000000,
+            'longitude' => 121.0000000,
+            'speed_kmh' => 55,
+            'location_accuracy_meters' => 10,
         ])
         ->assertOk()
         ->assertJsonPath('data.overspeed_event_logged', true);
@@ -1613,6 +1635,7 @@ it('does not send repeated overspeed alerts while the overspeed cooldown prevent
             'latitude' => 14.6000001,
             'longitude' => 121.0000001,
             'speed_kmh' => 58,
+            'location_accuracy_meters' => 10,
         ])
         ->assertOk()
         ->assertJsonPath('data.overspeed_event_logged', false);

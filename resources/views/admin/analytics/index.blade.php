@@ -291,9 +291,12 @@
         </div>
 
         <div class="d-flex gap-2 analytics-no-print">
-            <button type="button" class="btn btn-outline-success" onclick="window.print()">
+            <a
+                href="{{ route('admin.analytics.print', request()->only(['analytics_range', 'start_date', 'end_date'])) }}"
+                class="btn btn-outline-success"
+            >
                 Print Report
-            </button>
+            </a>
             <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
                 Back to Dashboard
             </a>

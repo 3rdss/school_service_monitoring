@@ -122,9 +122,12 @@
         </div>
 
         <div class="audit-admin-actions audit-no-print">
-            <button type="button" class="btn btn-outline-success audit-print-action" onclick="window.print()">
-                Print Logs
-            </button>
+            <a
+                href="{{ route('admin.audit-logs.print', request()->only(['action_type', 'logged_date', 'search'])) }}"
+                class="btn btn-outline-success audit-print-action"
+            >
+                Print Report
+            </a>
             <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary audit-back-action">
                 Back to Dashboard
             </a>

@@ -282,7 +282,10 @@ class FcmService
 
     private function isWebTokenDeviceType(?string $deviceType): bool
     {
-        return strtolower((string) $deviceType) === 'web';
+        $normalizedDeviceType = strtolower(trim((string) $deviceType));
+
+        return $normalizedDeviceType === 'web'
+            || str_starts_with($normalizedDeviceType, 'web:');
     }
 
     /**

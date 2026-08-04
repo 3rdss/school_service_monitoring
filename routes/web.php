@@ -322,8 +322,14 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])
             ->name('admin.audit-logs.index');
 
+        Route::get('/audit-logs/print', [AuditLogController::class, 'print'])
+            ->name('admin.audit-logs.print');
+
         Route::get('/analytics', [AdminAnalyticsController::class, 'index'])
             ->name('admin.analytics.index');
+
+        Route::get('/analytics/print', [AdminAnalyticsController::class, 'print'])
+            ->name('admin.analytics.print');
 
         Route::get('/overspeed', [AdminOverspeedController::class, 'index'])
             ->name('admin.overspeed.index');

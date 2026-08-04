@@ -328,6 +328,14 @@ it('sends web fcm tokens as data only while keeping mobile notification payloads
         'click_action' => '/student/dashboard',
     ], 'web');
 
+    $browserPayloads = collect(['web:chrome', 'web:edge', 'web:firefox', 'web:brave'])
+        ->mapWithKeys(fn (string $deviceType): array => [
+            $deviceType => $method->invoke($service, "{$deviceType}-token", 'Bus Update', 'Bus is on the way.', [
+                'type' => 'bus_on_the_way',
+                'click_action' => '/student/dashboard',
+            ], $deviceType),
+        ]);
+
     $mobilePayload = $method->invoke($service, 'mobile-token', 'Bus Update', 'Bus is on the way.', [
         'type' => 'bus_on_the_way',
         'click_action' => '/student/dashboard',
@@ -337,6 +345,9 @@ it('sends web fcm tokens as data only while keeping mobile notification payloads
         ->and($webPayload['message']['data']['notification_title'])->toBe('Bus Update')
         ->and($webPayload['message']['data']['notification_body'])->toBe('Bus is on the way.')
         ->and($webPayload['message']['data']['click_action'])->toBe('/student/dashboard')
+        ->and($browserPayloads->every(
+            fn (array $payload): bool => ! array_key_exists('notification', $payload['message'])
+        ))->toBeTrue()
         ->and($mobilePayload['message']['notification']['title'])->toBe('Bus Update')
         ->and($mobilePayload['message']['notification']['body'])->toBe('Bus is on the way.')
         ->and($mobilePayload['message']['data']['notification_title'])->toBe('Bus Update');

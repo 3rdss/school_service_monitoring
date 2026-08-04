@@ -581,6 +581,8 @@ class AdminAnalyticsController extends Controller
             'analyticsRangeLabel',
             'analyticsStartInput',
             'analyticsEndInput',
+            'analyticsStartDate',
+            'analyticsEndDate',
             'overspeedByDayChart',
             'maxOverspeedByDay',
             'overspeedByDayInsight',
@@ -613,6 +615,18 @@ class AdminAnalyticsController extends Controller
             'totalFilteredBoardingCount',
             'boardingSourceInsight'
         ));
+    }
+
+    public function print(Request $request): View
+    {
+        $analyticsData = $this->index($request)->getData();
+        $admin = Auth::user()->loadMissing('barangay');
+
+        return view('admin.analytics.print', array_merge($analyticsData, [
+            'admin' => $admin,
+            'barangayName' => $admin->barangay?->name ?? 'Assigned Barangay',
+            'generatedAt' => now('Asia/Manila'),
+        ]));
     }
 
     private function percentage(int $part, int $whole): int

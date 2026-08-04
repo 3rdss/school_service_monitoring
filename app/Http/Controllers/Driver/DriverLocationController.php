@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -64,10 +65,14 @@ class DriverLocationController extends Controller
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'speed_kmh' => 'nullable|numeric|min:0|max:300',
+            'location_accuracy_meters' => 'nullable|numeric|min:0|max:10000',
         ]);
 
         $speedKmh = isset($validated['speed_kmh']) && $validated['speed_kmh'] !== null
             ? round((float) $validated['speed_kmh'], 2)
+            : null;
+        $locationAccuracyMeters = isset($validated['location_accuracy_meters'])
+            ? round((float) $validated['location_accuracy_meters'], 2)
             : null;
 
         $activeTrip = Trip::where('driver_id', $driver->id)
@@ -98,7 +103,8 @@ class DriverLocationController extends Controller
                 (float) $validated['latitude'],
                 (float) $validated['longitude'],
                 $speedKmh,
-                $speedLimitKmh
+                $speedLimitKmh,
+                $locationAccuracyMeters
             );
         }
 
@@ -153,6 +159,12 @@ class DriverLocationController extends Controller
                     'latitude' => (float) $validated['latitude'],
                     'longitude' => (float) $validated['longitude'],
                     'speed_kmh' => $speedKmh,
+                    'location_accuracy_meters' => $locationAccuracyMeters,
+                    'speed_sample_eligible_for_overspeed' => $this->isReliableSpeedSample(
+                        $speedKmh,
+                        $speedLimitKmh,
+                        $locationAccuracyMeters
+                    ),
                     'overspeed_event_logged' => $overspeedEventLogged,
                     'speed_limit_kmh' => $speedLimitKmh,
                     'arrived_pickup_point_id' => $arrivedPickupPoint?->id,
@@ -327,9 +339,13 @@ class DriverLocationController extends Controller
         float $latitude,
         float $longitude,
         float $speedKmh,
-        float $speedLimitKmh
+        float $speedLimitKmh,
+        ?float $locationAccuracyMeters
     ): bool {
-        if ($speedKmh <= $speedLimitKmh) {
+        $candidateKey = "overspeed:candidate:trip:{$activeTrip->id}:driver:{$driver->id}";
+
+        if (!$this->isReliableSpeedSample($speedKmh, $speedLimitKmh, $locationAccuracyMeters)) {
+            Cache::forget($candidateKey);
             return false;
         }
 
@@ -339,6 +355,40 @@ class DriverLocationController extends Controller
             ->exists();
 
         if ($hasRecentOverspeedEvent) {
+            Cache::forget($candidateKey);
+            return false;
+        }
+
+        try {
+            $confirmed = Cache::lock("{$candidateKey}:lock", 5)->block(2, function () use ($candidateKey): bool {
+                $candidate = Cache::get($candidateKey);
+                $recordedAt = is_array($candidate) ? (int) ($candidate['recorded_at'] ?? 0) : 0;
+                $isCurrent = $recordedAt >= now()->subSeconds(OverspeedEvent::CONFIRMATION_WINDOW_SECONDS)->timestamp;
+                $count = $isCurrent ? ((int) ($candidate['count'] ?? 0) + 1) : 1;
+
+                if ($count < OverspeedEvent::REQUIRED_CONSECUTIVE_SAMPLES) {
+                    Cache::put($candidateKey, [
+                        'count' => $count,
+                        'recorded_at' => now()->timestamp,
+                    ], now()->addSeconds(OverspeedEvent::CONFIRMATION_WINDOW_SECONDS));
+
+                    return false;
+                }
+
+                Cache::forget($candidateKey);
+
+                return true;
+            });
+        } catch (Throwable $exception) {
+            Log::warning('Overspeed confirmation sample was skipped because its short cache lock was unavailable.', [
+                'trip_id' => $activeTrip->id,
+                'driver_id' => $driver->id,
+            ]);
+
+            $confirmed = false;
+        }
+
+        if (!$confirmed) {
             return false;
         }
 
@@ -372,6 +422,17 @@ class DriverLocationController extends Controller
         $this->notifyOverspeedAlert($overspeedEvent, $driver, $activeTrip);
 
         return true;
+    }
+
+    private function isReliableSpeedSample(
+        ?float $speedKmh,
+        float $speedLimitKmh,
+        ?float $locationAccuracyMeters
+    ): bool {
+        return $speedKmh !== null
+            && $locationAccuracyMeters !== null
+            && $locationAccuracyMeters <= OverspeedEvent::MAX_LOCATION_ACCURACY_METERS
+            && $speedKmh >= $speedLimitKmh;
     }
 
     private function notifyOverspeedAlert(OverspeedEvent $overspeedEvent, Driver $driver, Trip $activeTrip): void

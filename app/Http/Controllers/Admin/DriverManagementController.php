@@ -75,6 +75,14 @@ class DriverManagementController extends Controller
                 ->where('barangay_id', $admin->barangay_id)
                 ->firstOrFail();
 
+            if ($this->busHasActiveTrip($bus->id)) {
+                return back()
+                    ->withErrors([
+                        'bus_id' => 'That bus is currently being used by an active trip. End the trip before assigning it to another driver.',
+                    ])
+                    ->withInput();
+            }
+
             $existingAssignedDriver = Driver::where('bus_id', $bus->id)
                 ->whereNull('deleted_at')
                 ->exists();
@@ -163,12 +171,31 @@ class DriverManagementController extends Controller
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
         ]);
 
+        $activeTrip = $this->activeTripForDriver($driver);
+        $requestedBusId = !empty($validated['bus_id']) ? (int) $validated['bus_id'] : null;
+
+        if ($activeTrip && $requestedBusId !== (int) $activeTrip->bus_id) {
+            return back()
+                ->withErrors([
+                    'bus_id' => 'This driver has an active trip. Keep the active trip bus assigned until the trip is ended.',
+                ])
+                ->withInput();
+        }
+
         $busId = null;
 
         if (!empty($validated['bus_id'])) {
             $bus = Bus::where('id', $validated['bus_id'])
                 ->where('barangay_id', $admin->barangay_id)
                 ->firstOrFail();
+
+            if ($this->busHasActiveTrip($bus->id, $driver->id)) {
+                return back()
+                    ->withErrors([
+                        'bus_id' => 'That bus is currently being used by another active trip. End that trip before reassigning the bus.',
+                    ])
+                    ->withInput();
+            }
 
             $existingAssignedDriver = Driver::where('bus_id', $bus->id)
                 ->where('id', '!=', $driver->id)
@@ -227,6 +254,12 @@ class DriverManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        if ($this->driverHasActiveTrip($driver)) {
+            return back()->withErrors([
+                'driver' => 'This driver has an active trip. End the trip before archiving the driver.',
+            ]);
+        }
+
         $driver->delete();
 
         if ($driver->user) {
@@ -275,6 +308,12 @@ class DriverManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        if ($this->driverHasActiveTrip($driver)) {
+            return back()->withErrors([
+                'driver' => 'This driver still has an active trip. End the trip before permanently deleting the driver.',
+            ]);
+        }
+
         $user = $driver->user;
 
         $driver->forceDelete();
@@ -291,9 +330,27 @@ class DriverManagementController extends Controller
 
     private function driverHasActiveTrip(Driver $driver): bool
     {
+        return $this->activeTripForDriver($driver) !== null;
+    }
+
+    private function activeTripForDriver(Driver $driver): ?Trip
+    {
         return Trip::where('driver_id', $driver->id)
             ->where('trip_status', 'active')
             ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+    }
+
+    private function busHasActiveTrip(int $busId, ?int $exceptDriverId = null): bool
+    {
+        return Trip::where('bus_id', $busId)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->when(
+                $exceptDriverId !== null,
+                fn ($query) => $query->where('driver_id', '!=', $exceptDriverId)
+            )
             ->exists();
     }
 
