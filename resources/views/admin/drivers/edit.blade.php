@@ -102,6 +102,7 @@
                                 name="password"
                                 id="password"
                                 class="form-control @error('password') is-invalid @enderror"
+                                minlength="12"
                                 autocomplete="new-password"
                             >
                             <button
@@ -130,7 +131,7 @@
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
-                        <div class="form-text">Leave blank to keep the current password. Fill this only if the driver forgot their password or needs a reset.</div>
+                        <div class="form-text">Leave blank to keep the current password. For a reset, use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                     </div>
 
                     <div class="col-md-6">
@@ -141,6 +142,7 @@
                                 name="password_confirmation"
                                 id="password_confirmation"
                                 class="form-control"
+                                minlength="12"
                                 autocomplete="new-password"
                             >
                             <button

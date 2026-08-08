@@ -376,7 +376,7 @@
                                         name="password"
                                         id="password"
                                         class="form-control"
-                                        minlength="8"
+                                        minlength="12"
                                         aria-describedby="passwordHelp passwordClientError"
                                         required
                                     >
@@ -403,9 +403,9 @@
                                         </span>
                                     </button>
                                 </div>
-                                <div class="form-text" id="passwordHelp">Use at least 8 characters.</div>
+                                <div class="form-text" id="passwordHelp">Use 12 or more characters with uppercase, lowercase, a number, and a symbol.</div>
                                 <div class="small text-danger mt-1 d-none" id="passwordClientError" role="alert">
-                                    Password must be at least 8 characters.
+                                    Use 12 or more characters with uppercase, lowercase, a number, and a symbol.
                                 </div>
                             </div>
 
@@ -417,7 +417,7 @@
                                         name="password_confirmation"
                                         id="password_confirmation"
                                         class="form-control"
-                                        minlength="8"
+                                        minlength="12"
                                         aria-describedby="passwordConfirmationClientError"
                                         required
                                     >
@@ -564,12 +564,18 @@
                 return;
             }
 
-            var passwordIsTooShort = passwordInput.value.length > 0 && passwordInput.value.length < 8;
+            var passwordIsTooWeak = passwordInput.value.length > 0 && !(
+                passwordInput.value.length >= 12
+                && /[a-z]/.test(passwordInput.value)
+                && /[A-Z]/.test(passwordInput.value)
+                && /[0-9]/.test(passwordInput.value)
+                && /[^A-Za-z0-9]/.test(passwordInput.value)
+            );
             var passwordsDoNotMatch = passwordConfirmationInput.value.length > 0
                 && passwordConfirmationInput.value !== passwordInput.value;
 
-            passwordInput.classList.toggle('is-invalid', passwordIsTooShort);
-            passwordClientError?.classList.toggle('d-none', !passwordIsTooShort);
+            passwordInput.classList.toggle('is-invalid', passwordIsTooWeak);
+            passwordClientError?.classList.toggle('d-none', !passwordIsTooWeak);
             passwordConfirmationInput.classList.toggle('is-invalid', passwordsDoNotMatch);
             passwordConfirmationClientError?.classList.toggle('d-none', !passwordsDoNotMatch);
             passwordConfirmationInput.setCustomValidity(

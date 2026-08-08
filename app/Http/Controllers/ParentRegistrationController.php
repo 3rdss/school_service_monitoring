@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Throwable;
 
@@ -34,7 +35,7 @@ class ParentRegistrationController extends Controller
             'barangay_id' => 'required|exists:barangays,id',
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email|unique:parents,email',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'regex:/^20\d{7}$/'],
             'relationship' => 'required|string|max:255',

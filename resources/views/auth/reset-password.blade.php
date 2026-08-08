@@ -60,8 +60,11 @@
                                     type="password"
                                     name="password"
                                     class="form-control"
+                                    minlength="12"
+                                    autocomplete="new-password"
                                     required
                                 >
+                                <div class="form-text">Use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                             </div>
 
                             <div class="mb-4">
@@ -71,6 +74,8 @@
                                     type="password"
                                     name="password_confirmation"
                                     class="form-control"
+                                    minlength="12"
+                                    autocomplete="new-password"
                                     required
                                 >
                             </div>

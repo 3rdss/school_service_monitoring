@@ -80,6 +80,15 @@ Exit condition: public endpoints resist basic flooding and registration cannot l
 
 Status: `[~]` in progress
 
+### Android foreground trip-tracking implementation checkpoint — 2026-08-05
+
+- [x] Replaced the Driver dashboard's ordinary location timer with the existing geolocator Android foreground location stream. It uses an ongoing `Trip tracking active` notification, a wake lock, high accuracy, and approximately five-second update throttling without adding a second tracking package or backend.
+- [x] Added only the Android foreground-service and foreground-location permissions. Unrestricted background-location permission was deliberately not added; the service starts while the Driver screen is visible and an active trip is authorized.
+- [x] Tracking stops locally on successful Trip End, Driver logout, dashboard disposal, loss of permission/readiness, and the backend's no-active-trip response. Laravel still rejects location writes without an authenticated Driver and active Trip, and retains all MySQL, Firestore, overspeed, barangay, and notification rules.
+- [x] The web Driver dashboard now warns that browsers may pause geolocation while hidden/locked and immediately resumes/resynchronizes foreground tracking when visible. Web is not represented as equivalent to Android foreground-service tracking.
+- [x] Automated verification passed: Flutter analyze clean, 8 Flutter tests passed, production-URL debug APK built, Blade cache compiled, and Mobile Driver Trip/Location regression passed 25 tests / 136 assertions. The known Pest result-cache permission warning occurred after passing assertions.
+- [ ] Physical Android verification remains required before release: active Trip with Home/app-switch/screen-off, persistent notification, recent server timestamps, Trip End, logout, GPS/network loss and recovery, Battery Saver, permission revocation, and representative OEM battery restrictions. Force Stop is intentionally not survivable.
+
 - [x] Add `flutter_secure_storage`.
 - [x] Move the Sanctum bearer token out of SharedPreferences.
 - [x] Keep only non-sensitive UI preferences in SharedPreferences.
@@ -211,9 +220,13 @@ Status: `[~]` in progress
 - [ ] Restrict the browser Maps key by production referrer and required APIs.
 - [ ] Restrict the backend Routes key to the required API and strongest Hostinger-compatible restriction.
 - [ ] Restrict the Android Maps key by package name and production signing SHA-1.
+- [ ] **Android Maps project consolidation blocker:** current production groundwork uses two Google Cloud projects: `My First Project` for the browser Maps and backend Routes keys, and `Maps SDK for Android` for the Android key. Keep both working projects unchanged during the current billing-transfer step. During the signed Android release phase, enable Maps SDK for Android in the main project, create a new package-name + production-SHA-1 restricted Android key there, update the Flutter/Android secret configuration, build and test the signed APK on a real phone, verify usage and rollback, then disable and later retire the old Android key/project. Do not remove the previous owner or delete the Android-only project before this proof passes.
 - [ ] Set Google/Firebase quotas, billing alerts, and authorized domains.
 - [ ] Configure and test production SMTP.
 - [ ] Document key rotation and credential ownership.
+- [ ] **Google Cloud trial decision blocker:** the new School Service Monitoring billing account trial expires on November 3, 2026. Review usage, quotas, costs, and continued-service need by October 20, 2026. If continuing, deliberately activate pay-as-you-go before expiry; applicable Maps free usage caps still apply and only excess usage is billable. If stopping, review real-user dependency and backups first, then disable relevant APIs/unlink billing and close the billing account only after confirming no required resources remain. Do not allow accidental expiry or activation without this review.
+- [x] **Google Cloud project and billing control checkpoint (2026-08-04):** the dedicated account `schoolservicemonitoringapp@gmail.com` is a direct Owner of both standalone (`No organization`) projects, `My First Project` and `Maps SDK for Android`. Both projects were deliberately relinked to the dedicated account's active standalone `My Billing Account`; existing projects, API keys, enabled APIs, IAM bindings, and key restrictions were retained. The previous trusted Owner remains temporarily for rollback until production HTTPS, signed Android release, and consolidation proof pass. Project API quotas/restrictions remain attached to the projects, but billing-account budgets/alerts do not transfer from the previous billing account and must be configured on the new billing account.
+- [ ] **Hostinger HTTPS Flutter/API retest blocker:** the current Flutter build cannot complete login while its development API base URL points to an unavailable/expired ngrok tunnel or an unreachable localhost/LAN endpoint. This is not evidence of a Maps billing failure. After the Hostinger HTTPS API is deployed, configure the release API URL, build/install the signed APK, verify login and cold-start session restoration, then test Android Maps, live tracking, notifications, logout, and inactive/revoked sessions on a real phone before removing the previous project Owner or retiring any key/project.
 
 ### Phase 6 Firestore inventory and local rules verification — 2026-08-02
 

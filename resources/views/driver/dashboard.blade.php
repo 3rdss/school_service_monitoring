@@ -5249,6 +5249,24 @@ body > main.py-4 {
             }, 1000);
         }
 
+        document.addEventListener('visibilitychange', function () {
+            if (!hasActiveTrip) {
+                return;
+            }
+
+            if (document.hidden) {
+                setDriverLocationStatus(
+                    'This browser may pause location updates while the tab is hidden or the phone is locked. Use the Android app for continuous trip tracking.',
+                    'warning'
+                );
+                return;
+            }
+
+            startDriverAutoSend();
+            sendDriverLocationUpdate();
+            setDriverLocationStatus('Driver dashboard is active again. Live location tracking resumed.', 'success');
+        });
+
         if (driverMapContainer) {
             const googleMapsApiKey = @json(config('services.google_maps.api_key'));
             const pickupPointsForMap = @json($pickupPointsForMap);

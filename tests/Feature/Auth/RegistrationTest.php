@@ -25,8 +25,8 @@ test('student registration keeps the privacy agreement inside the form page', fu
         ->assertSee('data-bs-target="#registrationPrivacyModal"', false)
         ->assertSee('data-registration-form', false)
         ->assertSee('validationAttempted', false)
-        ->assertSee('minlength="8"', false)
-        ->assertSee('Password must be at least 8 characters.')
+        ->assertSee('minlength="12"', false)
+        ->assertSee('Use 12 or more characters with uppercase, lowercase, a number, and a symbol.')
         ->assertSee('Passwords do not match.')
         ->assertDontSee('Open Full Agreement');
 });
@@ -38,8 +38,8 @@ test('parent registration keeps the privacy agreement inside the form page', fun
         ->assertSee('data-bs-target="#registrationPrivacyModal"', false)
         ->assertSee('data-registration-form', false)
         ->assertSee('validationAttempted', false)
-        ->assertSee('minlength="8"', false)
-        ->assertSee('Password must be at least 8 characters.')
+        ->assertSee('minlength="12"', false)
+        ->assertSee('Use 12 or more characters with uppercase, lowercase, a number, and a symbol.')
         ->assertSee('Passwords do not match.')
         ->assertDontSee('Open Full Agreement');
 });

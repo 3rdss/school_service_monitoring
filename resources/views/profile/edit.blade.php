@@ -324,6 +324,7 @@
                                             name="password"
                                             type="password"
                                             class="form-control"
+                                            minlength="12"
                                             autocomplete="new-password"
                                         >
                                         <button
@@ -349,6 +350,7 @@
                                             </span>
                                         </button>
                                     </div>
+                                    <div class="form-text">Use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                                 </div>
 
                                 <div class="mb-4">
@@ -359,6 +361,7 @@
                                             name="password_confirmation"
                                             type="password"
                                             class="form-control"
+                                            minlength="12"
                                             autocomplete="new-password"
                                         >
                                         <button

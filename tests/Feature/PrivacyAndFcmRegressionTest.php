@@ -418,8 +418,8 @@ it('marks system-created barangay admin users as approved', function () {
         ->post(route('superadmin.admins.store'), [
             'name' => 'Created Barangay Admin',
             'email' => 'created-admin@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'StrongPass!234',
+            'password_confirmation' => 'StrongPass!234',
             'barangay_id' => $barangay->id,
             'contact_number' => '09171234567',
         ])
@@ -443,8 +443,8 @@ it('marks system-created driver users as approved', function () {
         ->post(route('admin.drivers.store'), [
             'full_name' => 'Created Driver User',
             'email' => 'created-driver@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'StrongPass!234',
+            'password_confirmation' => 'StrongPass!234',
             'contact_number' => '09179876543',
             'license_number' => 'A01-00-123456',
             'bus_id' => null,

@@ -535,7 +535,7 @@
                                 <div class="col-md-6">
                                     <label for="password" class="form-label">Password</label>
                                     <div class="owner-password-field">
-                                        <input type="password" name="password" id="password" class="form-control" autocomplete="new-password" required>
+                                        <input type="password" name="password" id="password" class="form-control" minlength="12" autocomplete="new-password" required>
                                         <button
                                             type="button"
                                             class="btn owner-password-toggle"
@@ -559,11 +559,12 @@
                                             </span>
                                         </button>
                                     </div>
+                                    <div class="form-text">Use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="password_confirmation" class="form-label">Confirm Password</label>
                                     <div class="owner-password-field">
-                                        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" autocomplete="new-password" required>
+                                        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" minlength="12" autocomplete="new-password" required>
                                         <button
                                             type="button"
                                             class="btn owner-password-toggle"

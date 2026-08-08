@@ -101,6 +101,7 @@
                                 name="password"
                                 id="password"
                                 class="form-control @error('password') is-invalid @enderror"
+                                minlength="12"
                                 autocomplete="new-password"
                                 required
                             >
@@ -130,6 +131,7 @@
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text">Use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                     </div>
 
                     <div class="col-md-6">
@@ -140,6 +142,7 @@
                                 name="password_confirmation"
                                 id="password_confirmation"
                                 class="form-control"
+                                minlength="12"
                                 autocomplete="new-password"
                                 required
                             >

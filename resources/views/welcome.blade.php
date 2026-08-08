@@ -358,6 +358,33 @@
                             <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4 hero-action-btn">
                                 Log In
                             </a>
+                            <a
+                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                class="btn btn-outline-success btn-lg rounded-pill px-4 hero-action-btn"
+                                download
+                            >
+                                Download Android Pilot App
+                            </a>
+                        </div>
+                        <p class="small text-muted mt-3 mb-0">
+                            Pilot version 1.0.0 (Build 2) for authorized group testing. Android may ask you to allow installation from your browser or file manager.
+                        </p>
+                        <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                            <a
+                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                aria-label="Download the Android pilot app"
+                            >
+                                <img
+                                    src="{{ asset('images/android-pilot-download-qr.svg') }}"
+                                    alt="QR code for the Android pilot app download"
+                                    width="128"
+                                    height="128"
+                                    class="img-fluid rounded-3 border bg-white p-1"
+                                >
+                            </a>
+                            <p class="small text-muted mb-0" style="max-width: 18rem;">
+                                Scan the QR code using an Android phone, or tap the download button above. Only install builds shared through this official website.
+                            </p>
                         </div>
                     </div>
 
