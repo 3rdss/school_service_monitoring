@@ -62,7 +62,7 @@ class MobileStudentDashboardController extends Controller
             return response()->json($payload);
         }
 
-        $availableBuses = Bus::with('route')
+        $availableBuses = Bus::with(['route', 'driver'])
             ->where('barangay_id', $user->barangay_id)
             ->where('status', 'available')
             ->orderBy('bus_name')
@@ -155,6 +155,10 @@ class MobileStudentDashboardController extends Controller
             'route' => $bus->route ? [
                 'id' => $bus->route->id,
                 'route_name' => $bus->route->route_name,
+            ] : null,
+            'driver' => $bus->driver ? [
+                'id' => $bus->driver->id,
+                'full_name' => $bus->driver->full_name,
             ] : null,
         ];
     }

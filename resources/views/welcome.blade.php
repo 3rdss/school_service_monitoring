@@ -448,7 +448,7 @@
                                 Track school service trips, receive transport updates, and access your account from your Android phone.
                             </p>
                             <a
-                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build3.apk') }}"
                                 class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn"
                                 download="school-service-monitoring-android.apk"
                             >
@@ -461,7 +461,7 @@
                         <div class="col-lg-5">
                             <div class="d-flex flex-column flex-sm-row flex-lg-row align-items-center justify-content-lg-end gap-3">
                                 <a
-                                    href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                    href="{{ url('/downloads/school-service-monitoring-1.0.0-build3.apk') }}"
                                     class="app-download-qr-wrap"
                                     aria-label="Download the Android app"
                                 >

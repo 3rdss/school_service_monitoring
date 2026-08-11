@@ -100,6 +100,7 @@ it('returns approved student dashboard summary data', function () {
         'status' => 'available',
         'capacity' => 20,
     ]);
+    mobileStudentDashboardDriverId($barangay->id, $bus->id);
     $pickupPoint = PickupPoint::create([
         'barangay_id' => $barangay->id,
         'route_model_id' => $route->id,
@@ -155,6 +156,7 @@ it('returns approved student dashboard summary data', function () {
         ->assertJsonPath('dashboard.current_status', 'Wait Request Active')
         ->assertJsonPath('available_buses.0.id', $bus->id)
         ->assertJsonPath('available_buses.0.route.route_name', 'API Route')
+        ->assertJsonPath('available_buses.0.driver.full_name', 'Mobile Dashboard Driver')
         ->assertJsonPath('visible_schedules.0.id', $schedule->id)
         ->assertJsonPath('visible_schedules.0.trip_direction_label', 'Morning Pickup - Barangay to School')
         ->assertJsonPath('visible_schedules.0.days.0', 'Mon')
