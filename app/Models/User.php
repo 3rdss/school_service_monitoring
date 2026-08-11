@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Laravel\Sanctum\HasApiTokens;
 use App\Models\Barangay;
+use App\Notifications\ResetPasswordNotification;
 
 class User extends Authenticatable
 {
@@ -77,6 +78,15 @@ class User extends Authenticatable
     {
         return $this->privacy_terms_accepted_at !== null
             && $this->privacy_terms_version === config('privacy.terms_version');
+    }
+
+    /**
+     * Override the password reset notification to use our branded email template.
+     * Token generation, URL building, and expiry behavior are handled by the framework.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function mobilePrivacyTermsPayload(): array

@@ -487,8 +487,8 @@
                     </section>
 
                     <section class="section-panel p-4 mb-4">
-                        <div class="section-title mb-3">Relationship Proof Upload</div>
-                        <label for="proof_document" class="form-label fw-semibold">Proof of Relationship / Verification Document</label>
+                        <div class="section-title mb-3">Linked Student School Proof</div>
+                        <label for="proof_document" class="form-label fw-semibold">Child's Student ID or Cropped COR</label>
                         <input
                             type="file"
                             name="proof_document"
@@ -497,7 +497,9 @@
                             accept=".jpg,.jpeg,.png,.pdf"
                             required
                         >
-                        <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 5MB.</div>
+                        <div class="form-text fs-6 lh-base">
+                            Upload the child's <strong>Student ID</strong> or the <strong>Student General Information/header section of the COR</strong> showing the child's name and Student ID number. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB.
+                        </div>
                     </section>
 
                     <section class="section-panel p-4 mb-4">

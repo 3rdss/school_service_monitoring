@@ -40,6 +40,7 @@
 
         .hero-panel,
         .feature-card,
+        .app-download-card,
         .contact-card,
         .office-card,
         .step-card {
@@ -53,6 +54,21 @@
             border-radius: .6rem;
             background: #ffffff;
             box-shadow: 0 3px 10px rgba(20, 83, 45, .05);
+        }
+
+        .app-download-section {
+            background: #ffffff;
+        }
+
+        .app-download-card {
+            border-left: 6px solid var(--site-green);
+            background: linear-gradient(120deg, #f0fbf5 0%, #ffffff 72%);
+        }
+
+        .app-download-qr {
+            width: 132px;
+            height: 132px;
+            object-fit: contain;
         }
 
         .section-label {
@@ -247,6 +263,7 @@
             }
 
             .hero-panel,
+            .app-download-card,
             .office-card,
             .contact-card,
             .contact-form-card {
@@ -256,6 +273,16 @@
 
             .hero-panel {
                 border-left-width: 6px;
+            }
+
+            .app-download-card .btn {
+                width: 100%;
+                min-height: 48px;
+            }
+
+            .app-download-qr-wrap {
+                width: 100%;
+                text-align: center;
             }
 
             .feature-card,
@@ -325,6 +352,9 @@
                 <a href="{{ route('login') }}" class="btn btn-sm btn-system-green rounded-pill px-3">
                     Log In
                 </a>
+                <a href="#android-app" class="btn btn-sm btn-link text-success text-decoration-none px-2">
+                    Android App
+                </a>
                 @if (config('features.public_contact_requests'))
                 <a href="#contact-us" class="btn btn-sm btn-link text-secondary text-decoration-none px-2">
                     Contact Us
@@ -358,33 +388,6 @@
                             <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-lg rounded-pill px-4 hero-action-btn">
                                 Log In
                             </a>
-                            <a
-                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
-                                class="btn btn-outline-success btn-lg rounded-pill px-4 hero-action-btn"
-                                download
-                            >
-                                Download Android Pilot App
-                            </a>
-                        </div>
-                        <p class="small text-muted mt-3 mb-0">
-                            Pilot version 1.0.0 (Build 2) for authorized group testing. Android may ask you to allow installation from your browser or file manager.
-                        </p>
-                        <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-                            <a
-                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
-                                aria-label="Download the Android pilot app"
-                            >
-                                <img
-                                    src="{{ asset('images/android-pilot-download-qr.svg') }}"
-                                    alt="QR code for the Android pilot app download"
-                                    width="128"
-                                    height="128"
-                                    class="img-fluid rounded-3 border bg-white p-1"
-                                >
-                            </a>
-                            <p class="small text-muted mb-0" style="max-width: 18rem;">
-                                Scan the QR code using an Android phone, or tap the download button above. Only install builds shared through this official website.
-                            </p>
                         </div>
                     </div>
 
@@ -427,6 +430,52 @@
                                     </div>
                                     <div><div class="fw-bold">Barangay access</div><div class="small text-muted">Records and approvals are limited to the assigned barangay.</div></div>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="app-download-section py-4" id="android-app">
+            <div class="container py-4">
+                <div class="app-download-card p-4 p-lg-5">
+                    <div class="row align-items-center g-4">
+                        <div class="col-lg-7">
+                            <span class="section-label mb-2">Android access</span>
+                            <h2 class="fw-bold mb-3">Get the Android App</h2>
+                            <p class="text-muted mb-4">
+                                Track school service trips, receive transport updates, and access your account from your Android phone.
+                            </p>
+                            <a
+                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn"
+                                download="school-service-monitoring-android.apk"
+                            >
+                                Download Android App
+                            </a>
+                            <p class="small text-muted mt-3 mb-0">
+                                Android may ask you to allow installation from your browser or file manager. For your safety, download the app only from this official website.
+                            </p>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="d-flex flex-column flex-sm-row flex-lg-row align-items-center justify-content-lg-end gap-3">
+                                <a
+                                    href="{{ url('/downloads/school-service-monitoring-1.0.0-build2.apk') }}"
+                                    class="app-download-qr-wrap"
+                                    aria-label="Download the Android app"
+                                >
+                                    <img
+                                        src="{{ asset('images/android-pilot-download-qr.svg') }}"
+                                        alt="QR code for the Android app download"
+                                        width="132"
+                                        height="132"
+                                        class="app-download-qr img-fluid rounded-3 border bg-white p-1"
+                                    >
+                                </a>
+                                <p class="small text-muted mb-0" style="max-width: 16rem;">
+                                    Scan with an Android phone or use the download button. Verify that the address belongs to the official School Service Monitoring website.
+                                </p>
                             </div>
                         </div>
                     </div>

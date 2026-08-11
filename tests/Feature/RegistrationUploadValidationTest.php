@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-it('accepts a student registration id upload under 5mb', function () {
+it('accepts a student id school proof upload under 5mb', function () {
     Storage::fake('local');
 
     $barangay = registrationUploadBarangay();
@@ -28,6 +28,40 @@ it('accepts a student registration id upload under 5mb', function () {
 
     expect($student)->not->toBeNull();
     Storage::disk('local')->assertExists($student->student_id_photo);
+});
+
+it('accepts a cropped cor pdf as the student school proof', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $payload = studentRegistrationPayload($barangay, [
+        'student_id_photo' => UploadedFile::fake()->create('cropped-cor-general-information.pdf', 5000, 'application/pdf'),
+    ]);
+
+    $this->post(route('student.register.store'), $payload)
+        ->assertRedirect(route('login'))
+        ->assertSessionHasNoErrors();
+
+    $student = Student::where('student_id_number', $payload['student_id_number'])->firstOrFail();
+
+    Storage::disk('local')->assertExists($student->student_id_photo);
+});
+
+it('explains the minimal student id or cropped cor school proof requirement', function () {
+    $this->get(route('student.register.create'))
+        ->assertOk()
+        ->assertSee('Student ID or Cropped COR')
+        ->assertSee('Student General Information/header section')
+        ->assertSee('grades, subjects, units, schedules, payment details')
+        ->assertSee('<strong>5MB</strong>', false);
+});
+
+it('explains the minimal linked student school proof for parent registration', function () {
+    $this->get(route('parent.register.create'))
+        ->assertOk()
+        ->assertSee("Child's Student ID or Cropped COR", false)
+        ->assertSee('Student General Information/header section')
+        ->assertSee('<strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong>', false);
 });
 
 it('notifies only active approved same barangay admins when a student registers', function () {

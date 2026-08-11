@@ -16,6 +16,14 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
+it('limits the student school proof guidance to an id or cropped cor section', function () {
+    $this->get(route('privacy.agreement'))
+        ->assertOk()
+        ->assertSee('Student School Proof and Parent Proof Uploads')
+        ->assertSee('cropped COR Student General Information/header section')
+        ->assertSee('grades, subjects, units, schedules, payment details');
+});
+
 it('requires authenticated login before saving an fcm token', function () {
     $this->post(route('fcm.token.store'), [
         'token' => 'guest-token',

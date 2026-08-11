@@ -36,7 +36,7 @@
                     <div>
                         <div class="text-uppercase small fw-bold text-success mb-1">Registration Review</div>
                         <h1 class="h3 fw-bold mb-2">Parent Management</h1>
-                        <p class="text-muted mb-0">Review parent registrations, linked student information, and proof documents for your barangay.</p>
+                        <p class="text-muted mb-0">Review parent registrations, linked student information, and protected student school proof for your barangay.</p>
                     </div>
                 </div>
                 <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a>
@@ -67,7 +67,7 @@
         <div class="card-body p-4">
             <div class="mb-4">
                 <h2 class="h5 fw-bold mb-1">Parent Registration Requests</h2>
-                <p class="small text-muted mb-0">Newest records are shown first. Verify the linked student and protected proof file before deciding.</p>
+                <p class="small text-muted mb-0">Newest records are shown first. Confirm that the protected Student ID or cropped COR matches the linked student's name and Student ID number.</p>
             </div>
 
             <div class="registration-review-table-wrap">

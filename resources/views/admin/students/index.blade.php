@@ -70,7 +70,7 @@
         <div class="card-body p-4">
             <div class="mb-4">
                 <h2 class="h5 fw-bold mb-1">Student Registration Requests</h2>
-                <p class="small text-muted mb-0">Newest records are shown first. Open the protected ID file before deciding.</p>
+                <p class="small text-muted mb-0">Newest records are shown first. Open the protected school proof and confirm that the full name and Student ID number match before deciding.</p>
             </div>
 
             <div class="registration-review-table-wrap">
@@ -80,7 +80,7 @@
                             <th>Student</th>
                             <th>Contact</th>
                             <th>School Information</th>
-                            <th>Student ID File</th>
+                            <th>School Proof</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
@@ -106,7 +106,7 @@
                                         {{ $student->year_level ?? 'N/A' }}
                                     </div>
                                 </td>
-                                <td data-label="ID File">
+                                <td data-label="School Proof">
                                     <div class="registration-review-file">
                                         @if ($student->student_id_photo)
                                             <div class="registration-review-file-name small text-muted mb-2" title="{{ basename($student->student_id_photo) }}">

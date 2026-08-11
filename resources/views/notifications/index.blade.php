@@ -196,8 +196,8 @@
                         </div>
                         <div class="small text-muted mt-1" id="notificationReadinessDetails"></div>
                     </div>
-                    <button type="button" class="btn btn-outline-success flex-shrink-0" id="retryNotificationRegistrationButton">
-                        Retry Device Registration
+                    <button type="button" class="btn btn-outline-success flex-shrink-0" id="retryNotificationRegistrationButton" disabled>
+                        Checking Device...
                     </button>
                 </div>
             </section>
@@ -292,6 +292,27 @@
                 if (detailsElement) {
                     detailsElement.textContent = `${readiness.browser || 'Browser'} · Permission: ${readiness.permission || 'unknown'} · Service worker: ${readiness.serviceWorker || 'unknown'} · Device: ${readiness.deviceRegistration || 'unknown'}`;
                 }
+
+                if (retryButton) {
+                    const registration = readiness.deviceRegistration;
+                    const isRegistered = registration === 'registered';
+                    const isBlocked = registration === 'blocked' || readiness.permission === 'denied';
+                    const isUnsupported = registration === 'unsupported' || readiness.permission === 'unsupported';
+                    const isChecking = registration === 'pending' && readiness.serviceWorker === 'pending';
+
+                    retryButton.disabled = isRegistered || isBlocked || isUnsupported || isChecking;
+                    retryButton.textContent = isRegistered
+                        ? '✓ Device Registered'
+                        : isBlocked
+                            ? 'Blocked — Check Settings'
+                            : isUnsupported
+                                ? 'Notifications Unsupported'
+                                : isChecking
+                                    ? 'Checking Device...'
+                                    : readiness.permission === 'default'
+                                        ? 'Enable Notifications'
+                                        : 'Retry Device Registration';
+                }
             }
 
             window.addEventListener('app-notification-readiness-changed', function (event) {
@@ -313,14 +334,12 @@
                             deviceRegistration: 'error',
                             message: 'Firebase Messaging did not load. Check browser Shields/privacy settings, then reload this page.'
                         });
-                        retryButton.disabled = false;
                         return;
                     }
 
                     Promise.resolve(retry())
                         .catch(function () {})
                         .finally(function () {
-                            retryButton.disabled = false;
                             renderReadiness(window.appNotificationReadiness);
                         });
                 });

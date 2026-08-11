@@ -17,11 +17,14 @@
     <div class="d-flex gap-3">
         <span class="privacy-section-icon">2</span>
         <div>
-            <h2 class="fw-bold mb-2">Student ID and Parent Proof Uploads</h2>
+            <h2 class="fw-bold mb-2">Student School Proof and Parent Proof Uploads</h2>
             <p class="mb-0">
-                Student ID images and parent proof documents are used only to verify student and parent registration
-                requests. Sensitive uploads are stored in private Laravel storage and are accessible only to authorized
-                users for review and verification.
+                A Student ID image or a cropped COR Student General Information/header section showing the student's
+                full name and Student ID number, including the same minimal student school proof submitted with a
+                Parent/Guardian registration, are used only to verify registration requests and the linked student.
+                Users should crop or cover grades, subjects, units, schedules, payment details, and other information
+                not needed for verification. Sensitive uploads are stored in private Laravel storage and are accessible
+                only to authorized users for review and verification.
             </p>
         </div>
     </div>

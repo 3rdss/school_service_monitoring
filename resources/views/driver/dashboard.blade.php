@@ -1125,11 +1125,11 @@ body > main.py-4 {
                                 <div class="small text-muted">Enable location tracking and waiting-state alerts on this phone.</div>
                             </div>
                             <div class="d-flex flex-column flex-sm-row gap-2">
-                                <button type="button" class="btn btn-outline-success btn-sm" id="driverRequestLocationPermission">
-                                    Allow Location
+                                <button type="button" class="btn btn-success btn-sm" id="driverRequestLocationPermission">
+                                    Enable Location
                                 </button>
-                                <button type="button" class="btn btn-outline-primary btn-sm" id="driverRequestNotificationPermission">
-                                    Allow Notifications
+                                <button type="button" class="btn btn-success btn-sm" id="driverRequestNotificationPermission">
+                                    Enable Notifications
                                 </button>
                             </div>
                         </div>
@@ -2509,6 +2509,8 @@ body > main.py-4 {
         let driverAutoSendIntervalId = null;
         let driverLocationUpdateInFlight = false;
         let driverLocationPermissionGranted = false;
+        let driverLocationPermissionBlocked = false;
+        let lastDriverNotificationReadinessCheckAt = 0;
         let driverStartTripSubmitting = false;
         let lastMovementPosition = null;
         let lastMovementDetectedAt = null;
@@ -3221,20 +3223,65 @@ body > main.py-4 {
             driverNotificationPermissionStatus.textContent = message;
         }
 
+        function setDriverSetupButtonState(button, state, readyLabel, actionLabel) {
+            if (!button) {
+                return;
+            }
+
+            button.classList.remove('btn-success', 'btn-warning', 'btn-danger', 'btn-outline-success', 'btn-outline-primary');
+            button.disabled = state === 'ready';
+
+            if (state === 'ready') {
+                button.classList.add('btn-success');
+                button.textContent = `✓ ${readyLabel}`;
+                return;
+            }
+
+            if (state === 'pending') {
+                button.classList.add('btn-warning');
+                button.textContent = 'Finishing Setup...';
+                return;
+            }
+
+            if (state === 'retry') {
+                button.classList.add('btn-warning');
+                button.textContent = 'Retry Notifications';
+                return;
+            }
+
+            if (state === 'blocked') {
+                button.classList.add('btn-danger');
+                button.textContent = 'Blocked — Check Settings';
+                return;
+            }
+
+            button.classList.add('btn-success');
+            button.textContent = actionLabel;
+        }
+
         function refreshDriverNotificationPermissionStatus() {
             const readiness = window.appNotificationReadiness;
 
             if (readiness?.deviceRegistration === 'registered') {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'ready', 'Notifications Ready', 'Enable Notifications');
                 setDriverNotificationPermissionStatus(readiness.message, 'text-success');
                 return;
             }
 
-            if (readiness && ['blocked', 'error', 'unsupported'].includes(readiness.deviceRegistration)) {
+            if (readiness?.deviceRegistration === 'error') {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'retry', 'Notifications Ready', 'Enable Notifications');
+                setDriverNotificationPermissionStatus(readiness.message, 'text-warning');
+                return;
+            }
+
+            if (readiness && ['blocked', 'unsupported'].includes(readiness.deviceRegistration)) {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                 setDriverNotificationPermissionStatus(readiness.message, 'text-danger');
                 return;
             }
 
             if (!('Notification' in window)) {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                 setDriverNotificationPermissionStatus(
                     'Notifications are not supported by this browser.',
                     'text-danger'
@@ -3243,6 +3290,7 @@ body > main.py-4 {
             }
 
             if (Notification.permission === 'granted') {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'pending', 'Notifications Ready', 'Enable Notifications');
                 setDriverNotificationPermissionStatus(
                     readiness?.message || 'Permission allowed. Registering this browser for alerts...',
                     'text-muted'
@@ -3251,6 +3299,7 @@ body > main.py-4 {
             }
 
             if (Notification.permission === 'denied') {
+                setDriverSetupButtonState(driverRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                 setDriverNotificationPermissionStatus(
                     'Notifications are blocked. Enable them in browser site settings.',
                     'text-danger'
@@ -3258,10 +3307,32 @@ body > main.py-4 {
                 return;
             }
 
+            setDriverSetupButtonState(driverRequestNotificationPermission, 'action', 'Notifications Ready', 'Enable Notifications');
             setDriverNotificationPermissionStatus(
-                'Tap Allow Notifications to enable alerts on this phone.',
+                'Tap Enable Notifications to receive alerts on this phone.',
                 'text-muted'
             );
+        }
+
+        function recheckDriverNotificationReadiness() {
+            const now = Date.now();
+            if (now - lastDriverNotificationReadinessCheckAt < 3000) {
+                return;
+            }
+            lastDriverNotificationReadinessCheckAt = now;
+
+            refreshDriverNotificationPermissionStatus();
+
+            if (
+                'Notification' in window &&
+                Notification.permission === 'granted' &&
+                window.appNotificationReadiness?.deviceRegistration !== 'registered' &&
+                typeof window.retryAppNotificationRegistration === 'function'
+            ) {
+                window.retryAppNotificationRegistration()
+                    .then(refreshDriverNotificationPermissionStatus)
+                    .catch(refreshDriverNotificationPermissionStatus);
+            }
         }
 
         function updateDriverStartTripButtonState() {
@@ -3275,6 +3346,7 @@ body > main.py-4 {
             }
 
             if (driverLocationPermissionGranted) {
+                setDriverSetupButtonState(driverRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
                 driverStartTripButton.disabled = false;
                 setDriverStartTripPermissionStatus(
                     'Location permission granted. You can start the trip.',
@@ -3285,13 +3357,19 @@ body > main.py-4 {
                     'text-success'
                 );
             } else {
+                setDriverSetupButtonState(
+                    driverRequestLocationPermission,
+                    driverLocationPermissionBlocked ? 'blocked' : 'action',
+                    'Location Ready',
+                    'Enable Location'
+                );
                 driverStartTripButton.disabled = true;
                 setDriverStartTripPermissionStatus(
                     'Location permission is required before starting a trip.',
                     'text-danger'
                 );
                 setDriverLocationSetupStatus(
-                    'Tap Allow Location before starting the trip.',
+                    'Tap Enable Location before starting the trip.',
                     'text-danger'
                 );
             }
@@ -4984,6 +5062,7 @@ body > main.py-4 {
                 navigator.geolocation.getCurrentPosition(
                     function () {
                         driverLocationPermissionGranted = true;
+                        driverLocationPermissionBlocked = false;
                         updateDriverStartTripButtonState();
                         setButtonPending(driverStartTripButton, 'Starting...');
                         setDriverLocationPermissionStatus(
@@ -5032,7 +5111,6 @@ body > main.py-4 {
             qrScanStatus &&
             startQrScanner &&
             stopQrScanner &&
-            qrImageFile &&
             driverQrValidationForm
         ) {
             startQrScanner.addEventListener('click', async function () {
@@ -5061,6 +5139,7 @@ body > main.py-4 {
                     scannerRunning = true;
                     setScanStatus('Camera scanner started. Point the camera at the student QR code.', 'info');
                 } catch (error) {
+                    console.error('[QR] Camera start failed:', error);
                     setScanStatus('Unable to start camera scanner. Check camera permission or use image/manual fallback.', 'danger');
                 }
             });
@@ -5070,6 +5149,7 @@ body > main.py-4 {
                     await stopScannerIfRunning();
                     setScanStatus('QR scanner stopped.', 'secondary');
                 } catch (error) {
+                    console.error('[QR] Camera stop failed:', error);
                     setScanStatus('Unable to stop scanner cleanly.', 'danger');
                 }
             });
@@ -5080,24 +5160,26 @@ body > main.py-4 {
                 }
             });
 
-            qrImageFile.addEventListener('change', async function (event) {
-                const file = event.target.files[0];
+            if (qrImageFile) {
+                qrImageFile.addEventListener('change', async function (event) {
+                    const file = event.target.files[0];
 
-                if (!file) {
-                    return;
-                }
-
-                try {
-                    if (!html5QrCode) {
-                        html5QrCode = new Html5Qrcode('qr-reader');
+                    if (!file) {
+                        return;
                     }
 
-                    const decodedText = await html5QrCode.scanFile(file, true);
-                    handleScannedToken(decodedText, 'manual');
-                } catch (error) {
-                    setScanStatus('Unable to read QR from the selected image file.', 'danger');
-                }
-            });
+                    try {
+                        if (!html5QrCode) {
+                            html5QrCode = new Html5Qrcode('qr-reader');
+                        }
+
+                        const decodedText = await html5QrCode.scanFile(file, true);
+                        handleScannedToken(decodedText, 'manual');
+                    } catch (error) {
+                        setScanStatus('Unable to read QR from the selected image file.', 'danger');
+                    }
+                });
+            }
         }
 
         if (driverRequestNotificationPermission) {
@@ -5140,6 +5222,12 @@ body > main.py-4 {
         }
 
         window.addEventListener('app-notification-permission-ready', refreshDriverNotificationPermissionStatus);
+        window.addEventListener('focus', recheckDriverNotificationReadiness);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                recheckDriverNotificationReadiness();
+            }
+        });
 
         if (driverRequestLocationPermission) {
             driverRequestLocationPermission.addEventListener('click', function () {
@@ -5165,15 +5253,20 @@ body > main.py-4 {
                             startPassiveMovementWatcher();
                         }
                     },
-                    function () {
+                    function (error) {
                         driverLocationPermissionGranted = false;
+                        driverLocationPermissionBlocked = error?.code === 1;
                         setDriverLocationPermissionStatus(
-                            'Location permission not granted yet. Close phone overlays, then tap Allow Location again.',
-                            'text-danger'
+                            driverLocationPermissionBlocked
+                                ? 'Location is blocked. Enable it in browser site settings, then try again.'
+                                : 'Location could not be confirmed. Check that phone location is on, close overlays, then try again.',
+                            driverLocationPermissionBlocked ? 'text-danger' : 'text-warning'
                         );
                         setDriverLocationSetupStatus(
-                            'Location permission is still blocked or not allowed.',
-                            'text-danger'
+                            driverLocationPermissionBlocked
+                                ? 'Location is blocked in this browser site settings.'
+                                : 'Location readiness could not be confirmed yet.',
+                            driverLocationPermissionBlocked ? 'text-danger' : 'text-warning'
                         );
                         updateDriverStartTripButtonState();
                     },
@@ -5190,6 +5283,7 @@ body > main.py-4 {
             navigator.geolocation.getCurrentPosition(
                 function () {
                     driverLocationPermissionGranted = true;
+                    driverLocationPermissionBlocked = false;
                     setDriverLocationPermissionStatus(
                         'Location permission granted. Tracking is ready but will only send when trip flow requires it.',
                         'text-success'
@@ -5200,11 +5294,14 @@ body > main.py-4 {
                         startPassiveMovementWatcher();
                     }
                 },
-                function () {
+                function (error) {
                     driverLocationPermissionGranted = false;
+                    driverLocationPermissionBlocked = error?.code === 1;
                     setDriverLocationPermissionStatus(
-                        'Location permission not granted yet. Tracking cannot run until location access is allowed.',
-                        'text-danger'
+                        driverLocationPermissionBlocked
+                            ? 'Location is blocked in browser site settings. Tracking cannot run until it is allowed.'
+                            : 'Location readiness could not be confirmed yet. Check that phone location is on, then try again.',
+                        driverLocationPermissionBlocked ? 'text-danger' : 'text-warning'
                     );
                     updateDriverStartTripButtonState();
                 },

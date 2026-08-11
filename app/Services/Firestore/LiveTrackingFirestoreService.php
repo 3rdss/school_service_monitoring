@@ -47,6 +47,8 @@ class LiveTrackingFirestoreService
             'trip_direction' => $trip->trip_direction,
             'is_trip_active' => true,
             'trip_status' => 'active',
+            'operational_status' => $trip->trip_direction === 'return' ? 'arrived' : 'on_the_way',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
             'current_latitude' => null,
             'current_longitude' => null,
             'current_speed_kmh' => null,
@@ -70,6 +72,8 @@ class LiveTrackingFirestoreService
             'trip_direction' => $trip->trip_direction,
             'is_active' => true,
             'trip_status' => 'active',
+            'operational_status' => $trip->trip_direction === 'return' ? 'arrived' : 'on_the_way',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
             'current_latitude' => null,
             'current_longitude' => null,
             'current_speed_kmh' => null,
@@ -114,6 +118,8 @@ class LiveTrackingFirestoreService
             'route_name' => $route?->route_name,
             'is_trip_active' => false,
             'trip_status' => 'ended',
+            'operational_status' => 'ended',
+            'operational_status_context' => null,
             'current_latitude' => null,
             'current_longitude' => null,
             'current_speed_kmh' => null,
@@ -136,6 +142,8 @@ class LiveTrackingFirestoreService
             'route_name' => $route?->route_name,
             'is_active' => false,
             'trip_status' => 'ended',
+            'operational_status' => 'ended',
+            'operational_status_context' => null,
             'current_latitude' => null,
             'current_longitude' => null,
             'current_speed_kmh' => null,
@@ -161,7 +169,9 @@ class LiveTrackingFirestoreService
         Trip $trip,
         float $latitude,
         float $longitude,
-        ?float $speedKmh = null
+        ?float $speedKmh = null,
+        string $operationalStatus = 'on_the_way',
+        ?string $operationalStatusContext = null
     ): void {
         if (!$this->isConfigured()) {
             throw new RuntimeException('Firebase Firestore is not configured correctly.');
@@ -175,6 +185,8 @@ class LiveTrackingFirestoreService
             'trip_direction' => $trip->trip_direction,
             'is_trip_active' => true,
             'trip_status' => 'active',
+            'operational_status' => $operationalStatus,
+            'operational_status_context' => $operationalStatusContext,
             'current_latitude' => $latitude,
             'current_longitude' => $longitude,
             'current_speed_kmh' => $speedKmh,
@@ -185,6 +197,8 @@ class LiveTrackingFirestoreService
         $activeTripPayload = [
             'is_active' => true,
             'trip_status' => 'active',
+            'operational_status' => $operationalStatus,
+            'operational_status_context' => $operationalStatusContext,
             'trip_direction' => $trip->trip_direction ?? 'outbound',
             'current_latitude' => $latitude,
             'current_longitude' => $longitude,
@@ -213,6 +227,8 @@ class LiveTrackingFirestoreService
         $payload = [
             'trip_direction' => $trip->trip_direction,
             'trip_status' => 'active',
+            'operational_status' => $trip->trip_direction === 'return' ? 'arrived' : 'on_the_way',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
             'is_trip_active' => true,
             'last_synced_at' => now(),
         ];
@@ -220,6 +236,8 @@ class LiveTrackingFirestoreService
         $activeTripPayload = [
             'trip_direction' => $trip->trip_direction,
             'trip_status' => 'active',
+            'operational_status' => $trip->trip_direction === 'return' ? 'arrived' : 'on_the_way',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
             'is_active' => true,
             'last_synced_at' => now(),
         ];
@@ -233,6 +251,31 @@ class LiveTrackingFirestoreService
             "barangays/{$trip->barangay_id}/active_trips/{$trip->id}",
             $activeTripPayload
         );
+    }
+
+    public function syncTripDeparted(Trip $trip): void
+    {
+        if (!$this->isConfigured()) {
+            throw new RuntimeException('Firebase Firestore is not configured correctly.');
+        }
+
+        $timestamp = now();
+
+        $this->patchDocument("barangays/{$trip->barangay_id}/live_buses/{$trip->bus_id}", [
+            'trip_status' => 'active',
+            'operational_status' => 'departed',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
+            'is_trip_active' => true,
+            'last_synced_at' => $timestamp,
+        ]);
+
+        $this->patchDocument("barangays/{$trip->barangay_id}/active_trips/{$trip->id}", [
+            'trip_status' => 'active',
+            'operational_status' => 'departed',
+            'operational_status_context' => $trip->trip_direction === 'return' ? 'School' : null,
+            'is_active' => true,
+            'last_synced_at' => $timestamp,
+        ]);
     }
 
     private function patchDocument(string $documentPath, array $payload): void

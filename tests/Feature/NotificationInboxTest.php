@@ -11,14 +11,16 @@ it('redirects guests away from the web notification inbox', function () {
         ->assertRedirect(route('login'));
 });
 
-it('shows browser notification readiness and retry controls with inbox fallback', function () {
+it('shows browser notification readiness and state-aware registration controls with inbox fallback', function () {
     $context = notificationInboxContext();
 
     $this->actingAs($context['user'])
         ->get(route('notifications.index'))
         ->assertOk()
         ->assertSee('Browser notification readiness')
-        ->assertSee('Retry Device Registration')
+        ->assertSee('Checking Device...')
+        ->assertSee('✓ Device Registered', false)
+        ->assertSee('Retry Device Registration', false)
         ->assertSee('Notification Inbox remains available as the permanent fallback')
         ->assertSee('app-notification-readiness-changed', false);
 });

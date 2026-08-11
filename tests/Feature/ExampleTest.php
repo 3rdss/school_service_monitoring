@@ -5,8 +5,12 @@ it('returns a successful response', function () {
 
     $response
         ->assertStatus(200)
-        ->assertSee('Download Android Pilot App')
+        ->assertSee('Get the Android App')
+        ->assertSee('Download Android App')
         ->assertSee('/downloads/school-service-monitoring-1.0.0-build2.apk', false)
-        ->assertSee('Pilot version 1.0.0 (Build 2)')
+        ->assertSee('download the app only from this official website')
+        ->assertDontSee('Pilot')
+        ->assertDontSee('authorized mobile testing')
+        ->assertSee('href="#android-app"', false)
         ->assertSee('images/android-pilot-download-qr.svg', false);
 });

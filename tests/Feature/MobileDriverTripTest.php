@@ -318,6 +318,13 @@ it('lets a web driver mark a return trip departed for the barangay route once', 
         'is_approved' => true,
     ]);
 
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($trip): void {
+        $mock->shouldReceive('syncTripDeparted')
+            ->once()
+            ->withArgs(fn ($syncedTrip) => $syncedTrip->id === $trip->id)
+            ->andReturnNull();
+    });
+
     $this->mock(FcmService::class, function ($mock) use ($studentUser, $context) {
         $mock->shouldReceive('sendToUser')
             ->once()

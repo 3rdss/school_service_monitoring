@@ -4,6 +4,7 @@ use App\Models\Barangay;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
+use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Trip;
 use App\Models\User;
@@ -75,10 +76,12 @@ it('accepts a valid mobile driver location update and updates the active trip ti
     $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($context): void {
         $mock->shouldReceive('syncDriverLocation')
             ->once()
-            ->withArgs(fn ($trip, $latitude, $longitude, $speedKmh) => $trip->id === $context['trip']->id
+            ->withArgs(fn ($trip, $latitude, $longitude, $speedKmh, $operationalStatus, $statusContext) => $trip->id === $context['trip']->id
                 && $latitude === 14.6100000
                 && $longitude === 121.0100000
-                && $speedKmh === 35.5)
+                && $speedKmh === 35.5
+                && $operationalStatus === 'on_the_way'
+                && $statusContext === null)
             ->andReturnNull();
     });
 
@@ -98,9 +101,46 @@ it('accepts a valid mobile driver location update and updates the active trip ti
         ->assertJsonPath('data.latitude', 14.61)
         ->assertJsonPath('data.longitude', 121.01)
         ->assertJsonPath('data.speed_kmh', 35.5)
+        ->assertJsonPath('data.operational_status', 'on_the_way')
         ->assertJsonPath('data.overspeed_event_logged', false);
 
     expect($context['trip']->fresh()->last_location_at)->not->toBeNull();
+});
+
+it('publishes an overall arrived status for an accurate sample inside any route pickup radius', function () {
+    $context = mobileDriverLocationContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_name' => 'Accurate Overall Stop',
+        'latitude' => 14.6100000,
+        'longitude' => 121.0100000,
+        'radius_meters' => 100,
+        'stop_order' => 1,
+    ]);
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($context, $pickupPoint): void {
+        $mock->shouldReceive('syncDriverLocation')
+            ->once()
+            ->withArgs(fn ($trip, $latitude, $longitude, $speedKmh, $operationalStatus, $statusContext) =>
+                $trip->id === $context['trip']->id
+                && $operationalStatus === 'arrived'
+                && $statusContext === $pickupPoint->pickup_point_name
+            )
+            ->andReturnNull();
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', [
+            'latitude' => 14.6100000,
+            'longitude' => 121.0100000,
+            'location_accuracy_meters' => 20,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.arrived_pickup_point_id', $pickupPoint->id)
+        ->assertJsonPath('data.operational_status', 'arrived')
+        ->assertJsonPath('data.operational_status_context', $pickupPoint->pickup_point_name);
 });
 
 it('preserves mobile overspeed cooldown behavior', function () {

@@ -45,9 +45,9 @@ class StudentRegistrationController extends Controller
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
-            'student_id_photo.required' => 'Student ID picture is required.',
-            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 5MB.',
+            'student_id_photo.required' => 'A Student ID or cropped COR school proof is required.',
+            'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'The school proof must not exceed 5MB.',
             'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
@@ -145,9 +145,9 @@ class StudentRegistrationController extends Controller
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
-            'student_id_photo.required' => 'Student ID picture is required because no current file exists.',
-            'student_id_photo.mimes' => 'Student ID photo must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'Student ID photo must not exceed 5MB.',
+            'student_id_photo.required' => 'A Student ID or cropped COR school proof is required because no current file exists.',
+            'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
+            'student_id_photo.max' => 'The school proof must not exceed 5MB.',
         ]);
 
         $studentIdPhotoPath = $student->student_id_photo;

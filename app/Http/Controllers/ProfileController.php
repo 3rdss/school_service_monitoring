@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\Driver;
+use App\Models\ParentModel;
+use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
@@ -26,13 +30,30 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $validated = $request->validated();
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
+        DB::transaction(function () use ($user, $validated): void {
+            $user->fill($validated);
 
-        $request->user()->save();
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+
+            $user->save();
+
+            $profileUpdates = [
+                'full_name' => $validated['name'],
+                'email' => $validated['email'],
+            ];
+
+            match ($user->role) {
+                'student' => Student::where('user_id', $user->id)->update($profileUpdates),
+                'parent' => ParentModel::where('user_id', $user->id)->update($profileUpdates),
+                'driver' => Driver::where('user_id', $user->id)->update($profileUpdates),
+                default => null,
+            };
+        });
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

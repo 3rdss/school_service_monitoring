@@ -268,6 +268,17 @@ class DriverTripController extends Controller
             return $this->tripErrorResponse($request, 'This return trip has already been marked departed for the barangay route.');
         }
 
+        try {
+            $this->liveTrackingFirestoreService->syncTripDeparted($trip->fresh());
+        } catch (Throwable $exception) {
+            Log::error('Firestore trip departure status sync failed.', [
+                'trip_id' => $trip->id,
+                'driver_id' => $trip->driver_id,
+                'bus_id' => $trip->bus_id,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+
         $this->notifyBusDepartedForBarangayRoute($trip->fresh());
 
         return $this->tripSuccessResponse(

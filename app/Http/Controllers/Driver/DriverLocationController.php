@@ -108,12 +108,31 @@ class DriverLocationController extends Controller
             );
         }
 
+        $arrivedPickupPoint = $this->findArrivedPickupPoint(
+            $activeTrip,
+            (float) $validated['latitude'],
+            (float) $validated['longitude']
+        );
+        $isReliableArrivalSample = $locationAccuracyMeters !== null && $locationAccuracyMeters <= 50;
+        $hasDepartedForBarangayRoute = $activeTrip->trip_direction === 'return'
+            && AuditLog::where('trip_id', $activeTrip->id)
+                ->where('action_type', 'trip_departed_barangay_route')
+                ->exists();
+        $operationalStatus = $activeTrip->trip_direction === 'return'
+            ? ($hasDepartedForBarangayRoute ? 'departed' : 'arrived')
+            : ($isReliableArrivalSample && $arrivedPickupPoint ? 'arrived' : 'on_the_way');
+        $operationalStatusContext = $operationalStatus === 'arrived'
+            ? ($activeTrip->trip_direction === 'return' ? 'School' : $arrivedPickupPoint?->pickup_point_name)
+            : ($operationalStatus === 'departed' ? 'School' : null);
+
         try {
             $this->liveTrackingFirestoreService->syncDriverLocation(
                 $activeTrip,
                 (float) $validated['latitude'],
                 (float) $validated['longitude'],
-                $speedKmh
+                $speedKmh,
+                $operationalStatus,
+                $operationalStatusContext
             );
         } catch (Throwable $exception) {
             Log::error('Driver location Firestore sync failed.', [
@@ -137,12 +156,6 @@ class DriverLocationController extends Controller
         $activeTrip->update([
             'last_location_at' => now(),
         ]);
-
-        $arrivedPickupPoint = $this->findArrivedPickupPoint(
-            $activeTrip,
-            (float) $validated['latitude'],
-            (float) $validated['longitude']
-        );
 
         if ($arrivedPickupPoint) {
             $this->notifyBusArrivedAtPickup($activeTrip, $arrivedPickupPoint);
@@ -168,6 +181,8 @@ class DriverLocationController extends Controller
                     'overspeed_event_logged' => $overspeedEventLogged,
                     'speed_limit_kmh' => $speedLimitKmh,
                     'arrived_pickup_point_id' => $arrivedPickupPoint?->id,
+                    'operational_status' => $operationalStatus,
+                    'operational_status_context' => $operationalStatusContext,
                 ],
             ]);
         }

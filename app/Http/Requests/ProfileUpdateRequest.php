@@ -10,6 +10,11 @@ use Illuminate\Validation\Rule;
 class ProfileUpdateRequest extends FormRequest
 {
     /**
+     * Keep profile validation messages with the profile form.
+     */
+    protected $errorBag = 'updateProfileInformation';
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>

@@ -127,7 +127,7 @@
                             </div>
 
                             <div class="mb-2">
-                                <label class="form-label">Current Proof Document</label>
+                                <label class="form-label">Current Linked Student School Proof</label>
                                 <div>
                                     @if ($parent->proof_document)
                                         <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">
@@ -144,7 +144,7 @@
 
                             <div class="mb-4">
                                 <label for="proof_document" class="form-label">
-                                    {{ $parent->proof_document ? 'Replace Proof Document (Optional)' : 'Proof Document' }}
+                                    {{ $parent->proof_document ? 'Replace Student ID/COR (Optional)' : "Child's Student ID or Cropped COR" }}
                                 </label>
                                 <input
                                     type="file"
@@ -154,8 +154,8 @@
                                     accept=".jpg,.jpeg,.png,.pdf"
                                     @if (! $parent->proof_document) required @endif
                                 >
-                                <div class="form-text">
-                                    Upload a new file only if you want to replace the current one. Required if no current file exists. Allowed file types: JPG, JPEG, PNG, PDF. Max size: 5MB.
+                                <div class="form-text fs-6 lh-base">
+                                    Upload the child's <strong>Student ID</strong> or cropped <strong>COR Student General Information/header section</strong>. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Upload only when replacing the current file. Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB.
                                 </div>
                             </div>
 

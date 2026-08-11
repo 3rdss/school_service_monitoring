@@ -253,7 +253,7 @@
                     </div>
                     <h1 class="display-6 fw-bold mb-2">Student Registration</h1>
                     <p class="text-muted mb-0">
-                        Apply for barangay school service monitoring access using your student details and verification document.
+                        Apply for barangay school service monitoring access using your student details and one minimal school-issued proof.
                     </p>
                 </div>
             </div>
@@ -478,8 +478,8 @@
                     </section>
 
                     <section class="section-panel p-4 mb-4">
-                        <div class="section-title mb-3">Student ID Upload</div>
-                        <label for="student_id_photo" class="form-label fw-semibold">Student ID Picture</label>
+                        <div class="section-title mb-3">School Proof Upload</div>
+                        <label for="student_id_photo" class="form-label fw-semibold">Student ID or Cropped COR</label>
                         <input
                             type="file"
                             name="student_id_photo"
@@ -488,7 +488,9 @@
                             accept=".jpg,.jpeg,.png,.pdf"
                             required
                         >
-                        <div class="form-text">Allowed file types: JPG, JPEG, PNG, PDF. Max size: 5MB.</div>
+                        <div class="form-text">
+                            Upload <strong>one school-issued proof</strong>: the side of your <strong>Student ID</strong> where your <strong>full name and Student ID number</strong> are visible, or only the <strong>Student General Information/header section of your COR</strong>. Please <strong>crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information</strong>. Allowed: <strong>JPG, JPEG, PNG, PDF</strong>. Maximum: <strong>5MB</strong>.
+                        </div>
                     </section>
 
                     <section class="section-panel p-4 mb-4">

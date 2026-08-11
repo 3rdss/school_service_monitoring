@@ -238,6 +238,34 @@
             background: linear-gradient(135deg, #ecfdf5, #ffffff);
         }
 
+        .student-phone-setup-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .65rem;
+            width: 100%;
+        }
+
+        .student-phone-setup-actions .btn {
+            min-height: 42px;
+            padding-inline: 1rem;
+            white-space: nowrap;
+        }
+
+        .student-phone-setup-actions .btn:disabled {
+            opacity: 1;
+        }
+
+        .student-status-departed {
+            background-color: #6f42c1;
+            color: #ffffff;
+        }
+
+        @media (max-width: 575.98px) {
+            .student-phone-setup-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+
         .student-main-feature {
             background: linear-gradient(180deg, #ffffff, #f7fffb);
             border-color: rgba(20, 83, 45, 0.16) !important;
@@ -762,7 +790,7 @@
                                 <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
                                 <p><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></p>
 
-                                <p class="mb-4"><strong>Student ID File:</strong>
+                                <p class="mb-4"><strong>School Proof File:</strong>
                                     @if ($student->student_id_photo)
                                         <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
                                             View Current File
@@ -794,7 +822,7 @@
                                 <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
                                 <p><strong>Status:</strong> <span class="badge bg-danger">Rejected</span></p>
 
-                                <p class="mb-4"><strong>Student ID File:</strong>
+                                <p class="mb-4"><strong>School Proof File:</strong>
                                     @if ($student->student_id_photo)
                                         <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
                                             View Current File
@@ -817,8 +845,8 @@
                     @elseif ($student->status === 'approved')
                         @php
                             $todayDate = now()->format('M d, Y');
-                            $statusLabel = 'Waiting';
-                            $statusBadgeClass = 'bg-secondary';
+                            $statusLabel = $selectedBus ? 'Available' : 'Select a Bus';
+                            $statusBadgeClass = $selectedBus ? 'bg-success' : 'bg-secondary';
                             $etaLabel = '&mdash;';
                             $busLabel = $selectedBus?->bus_name ?? $activeWaitingState?->bus?->bus_name ?? 'No bus selected';
                             $driverLabel = $selectedBus?->driver?->full_name
@@ -851,19 +879,6 @@
                             $nextScheduleDirection = $scheduleDirectionDisplay($nextSchedule);
 
                             if ($activeWaitingState) {
-                                $statusLabel = match ($activeWaitingState->driver_response) {
-                                    'wait_5_minutes' => 'Driver will wait',
-                                    'wait_10_minutes' => 'Driver will wait',
-                                    'cannot_wait' => 'Cannot wait',
-                                    default => 'Request sent',
-                                };
-
-                                $statusBadgeClass = match ($activeWaitingState->driver_response) {
-                                    'wait_5_minutes', 'wait_10_minutes' => 'bg-success',
-                                    'cannot_wait' => 'bg-danger',
-                                    default => 'bg-warning text-dark',
-                                };
-
                                 $etaLabel = match ($activeWaitingState->driver_response) {
                                     'wait_5_minutes' => '5 mins',
                                     'wait_10_minutes' => '10 mins',
@@ -871,8 +886,6 @@
                                     default => 'Waiting for response',
                                 };
                             } elseif ($latestClosedCannotWaitState) {
-                                $statusLabel = 'Latest request closed';
-                                $statusBadgeClass = 'bg-warning text-dark';
                                 $busLabel = $latestClosedCannotWaitState->bus?->bus_name ?? $busLabel;
                             }
 
@@ -984,17 +997,17 @@
                                         </div>
 
                                         <div class="student-soft-panel student-phone-setup p-3 mb-3">
-                                            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                                            <div>
                                                 <div>
                                                     <div class="fw-bold">Phone Setup</div>
                                                     <div class="small text-muted">Enable alerts and location for request actions on this phone.</div>
                                                 </div>
-                                                <div class="d-flex flex-column flex-sm-row gap-2">
-                                                    <button type="button" class="btn student-outline-btn btn-sm rounded-pill" id="studentRequestNotificationPermission">
-                                                        Allow Notifications
+                                                <div class="student-phone-setup-actions mt-3">
+                                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestNotificationPermission">
+                                                        Enable Notifications
                                                     </button>
-                                                    <button type="button" class="btn student-outline-btn btn-sm rounded-pill" id="studentRequestLocationPermission">
-                                                        Allow Location
+                                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestLocationPermission">
+                                                        Enable Location
                                                     </button>
                                                 </div>
                                             </div>
@@ -1625,6 +1638,9 @@
 
                 let manualTargetPickupPoint = null;
                 let activeWaitingStateData = null;
+                let lastStudentLocationReadinessCheckAt = 0;
+                let studentLocationPermissionState = 'unknown';
+                let lastStudentNotificationReadinessCheckAt = 0;
                 let lastKnownBusData = null;
                 let map = null;
                 let busMarker = null;
@@ -1660,13 +1676,29 @@
 
                     const normalizedStatus = rawStatus ? String(rawStatus).toLowerCase() : null;
                     const statusMap = {
+                        available: {
+                            label: 'Available',
+                            className: 'badge bg-success rounded-pill px-3 py-2',
+                        },
+                        on_the_way: {
+                            label: 'On the Way',
+                            className: 'badge bg-primary rounded-pill px-3 py-2',
+                        },
+                        arrived: {
+                            label: 'Arrived',
+                            className: 'badge bg-warning text-dark rounded-pill px-3 py-2',
+                        },
+                        departed: {
+                            label: 'Departed',
+                            className: 'badge student-status-departed rounded-pill px-3 py-2',
+                        },
                         active: {
-                            label: 'On Trip',
+                            label: 'On the Way',
                             className: 'badge bg-success rounded-pill px-3 py-2',
                         },
                         not_started: {
-                            label: 'Not Started',
-                            className: 'badge bg-secondary rounded-pill px-3 py-2',
+                            label: 'Available',
+                            className: 'badge bg-success rounded-pill px-3 py-2',
                         },
                         ended: {
                             label: 'Ended',
@@ -1675,8 +1707,8 @@
                     };
 
                     const display = statusMap[normalizedStatus] ?? {
-                        label: 'Waiting for updates',
-                        className: 'badge bg-secondary rounded-pill px-3 py-2',
+                        label: 'Available',
+                        className: 'badge bg-success rounded-pill px-3 py-2',
                     };
 
                     todayStatusBadge.textContent = display.label;
@@ -1705,20 +1737,107 @@
                     studentLocationPermissionStatus.textContent = message;
                 }
 
+                function checkStudentLocationReadiness(force = false) {
+                    if (!studentRequestLocationPermission || !navigator.geolocation) {
+                        return;
+                    }
+
+                    if (!force && studentLocationPermissionState !== 'granted') {
+                        return;
+                    }
+
+                    const now = Date.now();
+                    if (!force && now - lastStudentLocationReadinessCheckAt < 15000) {
+                        return;
+                    }
+                    lastStudentLocationReadinessCheckAt = now;
+
+                    navigator.geolocation.getCurrentPosition(
+                        function () {
+                            studentLocationPermissionState = 'granted';
+                            setStudentSetupButtonState(studentRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
+                            setStudentLocationPermissionStatus('Location permission is enabled and phone location is ready.', 'text-success');
+                        },
+                        function (error) {
+                            const isBlocked = error?.code === 1;
+                            if (isBlocked) {
+                                studentLocationPermissionState = 'denied';
+                            }
+                            setStudentSetupButtonState(studentRequestLocationPermission, isBlocked ? 'blocked' : 'action', 'Location Ready', 'Enable Location');
+                            setStudentLocationPermissionStatus(
+                                isBlocked
+                                    ? 'Location is blocked. Enable it in browser site settings before using request actions.'
+                                    : 'Phone location could not be confirmed. Turn Location on, then tap Enable Location.',
+                                isBlocked ? 'text-danger' : 'text-warning'
+                            );
+                        },
+                        {
+                            enableHighAccuracy: false,
+                            timeout: 5000,
+                            maximumAge: 30000,
+                        }
+                    );
+                }
+
+                function setStudentSetupButtonState(button, state, readyLabel, actionLabel) {
+                    if (!button) {
+                        return;
+                    }
+
+                    button.classList.remove('student-outline-btn', 'btn-success', 'btn-warning', 'btn-danger');
+                    button.disabled = state === 'ready';
+
+                    if (state === 'ready') {
+                        button.classList.add('btn-success');
+                        button.textContent = `✓ ${readyLabel}`;
+                        return;
+                    }
+
+                    if (state === 'pending') {
+                        button.classList.add('btn-warning');
+                        button.textContent = 'Finishing Setup...';
+                        return;
+                    }
+
+                    if (state === 'retry') {
+                        button.classList.add('btn-warning');
+                        button.textContent = 'Retry Notifications';
+                        return;
+                    }
+
+                    if (state === 'blocked') {
+                        button.classList.add('btn-danger');
+                        button.textContent = 'Blocked — Check Settings';
+                        return;
+                    }
+
+                    button.classList.add('btn-success');
+                    button.textContent = actionLabel;
+                }
+
                 function refreshStudentNotificationPermissionStatus() {
                     const readiness = window.appNotificationReadiness;
 
                     if (readiness?.deviceRegistration === 'registered') {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'ready', 'Notifications Ready', 'Enable Notifications');
                         setStudentNotificationPermissionStatus(readiness.message, 'text-success');
                         return;
                     }
 
-                    if (readiness && ['blocked', 'error', 'unsupported'].includes(readiness.deviceRegistration)) {
+                    if (readiness?.deviceRegistration === 'error') {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'retry', 'Notifications Ready', 'Enable Notifications');
+                        setStudentNotificationPermissionStatus(readiness.message, 'text-warning');
+                        return;
+                    }
+
+                    if (readiness && ['blocked', 'unsupported'].includes(readiness.deviceRegistration)) {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                         setStudentNotificationPermissionStatus(readiness.message, 'text-danger');
                         return;
                     }
 
                     if (!('Notification' in window)) {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                         setStudentNotificationPermissionStatus(
                             'Notifications are not supported by this browser.',
                             'text-danger'
@@ -1727,6 +1846,7 @@
                     }
 
                     if (Notification.permission === 'granted') {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'pending', 'Notifications Ready', 'Enable Notifications');
                         setStudentNotificationPermissionStatus(
                             readiness?.message || 'Permission allowed. Registering this browser for alerts...',
                             'text-muted'
@@ -1735,6 +1855,7 @@
                     }
 
                     if (Notification.permission === 'denied') {
+                        setStudentSetupButtonState(studentRequestNotificationPermission, 'blocked', 'Notifications Ready', 'Enable Notifications');
                         setStudentNotificationPermissionStatus(
                             'Notifications are blocked. Enable them in browser site settings.',
                             'text-danger'
@@ -1742,10 +1863,32 @@
                         return;
                     }
 
+                    setStudentSetupButtonState(studentRequestNotificationPermission, 'action', 'Notifications Ready', 'Enable Notifications');
                     setStudentNotificationPermissionStatus(
-                        'Tap Allow Notifications to receive driver responses.',
+                        'Tap Enable Notifications to receive driver responses.',
                         'text-muted'
                     );
+                }
+
+                function recheckStudentNotificationReadiness() {
+                    const now = Date.now();
+                    if (now - lastStudentNotificationReadinessCheckAt < 3000) {
+                        return;
+                    }
+                    lastStudentNotificationReadinessCheckAt = now;
+
+                    refreshStudentNotificationPermissionStatus();
+
+                    if (
+                        'Notification' in window &&
+                        Notification.permission === 'granted' &&
+                        window.appNotificationReadiness?.deviceRegistration !== 'registered' &&
+                        typeof window.retryAppNotificationRegistration === 'function'
+                    ) {
+                        window.retryAppNotificationRegistration()
+                            .then(refreshStudentNotificationPermissionStatus)
+                            .catch(refreshStudentNotificationPermissionStatus);
+                    }
                 }
 
                 function getSummaryFallback(element, initialValue) {
@@ -2046,6 +2189,12 @@
                 }
 
                 window.addEventListener('app-notification-permission-ready', refreshStudentNotificationPermissionStatus);
+                window.addEventListener('focus', recheckStudentNotificationReadiness);
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') {
+                        recheckStudentNotificationReadiness();
+                    }
+                });
 
                 if (studentRequestLocationPermission) {
                     studentRequestLocationPermission.addEventListener('click', function () {
@@ -2061,16 +2210,23 @@
 
                         navigator.geolocation.getCurrentPosition(
                             function () {
+                                studentLocationPermissionState = 'granted';
                                 setStudentLocationPermissionStatus(
                                     'Location permission is enabled for request actions.',
                                     'text-success'
                                 );
+                                setStudentSetupButtonState(studentRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
                             },
-                            function () {
+                            function (error) {
+                                const isBlocked = error?.code === 1;
+                                studentLocationPermissionState = isBlocked ? 'denied' : studentLocationPermissionState;
                                 setStudentLocationPermissionStatus(
-                                    'Location is blocked or not allowed. Enable it before using request actions.',
-                                    'text-danger'
+                                    isBlocked
+                                        ? 'Location is blocked. Enable it in browser site settings before using request actions.'
+                                        : 'Location could not be confirmed. Check that phone location is on, then try again.',
+                                    isBlocked ? 'text-danger' : 'text-warning'
                                 );
+                                setStudentSetupButtonState(studentRequestLocationPermission, isBlocked ? 'blocked' : 'action', 'Location Ready', 'Enable Location');
                             },
                             {
                                 enableHighAccuracy: true,
@@ -2078,6 +2234,37 @@
                                 maximumAge: 0,
                             }
                         );
+                    });
+
+                    if (navigator.permissions?.query) {
+                        navigator.permissions.query({ name: 'geolocation' }).then(function (permissionStatus) {
+                            const refreshLocationSetup = function () {
+                                studentLocationPermissionState = permissionStatus.state;
+                                if (permissionStatus.state === 'granted') {
+                                    setStudentSetupButtonState(studentRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
+                                    setStudentLocationPermissionStatus('Location permission is enabled for request actions.', 'text-success');
+                                } else if (permissionStatus.state === 'denied') {
+                                    setStudentSetupButtonState(studentRequestLocationPermission, 'blocked', 'Location Ready', 'Enable Location');
+                                    setStudentLocationPermissionStatus('Location is blocked. Enable it in browser site settings.', 'text-danger');
+                                } else {
+                                    setStudentSetupButtonState(studentRequestLocationPermission, 'action', 'Location Ready', 'Enable Location');
+                                }
+                            };
+
+                            refreshLocationSetup();
+                            permissionStatus.addEventListener?.('change', refreshLocationSetup);
+                        }).catch(function () {
+                            setStudentSetupButtonState(studentRequestLocationPermission, 'action', 'Location Ready', 'Enable Location');
+                        });
+                    }
+
+                    window.addEventListener('focus', function () {
+                        checkStudentLocationReadiness();
+                    });
+                    document.addEventListener('visibilitychange', function () {
+                        if (document.visibilityState === 'visible') {
+                            checkStudentLocationReadiness();
+                        }
                     });
                 }
 
@@ -2115,10 +2302,12 @@
 
                         navigator.geolocation.getCurrentPosition(
                             async function (position) {
+                                studentLocationPermissionState = 'granted';
                                 setStudentLocationPermissionStatus(
                                     'Location permission is enabled for request actions.',
                                     'text-success'
                                 );
+                                setStudentSetupButtonState(studentRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
                                 latitudeInput.value = position.coords.latitude;
                                 longitudeInput.value = position.coords.longitude;
                                 if (accuracyInput) {
@@ -3206,7 +3395,7 @@
 
                         lastKnownBusData = data;
                         liveTripStatus.textContent = data.trip_status ?? '—';
-                        setTodayStatusFromTrip(data.trip_status ?? null);
+                        setTodayStatusFromTrip(data.operational_status ?? data.trip_status ?? null);
                         setDriverNameSummary(data.driver_name ?? null);
                         liveLatitude.textContent = data.current_latitude ?? '—';
                         liveLongitude.textContent = data.current_longitude ?? '—';
