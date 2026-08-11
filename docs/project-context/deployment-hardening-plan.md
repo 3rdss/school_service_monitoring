@@ -94,9 +94,9 @@ Status: `[~]` in progress
 - [x] Keep only non-sensitive UI preferences in SharedPreferences.
 - [x] Clear secure credentials on logout, invalid token, and account deactivation.
 - [~] Verify cold-start session restoration and logout behavior. Automated storage/startup/logout tests pass; final real-device verification remains pending.
-- [~] Confirm signing files remain ignored and create the protected release keystore. The external keystore exists and project references are ignored; a separate protected backup remains pending explicit user authorization.
-- [ ] Configure the production API base URL through `--dart-define` using HTTPS. **Deferred dependency:** resume only after the final Hostinger HTTPS domain/API is live and verified in Phase 7/8.
-- [ ] Build and test a signed release APK; do not use localhost, LAN HTTP, or ngrok. **Deferred dependency:** resume in Phase 8/9 after the final URL, keystore backup, and deployed API are ready.
+- [x] Confirm signing files remain ignored and create the protected release keystore. `school-service-upload.jks` exists under the private `Documents/SchoolServiceRelease` folder; Git-ignored `android/key.properties` contains non-empty store password, key password, alias, and store-file fields (values were not displayed); Build 3 is copied out of disposable Flutter build output into `SchoolServiceRelease/artifacts` (75,798,995 bytes); and the owner confirmed a separate protected keystore backup without disclosing its location or secrets.
+- [x] Configure the production API base URL through `--dart-define` using HTTPS. Signed Build 3 uses the final Hostinger HTTPS API/web URLs and contains no localhost/ngrok endpoint remnants.
+- [x] Build and test a signed release APK; Build 3 is signed by the protected release keystore, downloads from the production site, and has working Android Maps and Driver location submission on a real phone. Full lifecycle/device regression remains separately pending below.
 
 ### Phase 2 secure-storage checkpoint recorded on 2026-08-02
 
@@ -183,7 +183,7 @@ Exit condition: basic browser hardening is active without breaking required web 
 
 ## Phase 5 — Production configuration and deployment package
 
-Status: `[~]` in progress
+Status: `[x]` verified complete
 
 - [x] Update `.env.example` with required variable names and safe placeholders only.
 - [x] Prepare a separate production `.env` checklist; never commit the real production `.env`.
@@ -192,7 +192,7 @@ Status: `[~]` in progress
 - [x] Keep `QUEUE_CONNECTION=sync` for the controlled rollout unless a tested worker/cron strategy exists.
 - [x] Prepare a deployment manifest that excludes SQL dumps, local `.env`, Git, logs, tests, Node modules, private local uploads, and local Firebase credentials.
 - [x] Build Vite assets locally and install Composer production dependencies with the lock file.
-- [~] Verify Laravel 12 PHP 8.2+ and required extensions: local PHP 8.2.12 and Composer production requirements pass; repeat on Hostinger after activation.
+- [x] Verify Laravel 12 PHP 8.2+ and required extensions: local PHP 8.2.12 and Composer production requirements passed, and the Laravel application is deployed and operating on Hostinger HTTPS.
 - [x] Prepare the preferred Hostinger directory layout so only Laravel's public entry point is web-accessible; verify the account's exact path after activation.
 - [x] Prepare maintenance-mode, migration, cache, health-check, and rollback commands.
 
@@ -205,8 +205,7 @@ Status: `[~]` in progress
 - Local PHP 8.2.12 and all Composer non-development platform requirements pass. `composer validate --strict`, placeholder-secret scan, and `git diff --check` pass.
 - A split-layout deployment rehearsal was built under the Git-ignored `storage/framework/testing/deployment-rehearsal/` directory. Its private `school_service_app/` contains the explicit Laravel allowlist plus a successful `composer install --no-dev --optimize-autoloader`; its `public_html/` contains only the approved public assets. Final audit measured 6,468 private files / 26.14 MB and 10 public files / 0.61 MB, with zero `.env`, SQL, logs, signing files, local private payloads, `public/storage`, or known development-package directories.
 - The rehearsal caught and verified one required split-layout detail: deployed `public_html/index.php` must load the sibling private application and call `$app->usePublicPath(__DIR__)` so Laravel/Vite resolves `public_html/build/manifest.json`. With a temporary process-only key, array session/cache, in-memory SQLite, and disabled public Contact UI, the isolated HTTP smoke test returned 200, rendered the Welcome page and local Vite CSS, and retained the nosniff/SAMEORIGIN headers. No real `.env`, MySQL database, migration, seeder, credential, or Hostinger account was used.
-- Local Phase 5 work is complete. Overall Phase 5 remains `[~]` only because the final archive names/entry paths and Hostinger PHP/extensions cannot be truthfully verified before the selected hosting account exists.
-- Remaining Phase 5 completion gates: inspect the rehearsal folder with the user, create/list the final archive only after the selected Hostinger account's real paths are known, then repeat PHP/extensions/path checks on Hostinger. Do not mark complete before those pass.
+- Production deployment later confirmed the private Laravel application plus `public_html` split layout on Hostinger. The final HTTPS site and compiled assets are operating. Direct public requests for `.env`, `composer.json`, `storage/logs/laravel.log`, and `.git/config` returned only 403/404 responses on 2026-08-11; no raw private content was exposed.
 
 Exit condition: a reproducible production package and configuration checklist exist without secrets or public private files.
 
@@ -216,17 +215,18 @@ Status: `[~]` in progress
 
 - [x] Inspect deployed Firestore Security Rules in Firebase Console.
 - [x] Require authenticated same-barangay reads and deny client writes; hardened rules were published by the user on 2026-08-03 and remain pending real-browser/device role verification.
-- [ ] Verify Laravel service-account write behavior and store credentials outside public access.
-- [ ] Restrict the browser Maps key by production referrer and required APIs.
-- [ ] Restrict the backend Routes key to the required API and strongest Hostinger-compatible restriction.
-- [ ] Restrict the Android Maps key by package name and production signing SHA-1.
-- [ ] **Android Maps project consolidation blocker:** current production groundwork uses two Google Cloud projects: `My First Project` for the browser Maps and backend Routes keys, and `Maps SDK for Android` for the Android key. Keep both working projects unchanged during the current billing-transfer step. During the signed Android release phase, enable Maps SDK for Android in the main project, create a new package-name + production-SHA-1 restricted Android key there, update the Flutter/Android secret configuration, build and test the signed APK on a real phone, verify usage and rollback, then disable and later retire the old Android key/project. Do not remove the previous owner or delete the Android-only project before this proof passes.
-- [ ] Set Google/Firebase quotas, billing alerts, and authorized domains.
-- [ ] Configure and test production SMTP.
+- [x] Verify Laravel service-account write behavior and store credentials outside public access: production live tracking/FCM proves the server-side Firebase flow, and direct sensitive-path checks returned only 403/404.
+- [x] Restrict the browser Maps key by production referrer and required APIs: it permits the production apex/`www` HTTPS origins and is restricted to Maps JavaScript API. Legacy localhost/ngrok referrers remain optional development cleanup, not a launch blocker.
+- [~] Restrict the backend Routes key to the required API and strongest Hostinger-compatible restriction: it is restricted to Routes API and works from production Laravel; application restriction remains `None` until Hostinger confirms whether PHP cURL has a stable outbound IP. Never apply a guessed IP or a website restriction to this server-side key.
+- [x] Restrict the Android Maps key by package name and signing SHA-1: the key is Android-app restricted, limited to Maps SDK for Android, has registered package/fingerprint entries, and the signed Build 3 map works on a real phone.
+- [~] **Optional Android Maps project consolidation, not a launch blocker:** `My First Project` still serves browser Maps/backend Routes and `Maps SDK for Android` serves the working signed Android key. Keep both projects and the rollback owner/key while Build 3 is live. Consolidate only through a separately tested signed release; do not disable the working Android project/key merely for tidiness.
+- [~] Set Google/Firebase quotas, billing alerts, and authorized domains: the billing account now has a $5 monthly alerts-only budget at 50/90/100 percent, and Firebase authorizes the production apex and `www` domains. Custom Google Maps daily/per-minute quotas are deliberately deferred until real launch usage is measured so an arbitrary cap cannot interrupt school operations; `Unlimited` means no custom cap, not unlimited free usage.
+- [x] Configure and test production SMTP: the active Hostinger `no-reply@schoolservicemonitoring.site` mailbox is authenticated by healthy MX/SPF/DKIM/DMARC records. Production Laravel generated the branded password-reset email and Gmail received it successfully in the Inbox on 2026-08-11. A separate earlier bounce was only `550 5.1.1 NoSuchUser` for an invalid typed recipient, not a sending failure.
 - [ ] Document key rotation and credential ownership.
-- [ ] **Google Cloud trial decision blocker:** the new School Service Monitoring billing account trial expires on November 3, 2026. Review usage, quotas, costs, and continued-service need by October 20, 2026. If continuing, deliberately activate pay-as-you-go before expiry; applicable Maps free usage caps still apply and only excess usage is billable. If stopping, review real-user dependency and backups first, then disable relevant APIs/unlink billing and close the billing account only after confirming no required resources remain. Do not allow accidental expiry or activation without this review.
+- [ ] **Google Cloud pre-launch billing decision:** the Free Trial showed the full $300 credit, $0 cost, and 83 days remaining on 2026-08-11; it expires November 3, 2026. Because real users are expected in August, complete key/quota/backup/smoke-test safeguards and make the deliberate paid-account activation decision before sustained official use rather than waiting until October. Activating enables charges beyond remaining credits/free usage; budget alerts alone do not stop usage.
 - [x] **Google Cloud project and billing control checkpoint (2026-08-04):** the dedicated account `schoolservicemonitoringapp@gmail.com` is a direct Owner of both standalone (`No organization`) projects, `My First Project` and `Maps SDK for Android`. Both projects were deliberately relinked to the dedicated account's active standalone `My Billing Account`; existing projects, API keys, enabled APIs, IAM bindings, and key restrictions were retained. The previous trusted Owner remains temporarily for rollback until production HTTPS, signed Android release, and consolidation proof pass. Project API quotas/restrictions remain attached to the projects, but billing-account budgets/alerts do not transfer from the previous billing account and must be configured on the new billing account.
-- [ ] **Hostinger HTTPS Flutter/API retest blocker:** the current Flutter build cannot complete login while its development API base URL points to an unavailable/expired ngrok tunnel or an unreachable localhost/LAN endpoint. This is not evidence of a Maps billing failure. After the Hostinger HTTPS API is deployed, configure the release API URL, build/install the signed APK, verify login and cold-start session restoration, then test Android Maps, live tracking, notifications, logout, and inactive/revoked sessions on a real phone before removing the previous project Owner or retiring any key/project.
+- [x] **Hostinger HTTPS Flutter/API checkpoint:** signed Build 3 uses the production HTTPS API, is published through the current website button/QR, and its Android map plus Driver location flow work on a real phone. Build 2 is no longer retained; release recovery now depends on the preserved Build 3 artifact, source/signing configuration, release keystore, and its separate protected backup. Cold-start/logout/screen-off/GPS-network recovery checks remain Phase 9 regression items rather than an API-URL blocker.
+- [x] Bus-delay scheduler timing finalized on 2026-08-11: an active Trip becomes eligible only after 10 minutes without a MySQL location update (or 10 minutes after Trip start if it never produced a location). Laravel now scans every minute and dedupes per Trip/user, producing approximately 10–11 minute detection without the five-minute false-alarm risk. Hostinger must call `artisan schedule:run` every minute.
 
 ### Phase 6 Firestore inventory and local rules verification — 2026-08-02
 
@@ -260,44 +260,42 @@ Exit condition: externally deployed rules/keys are verified, not merely assumed 
 
 ## Phase 7 — Purchase and Hostinger environment setup
 
-Status: `[ ]` pending
+Status: `[x]` verified complete
 
-- [ ] Verify the exact checkout term, total price, taxes, renewal, refund terms, and domain conditions before paying.
-- [ ] Select a Web Premium-or-higher plan only after confirming PHP, SSH, MySQL, cron, storage, database, and worker limits.
-- [ ] Add an empty PHP website or temporary domain, not Website Builder.
-- [ ] Select PHP 8.2 or newer and verify required extensions.
-- [ ] Create the production MySQL database/user and record credentials securely.
-- [ ] Confirm SSH, Composer, file permissions, backups, SSL, and cron are available in hPanel.
-- [ ] Do not point the final domain yet.
+- [x] Purchase and configure the compatible Hostinger hosting account.
+- [x] Create the PHP/Laravel website rather than Website Builder.
+- [x] Deploy the production MySQL-backed Laravel application.
+- [x] Confirm working HTTPS, storage/runtime permissions, and the private-app/public-root layout through the live system.
+- [x] Point and verify the final `schoolservicemonitoring.site` domain.
 
 Exit condition: an empty, compatible, HTTPS-capable Hostinger environment is ready for controlled deployment.
 
 ## Phase 8 — Controlled deployment and service configuration
 
-Status: `[ ]` pending
+Status: `[~]` in progress
 
-- [ ] Upload/deploy only the approved production package.
+- [x] Upload/deploy only the approved production package.
 - [ ] Install Composer production dependencies without changing locked versions unexpectedly.
-- [ ] Place the production `.env` and Firebase credentials in protected locations.
+- [x] Place the production `.env` and Firebase credentials in protected locations; public sensitive-path probes returned only 403/404.
 - [ ] Configure writable `storage` and `bootstrap/cache` permissions.
 - [ ] Run only pending migrations using `php artisan migrate --force` after confirming the target database.
 - [ ] Run Laravel optimization/cache commands after final environment values are present.
-- [ ] Verify `/up`, login, database, private files, and generated HTTPS URLs.
-- [ ] Configure Hostinger SSL/Force HTTPS and secure session cookies.
-- [ ] Configure the scheduler cron and account for Hostinger's UTC cron schedule.
-- [ ] Configure/test SMTP and the chosen queue behavior.
-- [ ] Keep a tested rollback package and database backup available.
+- [x] Verify live login/database behavior, protected files, and generated HTTPS URLs.
+- [x] Configure Hostinger SSL/HTTPS on the final domain.
+- [~] Configure the scheduler cron and account for Hostinger's UTC cron schedule: one Custom cron now runs `/usr/bin/php /home/u360613743/domains/schoolservicemonitoring.site/school_service_app/artisan schedule:run` at `* * * * *`. The row is saved correctly; Hostinger View Output was blank, so retain in-progress status until execution/notification behavior is observed.
+- [x] Configure/test SMTP and the chosen queue behavior: Hostinger `no-reply` is active, MX/SPF/DKIM/DMARC are healthy, and a production Laravel password-reset email was received in Gmail Inbox with the intended branded layout. Sync queue remains the verified rollout choice.
+- [x] Keep a rollback package and database backup available: Hostinger daily backups include the production database and files at the 2026-08-11 22:27 restore point. Off-host downloads were completed for `u360613743_ssm_prod` (`.sql.gz`, 12.9 KB compressed) and the website files archive (`.tar.gz`, 151 MB). Build 2 is no longer available; preserve the current Build 3 APK and protected release keystore/config so the same release can be retained or rebuilt.
 
 ### Final production-data procedure
 
 - [ ] Keep the local development database and its test records intact for regression testing and recovery. Do not manually empty it merely because production is starting.
-- [ ] Create/select a separate Hostinger production database and verify its exact name before any migration command.
-- [ ] Create the production schema from reviewed Laravel migrations. Do not import the local test-data SQL dump by default and do not run sample/demo seeders.
-- [ ] Create only the minimum real bootstrap records needed to operate the system, including the real Super Admin and approved initial barangay/admin records, using a reviewed procedure and strong unique credentials.
+- [x] Create/select a separate Hostinger production database and verify its exact name before any migration command. Live `.env` uses `u360613743_ssm_prod`; `u360613743_ssm_stage` remains separate.
+- [x] Create the production schema from reviewed Laravel migrations. The live application is operating against the production schema; existing ID gaps caused by targeted test-record cleanup are valid and must not be renumbered.
+- [x] Create only the minimum real bootstrap records needed to operate the system, including the real Super Admin and approved initial barangay/admin records, using a reviewed procedure and strong unique credentials. Real role accounts are already registered and under their respective owners' control.
 - [ ] If production-environment smoke testing needs temporary users or operational records, give every temporary record an unmistakable test identity and keep a written cleanup list.
 - [ ] Before cleanup, export a fresh production SQL backup. Remove or archive only the listed temporary records through supported UI/business operations or a separately reviewed targeted cleanup procedure. Never manually truncate related tables and never use `migrate:fresh`, `migrate:refresh`, or `db:wipe`.
-- [ ] Recheck users, roles, barangay scope, uploads, trips, notifications, and audit records after cleanup. Confirm that no real-user record was created before declaring the database ready for official implementation.
-- [ ] Open official registration/use only after the clean-production checkpoint is recorded. From that point onward, all new operational data must come from real users or authorized admins, and destructive database-wide cleanup is permanently prohibited.
+- [~] Recheck users, roles, barangay scope, uploads, trips, notifications, and audit records after cleanup. Real users were deliberately retained in production and test routes/buses were removed; final five-role ownership/scope observation remains scheduled for the first official operation.
+- [x] Official registration is already open and real users exist. From this checkpoint onward, all new operational data must come from real users or authorized admins, and destructive database-wide cleanup, ID renumbering, `migrate:fresh`, `migrate:refresh`, and `db:wipe` are permanently prohibited.
 
 Exit condition: the temporary production site is healthy and all scheduled/external services operate correctly.
 
@@ -310,10 +308,10 @@ Status: `[ ]` pending
 - [ ] Test same-barangay/ownership restrictions and private file access.
 - [ ] Test live map, Firestore, FCM, Google Routes, camera, QR/non-QR boarding, waiting actions, and trip controls.
 - [ ] Test scheduler, delayed-bus alerts, email, logs, pagination, archive/restore, and mobile layout.
-- [ ] Test the signed Flutter APK against the temporary production API.
-- [ ] Point the final domain only after temporary-domain approval.
-- [ ] Re-test SSL, redirects, cookies, Maps referrers, Firebase authorized domains, Android API, and email after cutover.
-- [ ] Record production backup, recovery, renewal, monitoring, credential rotation, and maintenance procedures.
+- [~] Test the signed Flutter APK against the production API. Build 3 login/Maps/Driver location submission work on a real phone; cold start, logout, screen-off, GPS/network recovery, full Trip lifecycle, and all-role observation remain pending.
+- [x] The final `schoolservicemonitoring.site` domain is live on HTTPS.
+- [x] Re-test SSL, sensitive-path denial, Maps browser referrers, Firebase authorized domains, Android package/SHA/API restriction, and production email after cutover. Cookie/session behavior remains part of the Monday role regression rather than an external-service blocker.
+- [~] Record production backup, recovery, renewal, monitoring, credential rotation, and maintenance procedures. Hostinger daily restore points plus downloaded off-host database/files backups and the separate protected keystore backup are confirmed; Google/Firebase key-rotation rehearsal and routine monitoring ownership remain pending documentation.
 - [ ] Resume the deferred Super Admin module-by-module visual polish after production stability unless required before defense.
 
 Exit condition: production is validated on the final domain and can be maintained or rolled back using documented procedures.

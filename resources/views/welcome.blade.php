@@ -466,7 +466,7 @@
                                     aria-label="Download the Android app"
                                 >
                                     <img
-                                        src="{{ asset('images/android-pilot-download-qr.svg') }}"
+                                        src="{{ asset('images/android-app-download-build3-qr.svg') }}"
                                         alt="QR code for the Android app download"
                                         width="132"
                                         height="132"

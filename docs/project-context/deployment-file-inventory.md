@@ -1,6 +1,6 @@
 # Deployment File Inventory
 
-Last verified: 2026-08-02
+Last verified: 2026-08-11
 
 This inventory separates files needed by the live Laravel application from files that remain useful only in the development repository. **Do not delete or upload files based only on memory. Recheck this document and the current repository before each deployment.**
 
@@ -16,6 +16,7 @@ These are required for Laravel to run or for the current web/mobile API behavior
 - `public/index.php` — the only Laravel web entry point.
 - `public/build/` — compiled local Vite/Bootstrap CSS and JavaScript. Required because production will not compile assets during ordinary requests.
 - `public/images/`, `public/favicon.ico`, `public/favicon.png`, `public/robots.txt` — public brand/static assets.
+- `public/downloads/` — versioned signed Android APK downloads intentionally published from the website. Keep the currently linked Build 3 APK; retain Build 2 as a rollback artifact until a later reviewed cleanup.
 - `public/firebase-messaging-sw.js` — FCM web service worker.
 - `resources/` — Blade templates and source CSS/JavaScript. Keep in the production application directory even though browsers receive compiled `public/build` assets.
 - `routes/` — web, API, authentication, console/scheduler routes.

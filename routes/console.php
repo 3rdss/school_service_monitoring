@@ -107,5 +107,5 @@ Artisan::command('routes:backfill-polylines {routeId? : Regenerate one specific 
 })->purpose('Backfill missing road-following polylines for saved routes with valid coordinates');
 
 Schedule::command('notifications:send-bus-delayed')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->withoutOverlapping();

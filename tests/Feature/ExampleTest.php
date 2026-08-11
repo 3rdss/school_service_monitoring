@@ -13,5 +13,6 @@ it('returns a successful response', function () {
         ->assertDontSee('Pilot')
         ->assertDontSee('authorized mobile testing')
         ->assertSee('href="#android-app"', false)
-        ->assertSee('images/android-pilot-download-qr.svg', false);
+        ->assertSee('images/android-app-download-build3-qr.svg', false)
+        ->assertDontSee('images/android-pilot-download-qr.svg', false);
 });

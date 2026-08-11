@@ -199,12 +199,13 @@ The full test suite uses the testing environment, not the production database. D
 
 ## 6. Hostinger first-deployment commands
 
-Run only after paths, `.env`, database backup, and maintenance procedure are verified:
+Run only for a first deployment after paths, `.env`, database backup, and maintenance procedure are verified:
 
 ```bash
 cd /home/ACCOUNT/domains/DOMAIN/school_service_app
 php -v
 composer install --no-dev --optimize-autoloader
+# FIRST FRESH DEPLOYMENT ONLY; do not run again on the live application:
 php artisan key:generate --force
 php artisan config:clear
 php artisan migrate:status
@@ -213,7 +214,7 @@ php artisan optimize
 php artisan about
 ```
 
-Generate `APP_KEY` only for a fresh production environment. Never regenerate it after production encrypted data/cookies exist unless a deliberate key-rotation plan is used.
+Generate `APP_KEY` only for a fresh production environment. **The live Hostinger application already has its production key: never rerun `php artisan key:generate --force` on it.** Regenerating it can invalidate cookies and make existing encrypted values unreadable unless a deliberate key-rotation plan is used.
 
 Writable directories must be verified for the hosting account:
 
