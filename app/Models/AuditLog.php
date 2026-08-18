@@ -121,6 +121,10 @@ class AuditLog extends Model
             'waiting_state_done' => 'Waiting State Done',
             'waiting_state_cleared' => 'Waiting State Cleared',
             'overspeed_detected' => 'Overspeed Detected',
+            'student_account_deactivated' => 'Student Account Deactivated',
+            'student_account_reactivated' => 'Student Account Reactivated',
+            'parent_account_deactivated' => 'Parent Account Deactivated',
+            'parent_account_reactivated' => 'Parent Account Reactivated',
             default => $actionType
                 ? ucwords(str_replace('_', ' ', $actionType))
                 : 'Unknown Action',

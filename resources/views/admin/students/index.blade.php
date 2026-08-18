@@ -129,6 +129,15 @@
                                     @if ($student->rejection_reason)
                                         <div class="registration-review-reason mt-2"><span class="fw-semibold">Reason:</span> {{ $student->rejection_reason }}</div>
                                     @endif
+                                    @if ($student->status === 'approved' && $student->user)
+                                        <div class="mt-2">
+                                            @if ($student->user->is_active)
+                                                <span class="badge text-bg-success">Account Active</span>
+                                            @else
+                                                <span class="badge text-bg-secondary">Account Inactive</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
                                 <td data-label="Actions">
                                     <div class="registration-review-actions d-flex flex-column gap-2">
@@ -144,7 +153,15 @@
                                         @endif
 
                                         @if ($student->status === 'approved')
-                                            <span class="small text-muted">Registration already approved.</span>
+                                            @if ($student->user)
+                                                @if ($student->user->is_active)
+                                                    <button class="btn btn-outline-secondary btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#deactivateStudent{{ $student->id }}">Deactivate Account</button>
+                                                @else
+                                                    <button class="btn btn-outline-success btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#reactivateStudent{{ $student->id }}">Reactivate Account</button>
+                                                @endif
+                                            @else
+                                                <span class="small text-danger">No linked login account.</span>
+                                            @endif
                                         @elseif ($student->status === 'rejected')
                                             <span class="small text-muted">Approve to restore account access.</span>
                                         @endif
@@ -185,6 +202,54 @@
                             </div>
                         </div>
                     </div>
+                @endif
+
+                @if ($student->status === 'approved' && $student->user)
+                    @if ($student->user->is_active)
+                        <div class="modal fade" id="deactivateStudent{{ $student->id }}" tabindex="-1" aria-labelledby="deactivateStudentTitle{{ $student->id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <form method="POST" action="{{ route('admin.students.deactivate', $student->id) }}" data-submit-guard="true">
+                                        @csrf
+                                        <div class="modal-header">
+                                            <h2 class="modal-title h5 fw-bold" id="deactivateStudentTitle{{ $student->id }}">Deactivate Student Account</h2>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p class="mb-2">Deactivate <strong>{{ \Illuminate\Support\Str::title($student->full_name) }}</strong>?</p>
+                                            <p class="small text-muted mb-0">Login access, active QR tokens, device notifications, and current waiting actions will stop. Registration and historical records will remain.</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn btn-secondary" data-submitting-text="Deactivating...">Confirm Deactivate</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    @else
+                        <div class="modal fade" id="reactivateStudent{{ $student->id }}" tabindex="-1" aria-labelledby="reactivateStudentTitle{{ $student->id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <form method="POST" action="{{ route('admin.students.reactivate', $student->id) }}" data-submit-guard="true">
+                                        @csrf
+                                        <div class="modal-header">
+                                            <h2 class="modal-title h5 fw-bold" id="reactivateStudentTitle{{ $student->id }}">Reactivate Student Account</h2>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p class="mb-2">Restore login access for <strong>{{ \Illuminate\Support\Str::title($student->full_name) }}</strong>?</p>
+                                            <p class="small text-muted mb-0">The Student can log in again. A new session, device registration, QR token, or waiting action must be created normally.</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn btn-success" data-submitting-text="Reactivating...">Confirm Reactivate</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 @endif
             @endforeach
         </div>

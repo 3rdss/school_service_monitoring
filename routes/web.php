@@ -169,6 +169,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::post('/students/{student}/reject', [StudentManagementController::class, 'reject'])
             ->name('admin.students.reject');
 
+        Route::post('/students/{student}/deactivate', [StudentManagementController::class, 'deactivate'])
+            ->name('admin.students.deactivate');
+
+        Route::post('/students/{student}/reactivate', [StudentManagementController::class, 'reactivate'])
+            ->name('admin.students.reactivate');
+
         Route::get('/parents', [ParentManagementController::class, 'index'])
             ->name('admin.parents.index');
 
@@ -177,6 +183,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::post('/parents/{parent}/reject', [ParentManagementController::class, 'reject'])
             ->name('admin.parents.reject');
+
+        Route::post('/parents/{parent}/deactivate', [ParentManagementController::class, 'deactivate'])
+            ->name('admin.parents.deactivate');
+
+        Route::post('/parents/{parent}/reactivate', [ParentManagementController::class, 'reactivate'])
+            ->name('admin.parents.reactivate');
 
         Route::get('/drivers', [DriverManagementController::class, 'index'])
             ->name('admin.drivers.index');

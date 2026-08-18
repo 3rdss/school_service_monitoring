@@ -146,6 +146,10 @@
     </style>
 </head>
 <body>
+    @php
+        $isMobileSource = request()->query('source') === 'mobile';
+        $safeBackUrl = auth()->check() ? route('dashboard') : url('/');
+    @endphp
     <main class="container privacy-shell py-4 py-lg-5">
         <nav class="privacy-topbar px-4 py-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
             <div class="d-flex align-items-center gap-3">
@@ -155,9 +159,13 @@
                     <div class="small text-muted">Privacy and agreement center</div>
                 </div>
             </div>
-            <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}" class="btn btn-outline-success rounded-pill px-4">
-                Back
-            </a>
+            @if ($isMobileSource)
+                <span class="small text-muted">Use Android Back or Recent Apps to return to the app.</span>
+            @else
+                <a href="{{ $safeBackUrl }}" class="btn btn-outline-success rounded-pill px-4">
+                    {{ auth()->check() ? 'Back to Dashboard' : 'Back to Home' }}
+                </a>
+            @endif
         </nav>
 
         <section class="privacy-hero p-4 p-lg-5 mb-4">
@@ -180,9 +188,15 @@
                 @include('privacy.partials.agreement-content')
 
                 <div class="mt-4">
-                    <a href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}" class="btn btn-outline-success rounded-pill px-4">
-                    Back
-                </a>
+                    @if ($isMobileSource)
+                        <div class="alert alert-success mb-0" role="status">
+                            To return to School Service Monitoring, close this browser view or use Android Back or Recent Apps.
+                        </div>
+                    @else
+                        <a href="{{ $safeBackUrl }}" class="btn btn-outline-success rounded-pill px-4">
+                            {{ auth()->check() ? 'Back to Dashboard' : 'Back to Home' }}
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>

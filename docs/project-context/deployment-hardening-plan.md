@@ -288,6 +288,17 @@ Status: `[~]` in progress
 
 ### Final production-data procedure
 
+#### Private-upload quarantine deletion gate
+
+Status: `[ ]` **BLOCKED until 2026-08-24 at the earliest and until verification passes**
+
+- [x] On 2026-08-17, move 8 unreferenced Student ID-photo files and 1 unreferenced Parent proof-document file out of the active private-upload directories and into private local-disk directory `orphan_quarantine_20260817`. This was a reversible quarantine, not permanent deletion.
+- [x] Immediately verify the active production files against current production database references: Student files=53/referenced=53/orphans=0/missing=0; Parent files=1/referenced=1/orphans=0/missing=0.
+- [ ] After 2026-08-24, have a Barangay Admin open a representative sample of retained and newly registered Student documents plus the retained Parent proof document. Record that none returns missing-file, 403, or 404 errors. Every Student does not need to be contacted individually.
+- [ ] Immediately before any permanent quarantine deletion, rerun the read-only active-file/reference audit and require `Student missing=0` and `Parent missing=0`.
+- [ ] Permanently delete only the exact `orphan_quarantine_20260817` directory after both checks pass and the owner explicitly approves that exact deletion. Never target the active `student_id_photos` or `parent_proof_documents` directories.
+- [ ] If any check fails or a document is reported missing, keep the quarantine intact and investigate/restore the exact file before further cleanup.
+
 - [ ] Keep the local development database and its test records intact for regression testing and recovery. Do not manually empty it merely because production is starting.
 - [x] Create/select a separate Hostinger production database and verify its exact name before any migration command. Live `.env` uses `u360613743_ssm_prod`; `u360613743_ssm_stage` remains separate.
 - [x] Create the production schema from reviewed Laravel migrations. The live application is operating against the production schema; existing ID gaps caused by targeted test-record cleanup are valid and must not be renumbered.

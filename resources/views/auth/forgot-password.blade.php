@@ -6,13 +6,50 @@
     <title>Forgot Password</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
-</head>
-<body class="bg-light">
+    <style>
+        body {
+            background: #f4faf5;
+        }
 
-    <div class="container py-5">
-        <div class="row justify-content-center align-items-center min-vh-100">
+        .forgot-shell {
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            padding: 1.25rem 0;
+        }
+
+        .forgot-card {
+            border-radius: 1rem;
+        }
+
+        .btn-school-green {
+            color: #fff;
+            background: #17633a;
+            border-color: #17633a;
+        }
+
+        .btn-school-green:hover,
+        .btn-school-green:focus {
+            color: #fff;
+            background: #124f2e;
+            border-color: #124f2e;
+        }
+
+        .mobile-return-note {
+            padding: .75rem 1rem;
+            font-size: .925rem;
+            line-height: 1.45;
+        }
+    </style>
+</head>
+<body>
+    @php($isMobileSource = request()->query('source') === 'mobile')
+
+    <main class="forgot-shell">
+      <div class="container">
+        <div class="row justify-content-center">
             <div class="col-lg-5 col-md-7">
-                <div class="card shadow-sm border-0">
+                <div class="card forgot-card shadow-sm border-0">
                     <div class="card-body p-4 p-md-5">
                         <div class="text-center mb-4">
                             <div class="mb-3">
@@ -41,7 +78,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('password.email') }}" data-submit-guard="true">
+                        <form method="POST" action="{{ route('password.email', $isMobileSource ? ['source' => 'mobile'] : []) }}" data-submit-guard="true">
                             @csrf
 
                             <div class="mb-4">
@@ -58,22 +95,29 @@
                             </div>
 
                             <div class="d-grid gap-2 mb-3">
-                                <button type="submit" class="btn btn-primary btn-lg" data-submitting-text="Sending...">
+                                <button type="submit" class="btn btn-school-green btn-lg" data-submitting-text="Sending...">
                                     Email Password Reset Link
                                 </button>
                             </div>
 
-                            <div class="d-flex justify-content-end">
-                                <a href="{{ route('login') }}" class="btn btn-outline-secondary btn-sm">
-                                    Back to Login
-                                </a>
-                            </div>
+                            @if ($isMobileSource)
+                                <div class="alert alert-success mobile-return-note mb-0" role="status">
+                                    To return to the app, close this browser view or use Android Back or Recent Apps.
+                                </div>
+                            @else
+                                <div class="d-flex justify-content-end">
+                                    <a href="{{ route('login') }}" class="btn btn-outline-success btn-sm">
+                                        Back to Login
+                                    </a>
+                                </div>
+                            @endif
                         </form>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+      </div>
+    </main>
     @include('partials.submit-guard')
 </body>
 </html>

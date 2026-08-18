@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\StudentStatusMail;
+use App\Models\AuditLog;
 use App\Models\FcmToken;
 use App\Models\Student;
+use App\Models\StudentQrToken;
+use App\Models\StudentWaitingState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
@@ -18,7 +22,8 @@ class StudentManagementController extends Controller
     {
         $user = Auth::user();
 
-        $students = Student::where('barangay_id', $user->barangay_id)
+        $students = Student::with('user')
+            ->where('barangay_id', $user->barangay_id)
             ->orderByDesc('id')
             ->get();
 
@@ -88,5 +93,89 @@ class StudentManagementController extends Controller
         return redirect()
             ->route('admin.students.index')
             ->with('success', 'Student rejected successfully.');
+    }
+
+    public function deactivate(Student $student): RedirectResponse
+    {
+        $admin = Auth::user();
+        $this->ensureManageableApprovedAccount($student, $admin->barangay_id);
+
+        if (! $student->user->is_active) {
+            return redirect()->route('admin.students.index')
+                ->with('success', 'Student account is already deactivated.');
+        }
+
+        DB::transaction(function () use ($student, $admin): void {
+            $student->user->update(['is_active' => false]);
+            $student->user->tokens()->delete();
+            FcmToken::where('user_id', $student->user_id)->delete();
+
+            StudentQrToken::where('student_id', $student->id)
+                ->where('is_active', true)
+                ->update(['is_active' => false]);
+
+            StudentWaitingState::where('student_id', $student->id)
+                ->where('is_active', true)
+                ->update([
+                    'is_active' => false,
+                    'completed_at' => now(),
+                ]);
+
+            AuditLog::create([
+                'barangay_id' => $student->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => 'student_account_deactivated',
+                'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Any active QR tokens and current waiting actions were closed.',
+                'logged_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('admin.students.index')
+            ->with('success', 'Student account deactivated. Registration and historical records were preserved.');
+    }
+
+    public function reactivate(Student $student): RedirectResponse
+    {
+        $admin = Auth::user();
+        $this->ensureManageableApprovedAccount($student, $admin->barangay_id);
+
+        if ($student->user->is_active) {
+            return redirect()->route('admin.students.index')
+                ->with('success', 'Student account is already active.');
+        }
+
+        DB::transaction(function () use ($student, $admin): void {
+            $student->user->update(['is_active' => true]);
+
+            AuditLog::create([
+                'barangay_id' => $student->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => 'student_account_reactivated',
+                'description' => $admin->name.' reactivated Student '.$student->full_name.'\'s account.',
+                'logged_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('admin.students.index')
+            ->with('success', 'Student account reactivated. The student can log in again.');
+    }
+
+    private function ensureManageableApprovedAccount(Student $student, int $barangayId): void
+    {
+        if ($student->barangay_id !== $barangayId) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (
+            $student->status !== 'approved'
+            || ! $student->is_approved
+            || ! $student->user
+            || $student->user->role !== 'student'
+            || $student->user->barangay_id !== $barangayId
+            || $student->user->approval_status !== 'approved'
+            || ! $student->user->is_approved
+        ) {
+            abort(422, 'Only linked and approved student accounts can be managed.');
+        }
     }
 }

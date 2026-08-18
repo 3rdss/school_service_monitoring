@@ -3336,22 +3336,20 @@ body > main.py-4 {
         }
 
         function updateDriverStartTripButtonState() {
-            if (!driverStartTripButton) {
-                return;
-            }
-
-            if (driverStartTripSubmitting) {
+            if (driverStartTripButton && driverStartTripSubmitting) {
                 driverStartTripButton.disabled = true;
                 return;
             }
 
             if (driverLocationPermissionGranted) {
                 setDriverSetupButtonState(driverRequestLocationPermission, 'ready', 'Location Ready', 'Enable Location');
-                driverStartTripButton.disabled = false;
-                setDriverStartTripPermissionStatus(
-                    'Location permission granted. You can start the trip.',
-                    'text-success'
-                );
+                if (driverStartTripButton) {
+                    driverStartTripButton.disabled = false;
+                    setDriverStartTripPermissionStatus(
+                        'Location permission granted. You can start the trip.',
+                        'text-success'
+                    );
+                }
                 setDriverLocationSetupStatus(
                     'Location permission granted. Trip tracking is ready.',
                     'text-success'
@@ -3363,15 +3361,29 @@ body > main.py-4 {
                     'Location Ready',
                     'Enable Location'
                 );
-                driverStartTripButton.disabled = true;
-                setDriverStartTripPermissionStatus(
-                    'Location permission is required before starting a trip.',
-                    'text-danger'
-                );
-                setDriverLocationSetupStatus(
-                    'Tap Enable Location before starting the trip.',
-                    'text-danger'
-                );
+                if (driverStartTripButton) {
+                    driverStartTripButton.disabled = true;
+                    setDriverStartTripPermissionStatus(
+                        'Location permission is required before starting a trip.',
+                        'text-danger'
+                    );
+                }
+                if (driverLocationPermissionBlocked) {
+                    setDriverLocationSetupStatus(
+                        'Location is blocked in this browser site settings.',
+                        'text-danger'
+                    );
+                } else if (hasActiveTrip) {
+                    setDriverLocationSetupStatus(
+                        'Location could not be confirmed. Turn on phone Location/GPS, then tap Enable Location to resume tracking.',
+                        'text-warning'
+                    );
+                } else {
+                    setDriverLocationSetupStatus(
+                        'Tap Enable Location before starting the trip.',
+                        'text-danger'
+                    );
+                }
             }
         }
 

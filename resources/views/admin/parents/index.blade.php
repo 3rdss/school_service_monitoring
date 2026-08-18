@@ -122,6 +122,15 @@
                                     @if ($parent->rejection_reason)
                                         <div class="registration-review-reason mt-2"><span class="fw-semibold">Reason:</span> {{ $parent->rejection_reason }}</div>
                                     @endif
+                                    @if ($parent->status === 'approved' && $parent->user)
+                                        <div class="mt-2">
+                                            @if ($parent->user->is_active)
+                                                <span class="badge text-bg-success">Account Active</span>
+                                            @else
+                                                <span class="badge text-bg-secondary">Account Inactive</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
                                 <td data-label="Actions">
                                     <div class="registration-review-actions d-flex flex-column gap-2">
@@ -137,7 +146,15 @@
                                         @endif
 
                                         @if ($parent->status === 'approved')
-                                            <span class="small text-muted">Registration already approved.</span>
+                                            @if ($parent->user)
+                                                @if ($parent->user->is_active)
+                                                    <button class="btn btn-outline-secondary btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#deactivateParent{{ $parent->id }}">Deactivate Account</button>
+                                                @else
+                                                    <button class="btn btn-outline-success btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#reactivateParent{{ $parent->id }}">Reactivate Account</button>
+                                                @endif
+                                            @else
+                                                <span class="small text-danger">No linked login account.</span>
+                                            @endif
                                         @elseif ($parent->status === 'rejected')
                                             <span class="small text-muted">Approve to restore account access.</span>
                                         @endif
@@ -178,6 +195,54 @@
                             </div>
                         </div>
                     </div>
+                @endif
+
+                @if ($parent->status === 'approved' && $parent->user)
+                    @if ($parent->user->is_active)
+                        <div class="modal fade" id="deactivateParent{{ $parent->id }}" tabindex="-1" aria-labelledby="deactivateParentTitle{{ $parent->id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <form method="POST" action="{{ route('admin.parents.deactivate', $parent->id) }}" data-submit-guard="true">
+                                        @csrf
+                                        <div class="modal-header">
+                                            <h2 class="modal-title h5 fw-bold" id="deactivateParentTitle{{ $parent->id }}">Deactivate Parent Account</h2>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p class="mb-2">Deactivate <strong>{{ \Illuminate\Support\Str::title($parent->full_name) }}</strong>?</p>
+                                            <p class="small text-muted mb-0">Login access, active app sessions, and device notifications will stop. Registration and historical records will remain.</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn btn-secondary" data-submitting-text="Deactivating...">Confirm Deactivate</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    @else
+                        <div class="modal fade" id="reactivateParent{{ $parent->id }}" tabindex="-1" aria-labelledby="reactivateParentTitle{{ $parent->id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content">
+                                    <form method="POST" action="{{ route('admin.parents.reactivate', $parent->id) }}" data-submit-guard="true">
+                                        @csrf
+                                        <div class="modal-header">
+                                            <h2 class="modal-title h5 fw-bold" id="reactivateParentTitle{{ $parent->id }}">Reactivate Parent Account</h2>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p class="mb-2">Restore login access for <strong>{{ \Illuminate\Support\Str::title($parent->full_name) }}</strong>?</p>
+                                            <p class="small text-muted mb-0">The Parent can log in again and register the current device normally.</p>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn btn-success" data-submitting-text="Reactivating...">Confirm Reactivate</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 @endif
             @endforeach
         </div>

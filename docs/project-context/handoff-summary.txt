@@ -1,5 +1,11 @@
 PROJECT HANDOFF SUMMARY - CURRENT STATE
 
+PRODUCTION PRIVATE-UPLOAD QUARANTINE BLOCKER - 2026-08-17:
+- Live production cleanup moved, but did not permanently delete, 8 unreferenced Student ID-photo files and 1 unreferenced Parent proof-document file into the private local-disk directory `orphan_quarantine_20260817`.
+- Post-move verification passed: Student files=53, referenced=53, orphans=0, missing=0; Parent files=1, referenced=1, orphans=0, missing=0. At that checkpoint every current production Student/Parent database reference still had its matching active file.
+- BLOCKER: do not permanently delete `orphan_quarantine_20260817` before 2026-08-24, and do not delete it merely because seven days elapsed. First complete Barangay Admin spot checks of several retained/new Student documents and the retained Parent document, with no missing-file/403/404 error, and reconfirm active-folder `missing=0` for both types.
+- The quarantine directory is the rollback copy. Never delete the active `student_id_photos` or `parent_proof_documents` directories. If any document problem is reported, stop and inspect/restore from quarantine rather than deleting it.
+
 PRODUCTION EXTERNAL-SERVICE RECONCILIATION - 2026-08-11:
 - Hostinger and the final HTTPS domain are live. The private Laravel application/public_html split is operating. Direct unauthenticated requests for `.env`, `composer.json`, `storage/logs/laravel.log`, and `.git/config` returned only 403/404; no private file content was exposed.
 - The current website button and QR use the signed Build 3 APK. The obsolete `public/images/android-pilot-download-qr.svg` was removed locally; keep the versioned Build 2 APK as rollback. `public/downloads/` is now explicitly listed in the deployment inventory.
