@@ -286,9 +286,29 @@
             background: #f7faf8;
         }
 
-        .registration-review-table td[data-label="Actions"]::before {
+        .registration-review-table td[data-label="Status"] {
+            display: block;
+            padding: .85rem;
+        }
+
+        .registration-review-table td[data-label="Actions"]::before,
+        .registration-review-table td[data-label="Status"]::before {
             display: block;
             margin-bottom: .55rem;
+        }
+
+        .registration-review-table td[data-label="Status"] .registration-review-status {
+            width: 100%;
+        }
+
+        .registration-review-table td[data-label="Status"] .registration-review-reason {
+            margin-top: .65rem !important;
+            padding: .65rem .75rem;
+            border-left: 3px solid #dc3545;
+            border-radius: 0 9px 9px 0;
+            background: #fff6f7;
+            font-size: .88rem;
+            line-height: 1.5;
         }
 
         .registration-review-actions,

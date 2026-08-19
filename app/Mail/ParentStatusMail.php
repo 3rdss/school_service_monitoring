@@ -25,7 +25,11 @@ class ParentStatusMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Parent Registration Status Update',
+            subject: match ($this->statusText) {
+                'deactivated' => 'Parent Account Deactivated',
+                'reactivated' => 'Parent Account Reactivated',
+                default => 'Parent Registration Status Update',
+            },
         );
     }
 

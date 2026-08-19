@@ -86,8 +86,10 @@
                         @forelse ($parents as $parent)
                             <tr>
                                 <td data-label="Parent">
-                                    <div class="fw-bold">{{ \Illuminate\Support\Str::title($parent->full_name) }}</div>
-                                    <div class="small text-muted">Record #{{ $parent->id }}</div>
+                                    <div>
+                                        <div class="fw-bold">{{ \Illuminate\Support\Str::title($parent->full_name) }}</div>
+                                        <div class="small text-muted">Record #{{ $parent->id }}</div>
+                                    </div>
                                 </td>
                                 <td data-label="Contact">
                                     <div>
@@ -96,8 +98,10 @@
                                     </div>
                                 </td>
                                 <td data-label="Linked Student">
-                                    <div class="fw-semibold">ID: {{ $parent->student_id_number }}</div>
-                                    <div class="small text-muted">Relationship: {{ $parent->relationship ?? 'N/A' }}</div>
+                                    <div>
+                                        <div class="fw-semibold">ID: {{ $parent->student_id_number }}</div>
+                                        <div class="small text-muted">Relationship: {{ $parent->relationship ?? 'N/A' }}</div>
+                                    </div>
                                 </td>
                                 <td data-label="Proof File">
                                     <div class="registration-review-file">

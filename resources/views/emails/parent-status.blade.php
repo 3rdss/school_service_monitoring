@@ -1,7 +1,13 @@
 @extends('layouts.email')
 
 @section('email_title')
+@if ($statusText === 'deactivated')
+Parent Account Deactivated
+@elseif ($statusText === 'reactivated')
+Parent Account Reactivated
+@else
 Parent Registration Status Update
+@endif
 @endsection
 
 @section('email_body')
@@ -31,6 +37,26 @@ Parent Registration Status Update
     <p><strong>Reason:</strong></p>
     <div class="reason-block">
         <p>{{ $parent->rejection_reason ?? 'No specific reason was provided. Please contact the administrator for further assistance.' }}</p>
+    </div>
+
+@elseif ($statusText === 'deactivated')
+
+    <h2 class="email-heading">Account Deactivated</h2>
+    <p>Hello {{ $parent->full_name }},</p>
+    <p>
+        Your parent account has been deactivated by your barangay administrator.
+        You cannot log in or use transport features while the account is inactive.
+    </p>
+    <p>Please contact your barangay administrator if you need assistance or believe this was unexpected.</p>
+
+@elseif ($statusText === 'reactivated')
+
+    <h2 class="email-heading">Account Reactivated</h2>
+    <p>Hello {{ $parent->full_name }},</p>
+    <p>Your parent account has been reactivated. You may log in and use the available transport features again.</p>
+
+    <div class="email-btn-wrap">
+        <a href="{{ route('login') }}" class="email-btn">Log In to Your Account</a>
     </div>
 
 @else

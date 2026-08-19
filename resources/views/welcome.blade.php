@@ -444,11 +444,11 @@
                         <div class="col-lg-7">
                             <span class="section-label mb-2">Android access</span>
                             <h2 class="fw-bold mb-3">Get the Android App</h2>
-                            <p class="text-muted mb-4">
-                                Track school service trips, receive transport updates, and access your account from your Android phone.
+                            <p class="text-muted fs-5 mb-4">
+                                <strong>New Student or Parent?</strong> Create your account on this website first. After registration, log in to the Android app to check your approval status. Transport features become available once your account is approved.
                             </p>
                             <a
-                                href="{{ url('/downloads/school-service-monitoring-1.0.0-build3.apk') }}"
+                                href="{{ url('/downloads/school-service-monitoring-1.0.3-build5.apk') }}"
                                 class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn"
                                 download="school-service-monitoring-android.apk"
                             >
@@ -461,12 +461,12 @@
                         <div class="col-lg-5">
                             <div class="d-flex flex-column flex-sm-row flex-lg-row align-items-center justify-content-lg-end gap-3">
                                 <a
-                                    href="{{ url('/downloads/school-service-monitoring-1.0.0-build3.apk') }}"
+                                    href="{{ url('/downloads/school-service-monitoring-1.0.3-build5.apk') }}"
                                     class="app-download-qr-wrap"
                                     aria-label="Download the Android app"
                                 >
                                     <img
-                                        src="{{ asset('images/android-app-download-build3-qr.svg') }}"
+                                        src="{{ asset('images/android-app-download-build5-qr.svg') }}"
                                         alt="QR code for the Android app download"
                                         width="132"
                                         height="132"

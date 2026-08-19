@@ -13,8 +13,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Throwable;
 
 class StudentManagementController extends Controller
 {
@@ -38,20 +40,28 @@ class StudentManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $student->update([
-            'status' => 'approved',
-            'is_approved' => true,
-            'rejection_reason' => null,
-        ]);
+        DB::transaction(function () use ($student, $user): void {
+            $student->update([
+                'status' => 'approved',
+                'is_approved' => true,
+                'rejection_reason' => null,
+            ]);
 
-        $student->user?->update([
-            'approval_status' => 'approved',
-            'is_approved' => true,
-        ]);
+            $student->user?->update([
+                'approval_status' => 'approved',
+                'is_approved' => true,
+            ]);
 
-        if ($student->email) {
-            Mail::to($student->email)->send(new StudentStatusMail($student, 'approved'));
-        }
+            AuditLog::create([
+                'barangay_id' => $student->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => 'student_registration_approved',
+                'description' => $user->name.' approved Student '.$student->full_name.'\'s registration.',
+                'logged_at' => now(),
+            ]);
+        });
+
+        $this->sendStatusEmail($student->fresh(), 'approved');
 
         return redirect()
             ->route('admin.students.index')
@@ -72,23 +82,31 @@ class StudentManagementController extends Controller
             'rejection_reason.required' => 'Rejection reason is required.',
         ]);
 
-        $student->update([
-            'status' => 'rejected',
-            'is_approved' => false,
-            'rejection_reason' => $validated['rejection_reason'],
-        ]);
+        DB::transaction(function () use ($student, $user, $validated): void {
+            $student->update([
+                'status' => 'rejected',
+                'is_approved' => false,
+                'rejection_reason' => $validated['rejection_reason'],
+            ]);
 
-        $student->user?->update([
-            'approval_status' => 'rejected',
-            'is_approved' => false,
-        ]);
+            $student->user?->update([
+                'approval_status' => 'rejected',
+                'is_approved' => false,
+            ]);
 
-        $student->user?->tokens()->delete();
-        FcmToken::where('user_id', $student->user_id)->delete();
+            $student->user?->tokens()->delete();
+            FcmToken::where('user_id', $student->user_id)->delete();
 
-        if ($student->email) {
-            Mail::to($student->email)->send(new StudentStatusMail($student, 'rejected'));
-        }
+            AuditLog::create([
+                'barangay_id' => $student->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => 'student_registration_rejected',
+                'description' => $user->name.' rejected Student '.$student->full_name.'\'s registration. Reason: '.$validated['rejection_reason'],
+                'logged_at' => now(),
+            ]);
+        });
+
+        $this->sendStatusEmail($student->fresh(), 'rejected');
 
         return redirect()
             ->route('admin.students.index')
@@ -130,6 +148,8 @@ class StudentManagementController extends Controller
             ]);
         });
 
+        $this->sendStatusEmail($student->fresh(), 'deactivated');
+
         return redirect()->route('admin.students.index')
             ->with('success', 'Student account deactivated. Registration and historical records were preserved.');
     }
@@ -156,6 +176,8 @@ class StudentManagementController extends Controller
             ]);
         });
 
+        $this->sendStatusEmail($student->fresh(), 'reactivated');
+
         return redirect()->route('admin.students.index')
             ->with('success', 'Student account reactivated. The student can log in again.');
     }
@@ -176,6 +198,23 @@ class StudentManagementController extends Controller
             || ! $student->user->is_approved
         ) {
             abort(422, 'Only linked and approved student accounts can be managed.');
+        }
+    }
+
+    private function sendStatusEmail(Student $student, string $status): void
+    {
+        if (! $student->email) {
+            return;
+        }
+
+        try {
+            Mail::to($student->email)->send(new StudentStatusMail($student, $status));
+        } catch (Throwable $exception) {
+            Log::warning('Student account status email could not be sent after the account change was saved.', [
+                'student_id' => $student->id,
+                'status' => $status,
+                'exception' => $exception->getMessage(),
+            ]);
         }
     }
 }

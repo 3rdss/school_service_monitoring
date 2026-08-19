@@ -89,8 +89,10 @@
                         @forelse ($students as $student)
                             <tr>
                                 <td data-label="Student">
-                                    <div class="fw-bold">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
-                                    <div class="small text-muted">Record #{{ $student->id }}</div>
+                                    <div>
+                                        <div class="fw-bold">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
+                                        <div class="small text-muted">Record #{{ $student->id }}</div>
+                                    </div>
                                 </td>
                                 <td data-label="Contact">
                                     <div>
@@ -99,11 +101,13 @@
                                     </div>
                                 </td>
                                 <td data-label="School Info">
-                                    <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
-                                    <div class="small text-muted">
-                                        {{ $student->course ?? 'N/A' }}
-                                        @if ($student->course || $student->year_level)&middot;@endif
-                                        {{ $student->year_level ?? 'N/A' }}
+                                    <div>
+                                        <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
+                                        <div class="small text-muted">
+                                            {{ $student->course ?? 'N/A' }}
+                                            @if ($student->course || $student->year_level)&middot;@endif
+                                            {{ $student->year_level ?? 'N/A' }}
+                                        </div>
                                     </div>
                                 </td>
                                 <td data-label="School Proof">

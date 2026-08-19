@@ -1,5 +1,7 @@
 <?php
 
+use App\Mail\ParentStatusMail;
+use App\Mail\StudentStatusMail;
 use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\Bus;
@@ -12,10 +14,13 @@ use App\Models\StudentQrToken;
 use App\Models\StudentWaitingState;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class);
 
 it('lets a same-barangay admin deactivate and reactivate an approved student account', function () {
+    Mail::fake();
+
     $barangay = accountActivationBarangay('Student');
     $admin = accountActivationUser('admin', $barangay->id, 'admin-student');
     $studentUser = accountActivationUser('student', $barangay->id, 'student');
@@ -76,6 +81,7 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
         'action_type' => 'student_account_deactivated',
         'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Any active QR tokens and current waiting actions were closed.',
     ]);
+    Mail::assertSent(StudentStatusMail::class, fn (StudentStatusMail $mail) => $mail->statusText === 'deactivated');
 
     $this->actingAs($admin)
         ->post(route('admin.students.reactivate', $student))
@@ -88,9 +94,12 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
         'student_id' => $student->id,
         'action_type' => 'student_account_reactivated',
     ]);
+    Mail::assertSent(StudentStatusMail::class, fn (StudentStatusMail $mail) => $mail->statusText === 'reactivated');
 });
 
 it('lets a same-barangay admin deactivate and reactivate an approved parent account', function () {
+    Mail::fake();
+
     $barangay = accountActivationBarangay('Parent');
     $admin = accountActivationUser('admin', $barangay->id, 'admin-parent');
     $parentUser = accountActivationUser('parent', $barangay->id, 'parent');
@@ -113,6 +122,7 @@ it('lets a same-barangay admin deactivate and reactivate an approved parent acco
         'barangay_id' => $barangay->id,
         'action_type' => 'parent_account_deactivated',
     ]);
+    Mail::assertSent(ParentStatusMail::class, fn (ParentStatusMail $mail) => $mail->statusText === 'deactivated');
 
     $this->actingAs($admin)
         ->post(route('admin.parents.reactivate', $parent))
@@ -123,6 +133,89 @@ it('lets a same-barangay admin deactivate and reactivate an approved parent acco
         'barangay_id' => $barangay->id,
         'action_type' => 'parent_account_reactivated',
     ]);
+    Mail::assertSent(ParentStatusMail::class, fn (ParentStatusMail $mail) => $mail->statusText === 'reactivated');
+});
+
+it('records future student approval and rejection decisions with the acting admin and reason', function () {
+    Mail::fake();
+
+    $barangay = accountActivationBarangay('Student Decisions');
+    $admin = accountActivationUser('admin', $barangay->id, 'student-decision-admin');
+    $approvedUser = accountActivationUser('student', $barangay->id, 'student-to-approve', [
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $rejectedUser = accountActivationUser('student', $barangay->id, 'student-to-reject', [
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $approvedStudent = accountActivationStudent($approvedUser, $barangay, [
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $rejectedStudent = accountActivationStudent($rejectedUser, $barangay, [
+        'status' => 'pending',
+        'is_approved' => false,
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.students.approve', $approvedStudent))
+        ->assertRedirect(route('admin.students.index'));
+
+    $reason = 'Student ID details need correction.';
+    $this->actingAs($admin)
+        ->post(route('admin.students.reject', $rejectedStudent), ['rejection_reason' => $reason])
+        ->assertRedirect(route('admin.students.index'));
+
+    $this->assertDatabaseHas('audit_logs', [
+        'student_id' => $approvedStudent->id,
+        'action_type' => 'student_registration_approved',
+        'description' => $admin->name.' approved Student '.$approvedStudent->full_name.'\'s registration.',
+    ]);
+    $this->assertDatabaseHas('audit_logs', [
+        'student_id' => $rejectedStudent->id,
+        'action_type' => 'student_registration_rejected',
+        'description' => $admin->name.' rejected Student '.$rejectedStudent->full_name.'\'s registration. Reason: '.$reason,
+    ]);
+    Mail::assertSent(StudentStatusMail::class, 2);
+});
+
+it('records future parent approval and rejection decisions with the acting admin and reason', function () {
+    Mail::fake();
+
+    $barangay = accountActivationBarangay('Parent Decisions');
+    $admin = accountActivationUser('admin', $barangay->id, 'parent-decision-admin');
+    $approvedUser = accountActivationUser('parent', $barangay->id, 'parent-to-approve', [
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $rejectedUser = accountActivationUser('parent', $barangay->id, 'parent-to-reject', [
+        'approval_status' => 'pending',
+        'is_approved' => false,
+    ]);
+    $approvedParent = accountActivationParent($approvedUser, $barangay);
+    $approvedParent->update(['status' => 'pending', 'is_approved' => false]);
+    $rejectedParent = accountActivationParent($rejectedUser, $barangay);
+    $rejectedParent->update(['status' => 'pending', 'is_approved' => false]);
+
+    $this->actingAs($admin)
+        ->post(route('admin.parents.approve', $approvedParent))
+        ->assertRedirect(route('admin.parents.index'));
+
+    $reason = 'Relationship document needs correction.';
+    $this->actingAs($admin)
+        ->post(route('admin.parents.reject', $rejectedParent), ['rejection_reason' => $reason])
+        ->assertRedirect(route('admin.parents.index'));
+
+    $this->assertDatabaseHas('audit_logs', [
+        'action_type' => 'parent_registration_approved',
+        'description' => $admin->name.' approved Parent '.$approvedParent->full_name.'\'s registration.',
+    ]);
+    $this->assertDatabaseHas('audit_logs', [
+        'action_type' => 'parent_registration_rejected',
+        'description' => $admin->name.' rejected Parent '.$rejectedParent->full_name.'\'s registration. Reason: '.$reason,
+    ]);
+    Mail::assertSent(ParentStatusMail::class, 2);
 });
 
 it('forbids an admin from managing student or parent accounts in another barangay', function () {

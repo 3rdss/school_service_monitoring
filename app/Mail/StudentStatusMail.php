@@ -25,7 +25,11 @@ class StudentStatusMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Student Registration Status Update',
+            subject: match ($this->statusText) {
+                'deactivated' => 'Student Account Deactivated',
+                'reactivated' => 'Student Account Reactivated',
+                default => 'Student Registration Status Update',
+            },
         );
     }
 

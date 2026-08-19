@@ -11,8 +11,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Throwable;
 
 class ParentManagementController extends Controller
 {
@@ -36,20 +38,27 @@ class ParentManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $parent->update([
-            'status' => 'approved',
-            'is_approved' => true,
-            'rejection_reason' => null,
-        ]);
+        DB::transaction(function () use ($parent, $user): void {
+            $parent->update([
+                'status' => 'approved',
+                'is_approved' => true,
+                'rejection_reason' => null,
+            ]);
 
-        $parent->user?->update([
-            'approval_status' => 'approved',
-            'is_approved' => true,
-        ]);
+            $parent->user?->update([
+                'approval_status' => 'approved',
+                'is_approved' => true,
+            ]);
 
-        if ($parent->email) {
-            Mail::to($parent->email)->send(new ParentStatusMail($parent, 'approved'));
-        }
+            AuditLog::create([
+                'barangay_id' => $parent->barangay_id,
+                'action_type' => 'parent_registration_approved',
+                'description' => $user->name.' approved Parent '.$parent->full_name.'\'s registration.',
+                'logged_at' => now(),
+            ]);
+        });
+
+        $this->sendStatusEmail($parent->fresh(), 'approved');
 
         return redirect()
             ->route('admin.parents.index')
@@ -70,23 +79,30 @@ class ParentManagementController extends Controller
             'rejection_reason.required' => 'Rejection reason is required.',
         ]);
 
-        $parent->update([
-            'status' => 'rejected',
-            'is_approved' => false,
-            'rejection_reason' => $validated['rejection_reason'],
-        ]);
+        DB::transaction(function () use ($parent, $user, $validated): void {
+            $parent->update([
+                'status' => 'rejected',
+                'is_approved' => false,
+                'rejection_reason' => $validated['rejection_reason'],
+            ]);
 
-        $parent->user?->update([
-            'approval_status' => 'rejected',
-            'is_approved' => false,
-        ]);
+            $parent->user?->update([
+                'approval_status' => 'rejected',
+                'is_approved' => false,
+            ]);
 
-        $parent->user?->tokens()->delete();
-        FcmToken::where('user_id', $parent->user_id)->delete();
+            $parent->user?->tokens()->delete();
+            FcmToken::where('user_id', $parent->user_id)->delete();
 
-        if ($parent->email) {
-            Mail::to($parent->email)->send(new ParentStatusMail($parent, 'rejected'));
-        }
+            AuditLog::create([
+                'barangay_id' => $parent->barangay_id,
+                'action_type' => 'parent_registration_rejected',
+                'description' => $user->name.' rejected Parent '.$parent->full_name.'\'s registration. Reason: '.$validated['rejection_reason'],
+                'logged_at' => now(),
+            ]);
+        });
+
+        $this->sendStatusEmail($parent->fresh(), 'rejected');
 
         return redirect()
             ->route('admin.parents.index')
@@ -116,6 +132,8 @@ class ParentManagementController extends Controller
             ]);
         });
 
+        $this->sendStatusEmail($parent->fresh(), 'deactivated');
+
         return redirect()->route('admin.parents.index')
             ->with('success', 'Parent account deactivated. Registration and historical records were preserved.');
     }
@@ -141,6 +159,8 @@ class ParentManagementController extends Controller
             ]);
         });
 
+        $this->sendStatusEmail($parent->fresh(), 'reactivated');
+
         return redirect()->route('admin.parents.index')
             ->with('success', 'Parent account reactivated. The parent can log in again.');
     }
@@ -161,6 +181,23 @@ class ParentManagementController extends Controller
             || ! $parent->user->is_approved
         ) {
             abort(422, 'Only linked and approved parent accounts can be managed.');
+        }
+    }
+
+    private function sendStatusEmail(ParentModel $parent, string $status): void
+    {
+        if (! $parent->email) {
+            return;
+        }
+
+        try {
+            Mail::to($parent->email)->send(new ParentStatusMail($parent, $status));
+        } catch (Throwable $exception) {
+            Log::warning('Parent account status email could not be sent after the account change was saved.', [
+                'parent_id' => $parent->id,
+                'status' => $status,
+                'exception' => $exception->getMessage(),
+            ]);
         }
     }
 }
