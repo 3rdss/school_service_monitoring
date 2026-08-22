@@ -83,6 +83,16 @@
         ],
     ];
 
+    if ($adminUser?->barangay?->is_test) {
+        $managementModules[] = [
+            'title' => 'Reviewer Account Provisioning',
+            'description' => 'Provision isolated Student and Parent accounts for authorized app-review testing.',
+            'icon' => 'students',
+            'meta' => 'Authorized testing only',
+            'route' => route('admin.reviewer-accounts.create'),
+        ];
+    }
+
     $overviewActiveTrips = $activeTrips ?? null;
     $overviewAvailableBuses = $availableBuses ?? null;
     $overviewWaitingRequests = $waitingRequests ?? null;

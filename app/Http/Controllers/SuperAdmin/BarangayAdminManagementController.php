@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -47,15 +48,32 @@ class BarangayAdminManagementController extends Controller
             'code' => 'nullable|string|max:255|unique:barangays,code',
             'contact_number' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:255',
+            'is_test' => 'nullable|boolean',
         ]);
 
-        Barangay::create([
+        if ($request->boolean('is_test') && $this->activeReviewerTestBarangayExists()) {
+            return back()
+                ->withErrors(['is_test' => 'An active Reviewer Test Barangay already exists.'])
+                ->withInput();
+        }
+
+        $barangay = Barangay::create([
             'name' => $validated['name'],
             'code' => $validated['code'] ?? null,
             'contact_number' => $validated['contact_number'] ?? null,
             'address' => $validated['address'] ?? null,
             'is_active' => true,
+            'is_test' => $request->boolean('is_test'),
         ]);
+
+        if ($barangay->is_test) {
+            $this->recordReviewerTestBarangayAudit(
+                $request,
+                $barangay,
+                'reviewer_test_barangay_created',
+                "classified {$barangay->name} as the active Reviewer Test Barangay"
+            );
+        }
 
         return redirect()
             ->route('superadmin.management')
@@ -75,7 +93,24 @@ class BarangayAdminManagementController extends Controller
             'contact_number' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:255',
             'is_active' => 'required|boolean',
+            'is_test' => 'nullable|boolean',
         ]);
+
+        $requestedIsTest = $request->boolean('is_test');
+        $requestedIsActive = (bool) $validated['is_active'];
+
+        if (
+            $requestedIsTest
+            && $requestedIsActive
+            && $this->activeReviewerTestBarangayExists($barangay->id)
+        ) {
+            return back()
+                ->withErrors(['is_test' => 'An active Reviewer Test Barangay already exists.'])
+                ->withInput();
+        }
+
+        $wasTest = $barangay->is_test;
+        $wasActive = $barangay->is_active;
 
         $barangay->update([
             'name' => $validated['name'],
@@ -83,7 +118,34 @@ class BarangayAdminManagementController extends Controller
             'contact_number' => $validated['contact_number'] ?? null,
             'address' => $validated['address'] ?? null,
             'is_active' => $validated['is_active'],
+            'is_test' => $requestedIsTest,
         ]);
+
+        if ($wasTest !== $requestedIsTest) {
+            $action = $requestedIsTest
+                ? 'reviewer_test_barangay_enabled'
+                : 'reviewer_test_barangay_disabled';
+            $verb = $requestedIsTest ? 'classified' : 'removed the reviewer-test classification from';
+
+            $this->recordReviewerTestBarangayAudit(
+                $request,
+                $barangay,
+                $action,
+                "{$verb} {$barangay->name}"
+            );
+        } elseif ($requestedIsTest && $wasActive !== $requestedIsActive) {
+            $action = $requestedIsActive
+                ? 'reviewer_test_barangay_activated'
+                : 'reviewer_test_barangay_deactivated';
+            $verb = $requestedIsActive ? 'activated' : 'deactivated';
+
+            $this->recordReviewerTestBarangayAudit(
+                $request,
+                $barangay,
+                $action,
+                "{$verb} the Reviewer Test Barangay {$barangay->name}"
+            );
+        }
 
         return redirect()
             ->route('superadmin.management')
@@ -258,5 +320,30 @@ class BarangayAdminManagementController extends Controller
         return redirect()
             ->route('superadmin.management')
             ->with('success', 'Barangay admin permanently deleted successfully.');
+    }
+
+    private function activeReviewerTestBarangayExists(?int $exceptBarangayId = null): bool
+    {
+        return Barangay::query()
+            ->where('is_test', true)
+            ->where('is_active', true)
+            ->when($exceptBarangayId, fn ($query) => $query->whereKeyNot($exceptBarangayId))
+            ->exists();
+    }
+
+    private function recordReviewerTestBarangayAudit(
+        Request $request,
+        Barangay $barangay,
+        string $actionType,
+        string $action
+    ): void {
+        $actor = $request->user()?->name ?: 'A Super Admin';
+
+        AuditLog::create([
+            'barangay_id' => $barangay->id,
+            'action_type' => $actionType,
+            'description' => "{$actor} {$action}.",
+            'logged_at' => now(),
+        ]);
     }
 }

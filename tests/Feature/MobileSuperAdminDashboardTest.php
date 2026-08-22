@@ -52,12 +52,33 @@ it('returns system totals and barangay summaries for a super admin', function ()
         ->assertJsonFragment(['name' => $inactiveBarangay->name]);
 });
 
-function mobileSuperAdminDashboardBarangay(string $label, bool $isActive = true): Barangay
+it('excludes test tenants from official totals while retaining a labeled authorized summary', function () {
+    $officialBarangay = mobileSuperAdminDashboardBarangay('Official Barangay');
+    $testBarangay = mobileSuperAdminDashboardBarangay('Google Review', true, true);
+    mobileSuperAdminDashboardUser('admin', $officialBarangay->id);
+    mobileSuperAdminDashboardUser('admin', $testBarangay->id);
+    $superAdmin = mobileSuperAdminDashboardUser('super_admin', null);
+    $token = $superAdmin->createToken('super-admin-phone', ['mobile:super-admin'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/super-admin/dashboard')
+        ->assertOk()
+        ->assertJsonPath('summary.total_barangays', 1)
+        ->assertJsonPath('summary.total_barangay_admins', 1)
+        ->assertJsonFragment([
+            'id' => $testBarangay->id,
+            'name' => $testBarangay->name,
+            'is_test' => true,
+        ]);
+});
+
+function mobileSuperAdminDashboardBarangay(string $label, bool $isActive = true, bool $isTest = false): Barangay
 {
     return Barangay::create([
         'name' => $label . ' ' . fake()->unique()->numberBetween(1000, 9999),
         'code' => 'MSA' . fake()->unique()->numberBetween(1000, 9999),
         'is_active' => $isActive,
+        'is_test' => $isTest,
     ]);
 }
 

@@ -1,5 +1,21 @@
 PROJECT HANDOFF SUMMARY - CURRENT STATE
 
+PRE-REVIEWER DEPLOYMENT HOSTINGER BACKUP CHECKPOINT - 2026-08-23:
+- Hostinger hPanel showed both the Files backup and production Database backup snapshot dated 2026-08-22 22:32.
+- The selected production database was u360613743_ssm_prod.
+- The Database backup was shown as prepared and ready for download. Screenshot evidence does not yet confirm that the files and database archives were fully downloaded locally, have non-zero sizes, or can be opened successfully.
+- Recommended local filenames after download, using the backup snapshot date and time:
+  - school-service-production-files-pre-reviewer-2026-08-22-2232 (preserve the downloaded file extension)
+  - school-service-production-db-pre-reviewer-2026-08-22-2232 (preserve the downloaded file extension)
+- DEPLOYMENT BLOCKER: Do not upload the reviewer/test-tenant runtime files or run the production migration until both backups are downloaded, verified as non-empty, and confirmed openable. Record their final filenames and sizes afterward.
+
+PERMANENT ANDROID RELEASE-NAMING BLOCKER - 2026-08-19:
+- Before publishing any future website APK, confirm the Flutter `versionName` and `versionCode`. The public filename must use the user-facing `versionName`, for example `school-service-monitoring-v1.0.4.apk`; do not expose an internal name such as `build6.apk`.
+- `versionCode`/build number remains an internal Android and Play Console identifier. Build 6 does not automatically mean version 1.0.6.
+- Never rename an older APK and present it as a new version. Build the signed APK from the intended source/version first, preserve a rollback copy, upload it, update both the website download link and QR to the exact same URL, and verify both downloads before removing the previous public APK/QR.
+- This is a release gate for future chats: stop the release if the APK filename, website button, QR target, embedded app version, or signing artifact do not agree.
+- Laravel/Flutter source tests stay in Git/repository storage and are not uploaded to Hostinger production.
+
 PRODUCTION PRIVATE-UPLOAD QUARANTINE BLOCKER - 2026-08-17:
 - Live production cleanup moved, but did not permanently delete, 8 unreferenced Student ID-photo files and 1 unreferenced Parent proof-document file into the private local-disk directory `orphan_quarantine_20260817`.
 - Post-move verification passed: Student files=53, referenced=53, orphans=0, missing=0; Parent files=1, referenced=1, orphans=0, missing=0. At that checkpoint every current production Student/Parent database reference still had its matching active file.

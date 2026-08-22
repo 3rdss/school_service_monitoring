@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\ParentModel;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+class ReviewerAccountController extends Controller
+{
+    public function create(Request $request): View
+    {
+        $admin = $this->authorizedTestAdmin($request);
+
+        $students = Student::query()
+            ->where('barangay_id', $admin->barangay_id)
+            ->where('status', 'approved')
+            ->where('is_approved', true)
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'student_id_number']);
+
+        return view('admin.reviewer-accounts.create', compact('students'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $admin = $this->authorizedTestAdmin($request);
+
+        $validated = $request->validate([
+            'account_type' => ['required', Rule::in(['student', 'parent'])],
+            'full_name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email'),
+                Rule::unique('students', 'email'),
+                Rule::unique('parents', 'email'),
+            ],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+            'student_id_number' => [
+                'required',
+                'regex:/^20\d{7}$/',
+                Rule::when(
+                    $request->input('account_type') === 'student',
+                    Rule::unique('students', 'student_id_number')
+                ),
+            ],
+            'course' => [Rule::requiredIf($request->input('account_type') === 'student'), 'nullable', 'string', 'max:255'],
+            'year_level' => [Rule::requiredIf($request->input('account_type') === 'student'), 'nullable', 'string', 'max:50'],
+            'relationship' => [Rule::requiredIf($request->input('account_type') === 'parent'), 'nullable', 'string', 'max:255'],
+        ], [
+            'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
+        ]);
+
+        $student = null;
+        if ($validated['account_type'] === 'parent') {
+            $student = Student::query()
+                ->where('barangay_id', $admin->barangay_id)
+                ->where('student_id_number', $validated['student_id_number'])
+                ->where('status', 'approved')
+                ->where('is_approved', true)
+                ->first();
+
+            if (! $student) {
+                return back()
+                    ->withErrors(['student_id_number' => 'Select an approved reviewer student from this test barangay.'])
+                    ->withInput();
+            }
+
+            $parentExists = ParentModel::query()
+                ->where('barangay_id', $admin->barangay_id)
+                ->where('student_id_number', $validated['student_id_number'])
+                ->whereNull('deleted_at')
+                ->exists();
+
+            if ($parentExists) {
+                return back()
+                    ->withErrors(['student_id_number' => 'A parent account already exists for this reviewer student.'])
+                    ->withInput();
+            }
+        }
+
+        DB::transaction(function () use ($admin, $validated, $student): void {
+            $user = User::create([
+                'name' => $validated['full_name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                'role' => $validated['account_type'],
+                'barangay_id' => $admin->barangay_id,
+                'contact_number' => $validated['contact_number'],
+                'approval_status' => 'approved',
+                'is_approved' => true,
+                'is_active' => true,
+                'privacy_terms_accepted_at' => null,
+                'privacy_terms_version' => null,
+            ]);
+
+            if ($validated['account_type'] === 'student') {
+                $createdStudent = Student::create([
+                    'user_id' => $user->id,
+                    'barangay_id' => $admin->barangay_id,
+                    'student_id_number' => $validated['student_id_number'],
+                    'course' => $validated['course'],
+                    'year_level' => $validated['year_level'],
+                    'full_name' => $validated['full_name'],
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'],
+                    'student_id_photo' => null,
+                    'status' => 'approved',
+                    'is_approved' => true,
+                    'rejection_reason' => null,
+                ]);
+
+                AuditLog::create([
+                    'barangay_id' => $admin->barangay_id,
+                    'student_id' => $createdStudent->id,
+                    'action_type' => 'reviewer_student_account_created',
+                    'description' => $admin->name.' created an approved reviewer Student account for '.$createdStudent->full_name.'.',
+                    'logged_at' => now(),
+                ]);
+
+                return;
+            }
+
+            $parent = ParentModel::create([
+                'user_id' => $user->id,
+                'barangay_id' => $admin->barangay_id,
+                'full_name' => $validated['full_name'],
+                'email' => $validated['email'],
+                'contact_number' => $validated['contact_number'],
+                'student_id_number' => $student->student_id_number,
+                'relationship' => $validated['relationship'],
+                'proof_document' => null,
+                'status' => 'approved',
+                'is_approved' => true,
+                'rejection_reason' => null,
+            ]);
+
+            AuditLog::create([
+                'barangay_id' => $admin->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => 'reviewer_parent_account_created',
+                'description' => $admin->name.' created an approved reviewer Parent account for '.$parent->full_name.'.',
+                'logged_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('admin.reviewer-accounts.create')
+            ->with('success', ucfirst($validated['account_type']).' reviewer account created successfully. Privacy acceptance is still required on first sign-in.');
+    }
+
+    private function authorizedTestAdmin(Request $request): User
+    {
+        /** @var User $admin */
+        $admin = $request->user();
+        $admin->loadMissing('barangay');
+
+        abort_unless($admin->barangay?->is_test === true, 403, 'Reviewer accounts can only be provisioned inside a test barangay.');
+
+        return $admin;
+    }
+}

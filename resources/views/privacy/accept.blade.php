@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Accept Privacy Notice & User Agreement</title>
+    <title>Accept Privacy Policy & User Agreement</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
     <style>
@@ -164,6 +164,47 @@
                 min-height: 46px;
             }
         }
+
+        @media (max-width: 575.98px) {
+            .privacy-section > .d-flex {
+                display: grid !important;
+                grid-template-columns: 34px minmax(0, 1fr);
+                align-items: center;
+                gap: .75rem !important;
+            }
+
+            .privacy-section > .d-flex > div {
+                display: contents;
+            }
+
+            .privacy-section-icon {
+                width: 34px;
+                height: 34px;
+                flex-basis: 34px;
+            }
+
+            .privacy-section h2 {
+                grid-column: 2;
+                line-height: 1.35;
+                margin-bottom: 0 !important;
+            }
+
+            .privacy-section p,
+            .privacy-section ul {
+                grid-column: 1 / -1;
+                margin-top: 0;
+            }
+
+            .privacy-section p,
+            .privacy-section li {
+                line-height: 1.65;
+            }
+
+            .privacy-section a {
+                overflow-wrap: anywhere;
+                word-break: break-word;
+            }
+        }
     </style>
 </head>
 <body>
@@ -182,7 +223,7 @@
                     <span class="badge rounded-pill privacy-version px-3 py-2">Version {{ $termsVersion }}</span>
                 </div>
                 <div>
-                    <h1 class="display-6 fw-bold mb-3">Privacy Notice & User Agreement</h1>
+                    <h1 class="display-6 fw-bold mb-3">Privacy Policy & User Agreement</h1>
                     <p class="text-muted fs-5 mb-0">
                         You need to accept the current agreement before continuing to your dashboard.
                     </p>

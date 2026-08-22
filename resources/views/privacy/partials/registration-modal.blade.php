@@ -30,6 +30,36 @@
         color: #526159;
         line-height: 1.65;
     }
+
+    #registrationPrivacyModal .privacy-section a {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    @media (max-width: 575.98px) {
+        #registrationPrivacyModal .privacy-section > .d-flex {
+            display: grid !important;
+            grid-template-columns: 2rem minmax(0, 1fr);
+            align-items: center;
+            gap: .75rem !important;
+        }
+
+        #registrationPrivacyModal .privacy-section > .d-flex > div {
+            display: contents;
+        }
+
+        #registrationPrivacyModal .privacy-section h2 {
+            grid-column: 2;
+            line-height: 1.35;
+            margin-bottom: 0 !important;
+        }
+
+        #registrationPrivacyModal .privacy-section p,
+        #registrationPrivacyModal .privacy-section ul {
+            grid-column: 1 / -1;
+            margin-top: 0;
+        }
+    }
 </style>
 
 <div
@@ -44,7 +74,7 @@
             <div class="modal-header px-4 py-3">
                 <div>
                     <h2 class="modal-title h5 fw-bold mb-1" id="registrationPrivacyModalLabel">
-                        Privacy Notice & User Agreement
+                        Privacy Policy & User Agreement
                     </h2>
                     <div class="small text-muted">Version {{ config('privacy.terms_version') }}</div>
                 </div>

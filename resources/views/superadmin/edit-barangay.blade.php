@@ -63,6 +63,18 @@
                                 </select>
                             </div>
 
+                            <div class="form-check mb-4">
+                                <input type="hidden" name="is_test" value="0">
+                                <input class="form-check-input" type="checkbox" name="is_test" id="is_test" value="1"
+                                    {{ old('is_test', $barangay->is_test) ? 'checked' : '' }}>
+                                <label class="form-check-label" for="is_test">
+                                    Reviewer Test Barangay
+                                </label>
+                                <div class="form-text">
+                                    For authorized app-review testing only. Hidden from public registration and excluded from official global totals.
+                                </div>
+                            </div>
+
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-primary">Update Barangay</button>
                                 <a href="{{ route('superadmin.management') }}" class="btn btn-outline-secondary">Cancel</a>

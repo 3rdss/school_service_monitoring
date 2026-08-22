@@ -181,6 +181,19 @@ Do not use an archive command or File Manager “Select all” until the resulti
 
 ## 5. Local pre-package commands
 
+### Android website APK release-naming gate
+
+Before publishing a future Android APK through the website:
+
+- Read the Flutter `versionName` and `versionCode`; do not infer one from the other.
+- Name the public artifact from `versionName`, for example `school-service-monitoring-v1.0.4.apk`. Do not use the internal build number in the public filename (for example, do not publish `build6.apk`).
+- Never rename an older APK to imitate a new release. Generate and sign the intended release from the matching source and version.
+- Preserve the current working APK as rollback before uploading its replacement.
+- Update the website download button and QR code to the same exact versioned APK URL.
+- Verify the button and QR independently on a real phone before removing an older public APK or QR asset.
+- Treat any mismatch among the embedded app version, filename, website link, QR target, signing identity, and intended release as a deployment blocker.
+- Keep Laravel/Flutter test source in Git; exclude test folders from the Hostinger production package.
+
 Run from the Laravel project root:
 
 ```powershell

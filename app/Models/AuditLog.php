@@ -129,6 +129,13 @@ class AuditLog extends Model
             'student_account_reactivated' => 'Student Account Reactivated',
             'parent_account_deactivated' => 'Parent Account Deactivated',
             'parent_account_reactivated' => 'Parent Account Reactivated',
+            'reviewer_student_account_created' => 'Reviewer Student Account Created',
+            'reviewer_parent_account_created' => 'Reviewer Parent Account Created',
+            'reviewer_test_barangay_created' => 'Reviewer Test Barangay Created',
+            'reviewer_test_barangay_enabled' => 'Reviewer Test Barangay Enabled',
+            'reviewer_test_barangay_disabled' => 'Reviewer Test Barangay Disabled',
+            'reviewer_test_barangay_activated' => 'Reviewer Test Barangay Activated',
+            'reviewer_test_barangay_deactivated' => 'Reviewer Test Barangay Deactivated',
             default => $actionType
                 ? ucwords(str_replace('_', ' ', $actionType))
                 : 'Unknown Action',

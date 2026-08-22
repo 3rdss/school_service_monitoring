@@ -59,22 +59,26 @@ class DashboardController extends Controller
     {
         $unreadContactRequests = ContactRequest::where('status', 'unread')->count();
 
-        $totalBarangays = Barangay::count();
-        $activeBarangays = Barangay::where('is_active', true)->count();
-        $inactiveBarangays = Barangay::where('is_active', false)->count();
-        $totalBarangayAdmins = User::where('role', 'admin')->count();
+        $officialBarangayIds = Barangay::official()->pluck('id');
+
+        $totalBarangays = Barangay::official()->count();
+        $activeBarangays = Barangay::official()->where('is_active', true)->count();
+        $inactiveBarangays = Barangay::official()->where('is_active', false)->count();
+        $totalBarangayAdmins = User::where('role', 'admin')->whereIn('barangay_id', $officialBarangayIds)->count();
         $activeBarangayAdmins = User::where('role', 'admin')
+            ->whereIn('barangay_id', $officialBarangayIds)
             ->where('is_active', true)
             ->count();
         $inactiveBarangayAdmins = User::where('role', 'admin')
+            ->whereIn('barangay_id', $officialBarangayIds)
             ->where('is_active', false)
             ->count();
-        $totalStudents = Student::count();
-        $totalParents = ParentModel::count();
-        $totalDrivers = Driver::count();
-        $totalBuses = Bus::count();
-        $totalRoutes = RouteModel::count();
-        $activeTrips = Trip::where('trip_status', 'active')->count();
+        $totalStudents = Student::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalParents = ParentModel::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalDrivers = Driver::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalBuses = Bus::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalRoutes = RouteModel::whereIn('barangay_id', $officialBarangayIds)->count();
+        $activeTrips = Trip::whereIn('barangay_id', $officialBarangayIds)->where('trip_status', 'active')->count();
 
         $studentCounts = Student::select('barangay_id', DB::raw('COUNT(*) as total'))
             ->groupBy('barangay_id')
@@ -131,7 +135,7 @@ class DashboardController extends Controller
             ->groupBy('barangay_id');
 
         $barangayFleetOverview = Barangay::orderBy('name')
-            ->get(['id', 'name', 'is_active'])
+            ->get(['id', 'name', 'is_active', 'is_test'])
             ->map(function (Barangay $barangay) use (
                 $studentCounts,
                 $parentCounts,
@@ -154,6 +158,7 @@ class DashboardController extends Controller
                     'id' => $barangay->id,
                     'name' => $barangay->name,
                     'is_active' => $barangay->is_active,
+                    'is_test' => $barangay->is_test,
                     'admins' => (int) ($adminCounts[$barangay->id] ?? 0),
                     'active_admins' => (int) ($activeAdminCounts[$barangay->id] ?? 0),
                     'inactive_admins' => (int) ($inactiveAdminCounts[$barangay->id] ?? 0),

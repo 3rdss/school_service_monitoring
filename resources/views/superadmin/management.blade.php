@@ -479,6 +479,17 @@
                                 <input type="text" name="address" id="address" class="form-control" value="{{ old('address') }}">
                             </div>
 
+                            <div class="form-check mb-4">
+                                <input class="form-check-input" type="checkbox" name="is_test" id="barangay_is_test" value="1"
+                                    {{ old('is_test') ? 'checked' : '' }}>
+                                <label class="form-check-label" for="barangay_is_test">
+                                    Reviewer Test Barangay
+                                </label>
+                                <div class="form-text">
+                                    For authorized app-review testing only. Hidden from public registration and excluded from official global totals.
+                                </div>
+                            </div>
+
                             <button type="submit" class="btn btn-dark rounded-pill px-4">
                                 Create Barangay
                             </button>
@@ -630,7 +641,12 @@
                             @forelse ($barangays as $barangay)
                                 <tr>
                                     <td>{{ $barangay->id }}</td>
-                                    <td class="fw-semibold">{{ $barangay->name }}</td>
+                                    <td class="fw-semibold">
+                                        {{ $barangay->name }}
+                                        @if ($barangay->is_test)
+                                            <span class="badge bg-warning text-dark ms-1">TEST</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $barangay->code ?? 'N/A' }}</td>
                                     <td>{{ $barangay->contact_number ?? 'N/A' }}</td>
                                     <td>{{ $barangay->address ?? 'N/A' }}</td>

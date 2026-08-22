@@ -801,6 +801,9 @@
                                     <tr>
                                         <td class="fw-semibold">{{ $barangay['name'] }}</td>
                                         <td>
+                                            @if ($barangay['is_test'])
+                                                <span class="badge bg-warning text-dark">TEST</span>
+                                            @endif
                                             @if ($barangay['is_active'])
                                                 <span class="badge text-bg-success">Active</span>
                                             @else

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
 
 class Barangay extends Model
 {
@@ -16,13 +17,25 @@ class Barangay extends Model
         'contact_number',
         'address',
         'is_active',
+        'is_test',
         'overspeed_limit_kmh',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'is_test' => 'boolean',
         'overspeed_limit_kmh' => 'decimal:2',
     ];
+
+    public function scopeOfficial(Builder $query): Builder
+    {
+        return $query->where('is_test', false);
+    }
+
+    public function scopePubliclyRegistrable(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->where('is_test', false);
+    }
 
     public function users(): HasMany
     {

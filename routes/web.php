@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ParentManagementController;
+use App\Http\Controllers\Admin\ReviewerAccountController;
 use App\Http\Controllers\Admin\StudentManagementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ParentDashboardController;
@@ -177,6 +178,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::get('/parents', [ParentManagementController::class, 'index'])
             ->name('admin.parents.index');
+
+        Route::get('/reviewer-accounts/create', [ReviewerAccountController::class, 'create'])
+            ->name('admin.reviewer-accounts.create');
+
+        Route::post('/reviewer-accounts', [ReviewerAccountController::class, 'store'])
+            ->name('admin.reviewer-accounts.store');
 
         Route::post('/parents/{parent}/approve', [ParentManagementController::class, 'approve'])
             ->name('admin.parents.approve');

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -22,7 +23,7 @@ class ParentRegistrationController extends Controller
 {
     public function create(): View
     {
-        $barangays = Barangay::where('is_active', true)
+        $barangays = Barangay::publiclyRegistrable()
             ->orderBy('name')
             ->get();
 
@@ -32,7 +33,13 @@ class ParentRegistrationController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
+            'barangay_id' => [
+                'required',
+                Rule::exists('barangays', 'id')->where(fn ($query) => $query
+                    ->where('is_active', true)
+                    ->where('is_test', false)
+                    ->whereNull('deleted_at')),
+            ],
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email|unique:parents,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
@@ -136,7 +143,7 @@ class ParentRegistrationController extends Controller
             abort(403, 'You can only edit your registration while pending or rejected.');
         }
 
-        $barangays = Barangay::where('is_active', true)
+        $barangays = Barangay::publiclyRegistrable()
             ->orderBy('name')
             ->get();
 
@@ -158,7 +165,13 @@ class ParentRegistrationController extends Controller
             : 'required|file|mimes:jpg,jpeg,png,pdf|max:5120';
 
         $validated = $request->validate([
-            'barangay_id' => 'required|exists:barangays,id',
+            'barangay_id' => [
+                'required',
+                Rule::exists('barangays', 'id')->where(fn ($query) => $query
+                    ->where('is_active', true)
+                    ->where('is_test', false)
+                    ->whereNull('deleted_at')),
+            ],
             'full_name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:parents,email,' . $parent->id,
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
