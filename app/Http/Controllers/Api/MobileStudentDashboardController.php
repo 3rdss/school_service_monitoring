@@ -37,6 +37,8 @@ class MobileStudentDashboardController extends Controller
             'student' => $this->studentPayload($student, $user),
             'dashboard' => [
                 'can_use_actions' => $isApproved,
+                'can_submit_waiting_actions' => $isApproved,
+                'waiting_actions_message' => null,
                 'approval_status' => $student->status,
                 'current_status' => $isApproved
                     ? 'No Active Request'
@@ -102,10 +104,22 @@ class MobileStudentDashboardController extends Controller
             ->latest('id')
             ->first();
 
+        $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
+            ->where('boarding_status', 'boarded')
+            ->whereHas('trip', function ($query) {
+                $query->where('trip_status', 'active')
+                    ->whereNull('ended_at');
+            })
+            ->exists();
+
         $nextScheduleCandidate = $this->resolveNextScheduleCandidate($visibleSchedules);
 
         $payload['dashboard'] = [
             'can_use_actions' => true,
+            'can_submit_waiting_actions' => !$hasBoardedActiveTrip,
+            'waiting_actions_message' => $hasBoardedActiveTrip
+                ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+                : null,
             'approval_status' => $student->status,
             'current_status' => $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState),
             'status_message' => 'Student mobile dashboard data is available.',

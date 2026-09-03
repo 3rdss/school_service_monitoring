@@ -75,9 +75,9 @@ class DriverBoardingController extends Controller
         }
 
         $validated = $request->validate([
-            'student_id_number' => ['required', 'digits:9'],
+            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
         ], [
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])
@@ -210,9 +210,9 @@ class DriverBoardingController extends Controller
         }
 
         $validated = $request->validate([
-            'student_id_number' => ['required', 'digits:9'],
+            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
         ], [
-            'student_id_number.digits' => 'Student ID number must be exactly 9 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])

@@ -215,12 +215,15 @@
 
                             @if ($errors->updateProfileInformation->any())
                                 <div class="alert alert-danger">
-                                    <strong>Please fix the following errors:</strong>
-                                    <ul class="mb-0 mt-2">
-                                        @foreach ($errors->updateProfileInformation->all() as $error)
-                                            <li>{{ $error }}</li>
-                                        @endforeach
-                                    </ul>
+                                    @if ($errors->updateProfileInformation->count() === 1)
+                                        <div>{{ $errors->updateProfileInformation->first() }}</div>
+                                    @else
+                                        <ul class="mb-0">
+                                            @foreach ($errors->updateProfileInformation->all() as $error)
+                                                <li>{{ $error }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 </div>
                             @endif
 
@@ -268,12 +271,15 @@
 
                             @if ($errors->updatePassword->any())
                                 <div class="alert alert-danger">
-                                    <strong>Please fix the following errors:</strong>
-                                    <ul class="mb-0 mt-2">
-                                        @foreach ($errors->updatePassword->all() as $error)
-                                            <li>{{ $error }}</li>
-                                        @endforeach
-                                    </ul>
+                                    @if ($errors->updatePassword->count() === 1)
+                                        <div>{{ $errors->updatePassword->first() }}</div>
+                                    @else
+                                        <ul class="mb-0">
+                                            @foreach ($errors->updatePassword->all() as $error)
+                                                <li>{{ $error }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 </div>
                             @endif
 

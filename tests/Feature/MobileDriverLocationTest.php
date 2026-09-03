@@ -135,12 +135,48 @@ it('publishes an overall arrived status for an accurate sample inside any route 
         ->postJson('/api/mobile/driver/location/update', [
             'latitude' => 14.6100000,
             'longitude' => 121.0100000,
-            'location_accuracy_meters' => 20,
+            'location_accuracy_meters' => 100,
         ])
         ->assertOk()
         ->assertJsonPath('data.arrived_pickup_point_id', $pickupPoint->id)
         ->assertJsonPath('data.operational_status', 'arrived')
         ->assertJsonPath('data.operational_status_context', $pickupPoint->pickup_point_name);
+});
+
+it('uses the same confirmed arrival decision for the badge pickup id and notification trigger', function () {
+    $context = mobileDriverLocationContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    PickupPoint::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_name' => 'Accuracy Boundary Stop',
+        'latitude' => 14.6100000,
+        'longitude' => 121.0100000,
+        'radius_meters' => 100,
+        'stop_order' => 1,
+    ]);
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($context): void {
+        $mock->shouldReceive('syncDriverLocation')
+            ->once()
+            ->withArgs(fn ($trip, $latitude, $longitude, $speedKmh, $operationalStatus, $statusContext) =>
+                $trip->id === $context['trip']->id
+                && $operationalStatus === 'on_the_way'
+                && $statusContext === null
+            )
+            ->andReturnNull();
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', [
+            'latitude' => 14.6100000,
+            'longitude' => 121.0100000,
+            'location_accuracy_meters' => 100.01,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.arrived_pickup_point_id', null)
+        ->assertJsonPath('data.operational_status', 'on_the_way')
+        ->assertJsonPath('data.operational_status_context', null);
 });
 
 it('preserves mobile overspeed cooldown behavior', function () {

@@ -30,6 +30,23 @@ it('accepts a student id school proof upload under 5mb', function () {
     Storage::disk('local')->assertExists($student->student_id_photo);
 });
 
+it('accepts a ten digit student id number beginning with 20', function () {
+    Storage::fake('local');
+
+    $barangay = registrationUploadBarangay();
+    $payload = studentRegistrationPayload($barangay, [
+        'student_id_number' => '2012345678',
+    ]);
+
+    $this->post(route('student.register.store'), $payload)
+        ->assertRedirect(route('login'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('students', [
+        'student_id_number' => '2012345678',
+    ]);
+});
+
 it('accepts a cropped cor pdf as the student school proof', function () {
     Storage::fake('local');
 

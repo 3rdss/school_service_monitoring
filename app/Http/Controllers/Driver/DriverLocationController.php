@@ -113,16 +113,17 @@ class DriverLocationController extends Controller
             (float) $validated['latitude'],
             (float) $validated['longitude']
         );
-        $isReliableArrivalSample = $locationAccuracyMeters !== null && $locationAccuracyMeters <= 50;
+        $isReliableArrivalSample = $locationAccuracyMeters !== null && $locationAccuracyMeters <= 100;
+        $confirmedArrivedPickupPoint = $isReliableArrivalSample ? $arrivedPickupPoint : null;
         $hasDepartedForBarangayRoute = $activeTrip->trip_direction === 'return'
             && AuditLog::where('trip_id', $activeTrip->id)
                 ->where('action_type', 'trip_departed_barangay_route')
                 ->exists();
         $operationalStatus = $activeTrip->trip_direction === 'return'
             ? ($hasDepartedForBarangayRoute ? 'departed' : 'arrived')
-            : ($isReliableArrivalSample && $arrivedPickupPoint ? 'arrived' : 'on_the_way');
+            : ($confirmedArrivedPickupPoint ? 'arrived' : 'on_the_way');
         $operationalStatusContext = $operationalStatus === 'arrived'
-            ? ($activeTrip->trip_direction === 'return' ? 'School' : $arrivedPickupPoint?->pickup_point_name)
+            ? ($activeTrip->trip_direction === 'return' ? 'School' : $confirmedArrivedPickupPoint?->pickup_point_name)
             : ($operationalStatus === 'departed' ? 'School' : null);
 
         try {
@@ -157,8 +158,8 @@ class DriverLocationController extends Controller
             'last_location_at' => now(),
         ]);
 
-        if ($arrivedPickupPoint) {
-            $this->notifyBusArrivedAtPickup($activeTrip, $arrivedPickupPoint);
+        if ($confirmedArrivedPickupPoint) {
+            $this->notifyBusArrivedAtPickup($activeTrip, $confirmedArrivedPickupPoint);
         }
 
         if ($this->shouldReturnJson($request)) {
@@ -180,7 +181,7 @@ class DriverLocationController extends Controller
                     ),
                     'overspeed_event_logged' => $overspeedEventLogged,
                     'speed_limit_kmh' => $speedLimitKmh,
-                    'arrived_pickup_point_id' => $arrivedPickupPoint?->id,
+                    'arrived_pickup_point_id' => $confirmedArrivedPickupPoint?->id,
                     'operational_status' => $operationalStatus,
                     'operational_status_context' => $operationalStatusContext,
                 ],

@@ -2620,3 +2620,32 @@ HOSTINGER PILOT APK / WELCOME-PAGE DEPLOYMENT CHECKPOINT - 2026-08-05:
 - The focused deployment archive `hostinger-pilot-app-web-update-2026-08-05.zip` contains only `resources/views/welcome.blade.php` and `resources/views/driver/dashboard.blade.php`. It is uploaded to the real-domain `school_service_app` root but is not yet extracted at this checkpoint.
 - Server rollback copies were created for both target Blade files before extraction. Next: extract the archive from SSH in the current `school_service_app` directory, clear/rebuild Laravel caches, verify `/`, `/up`, the download button, QR image, and direct APK download, then remove the uploaded archive/temporary rollback copies only after verification.
 - Real-device testing remains required. Treat Build 2 as a controlled pilot, not a fully validated final release. If a defect is found, build a new versioned Build 3, test it, then update the welcome link/QR; do not silently overwrite Build 2.
+
+LOCAL HYBRID DYNAMIC + REUSABLE STUDENT QR IMPLEMENTED - NOT DEPLOYED/NOT BUILT - 2026-09-03:
+- This work exists only in the local Laravel and Flutter source. It has not been uploaded to the hosted web and is not present in any existing APK/AAB.
+- The existing 2-minute, one-time Dynamic QR remains the recommended/default boarding credential.
+- The existing My QR screen now also offers one Reusable QR as an explicitly labeled connectivity backup; this is not a separate module.
+- A Student may have a Dynamic QR and Reusable QR simultaneously. The Driver uses the same scanner and Laravel detects the credential type automatically.
+- The Reusable QR has no normal expiry and works across later trips, but the existing BoardingLog guard permits only one successful boarding for that Student per active Trip, regardless of dynamic QR, reusable QR, or manual Student-ID fallback.
+- A successful reusable-QR boarding deactivates any current dynamic token for clarity, without revoking the reusable credential. Replacing the reusable QR invalidates the previous QR immediately.
+- Rejection or account deactivation revokes the reusable QR. Reactivation does not restore the old QR; the Student must generate a new one.
+- Reusable QR tokens are random 64-character credentials. The database lookup uses a SHA-256 hash, while the displayable token is encrypted using Laravel Crypt. Plain Student IDs are not encoded as reusable credentials.
+- Boarding logs use `qr_reusable`; existing analytics already groups any source containing `qr` as QR boarding.
+- Production-only classification remains: camera scan=`qr`, typed/pasted QR token=`manual`, Student-ID fallback=`manual`. The QR image upload is inside `@env('local')`, is testing-only, and must not be treated as a production concern unless explicitly requested.
+- Laravel verification passed 38 tests / 304 assertions across QR boarding, account activation/revocation, and manual boarding. Blade cache, route listing, PHP syntax, scoped diff checks, and Dart formatting passed. Targeted Dart analyze and Flutter tests produced no output and were stopped after local stalls; real-device Flutter testing remains required.
+
+LOCAL OUTBOUND PICKUP ARRIVAL CONSISTENCY FIX - NOT DEPLOYED/NOT BUILT - 2026-09-03:
+- `DriverLocationController` now treats an outbound pickup arrival as confirmed only when the point belongs to the active Trip route/barangay, the reported coordinate is inside its configured radius, and phone GPS accuracy is 100 meters or better (previously 50 meters).
+- The same confirmed-arrival result now controls Firestore `arrived`/`on_the_way`, `operational_status_context`, returned `arrived_pickup_point_id`, Flutter Driver arrival indication, and pickup notification triggering. This removes the prior mismatch where a notification/Driver toast could indicate arrival while Student web/Flutter remained `On the Way` due to weak GPS accuracy.
+- Student web and Flutter badge mappings were already mirrored and required no change: outbound `arrived` displays `At Pickup`; leaving the radius returns to `On the Way`; Trip End remains `Ended`.
+- Notification wording was not changed. Same-route/barangay filters and notification deduplication remain intact.
+- Local configuration reminder: an active Trip only recognizes pickup points assigned to that same route. At the audit checkpoint, active Trip #259 used Route 4, while `brgy hall` belonged to Route 10 and therefore could not trigger arrival for Trip #259.
+- Focused verification passed 22 tests / 119 assertions, including the 100m accepted boundary, a 100.01m rejected sample, badge/pickup-ID consistency, notification recipient filtering, wording, and deduplication. Blade cache and scoped diff checks passed.
+
+LOCAL MY QR MODE-TAB POLISH - NOT DEPLOYED/NOT BUILT - 2026-09-03:
+- Student web and Flutter My QR now use two compact modes: Dynamic and Reusable. Dynamic is selected by default and remains labeled Recommended.
+- Selecting Reusable immediately shows its generated QR or the Generate Reusable QR prompt; the redundant second `View Reusable QR` expansion step was removed.
+- Web uses Bootstrap pill tabs with a small fade. Flutter uses a segmented selector with a short AnimatedSwitcher transition. Only one QR panel is visible at a time on phone and desktop.
+- This was presentation-only: QR generation, expiration, replacement, validation, one-boarding-per-active-Trip enforcement, database schema, scanner endpoints, and audit behavior were not changed.
+- Concurrent-operation audit reconfirmed Driver arrival isolation by Driver active Trip, barangay, route, bus, and pickup point. The 100m Driver arrival accuracy change does not alter Student Wait Request/I’m Here radius logic, which remains in `StudentWaitingStateController` with its existing action-specific radii and capped GPS accuracy buffer.
+- Focused Laravel verification across reusable QR, Driver location, Student waiting actions, and arrival notifications passed 35 tests / 207 assertions. Blade cache, scoped diff checks, and Dart formatting passed. Browser visual automation was unavailable because no browser session was connected; targeted Dart analyze again stalled without output and was safely stopped. Manual responsive and real-device verification remains required.

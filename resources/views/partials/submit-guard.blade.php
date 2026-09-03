@@ -1,9 +1,11 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('form[data-submit-guard="true"]').forEach(function (form) {
+            const modal = form.closest('.modal');
             const cancelLinks = Array.from(form.querySelectorAll('a')).filter(function (link) {
                 return link.textContent.trim().toLowerCase() === 'cancel';
             });
+            const dismissButtons = Array.from(form.querySelectorAll('button[data-bs-dismiss="modal"]'));
 
             cancelLinks.forEach(function (link) {
                 link.addEventListener('click', function (event) {
@@ -13,6 +15,23 @@
                     }
                 });
             });
+
+            dismissButtons.forEach(function (button) {
+                button.addEventListener('click', function (event) {
+                    if (form.dataset.submitting === 'true') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                });
+            });
+
+            if (modal) {
+                modal.addEventListener('hide.bs.modal', function (event) {
+                    if (form.dataset.submitting === 'true') {
+                        event.preventDefault();
+                    }
+                });
+            }
 
             function activateSubmitGuard(primaryButton) {
                 form.dataset.submitting = 'true';
@@ -31,6 +50,11 @@
                     link.classList.add('disabled');
                     link.setAttribute('aria-disabled', 'true');
                     link.setAttribute('tabindex', '-1');
+                });
+
+                dismissButtons.forEach(function (button) {
+                    button.disabled = true;
+                    button.setAttribute('aria-disabled', 'true');
                 });
 
                 if (guardedPrimaryButton) {

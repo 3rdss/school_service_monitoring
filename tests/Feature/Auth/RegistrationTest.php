@@ -26,6 +26,9 @@ test('student registration keeps the privacy agreement inside the form page', fu
         ->assertSee('data-registration-form', false)
         ->assertSee('validationAttempted', false)
         ->assertSee('minlength="12"', false)
+        ->assertSee('pattern="20[0-9]{7,8}"', false)
+        ->assertSee('maxlength="10"', false)
+        ->assertSee('Must start with 20 and contain 9 or 10 digits.')
         ->assertSee('Use 12 or more characters with uppercase, lowercase, a number, and a symbol.')
         ->assertSee('Passwords do not match.')
         ->assertDontSee('Open Full Agreement');
@@ -39,6 +42,9 @@ test('parent registration keeps the privacy agreement inside the form page', fun
         ->assertSee('data-registration-form', false)
         ->assertSee('validationAttempted', false)
         ->assertSee('minlength="12"', false)
+        ->assertSee('pattern="20[0-9]{7,8}"', false)
+        ->assertSee('maxlength="10"', false)
+        ->assertSee('Must start with 20 and contain 9 or 10 digits.')
         ->assertSee('Use 12 or more characters with uppercase, lowercase, a number, and a symbol.')
         ->assertSee('Passwords do not match.')
         ->assertDontSee('Open Full Agreement');

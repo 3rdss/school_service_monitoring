@@ -571,6 +571,7 @@ it('sends bus arrived pickup only to active waiting students at that pickup poin
             'latitude' => 14.6000000,
             'longitude' => 121.0000000,
             'speed_kmh' => 20,
+            'location_accuracy_meters' => 20,
         ])
         ->assertOk()
         ->assertJsonPath('data.arrived_pickup_point_id', $context['pickupPoint']->id);
@@ -638,6 +639,7 @@ it('does not send bus arrived pickup notifications to wrong barangay waiting sta
         ->postJson(route('driver.location.update'), [
             'latitude' => 14.6000000,
             'longitude' => 121.0000000,
+            'location_accuracy_meters' => 20,
         ])
         ->assertOk();
 
@@ -677,6 +679,7 @@ it('does not resend bus arrived pickup notifications on duplicate location updat
     $payload = [
         'latitude' => 14.6000000,
         'longitude' => 121.0000000,
+        'location_accuracy_meters' => 20,
     ];
 
     $this->actingAs($context['driverUser'])
@@ -1353,7 +1356,7 @@ it('stores manual boarding confirmations as durable parent notification events',
     $parentUser = notificationEventUser('parent', $context['barangay']->id, 'manual-boarding-parent@example.test');
 
     $student = notificationEventStudent($context['barangay']->id, $studentUser->id, [
-        'student_id_number' => '900000063',
+        'student_id_number' => '200000063',
         'full_name' => 'Manual Boarding Student',
         'status' => 'approved',
         'is_approved' => true,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\PickupPoint;
 use App\Models\RouteModel;
@@ -80,6 +81,24 @@ class StudentWaitingStateController extends Controller
                 $request,
                 $bus->id,
                 'Wait Request and I\'m Here are available only while this bus has an active trip.'
+            );
+        }
+
+        $alreadyBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
+            ->where('boarding_status', 'boarded')
+            ->whereHas('trip', function ($query) {
+                $query->where('trip_status', 'active')
+                    ->whereNull('ended_at');
+            })
+            ->exists();
+
+        if ($alreadyBoardedActiveTrip) {
+            return $this->errorResponse(
+                $request,
+                $bus->id,
+                'You have already boarded this active trip. Wait Request and I\'m Here are no longer available until the trip ends.',
+                422,
+                ['waiting_actions_blocked_by_boarding' => true]
             );
         }
 

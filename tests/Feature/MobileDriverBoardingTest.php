@@ -82,6 +82,19 @@ it('rejects missing or invalid student identifier for mobile manual boarding', f
         ->assertJsonValidationErrors(['student_id_number']);
 });
 
+it('accepts a ten digit student id number beginning with 20 for manual boarding preview', function () {
+    $context = mobileDriverBoardingContext();
+    $context['student']->update(['student_id_number' => '2012345678']);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson(route('api.mobile.driver.boarding.preview'), [
+            'student_id_number' => '2012345678',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.boarding_preview.student_id_number', '2012345678');
+});
+
 it('rejects a student from another barangay for mobile manual boarding', function () {
     $context = mobileDriverBoardingContext();
     $otherBarangay = mobileDriverBoardingBarangay();
@@ -461,7 +474,7 @@ function mobileDriverBoardingStudent(int $barangayId, int $userId, array $overri
     return Student::create(array_merge([
         'user_id' => $userId,
         'barangay_id' => $barangayId,
-        'student_id_number' => fake()->unique()->numerify('#########'),
+        'student_id_number' => '20' . fake()->unique()->numerify('#######'),
         'course' => 'BSIT',
         'year_level' => '1st Year',
         'full_name' => 'Mobile Manual Boarding Student',

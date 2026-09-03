@@ -1706,8 +1706,10 @@ body > main.py-4 {
                                     id="non_qr_student_id_number"
                                     class="form-control @error('student_id_number') is-invalid @enderror"
                                     value="{{ old('student_id_number') }}"
-                                    placeholder="Enter 9-digit Student ID Number"
-                                    maxlength="9"
+                                    placeholder="Enter 9 or 10-digit Student ID Number"
+                                    pattern="20[0-9]{7,8}"
+                                    minlength="9"
+                                    maxlength="10"
                                     inputmode="numeric"
                                     autocomplete="off"
                                     required
@@ -2189,6 +2191,28 @@ body > main.py-4 {
             nonQrBoardingStatus.textContent = message;
         };
 
+        const setNonQrButtonPending = function (button, text) {
+            if (!button) {
+                return;
+            }
+
+            if (!button.dataset.originalText) {
+                button.dataset.originalText = button.textContent.trim();
+            }
+
+            button.disabled = true;
+            button.textContent = text;
+        };
+
+        const restoreNonQrButton = function (button) {
+            if (!button) {
+                return;
+            }
+
+            button.disabled = false;
+            button.textContent = button.dataset.originalText || button.textContent;
+        };
+
         const setText = function (id, value) {
             const element = document.getElementById(id);
 
@@ -2319,7 +2343,7 @@ body > main.py-4 {
             setNonQrStatus('Checking student before fallback boarding...', 'info');
 
             if (nonQrBoardingPreviewButton) {
-                setButtonPending(nonQrBoardingPreviewButton, 'Reviewing...');
+                setNonQrButtonPending(nonQrBoardingPreviewButton, 'Reviewing...');
             }
 
             fetch(nonQrBoardingForm.dataset.previewUrl, {
@@ -2360,7 +2384,7 @@ body > main.py-4 {
                 })
                 .finally(function () {
                     if (nonQrBoardingPreviewButton) {
-                        restoreButton(nonQrBoardingPreviewButton);
+                        restoreNonQrButton(nonQrBoardingPreviewButton);
                     }
                 });
         });
@@ -2375,7 +2399,7 @@ body > main.py-4 {
                     return;
                 }
 
-                setButtonPending(nonQrConfirmBoardingButton, 'Confirming...');
+                setNonQrButtonPending(nonQrConfirmBoardingButton, 'Confirming...');
 
                 fetch(nonQrBoardingForm.action, {
                     method: 'POST',
@@ -2416,7 +2440,7 @@ body > main.py-4 {
                     .catch(function (error) {
                         setNonQrStatus(error.message || 'Unable to confirm non-QR fallback boarding.', 'danger');
                         nonQrConfirmBoardingButton.disabled = false;
-                        restoreButton(nonQrConfirmBoardingButton);
+                        restoreNonQrButton(nonQrConfirmBoardingButton);
                     });
             });
         }
@@ -4734,9 +4758,14 @@ body > main.py-4 {
 
                 const scannedToken = qrTokenInput.value.trim();
                 const scanSource = qrScanSourceInput ? qrScanSourceInput.value : 'manual';
+                const previewRequestController = new AbortController();
+                const previewRequestTimeout = window.setTimeout(function () {
+                    previewRequestController.abort();
+                }, 15000);
 
                 fetch(driverQrPreviewUrl, {
                     method: 'POST',
+                    signal: previewRequestController.signal,
                     headers: {
                         'X-CSRF-TOKEN': driverQrValidationForm.querySelector('input[name="_token"]').value,
                         'Accept': 'application/json',
@@ -4772,10 +4801,16 @@ body > main.py-4 {
                 })
                 .catch(function (error) {
                     console.error('Driver QR preview AJAX error:', error);
-                    setScanStatus(error.message || 'QR validation failed.', 'danger');
+                    const message = error.name === 'AbortError'
+                        ? 'QR validation took too long. Check your connection, then try again.'
+                        : (error.message || 'QR validation failed.');
+
+                    setScanStatus(message, 'danger');
                     submittingQrValidation = false;
                 })
                 .finally(function () {
+                    window.clearTimeout(previewRequestTimeout);
+
                     if (submitButton) {
                         restoreButton(submitButton);
                     }

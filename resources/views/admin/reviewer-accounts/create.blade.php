@@ -73,9 +73,9 @@
                     </div>
                     <div class="col-12">
                         <label for="student_id_number" class="form-label fw-semibold">Student ID number</label>
-                        <input id="student_id_number" name="student_id_number" class="form-control" value="{{ old('student_id_number') }}" inputmode="numeric" pattern="20[0-9]{7}" minlength="9" maxlength="9" data-digits-only list="reviewer-students" required>
+                        <input id="student_id_number" name="student_id_number" class="form-control" value="{{ old('student_id_number') }}" inputmode="numeric" pattern="20[0-9]{7,8}" minlength="9" maxlength="10" data-digits-only list="reviewer-students" required>
                         <datalist id="reviewer-students">@foreach ($students as $student)<option value="{{ $student->student_id_number }}">{{ $student->full_name }}</option>@endforeach</datalist>
-                        <div class="form-text">Use 9 digits beginning with 20. Parents must use an approved Student ID from this reviewer tenant.</div>
+                        <div class="form-text">Use 9 or 10 digits beginning with 20. Parents must use an approved Student ID from this reviewer tenant.</div>
                     </div>
                     <div class="col-12 col-md-6" data-student-field><label for="course" class="form-label fw-semibold">Course</label><input id="course" name="course" class="form-control" value="{{ old('course') }}" maxlength="255"></div>
                     <div class="col-12 col-md-6" data-student-field><label for="year_level" class="form-label fw-semibold">Year level</label><input id="year_level" name="year_level" class="form-control" value="{{ old('year_level') }}" maxlength="50"></div>

@@ -32,7 +32,7 @@ it('renders reviewer input safeguards and password visibility controls', functio
         ->get(route('admin.reviewer-accounts.create'))
         ->assertOk()
         ->assertSee('maxlength="11"', false)
-        ->assertSee('maxlength="9"', false)
+        ->assertSee('maxlength="10"', false)
         ->assertSee('data-password-toggle="password"', false)
         ->assertSee('data-password-toggle="password_confirmation"', false);
 });
@@ -113,7 +113,7 @@ it('rejects overlong reviewer contact and student identifiers server side', func
         ->from(route('admin.reviewer-accounts.create'))
         ->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
             'contact_number' => '091234567890',
-            'student_id_number' => '2026000010',
+            'student_id_number' => '20260000100',
         ]))
         ->assertRedirect(route('admin.reviewer-accounts.create'))
         ->assertSessionHasErrors(['contact_number', 'student_id_number']);

@@ -233,12 +233,15 @@
 
                             @if ($errors->any())
                                 <div class="alert alert-danger" role="alert">
-                                    <strong>Please fix the following errors:</strong>
-                                    <ul class="mb-0 mt-2">
-                                        @foreach ($errors->all() as $error)
-                                            <li>{{ $error }}</li>
-                                        @endforeach
-                                    </ul>
+                                    @if ($errors->count() === 1)
+                                        <div data-error-message>{{ $errors->first() }}</div>
+                                    @else
+                                        <ul class="mb-0">
+                                            @foreach ($errors->all() as $error)
+                                                <li>{{ $error }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 </div>
                             @endif
 
@@ -428,17 +431,26 @@
             var remaining = parseInt(match[1], 10);
             if (isNaN(remaining) || remaining <= 0) return;
 
-            // Find the <li> that contains the throttle message
-            var targetLi = null;
+            // Find the visible element that contains the throttle message.
+            var targetMessage = null;
             var items = alertEl.querySelectorAll('li');
             items.forEach(function (li) {
                 if (/try again in \d+ seconds/i.test(li.textContent)) {
-                    targetLi = li;
+                    targetMessage = li;
                 } else if (/try again in \d+ second/i.test(li.textContent)) {
-                    targetLi = li;
+                    targetMessage = li;
                 }
             });
-            if (!targetLi) return;
+
+            if (!targetMessage) {
+                var singleMessage = alertEl.querySelector('[data-error-message]');
+
+                if (singleMessage && /try again in \d+ second/i.test(singleMessage.textContent)) {
+                    targetMessage = singleMessage;
+                }
+            }
+
+            if (!targetMessage) return;
 
             var submitBtn = document.getElementById('login-submit-btn');
             if (submitBtn) {
@@ -449,18 +461,12 @@
                 remaining--;
 
                 if (remaining > 0) {
-                    targetLi.textContent = 'Too many login attempts. Please try again in ' + remaining + ' second' + (remaining === 1 ? '' : 's') + '.';
+                    targetMessage.textContent = 'Too many login attempts. Please try again in ' + remaining + ' second' + (remaining === 1 ? '' : 's') + '.';
                 } else {
                     clearInterval(timer);
-                    targetLi.textContent = 'The waiting period has ended. You may now attempt to log in.';
+                    targetMessage.textContent = 'The waiting period has ended. You may now attempt to log in.';
                     alertEl.classList.remove('alert-danger');
                     alertEl.classList.add('alert-info');
-                    
-                    // Clean up the "Please fix..." header
-                    var header = alertEl.querySelector('strong');
-                    if (header) {
-                        header.style.display = 'none';
-                    }
 
                     if (submitBtn) {
                         submitBtn.disabled = false;

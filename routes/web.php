@@ -407,6 +407,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::post('/student/qr/refresh', [StudentQrController::class, 'refresh'])
             ->name('student.qr.refresh');
 
+        Route::post('/student/qr/reusable', [StudentQrController::class, 'generateReusable'])
+            ->name('student.qr.reusable.generate');
+
+        Route::post('/student/qr/reusable/replace', [StudentQrController::class, 'replaceReusable'])
+            ->name('student.qr.reusable.replace');
+
         Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
             ->name('student.feedback.store');
 

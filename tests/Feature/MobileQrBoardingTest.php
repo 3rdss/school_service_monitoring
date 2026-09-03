@@ -10,12 +10,14 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentQrToken;
+use App\Models\StudentReusableQrCredential;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\NotificationEventService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 
 uses(RefreshDatabase::class);
 
@@ -97,6 +99,131 @@ it('lets an approved student refresh and view a mobile qr token', function () {
         ->assertJsonPath('can_generate', true)
         ->assertJsonPath('active_qr_token.id', $activeToken->id)
         ->assertJsonPath('active_qr_token.token', $activeToken->token);
+});
+
+it('lets an approved student generate view and replace one reusable qr credential', function () {
+    $context = mobileQrBoardingContext();
+    $studentToken = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $generated = $this->withToken($studentToken)
+        ->postJson(route('api.mobile.student.qr-token.reusable.generate'))
+        ->assertCreated()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('reusable_qr_credential.is_active', true)
+        ->json('reusable_qr_credential.token');
+
+    expect($generated)->toBeString()->toHaveLength(64);
+
+    $this->withToken($studentToken)
+        ->getJson(route('api.mobile.student.qr-token.show'))
+        ->assertOk()
+        ->assertJsonPath('reusable_qr_credential.token', $generated);
+
+    $sameCredential = $this->withToken($studentToken)
+        ->postJson(route('api.mobile.student.qr-token.reusable.generate'))
+        ->assertOk()
+        ->json('reusable_qr_credential.token');
+
+    expect($sameCredential)->toBe($generated)
+        ->and(StudentReusableQrCredential::where('student_id', $context['student']->id)->count())->toBe(1);
+
+    $replacement = $this->withToken($studentToken)
+        ->postJson(route('api.mobile.student.qr-token.reusable.replace'))
+        ->assertCreated()
+        ->json('reusable_qr_credential.token');
+
+    expect($replacement)->not->toBe($generated)
+        ->and(StudentReusableQrCredential::where('student_id', $context['student']->id)->count())->toBe(1);
+});
+
+it('shows the reusable qr inside the existing web my qr page', function () {
+    $context = mobileQrBoardingContext();
+
+    $this->actingAs($context['studentUser'])
+        ->post(route('student.qr.reusable.generate'))
+        ->assertRedirect(route('student.qr.index'));
+
+    $credential = StudentReusableQrCredential::where('student_id', $context['student']->id)
+        ->firstOrFail();
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.qr.index'))
+        ->assertOk()
+        ->assertSee('Dynamic QR')
+        ->assertSee('data-bs-target="#reusableQrPanel"', false)
+        ->assertSee($credential->token(), false);
+});
+
+it('boards once per active trip with a reusable qr and allows it on a later trip', function () {
+    $context = mobileQrBoardingContext();
+    $dynamicToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $rawToken = bin2hex(random_bytes(32));
+    StudentReusableQrCredential::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'token_hash' => StudentReusableQrCredential::hashToken($rawToken),
+        'encrypted_token' => Crypt::encryptString($rawToken),
+        'revoked_at' => null,
+    ]);
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')->times(4)->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => $rawToken,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.boarding_preview.scan_source', 'REUSABLE QR')
+        ->assertJsonPath('data.boarding_preview.qr_type', 'reusable');
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $rawToken,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.boarding_log.scan_source', 'qr_reusable');
+
+    expect($dynamicToken->fresh()->is_active)->toBeFalse()
+        ->and($dynamicToken->fresh()->used_at)->toBeNull();
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $rawToken,
+            'scan_source' => 'qr',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Student already boarded for this trip.');
+
+    $context['trip']->update(['trip_status' => 'ended', 'ended_at' => now()]);
+    $laterTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'return',
+        'started_at' => now(),
+        'ended_at' => null,
+    ]);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $rawToken,
+            'scan_source' => 'qr',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.boarding_log.scan_source', 'qr_reusable');
+
+    $this->assertDatabaseHas('boarding_logs', [
+        'student_id' => $context['student']->id,
+        'trip_id' => $laterTrip->id,
+        'scan_source' => 'qr_reusable',
+    ]);
 });
 
 it('lets an assigned mobile driver validate a student qr token and create a boarding log', function () {

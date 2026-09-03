@@ -50,7 +50,7 @@ class ReviewerAccountController extends Controller
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => [
                 'required',
-                'regex:/^20\d{7}$/',
+                'regex:/^20\d{7,8}$/',
                 Rule::when(
                     $request->input('account_type') === 'student',
                     Rule::unique('students', 'student_id_number')
@@ -61,7 +61,7 @@ class ReviewerAccountController extends Controller
             'relationship' => [Rule::requiredIf($request->input('account_type') === 'parent'), 'nullable', 'string', 'max:255'],
         ], [
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and be exactly 9 digits.',
+            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
         ]);
 
         $student = null;

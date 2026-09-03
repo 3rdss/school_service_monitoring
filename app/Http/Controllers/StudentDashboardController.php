@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\PickupPoint;
 use App\Models\Schedule;
@@ -35,6 +36,7 @@ class StudentDashboardController extends Controller
         $routeEndLat = null;
         $routeEndLng = null;
         $activeWaitingState = null;
+        $hasBoardedActiveTrip = false;
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
@@ -118,6 +120,14 @@ class StudentDashboardController extends Controller
                 $latestClosedCannotWaitState = null;
             }
 
+            $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
+                ->where('boarding_status', 'boarded')
+                ->whereHas('trip', function ($query) {
+                    $query->where('trip_status', 'active')
+                        ->whereNull('ended_at');
+                })
+                ->exists();
+
             $announcements = Announcement::where('barangay_id', $user->barangay_id)
                 ->where('is_active', true)
                 ->latest('published_at')
@@ -166,6 +176,7 @@ class StudentDashboardController extends Controller
             'pickupPoints',
             'pickupPointsForMap',
             'activeWaitingState',
+            'hasBoardedActiveTrip',
             'latestClosedCannotWaitState',
             'announcements',
             'visibleSchedules',
@@ -268,7 +279,19 @@ class StudentDashboardController extends Controller
             $latestClosedCannotWaitState = null;
         }
 
+        $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
+            ->where('boarding_status', 'boarded')
+            ->whereHas('trip', function ($query) {
+                $query->where('trip_status', 'active')
+                    ->whereNull('ended_at');
+            })
+            ->exists();
+
         return response()->json([
+            'can_submit_waiting_actions' => !$hasBoardedActiveTrip,
+            'waiting_actions_message' => $hasBoardedActiveTrip
+                ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+                : null,
             'active_waiting_state' => $activeWaitingState ? [
                 'id' => $activeWaitingState->id,
                 'action_type' => $activeWaitingState->action_type,

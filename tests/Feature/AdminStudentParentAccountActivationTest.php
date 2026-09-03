@@ -11,6 +11,8 @@ use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
 use App\Models\StudentQrToken;
+use App\Models\StudentReusableQrCredential;
+use Illuminate\Support\Facades\Crypt;
 use App\Models\StudentWaitingState;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,6 +36,13 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
         'token' => hash('sha256', 'student-active-qr'),
         'expires_at' => now()->addMinutes(10),
         'is_active' => true,
+    ]);
+    $reusableQr = StudentReusableQrCredential::create([
+        'barangay_id' => $barangay->id,
+        'student_id' => $student->id,
+        'token_hash' => hash('sha256', 'student-reusable-qr'),
+        'encrypted_token' => Crypt::encryptString(str_repeat('r', 64)),
+        'revoked_at' => null,
     ]);
     $route = RouteModel::create([
         'barangay_id' => $barangay->id,
@@ -72,6 +81,7 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
         ->and($studentUser->tokens()->count())->toBe(0)
         ->and(FcmToken::where('user_id', $studentUser->id)->exists())->toBeFalse()
         ->and($qrToken->fresh()->is_active)->toBeFalse()
+        ->and($reusableQr->fresh()->revoked_at)->not->toBeNull()
         ->and($waitingState->fresh()->is_active)->toBeFalse()
         ->and($waitingState->fresh()->completed_at)->not->toBeNull()
         ->and($bus->fresh()->status)->toBe('available');
@@ -79,7 +89,7 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
     $this->assertDatabaseHas('audit_logs', [
         'student_id' => $student->id,
         'action_type' => 'student_account_deactivated',
-        'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Any active QR tokens and current waiting actions were closed.',
+        'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Dynamic and reusable QR credentials and current waiting actions were closed.',
     ]);
     Mail::assertSent(StudentStatusMail::class, fn (StudentStatusMail $mail) => $mail->statusText === 'deactivated');
 
@@ -88,7 +98,8 @@ it('lets a same-barangay admin deactivate and reactivate an approved student acc
         ->assertRedirect(route('admin.students.index'));
 
     expect($studentUser->fresh()->is_active)->toBeTrue()
-        ->and($qrToken->fresh()->is_active)->toBeFalse();
+        ->and($qrToken->fresh()->is_active)->toBeFalse()
+        ->and($reusableQr->fresh()->revoked_at)->not->toBeNull();
 
     $this->assertDatabaseHas('audit_logs', [
         'student_id' => $student->id,

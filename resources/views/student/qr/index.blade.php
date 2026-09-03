@@ -107,6 +107,27 @@
             color: #ffffff;
         }
 
+        .student-qr-mode-switch {
+            max-width: 520px;
+            padding: .3rem;
+            border: 1px solid rgba(20, 83, 45, .12);
+            border-radius: 999px;
+            background: #f1f5f3;
+        }
+
+        .student-qr-mode-switch .nav-link {
+            color: var(--student-green);
+            border-radius: 999px;
+            font-weight: 700;
+            transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+        }
+
+        .student-qr-mode-switch .nav-link.active {
+            color: #ffffff;
+            background: var(--student-green);
+            box-shadow: 0 .25rem .7rem rgba(20, 83, 45, .2);
+        }
+
         .student-qr-page .btn-outline-light {
             border-radius: 999px;
             padding-left: .95rem;
@@ -202,7 +223,7 @@
                                 <span class="badge rounded-pill student-qr-badge px-3 py-2 mb-3">Boarding Pass</span>
                                 <h1 class="h3 fw-bold mb-2">Student QR Boarding</h1>
                                 <p class="text-muted mb-0">
-                                    Show this QR code to the driver for boarding validation. The active token expires in 2 minutes.
+                                    Use the recommended Dynamic QR or your Reusable QR connectivity backup.
                                 </p>
                             </div>
                         </div>
@@ -212,6 +233,23 @@
                                 Only approved students can access QR token generation.
                             </div>
                         @else
+                            <ul class="nav nav-pills nav-fill student-qr-mode-switch mb-4" role="tablist" aria-label="QR type">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link active" id="dynamic-qr-tab" data-bs-toggle="pill" data-bs-target="#dynamicQrPanel" type="button" role="tab" aria-controls="dynamicQrPanel" aria-selected="true">
+                                        Dynamic QR
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="reusable-qr-tab" data-bs-toggle="pill" data-bs-target="#reusableQrPanel" type="button" role="tab" aria-controls="reusableQrPanel" aria-selected="false">
+                                        Reusable QR
+                                    </button>
+                                </li>
+                            </ul>
+
+                            <div class="tab-content">
+                                <section class="tab-pane fade show active" id="dynamicQrPanel" role="tabpanel" aria-labelledby="dynamic-qr-tab" tabindex="0">
+                            <h2 class="h5 fw-bold mb-2">Dynamic QR <span class="badge text-bg-success">Recommended</span></h2>
+                            <p class="text-muted small mb-3">Generated for one boarding attempt and expires in 2 minutes.</p>
                             @if ($activeQrToken)
                                 <div class="row g-4 align-items-center mb-4">
                                     <div class="col-md-5">
@@ -246,6 +284,53 @@
                                     Generate / Refresh QR Token
                                 </button>
                             </form>
+                                </section>
+
+                                <section class="tab-pane fade" id="reusableQrPanel" role="tabpanel" aria-labelledby="reusable-qr-tab" tabindex="0">
+                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-3">
+                                <div>
+                                    <h2 class="h5 fw-bold mb-1">Reusable QR <span class="badge text-bg-warning">Connectivity Backup</span></h2>
+                                    <p class="text-muted small mb-0">
+                                        Keep this QR for future trips. It can board you only once per active trip and may be replaced if lost or shared.
+                                    </p>
+                                </div>
+                            </div>
+
+                            @if ($reusableQrCredential)
+                                    <div class="student-qr-panel p-3 p-md-4">
+                                        <div class="row g-4 align-items-center">
+                                            <div class="col-md-5">
+                                                <div class="student-qr-code-frame p-3 text-center">
+                                                    <div id="studentReusableQrCode" class="d-flex justify-content-center"></div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-7">
+                                                <div class="alert alert-warning">
+                                                    <strong>Reusable credential:</strong> No normal expiry. The Driver still verifies your approval, barangay, active trip, and existing boarding record.
+                                                </div>
+                                                <form action="{{ route('student.qr.reusable.replace') }}" method="POST" data-submit-guard="true" onsubmit="return confirm('Replace your reusable QR? The previous QR will stop working immediately.');">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-outline-danger" data-submitting-text="Replacing...">
+                                                        Replace Reusable QR
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                </div>
+                            @else
+                                <div class="student-qr-panel p-4">
+                                    <div class="fw-bold mb-1">No reusable QR generated yet.</div>
+                                    <div class="text-muted small mb-3">Generate it once, then save, screenshot, or print it for times when your phone has no mobile data.</div>
+                                    <form action="{{ route('student.qr.reusable.generate') }}" method="POST" data-submit-guard="true">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success rounded-pill px-4" data-submitting-text="Generating...">
+                                            Generate Reusable QR
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                                </section>
+                            </div>
                         @endif
                     </div>
                 </div>
@@ -254,8 +339,11 @@
         </div>
     </main>
 
-    @if ($student->status === 'approved' && $student->is_approved && $activeQrToken)
+    @if ($student->status === 'approved' && $student->is_approved && ($activeQrToken || $reusableQrCredential))
         <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    @endif
+
+    @if ($student->status === 'approved' && $student->is_approved && $activeQrToken)
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 const qrToken = @json($activeQrToken->token);
@@ -286,6 +374,18 @@
 
                 updateCountdown();
                 setInterval(updateCountdown, 1000);
+            });
+        </script>
+    @endif
+
+    @if ($student->status === 'approved' && $student->is_approved && $reusableQrCredential)
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                new QRCode(document.getElementById('studentReusableQrCode'), {
+                    text: @json($reusableQrCredential->token()),
+                    width: 220,
+                    height: 220
+                });
             });
         </script>
     @endif

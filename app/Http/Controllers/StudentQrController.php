@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Student;
 use App\Models\StudentQrToken;
 use App\Models\Bus;
+use App\Models\AuditLog;
+use App\Services\ReusableQrCredentialService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,7 +15,7 @@ use Illuminate\View\View;
 
 class StudentQrController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ReusableQrCredentialService $reusableQrService): View
     {
         $user = Auth::user();
 
@@ -40,6 +42,7 @@ class StudentQrController extends Controller
         }
 
         $activeQrToken = null;
+        $reusableQrCredential = null;
 
         if ($student->status === 'approved' && $student->is_approved) {
             StudentQrToken::where('student_id', $student->id)
@@ -57,9 +60,11 @@ class StudentQrController extends Controller
                 ->where('expires_at', '>', now())
                 ->latest('id')
                 ->first();
+
+            $reusableQrCredential = $reusableQrService->activeFor($student);
         }
 
-        return view('student.qr.index', compact('student', 'activeQrToken', 'studentDashboardUrl'));
+        return view('student.qr.index', compact('student', 'activeQrToken', 'reusableQrCredential', 'studentDashboardUrl'));
     }
 
     public function refresh(): RedirectResponse
@@ -96,5 +101,53 @@ class StudentQrController extends Controller
         return redirect()
             ->route('student.qr.index')
             ->with('success', 'QR token refreshed successfully.');
+    }
+
+    public function generateReusable(ReusableQrCredentialService $reusableQrService): RedirectResponse
+    {
+        return $this->saveReusableCredential($reusableQrService, false);
+    }
+
+    public function replaceReusable(ReusableQrCredentialService $reusableQrService): RedirectResponse
+    {
+        return $this->saveReusableCredential($reusableQrService, true);
+    }
+
+    private function saveReusableCredential(
+        ReusableQrCredentialService $reusableQrService,
+        bool $replace
+    ): RedirectResponse {
+        $user = Auth::user();
+
+        if ($user->role !== 'student') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student = Student::where('user_id', $user->id)->firstOrFail();
+
+        if ($student->status !== 'approved' || ! $student->is_approved || ! $user->is_active) {
+            return redirect()->route('student.qr.index')
+                ->with('error', 'Only active and approved students can generate a reusable QR.');
+        }
+
+        $existing = $reusableQrService->activeFor($student);
+        $credential = $reusableQrService->generate($student, $replace);
+
+        if (! $existing || $replace) {
+            AuditLog::create([
+                'barangay_id' => $student->barangay_id,
+                'student_id' => $student->id,
+                'action_type' => $replace ? 'student_reusable_qr_replaced' : 'student_reusable_qr_generated',
+                'description' => $student->full_name.($replace
+                    ? ' replaced the reusable QR credential. The previous QR is no longer valid.'
+                    : ' generated a reusable QR credential.'),
+                'logged_at' => now(),
+            ]);
+        }
+
+        return redirect()->route('student.qr.index')
+            ->with('success', $replace
+                ? 'Reusable QR replaced. The previous QR is no longer valid.'
+                : ($existing ? 'Your reusable QR is ready to view.' : 'Reusable QR generated successfully.'));
     }
 }

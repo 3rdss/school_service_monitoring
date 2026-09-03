@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BoardingLog;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,8 @@ class MobileStudentWaitingStateStatusController extends Controller
             ],
             'status' => [
                 'can_use_actions' => $isApproved,
+                'can_submit_waiting_actions' => $isApproved,
+                'waiting_actions_message' => null,
                 'current_status' => $isApproved ? 'No Active Request' : 'Approval Required',
                 'status_message' => $isApproved
                     ? 'Student waiting-state status is available.'
@@ -70,7 +73,19 @@ class MobileStudentWaitingStateStatusController extends Controller
             $latestClosedCannotWaitState = null;
         }
 
+        $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
+            ->where('boarding_status', 'boarded')
+            ->whereHas('trip', function ($query) {
+                $query->where('trip_status', 'active')
+                    ->whereNull('ended_at');
+            })
+            ->exists();
+
         $payload['status']['current_status'] = $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState);
+        $payload['status']['can_submit_waiting_actions'] = !$hasBoardedActiveTrip;
+        $payload['status']['waiting_actions_message'] = $hasBoardedActiveTrip
+            ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+            : null;
         $payload['active_waiting_state'] = $this->activeWaitingStatePayload($activeWaitingState);
         $payload['latest_closed_cannot_wait_state'] = $this->closedCannotWaitPayload($latestClosedCannotWaitState);
 

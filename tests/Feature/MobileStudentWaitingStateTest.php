@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\NotificationEvent;
@@ -67,6 +68,59 @@ it('requires an active trip before submitting mobile waiting state actions', fun
 
     expect(StudentWaitingState::query()->count())->toBe(0)
         ->and(NotificationEvent::query()->count())->toBe(0);
+});
+
+it('blocks waiting actions after boarding the active trip and restores them after it ends', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['activeTrip']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => now(),
+        'boarding_status' => 'boarded',
+        'scan_source' => 'qr',
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'wait_request'))
+        ->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('waiting_actions_blocked_by_boarding', true);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.can_submit_waiting_actions', false);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/dashboard')
+        ->assertOk()
+        ->assertJsonPath('dashboard.can_use_actions', true)
+        ->assertJsonPath('dashboard.can_submit_waiting_actions', false);
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.dashboard', ['bus_id' => $context['bus']->id]))
+        ->assertOk()
+        ->assertSee('You have already boarded the active trip.');
+
+    expect(StudentWaitingState::query()->count())->toBe(0)
+        ->and(NotificationEvent::query()->count())->toBe(0);
+
+    $context['activeTrip']->update([
+        'trip_status' => 'ended',
+        'ended_at' => now(),
+    ]);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.can_submit_waiting_actions', true);
 });
 
 it('lets an approved student submit a mobile wait request with automatic pickup detection', function () {

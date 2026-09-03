@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\FcmToken;
 use App\Models\Student;
 use App\Models\StudentQrToken;
+use App\Models\StudentReusableQrCredential;
 use App\Models\StudentWaitingState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,6 +97,9 @@ class StudentManagementController extends Controller
 
             $student->user?->tokens()->delete();
             FcmToken::where('user_id', $student->user_id)->delete();
+            StudentReusableQrCredential::where('student_id', $student->id)
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
 
             AuditLog::create([
                 'barangay_id' => $student->barangay_id,
@@ -132,6 +136,10 @@ class StudentManagementController extends Controller
                 ->where('is_active', true)
                 ->update(['is_active' => false]);
 
+            StudentReusableQrCredential::where('student_id', $student->id)
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
             StudentWaitingState::where('student_id', $student->id)
                 ->where('is_active', true)
                 ->update([
@@ -143,7 +151,7 @@ class StudentManagementController extends Controller
                 'barangay_id' => $student->barangay_id,
                 'student_id' => $student->id,
                 'action_type' => 'student_account_deactivated',
-                'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Any active QR tokens and current waiting actions were closed.',
+                'description' => $admin->name.' deactivated Student '.$student->full_name.'\'s account. Dynamic and reusable QR credentials and current waiting actions were closed.',
                 'logged_at' => now(),
             ]);
         });

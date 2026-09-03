@@ -1198,7 +1198,14 @@
                                             <a href="#studentSchedules" class="btn student-outline-btn rounded-pill px-4 student-interactive-control">View Schedule</a>
                                         </div>
 
-                                        <div class="row g-3">
+                                        <div
+                                            id="studentWaitingActionsBlockedNotice"
+                                            class="alert alert-info mb-3 {{ $hasBoardedActiveTrip ? '' : 'd-none' }}"
+                                        >
+                                            You have already boarded the active trip. Wait Request and I'm Here will be available again after the trip ends.
+                                        </div>
+
+                                        <div id="studentWaitingActionPanels" class="row g-3 {{ $hasBoardedActiveTrip ? 'd-none' : '' }}">
                                             <div class="col-md-6">
                                                 <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
@@ -1625,6 +1632,8 @@
                 const studentActionFeedbackMessage = document.getElementById('studentActionFeedbackMessage');
                 const dismissStudentActionFeedbackAlert = document.getElementById('dismissStudentActionFeedbackAlert');
                 const studentActionForms = document.querySelectorAll('.student-action-form');
+                const studentWaitingActionPanels = document.getElementById('studentWaitingActionPanels');
+                const studentWaitingActionsBlockedNotice = document.getElementById('studentWaitingActionsBlockedNotice');
                 const dismissRecentActivityButtons = document.querySelectorAll('.dismiss-recent-activity');
                 const liveTripStatus = document.getElementById('liveTripStatus');
                 const liveLatitude = document.getElementById('liveLatitude');
@@ -1669,12 +1678,17 @@
                 const BUS_MARKER_ROUTE_MIN_FOLLOW_METERS = 20;
                 const BUS_MARKER_ROUTE_MAX_FOLLOW_METERS = 300;
 
-                function setTodayStatusFromTrip(rawStatus) {
+                function setTodayStatusFromTrip(rawStatus, tripDirection = null, statusContext = null) {
                     if (!todayStatusBadge) {
                         return;
                     }
 
                     const normalizedStatus = rawStatus ? String(rawStatus).toLowerCase() : null;
+                    const normalizedDirection = tripDirection ? String(tripDirection).toLowerCase() : null;
+                    const normalizedContext = statusContext ? String(statusContext).trim().toLowerCase() : null;
+                    const arrivedLabel = normalizedDirection === 'return' || normalizedContext === 'school'
+                        ? 'At School'
+                        : 'At Pickup';
                     const statusMap = {
                         available: {
                             label: 'Available',
@@ -1685,7 +1699,7 @@
                             className: 'badge bg-primary rounded-pill px-3 py-2',
                         },
                         arrived: {
-                            label: 'Arrived',
+                            label: arrivedLabel,
                             className: 'badge bg-warning text-dark rounded-pill px-3 py-2',
                         },
                         departed: {
@@ -2107,6 +2121,26 @@
                     });
                 }
 
+                function setWaitingActionsAvailability(canSubmit, message = null) {
+                    if (studentWaitingActionPanels) {
+                        studentWaitingActionPanels.classList.toggle('d-none', !canSubmit);
+                    }
+
+                    if (studentWaitingActionsBlockedNotice) {
+                        studentWaitingActionsBlockedNotice.classList.toggle('d-none', canSubmit);
+                        if (!canSubmit && message) {
+                            studentWaitingActionsBlockedNotice.textContent = message;
+                        }
+                    }
+
+                    studentActionForms.forEach(function (form) {
+                        const submitButton = form.querySelector('.action-submit-button');
+                        if (submitButton) {
+                            submitButton.disabled = !canSubmit;
+                        }
+                    });
+                }
+
                 async function submitStudentActionForm(form) {
                     try {
                         const response = await fetch(form.action, {
@@ -2123,6 +2157,10 @@
                         });
 
                         if (!response.ok) {
+                            if (payload.waiting_actions_blocked_by_boarding === true) {
+                                setWaitingActionsAvailability(false, payload.message ?? null);
+                            }
+
                             if (payload.error_code === 'pickup_point_detection_failed' && payload.manual_fallback_available) {
                                 showManualFallback(form);
                                 showStudentActionFeedback(payload.message ?? 'Automatic pickup point detection failed. Please use the manual fallback selection.', 'warning');
@@ -2409,6 +2447,11 @@
                         }
 
                         const payload = await response.json();
+
+                        setWaitingActionsAvailability(
+                            payload.can_submit_waiting_actions !== false,
+                            payload.waiting_actions_message ?? null
+                        );
 
                         if (payload.active_waiting_state) {
                             activeWaitingStateData = payload.active_waiting_state;
@@ -3395,7 +3438,11 @@
 
                         lastKnownBusData = data;
                         liveTripStatus.textContent = data.trip_status ?? '—';
-                        setTodayStatusFromTrip(data.operational_status ?? data.trip_status ?? null);
+                        setTodayStatusFromTrip(
+                            data.operational_status ?? data.trip_status ?? null,
+                            data.trip_direction ?? null,
+                            data.operational_status_context ?? null
+                        );
                         setDriverNameSummary(data.driver_name ?? null);
                         liveLatitude.textContent = data.current_latitude ?? '—';
                         liveLongitude.textContent = data.current_longitude ?? '—';

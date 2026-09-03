@@ -19,8 +19,16 @@ class NewPasswordController extends Controller
     /**
      * Display the password reset view.
      */
-    public function create(Request $request): View
+    public function create(Request $request): RedirectResponse|View
     {
+        $user = User::where('email', $request->query('email'))->first();
+
+        if (! $user || ! Password::tokenExists($user, (string) $request->route('token'))) {
+            return redirect()->route('password.request')
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => __(Password::INVALID_TOKEN)]);
+        }
+
         return view('auth.reset-password', ['request' => $request]);
     }
 

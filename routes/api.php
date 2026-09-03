@@ -89,6 +89,12 @@ Route::prefix('mobile')->group(function (): void {
                 Route::post('/student/qr-token/refresh', [MobileStudentQrController::class, 'refresh'])
                     ->name('api.mobile.student.qr-token.refresh');
 
+                Route::post('/student/qr-token/reusable', [MobileStudentQrController::class, 'generateReusable'])
+                    ->name('api.mobile.student.qr-token.reusable.generate');
+
+                Route::post('/student/qr-token/reusable/replace', [MobileStudentQrController::class, 'replaceReusable'])
+                    ->name('api.mobile.student.qr-token.reusable.replace');
+
                 Route::get('/parent/dashboard', [MobileParentDashboardController::class, 'show'])
                     ->name('api.mobile.parent.dashboard');
 

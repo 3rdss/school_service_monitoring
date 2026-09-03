@@ -31,12 +31,15 @@
 
                         @if ($errors->any())
                             <div class="alert alert-danger" role="alert">
-                                <strong>Please fix the following errors:</strong>
-                                <ul class="mb-0 mt-2">
-                                    @foreach ($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
+                                @if ($errors->count() === 1)
+                                    <div>{{ $errors->first() }}</div>
+                                @else
+                                    <ul class="mb-0">
+                                        @foreach ($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </div>
                         @endif
 
@@ -105,12 +108,13 @@
                                     class="form-control"
                                     value="{{ old('student_id_number', $parent->student_id_number) }}"
                                     placeholder="20XXXXXXX"
-                                    pattern="20[0-9]{7}"
-                                    maxlength="9"
+                                    pattern="20[0-9]{7,8}"
+                                    minlength="9"
+                                    maxlength="10"
                                     inputmode="numeric"
                                     required
                                 >
-                                <div class="form-text">Must start with 20 and be exactly 9 digits.</div>
+                                <div class="form-text">Must start with 20 and contain 9 or 10 digits.</div>
                             </div>
 
                             <div class="mb-3">

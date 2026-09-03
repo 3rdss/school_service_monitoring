@@ -9,6 +9,7 @@ use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\StudentQrToken;
+use App\Models\StudentReusableQrCredential;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
@@ -55,35 +56,40 @@ class DriverQrValidationController extends Controller
             ->where('token', $validated['qr_token'])
             ->first();
 
-        if (!$qrToken) {
+        $reusableQrCredential = $qrToken ? null : StudentReusableQrCredential::with('student.user')
+            ->where('token_hash', StudentReusableQrCredential::hashToken($validated['qr_token']))
+            ->whereNull('revoked_at')
+            ->first();
+
+        if (! $qrToken && ! $reusableQrCredential) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR token is invalid.',
+                'message' => 'QR is invalid or no longer active. Ask the Student to show their current QR.',
             ], 422);
         }
 
-        if ($qrToken->used_at !== null) {
+        if ($qrToken && $qrToken->used_at !== null) {
             return response()->json([
                 'success' => false,
                 'message' => 'QR token has already been used.',
             ], 422);
         }
 
-        if (!$qrToken->is_active) {
+        if ($qrToken && ! $qrToken->is_active) {
             return response()->json([
                 'success' => false,
                 'message' => 'QR token is inactive.',
             ], 422);
         }
 
-        if ($qrToken->expires_at <= now()) {
+        if ($qrToken && $qrToken->expires_at <= now()) {
             return response()->json([
                 'success' => false,
                 'message' => 'QR token has expired.',
             ], 422);
         }
 
-        $student = $qrToken->student;
+        $student = $qrToken?->student ?? $reusableQrCredential?->student;
 
         if (!$student || $student->barangay_id !== $driver->barangay_id) {
             return response()->json([
@@ -92,7 +98,7 @@ class DriverQrValidationController extends Controller
             ], 422);
         }
 
-        if ($student->status !== 'approved' || !$student->is_approved) {
+        if ($student->status !== 'approved' || ! $student->is_approved || ! $student->user?->is_active) {
             return response()->json([
                 'success' => false,
                 'message' => 'Student is not approved for boarding.',
@@ -138,7 +144,10 @@ class DriverQrValidationController extends Controller
                     'trip_direction' => $activeTrip->trip_direction,
                     'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
                     'boarded_at' => 'Pending confirmation',
-                    'scan_source' => strtoupper($validated['scan_source'] ?? 'manual'),
+                    'scan_source' => $reusableQrCredential
+                        ? 'REUSABLE QR'
+                        : strtoupper($validated['scan_source'] ?? 'manual'),
+                    'qr_type' => $reusableQrCredential ? 'reusable' : 'dynamic',
                     'boarding_log_id' => null,
                 ],
             ],
@@ -187,20 +196,25 @@ class DriverQrValidationController extends Controller
             ->where('token', $validated['qr_token'])
             ->first();
 
-        if (!$qrToken) {
+        $reusableQrCredential = $qrToken ? null : StudentReusableQrCredential::with('student.user')
+            ->where('token_hash', StudentReusableQrCredential::hashToken($validated['qr_token']))
+            ->whereNull('revoked_at')
+            ->first();
+
+        if (! $qrToken && ! $reusableQrCredential) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'QR token is invalid.',
+                    'message' => 'QR is invalid or no longer active. Ask the Student to show their current QR.',
                 ], 422);
             }
 
             return redirect()
                 ->route('driver.dashboard')
-                ->with('error', 'QR token is invalid.');
+                ->with('error', 'QR is invalid or no longer active. Ask the Student to show their current QR.');
         }
 
-        if ($qrToken->used_at !== null) {
+        if ($qrToken && $qrToken->used_at !== null) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -213,7 +227,7 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'QR token has already been used.');
         }
 
-        if (!$qrToken->is_active) {
+        if ($qrToken && ! $qrToken->is_active) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -226,7 +240,7 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'QR token is inactive.');
         }
 
-        if ($qrToken->expires_at <= now()) {
+        if ($qrToken && $qrToken->expires_at <= now()) {
             $qrToken->update([
                 'is_active' => false,
             ]);
@@ -243,7 +257,7 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'QR token has expired.');
         }
 
-        $student = $qrToken->student;
+        $student = $qrToken?->student ?? $reusableQrCredential?->student;
 
         if (!$student || $student->barangay_id !== $driver->barangay_id) {
             if ($request->expectsJson()) {
@@ -258,7 +272,7 @@ class DriverQrValidationController extends Controller
                 ->with('error', 'QR token does not belong to a valid student in your barangay.');
         }
 
-        if ($student->status !== 'approved' || !$student->is_approved) {
+        if ($student->status !== 'approved' || ! $student->is_approved || ! $student->user?->is_active) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
@@ -292,6 +306,7 @@ class DriverQrValidationController extends Controller
             $student,
             $driver,
             $qrToken,
+            $reusableQrCredential,
             $scanSource,
             &$existingWaitingState,
             &$boardingLog
@@ -310,19 +325,31 @@ class DriverQrValidationController extends Controller
 
             Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
 
-            $lockedQrToken = StudentQrToken::whereKey($qrToken->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $lockedQrToken = null;
 
-            if ($lockedQrToken->used_at !== null) {
+            if ($reusableQrCredential) {
+                $lockedReusableQrCredential = StudentReusableQrCredential::whereKey($reusableQrCredential->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedReusableQrCredential->revoked_at !== null) {
+                    return 'credential_revoked';
+                }
+            } else {
+                $lockedQrToken = StudentQrToken::whereKey($qrToken->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
+            if ($lockedQrToken && $lockedQrToken->used_at !== null) {
                 return 'token_used';
             }
 
-            if (!$lockedQrToken->is_active) {
+            if ($lockedQrToken && ! $lockedQrToken->is_active) {
                 return 'token_inactive';
             }
 
-            if ($lockedQrToken->expires_at <= now()) {
+            if ($lockedQrToken && $lockedQrToken->expires_at <= now()) {
                 $lockedQrToken->update(['is_active' => false]);
 
                 return 'token_expired';
@@ -353,13 +380,19 @@ class DriverQrValidationController extends Controller
                 'pickup_point_id' => $existingWaitingState?->pickup_point_id,
                 'boarded_at' => now(),
                 'boarding_status' => 'boarded',
-                'scan_source' => $scanSource,
+                'scan_source' => $reusableQrCredential ? 'qr_reusable' : $scanSource,
             ]);
 
-            $lockedQrToken->update([
-                'used_at' => now(),
-                'is_active' => false,
-            ]);
+            if ($lockedQrToken) {
+                $lockedQrToken->update([
+                    'used_at' => now(),
+                    'is_active' => false,
+                ]);
+            } else {
+                StudentQrToken::where('student_id', $student->id)
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
+            }
 
             AuditLog::create([
                 'barangay_id' => $driver->barangay_id,
@@ -372,7 +405,8 @@ class DriverQrValidationController extends Controller
                 'boarding_log_id' => $boardingLog->id,
                 'action_type' => 'qr_boarding_validated',
                 'description' => 'Student ' . $student->full_name . ' boarded '
-                    . ($lockedTrip->bus?->bus_name ?? 'the active trip bus') . ' using QR validation by Driver '
+                    . ($lockedTrip->bus?->bus_name ?? 'the active trip bus')
+                    . ($reusableQrCredential ? ' using reusable QR validation by Driver ' : ' using dynamic QR validation by Driver ')
                     . $driver->full_name . '.',
                 'logged_at' => now(),
             ]);
@@ -392,6 +426,7 @@ class DriverQrValidationController extends Controller
                 'token_used' => 'QR token has already been used.',
                 'token_inactive' => 'QR token is inactive.',
                 'token_expired' => 'QR token has expired.',
+                'credential_revoked' => 'Reusable QR has been replaced or revoked.',
                 'already_boarded' => 'Student already boarded for this trip.',
                 default => 'No active trip was found. Start a trip before validating QR boarding.',
             };
@@ -498,7 +533,7 @@ class DriverQrValidationController extends Controller
                         'trip_direction' => $activeTrip->trip_direction,
                         'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
                         'boarded_at' => optional($boardingLog->boarded_at)->format('M d, Y h:i A') ?? '-',
-                        'scan_source' => strtoupper($boardingLog->scan_source ?? 'qr'),
+                        'scan_source' => $this->scanSourceLabel($boardingLog->scan_source),
                         'boarding_log_id' => $boardingLog->id,
                     ],
                     'closed_waiting_state_id' => $existingWaitingState?->id,
@@ -517,6 +552,16 @@ class DriverQrValidationController extends Controller
             'outbound' => 'Outbound',
             'return' => 'Return',
             default => 'No active trip',
+        };
+    }
+
+    private function scanSourceLabel(?string $source): string
+    {
+        return match (strtolower((string) $source)) {
+            'qr_reusable' => 'Reusable QR',
+            'qr' => 'QR',
+            'manual' => 'MANUAL',
+            default => strtoupper((string) ($source ?: 'qr')),
         };
     }
 }
