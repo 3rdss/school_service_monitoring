@@ -2548,7 +2548,7 @@ body > main.py-4 {
 
         const DRIVER_AUTO_SEND_INTERVAL_MS = 5000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
-        const NO_MOVEMENT_WARNING_MS = 2 * 60 * 1000;
+        const NO_MOVEMENT_WARNING_MS = 5 * 60 * 1000;
 
         function setButtonPending(button, text) {
             if (!button) {
@@ -3640,7 +3640,7 @@ body > main.py-4 {
                 showDriverReminderCard({
                     key: 'no_movement_active_trip',
                     alertClass: 'warning',
-                    title: 'No movement detected for 2 minutes',
+                    title: 'No movement detected for 5 minutes',
                     message: 'Reminder only: check whether the trip should still remain active.',
                     primaryButtonText: 'End Trip',
                     primaryButtonId: 'driverReminderEndTripButton',

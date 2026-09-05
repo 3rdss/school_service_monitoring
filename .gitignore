@@ -25,6 +25,9 @@ Thumbs.db
 /*.sql
 /database/backups/*.sql
 
+# One-off Hostinger deployment archives
+/hostinger-*.zip
+
 /public/hot
 /public/mix-manifest.json
 
