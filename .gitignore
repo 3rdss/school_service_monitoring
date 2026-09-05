@@ -28,6 +28,10 @@ Thumbs.db
 # One-off Hostinger deployment archives
 /hostinger-*.zip
 
+# Generated Android release binaries belong in GitHub Releases or protected storage
+*.apk
+*.aab
+
 /public/hot
 /public/mix-manifest.json
 

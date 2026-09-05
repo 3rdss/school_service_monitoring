@@ -16,7 +16,7 @@ These are required for Laravel to run or for the current web/mobile API behavior
 - `public/index.php` — the only Laravel web entry point.
 - `public/build/` — compiled local Vite/Bootstrap CSS and JavaScript. Required because production will not compile assets during ordinary requests.
 - `public/images/`, `public/favicon.ico`, `public/favicon.png`, `public/robots.txt` — public brand/static assets.
-- `public/downloads/` — versioned signed Android APK downloads intentionally published from the website. Keep the currently linked Build 3 APK; retain Build 2 as a rollback artifact until a later reviewed cleanup.
+- Production-only `public/downloads/` contents — versioned signed Android APK downloads intentionally published from the live website. Upload and retain these directly in the protected production/release workflow; do not track APK/AAB binaries in either the Laravel or Flutter source repository. The directory may be absent or empty in a local source checkout.
 - `public/firebase-messaging-sw.js` — FCM web service worker.
 - `resources/` — Blade templates and source CSS/JavaScript. Keep in the production application directory even though browsers receive compiled `public/build` assets.
 - `routes/` — web, API, authentication, console/scheduler routes.
@@ -56,6 +56,7 @@ These are not junk. They support testing, maintenance, documentation, and reprod
 - `public/storage` local symbolic link or copied local public-storage contents.
 - Local SQL/phpMyAdmin dumps.
 - Flutter keystore, `key.properties`, `.jks`, `.keystore`, signing passwords, and mobile build secrets.
+- Generated APK/AAB binaries in Laravel `public/downloads/`, Flutter `build/`, or Flutter `artifacts/`. Preserve required signed releases in protected storage or attach distributable builds to an appropriate GitHub Release; do not commit them to normal source history.
 
 ## D. Former root SQL backups: cleaned after private-backup verification
 

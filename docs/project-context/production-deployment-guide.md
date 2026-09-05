@@ -185,6 +185,8 @@ Do not use an archive command or File Manager “Select all” until the resulti
 
 Before publishing a future Android APK through the website:
 
+- Keep Laravel and Flutter Git repositories source-only: do not `git add` or commit APK/AAB binaries. Build them from the Flutter project, preserve required signed rollback copies in protected storage, and use GitHub Releases when a repository-backed download is appropriate.
+- Treat the live server's `public/downloads/` as a deployment destination, not as the source repository's artifact store. It is normal for the local Laravel `public/downloads/` directory to be empty or absent.
 - Read the Flutter `versionName` and `versionCode`; do not infer one from the other.
 - Name the public artifact from `versionName`, for example `school-service-monitoring-v1.0.4.apk`. Do not use the internal build number in the public filename (for example, do not publish `build6.apk`).
 - Never rename an older APK to imitate a new release. Generate and sign the intended release from the matching source and version.
