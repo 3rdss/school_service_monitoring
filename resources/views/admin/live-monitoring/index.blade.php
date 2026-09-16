@@ -290,9 +290,46 @@
             let busMarkerLastPosition = null;
             let busMarkerLiveSnapshotCount = 0;
             let busMarkerLastAcceptedLocationTimestampMs = null;
+            let latestLocationTimestampMs = null;
             let liveMapUserMoved = false;
 
             const BUS_MARKER_ANIMATION_MS = 4500;
+            const LOCATION_FRESH_MS = 20000;
+            const LOCATION_DELAYED_MS = 60000;
+            const LOCATION_VERY_STALE_MS = 5 * 60 * 1000;
+
+            function refreshLocationFreshness() {
+                if (latestLocationTimestampMs === null) {
+                    return;
+                }
+
+                const ageMs = Math.max(0, Date.now() - latestLocationTimestampMs);
+                let alertClass = 'success';
+                let message = 'Live — location updated within the last 20 seconds.';
+                let markerOpacity = 1;
+
+                if (ageMs > LOCATION_VERY_STALE_MS) {
+                    alertClass = 'danger';
+                    message = 'Very stale — no location update for more than 5 minutes. Showing the last known location.';
+                    markerOpacity = 0.45;
+                } else if (ageMs > LOCATION_DELAYED_MS) {
+                    alertClass = 'warning';
+                    message = 'Last known location — no update for more than 1 minute.';
+                    markerOpacity = 0.55;
+                } else if (ageMs > LOCATION_FRESH_MS) {
+                    alertClass = 'info';
+                    message = 'Updating slowly — the last location is 20–60 seconds old.';
+                    markerOpacity = 0.75;
+                }
+
+                adminLiveReadStatusMessage.className = `alert alert-${alertClass} mt-3 mb-0`;
+                adminLiveReadStatusMessage.textContent = message;
+                if (busMarker) {
+                    busMarker.setOpacity(markerOpacity);
+                }
+            }
+
+            window.setInterval(refreshLocationFreshness, 5000);
             const BUS_MARKER_TINY_MOVEMENT_METERS = 8;
             const BUS_MARKER_MAX_ANIMATION_METERS = 350;
             const BUS_MARKER_MAX_VISUAL_SPEED_KMH = 70;
@@ -1058,6 +1095,7 @@
 
                     const liveRouteId = data.route_model_id ?? data.route_id ?? '—';
                     const liveLastUpdated = data.last_location_at ?? data.last_location_updated_at ?? null;
+                    latestLocationTimestampMs = parseBusMarkerLocationTimestampMs(liveLastUpdated);
 
                     adminLiveTripId.textContent = data.trip_id ?? '—';
                     adminLiveRouteId.textContent = liveRouteId;
@@ -1083,8 +1121,7 @@
                         );
                     }
 
-                    adminLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                    adminLiveReadStatusMessage.textContent = 'Selected bus live document is updating from Firestore.';
+                    refreshLocationFreshness();
                 }, function () {
                     adminLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
                     adminLiveReadStatusMessage.textContent = 'Live Firestore listener failed. Check Firebase auth/rules/config.';

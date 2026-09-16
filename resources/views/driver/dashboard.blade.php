@@ -1323,6 +1323,11 @@ body > main.py-4 {
                 <div id="driverMovementReminderStatus" class="form-text mt-0 text-muted">
                     Movement reminder status: waiting for active trip tracking.
                 </div>
+                <div class="small text-muted mt-1">
+                    GPS accuracy: <span id="driverGpsAccuracyValue">—</span>
+                    <span class="mx-1">•</span>
+                    Last successful server update: <span id="driverLastSuccessfulUpdateValue">—</span>
+                </div>
             </div>
             <div id="driverMovementReminderCardContainer" class="p-3 border-bottom"></div>
             <div id="driverMap" style="height: 420px; width: 100%;"></div>
@@ -2479,6 +2484,8 @@ body > main.py-4 {
         const driverWaitingActionStatusClose = document.getElementById('driverWaitingActionStatusClose');
         const driverLocationPermissionStatus = document.getElementById('driverLocationPermissionStatus');
         const driverMovementReminderStatus = document.getElementById('driverMovementReminderStatus');
+        const driverGpsAccuracyValue = document.getElementById('driverGpsAccuracyValue');
+        const driverLastSuccessfulUpdateValue = document.getElementById('driverLastSuccessfulUpdateValue');
         const driverMovementReminderCardContainer = document.getElementById('driverMovementReminderCardContainer');
         const driverStartTripForm = document.getElementById('driverStartTripForm');
         const driverEndTripForm = document.getElementById('driverEndTripForm');
@@ -2525,6 +2532,10 @@ body > main.py-4 {
         const hasActiveTrip = @json((bool) $activeTrip);
         const activeTripDirection = @json($activeTrip?->trip_direction);
         const driverAssignedBusCanStartTrip = @json(!$busStartBlocked && !$routeStartBlocked);
+        const routeStartLat = @json($routeStartLat);
+        const routeStartLng = @json($routeStartLng);
+        const routeEndLat = @json($routeEndLat);
+        const routeEndLng = @json($routeEndLng);
 
         let html5QrCode = null;
         let scannerRunning = false;
@@ -2543,12 +2554,79 @@ body > main.py-4 {
         let passiveLastPosition = null;
         let noActiveTripMovementReminderShown = false;
         let lastSentLocationSample = null;
+        let lastSuccessfulLocationUpdateAt = null;
+        let locationTrackingStartedAt = null;
+        let returnDestinationReminderShown = false;
         let driverWaitingActionStatusHideTimer = null;
         let lastWaitingCount = {{ $activeWaitingStates->count() }};
 
         const DRIVER_AUTO_SEND_INTERVAL_MS = 5000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
         const NO_MOVEMENT_WARNING_MS = 5 * 60 * 1000;
+
+        function formatDriverSuccessTime(timestampMs) {
+            return new Intl.DateTimeFormat(undefined, {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit'
+            }).format(new Date(timestampMs));
+        }
+
+        function refreshDriverServerUpdateHealth() {
+            if (!hasActiveTrip || locationTrackingStartedAt === null) {
+                return;
+            }
+
+            const ageMs = Date.now() - (lastSuccessfulLocationUpdateAt ?? locationTrackingStartedAt);
+            if (ageMs >= NO_MOVEMENT_WARNING_MS) {
+                setDriverMovementReminderStatus(
+                    'No successful location update has reached the server for 5 minutes. Check GPS, internet, and browser visibility.',
+                    'text-danger'
+                );
+            } else if (ageMs >= 60000) {
+                setDriverMovementReminderStatus(
+                    'No successful location update has reached the server for more than 1 minute. Retrying automatically.',
+                    'text-warning'
+                );
+            }
+        }
+
+        window.setInterval(refreshDriverServerUpdateHealth, 5000);
+
+        function checkReturnDestinationReminder(latitude, longitude, accuracyMeters) {
+            if (
+                returnDestinationReminderShown ||
+                activeTripDirection !== 'return' ||
+                routeStartLat === null ||
+                routeStartLng === null ||
+                !Number.isFinite(Number(accuracyMeters)) ||
+                Number(accuracyMeters) > 100
+            ) {
+                return;
+            }
+
+            const distanceMeters = calculateDistanceMeters(
+                Number(latitude),
+                Number(longitude),
+                Number(routeStartLat),
+                Number(routeStartLng)
+            );
+
+            if (distanceMeters > 100) {
+                return;
+            }
+
+            returnDestinationReminderShown = true;
+            showDriverReminderCard({
+                key: 'return_destination_reached',
+                alertClass: 'info',
+                title: 'Return destination reached',
+                message: 'The bus is near the Barangay Hall route endpoint. If service is complete and the bus is safely stopped, end the trip manually.',
+                primaryButtonText: 'End Trip',
+                primaryButtonId: 'driverReminderEndTripButton',
+                secondaryButtonText: 'Dismiss',
+            });
+        }
 
         function setButtonPending(button, text) {
             if (!button) {
@@ -2579,6 +2657,8 @@ body > main.py-4 {
             if (driverAutoSendIntervalId !== null) {
                 return;
             }
+
+            locationTrackingStartedAt = locationTrackingStartedAt ?? Date.now();
 
             sendDriverLocationUpdate();
 
@@ -4966,6 +5046,16 @@ body > main.py-4 {
                         }
 
                         lastSentLocationSample = currentSample;
+                        lastSuccessfulLocationUpdateAt = Date.now();
+
+                        if (driverGpsAccuracyValue) {
+                            driverGpsAccuracyValue.textContent = locationAccuracyMeters === null
+                                ? 'Unavailable'
+                                : `${locationAccuracyMeters.toFixed(2)} m`;
+                        }
+                        if (driverLastSuccessfulUpdateValue) {
+                            driverLastSuccessfulUpdateValue.textContent = formatDriverSuccessTime(lastSuccessfulLocationUpdateAt);
+                        }
 
                         updateDriverBusMarkerPosition(latitude, longitude, speedKmh, currentSample.timestamp);
 
@@ -4985,6 +5075,7 @@ body > main.py-4 {
                                 refreshPickupPointInfoWindowsForDriver(latitude, longitude);
                                 updateDriverMapStats(window.driverGoogleMaps, latitude, longitude, speedKmh);
                                 handleDriverMovementReminder(latitude, longitude);
+                                checkReturnDestinationReminder(latitude, longitude, locationAccuracyMeters);
                                 setDriverLocationStatus(payload.message || 'Driver live location updated successfully.', 'success');
                             });
                     })
@@ -5414,10 +5505,6 @@ body > main.py-4 {
         if (driverMapContainer) {
             const googleMapsApiKey = @json(config('services.google_maps.api_key'));
             const pickupPointsForMap = @json($pickupPointsForMap);
-            const routeStartLat = @json($routeStartLat);
-            const routeStartLng = @json($routeStartLng);
-            const routeEndLat = @json($routeEndLat);
-            const routeEndLng = @json($routeEndLng);
             const routeEncodedPolyline = @json($operationalRoute?->route_polyline ?? null);
             const assignedBusName = @json($operationalBus?->bus_name ?? 'Assigned Bus');
 
