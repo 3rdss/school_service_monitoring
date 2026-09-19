@@ -6,6 +6,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
+use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,9 +33,23 @@ class ProfileController extends Controller
     {
         $validated = $request->validated();
         $user = $request->user();
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
 
-        DB::transaction(function () use ($user, $validated): void {
-            $user->fill($validated);
+        DB::transaction(function () use ($user, $validated, $fullName): void {
+            $user->fill([
+                'first_name' => $validated['first_name'],
+                'middle_name' => $validated['middle_name'] ?? null,
+                'last_name' => $validated['last_name'],
+                'suffix' => $validated['suffix'] ?? null,
+                'name' => $fullName,
+                'email' => $validated['email'],
+            ]);
 
             if ($user->isDirty('email')) {
                 $user->email_verified_at = null;
@@ -43,7 +58,7 @@ class ProfileController extends Controller
             $user->save();
 
             $profileUpdates = [
-                'full_name' => $validated['name'],
+                'full_name' => $fullName,
                 'email' => $validated['email'],
             ];
 

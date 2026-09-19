@@ -44,10 +44,10 @@ Parent Registration Status Update
     <h2 class="email-heading">Account Deactivated</h2>
     <p>Hello {{ $parent->full_name }},</p>
     <p>
-        Your parent account has been deactivated by your barangay administrator.
+        Your parent account has been deactivated by your Company Administrator.
         You cannot log in or use transport features while the account is inactive.
     </p>
-    <p>Please contact your barangay administrator if you need assistance or believe this was unexpected.</p>
+    <p>Please contact your Company Administrator if you need assistance or believe this was unexpected.</p>
 
 @elseif ($statusText === 'reactivated')
 

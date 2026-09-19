@@ -535,10 +535,10 @@
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
                 <div>
                     <div class="text-uppercase fw-semibold small mb-2" style="color: #1f5f3b; letter-spacing: .04em;">
-                        Barangay Admin Control Center
+                        Company Admin Control Center
                     </div>
                     <h1 class="display-6 fw-bold mb-3">
-                        Welcome back, {{ $adminUser?->name ?? 'Admin' }}
+                        Welcome back, {{ $adminUser?->display_name ?? 'Admin' }}
                     </h1>
                     <p class="text-muted fs-6 mb-0" style="max-width: 760px;">
                         Manage approvals, transport records, communications, and barangay service operations.
@@ -590,7 +590,7 @@
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3">
         <div>
             <h2 class="h4 fw-bold mb-1">Management Modules</h2>
-            <p class="text-muted mb-0">Open the main records and workflows for your barangay.</p>
+            <p class="text-muted mb-0">Open the main records and workflows for your Company.</p>
         </div>
     </div>
 
@@ -764,7 +764,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                         <div>
                             <h2 class="h5 fw-bold mb-1">Latest Announcements</h2>
-                            <p class="text-muted small mb-0">Active announcements for this barangay.</p>
+                            <p class="text-muted small mb-0">Active announcements for this Company.</p>
                         </div>
                         <a href="{{ route('admin.announcements.index') }}" class="btn btn-sm btn-outline-success rounded-pill px-3">
                             Manage

@@ -624,7 +624,7 @@ class AdminAnalyticsController extends Controller
 
         return view('admin.analytics.print', array_merge($analyticsData, [
             'admin' => $admin,
-            'barangayName' => $admin->barangay?->name ?? 'Assigned Barangay',
+            'barangayName' => $admin->barangay?->name ?? 'Assigned Company',
             'generatedAt' => now('Asia/Manila'),
         ]));
     }

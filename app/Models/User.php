@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Laravel\Sanctum\HasApiTokens;
 use App\Models\Barangay;
 use App\Notifications\ResetPasswordNotification;
+use App\Support\PersonalName;
 
 class User extends Authenticatable
 {
@@ -26,6 +27,10 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'suffix',
         'email',
         'password',
         'role',
@@ -78,6 +83,30 @@ class User extends Authenticatable
     {
         return $this->privacy_terms_accepted_at !== null
             && $this->privacy_terms_version === config('privacy.terms_version');
+    }
+
+    public function personalName(): ?PersonalName
+    {
+        if (!$this->first_name || !$this->last_name) {
+            return null;
+        }
+
+        return PersonalName::from(
+            $this->first_name,
+            $this->middle_name,
+            $this->last_name,
+            $this->suffix,
+        );
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->personalName()?->normal() ?? $this->name;
+    }
+
+    public function getFormalNameAttribute(): string
+    {
+        return $this->personalName()?->formal() ?? $this->name;
     }
 
     /**

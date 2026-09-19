@@ -31,7 +31,6 @@ let dashboardScrollAnimationFrame = null;
 let dashboardTouchMoveController = null;
 let dashboardOriginalHtmlOverflow = '';
 let dashboardOriginalBodyOverflow = '';
-let dashboardOriginalBodyWidth = '';
 
 const getDashboardScrollY = () => window.scrollY || document.documentElement.scrollTop || 0;
 
@@ -93,11 +92,9 @@ const getDashboardTargetTop = (targetElement, headerSelector, headerGap) => {
 const lockDashboardPageScroll = (offcanvasElement) => {
     dashboardOriginalHtmlOverflow = document.documentElement.style.overflow;
     dashboardOriginalBodyOverflow = document.body.style.overflow;
-    dashboardOriginalBodyWidth = document.body.style.width;
 
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    document.body.style.width = '100%';
 
     dashboardTouchMoveController = new AbortController();
 
@@ -125,7 +122,6 @@ const unlockDashboardPageScroll = () => {
 
     document.documentElement.style.overflow = dashboardOriginalHtmlOverflow;
     document.body.style.overflow = dashboardOriginalBodyOverflow;
-    document.body.style.width = dashboardOriginalBodyWidth;
 };
 
 document.addEventListener('show.bs.offcanvas', (event) => {

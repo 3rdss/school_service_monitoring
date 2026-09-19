@@ -73,10 +73,14 @@ class MobileDriverDashboardController extends Controller
             ->latest('id')
             ->get();
 
-        $visibleSchedules = Schedule::with('route')
-            ->where('barangay_id', $user->barangay_id)
-            ->orderBy('departure_time')
-            ->get();
+        $operationalRouteId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+        $visibleSchedules = $operationalRouteId
+            ? Schedule::with('route')
+                ->where('barangay_id', $user->barangay_id)
+                ->where('route_model_id', $operationalRouteId)
+                ->orderBy('departure_time')
+                ->get()
+            : collect();
 
         $tripDirectionSuggestion = $this->resolveTripDirectionSuggestion($driver, $user->barangay_id);
         $activeTripDirectionCorrectionAllowed = $activeTrip

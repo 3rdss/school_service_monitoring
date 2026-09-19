@@ -27,12 +27,12 @@ class MobileAdminDashboardController extends Controller
         $user = $request->user();
 
         if ($user->role !== 'admin') {
-            abort(403, 'Only barangay admin accounts can access this mobile endpoint.');
+            abort(403, 'Only Company Admin accounts can access this mobile endpoint.');
         }
 
         $barangayId = $user->barangay_id;
         if (!$barangayId) {
-            abort(403, 'Barangay admin accounts must belong to a barangay.');
+            abort(403, 'Company Admin accounts must belong to a Company.');
         }
 
         $barangay = Barangay::find($barangayId);
@@ -159,8 +159,8 @@ class MobileAdminDashboardController extends Controller
             'dashboard' => [
                 'role' => 'admin',
                 'can_view' => true,
-                'current_status' => 'Barangay Admin Control Center',
-                'status_message' => 'Barangay admin mobile dashboard data is available.',
+                'current_status' => 'Company Admin Control Center',
+                'status_message' => 'Company Admin mobile dashboard data is available.',
                 'barangay' => [
                     'id' => $barangay->id,
                     'name' => $barangay->name,

@@ -6,6 +6,7 @@ use App\Models\Barangay;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\NotificationEventService;
+use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +32,8 @@ class StudentRegistrationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizePersonalNameInput($request);
+
         $validated = $request->validate([
             'barangay_id' => [
                 'required',
@@ -39,7 +42,7 @@ class StudentRegistrationController extends Controller
                     ->where('is_test', false)
                     ->whereNull('deleted_at')),
             ],
-            'full_name' => 'required|string|max:255',
+            ...PersonalName::validationRules(),
             'email' => 'required|email|max:255|unique:users,email|unique:students,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
@@ -58,6 +61,14 @@ class StudentRegistrationController extends Controller
             'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
+
         $studentIdPhotoPath = null;
 
         if ($request->hasFile('student_id_photo')) {
@@ -65,9 +76,13 @@ class StudentRegistrationController extends Controller
         }
 
         try {
-            $student = DB::transaction(function () use ($validated, $studentIdPhotoPath): Student {
+            $student = DB::transaction(function () use ($validated, $studentIdPhotoPath, $fullName, $personalName): Student {
                 $user = User::create([
-                    'name' => $validated['full_name'],
+                    'name' => $fullName,
+                    'first_name' => $personalName->firstName,
+                    'middle_name' => $personalName->middleName,
+                    'last_name' => $personalName->lastName,
+                    'suffix' => $personalName->suffix,
                     'email' => $validated['email'],
                     'password' => Hash::make($validated['password']),
                     'role' => 'student',
@@ -84,7 +99,7 @@ class StudentRegistrationController extends Controller
                     'student_id_number' => $validated['student_id_number'],
                     'course' => $validated['course'],
                     'year_level' => $validated['year_level'],
-                    'full_name' => $validated['full_name'],
+                    'full_name' => $fullName,
                     'email' => $validated['email'],
                     'contact_number' => $validated['contact_number'] ?? null,
                     'student_id_photo' => $studentIdPhotoPath,
@@ -139,6 +154,8 @@ class StudentRegistrationController extends Controller
             ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
             : 'required|file|mimes:jpg,jpeg,png,pdf|max:5120';
 
+        $this->normalizePersonalNameInput($request);
+
         $validated = $request->validate([
             'barangay_id' => [
                 'required',
@@ -147,7 +164,7 @@ class StudentRegistrationController extends Controller
                     ->where('is_test', false)
                     ->whereNull('deleted_at')),
             ],
-            'full_name' => 'required|string|max:255',
+            ...PersonalName::validationRules(),
             'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number,' . $student->id],
@@ -163,40 +180,77 @@ class StudentRegistrationController extends Controller
             'student_id_photo.max' => 'The school proof must not exceed 5MB.',
         ]);
 
-        $studentIdPhotoPath = $student->student_id_photo;
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
+
+        $previousStudentIdPhotoPath = $student->student_id_photo;
+        $studentIdPhotoPath = $previousStudentIdPhotoPath;
+        $newStudentIdPhotoPath = null;
 
         if ($request->hasFile('student_id_photo')) {
-            if ($student->student_id_photo && Storage::disk('local')->exists($student->student_id_photo)) {
-                Storage::disk('local')->delete($student->student_id_photo);
-            }
-
-            $studentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+            $newStudentIdPhotoPath = $request->file('student_id_photo')->store('student_id_photos', 'local');
+            $studentIdPhotoPath = $newStudentIdPhotoPath;
         }
 
-        $user->update([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'barangay_id' => $validated['barangay_id'],
-            'contact_number' => $validated['contact_number'] ?? null,
-        ]);
+        try {
+            DB::transaction(function () use ($user, $student, $validated, $studentIdPhotoPath, $fullName, $personalName): void {
+                $user->update([
+                    'name' => $fullName,
+                    'first_name' => $personalName->firstName,
+                    'middle_name' => $personalName->middleName,
+                    'last_name' => $personalName->lastName,
+                    'suffix' => $personalName->suffix,
+                    'email' => $validated['email'],
+                    'barangay_id' => $validated['barangay_id'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                ]);
 
-        $student->update([
-            'barangay_id' => $validated['barangay_id'],
-            'student_id_number' => $validated['student_id_number'],
-            'course' => $validated['course'],
-            'year_level' => $validated['year_level'],
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'student_id_photo' => $studentIdPhotoPath,
-            'status' => 'pending',
-            'is_approved' => false,
-            'rejection_reason' => null,
-        ]);
+                $student->update([
+                    'barangay_id' => $validated['barangay_id'],
+                    'student_id_number' => $validated['student_id_number'],
+                    'course' => $validated['course'],
+                    'year_level' => $validated['year_level'],
+                    'full_name' => $fullName,
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'student_id_photo' => $studentIdPhotoPath,
+                    'status' => 'pending',
+                    'is_approved' => false,
+                    'rejection_reason' => null,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($newStudentIdPhotoPath && Storage::disk('local')->exists($newStudentIdPhotoPath)) {
+                Storage::disk('local')->delete($newStudentIdPhotoPath);
+            }
+
+            throw $exception;
+        }
+
+        if ($newStudentIdPhotoPath
+            && $previousStudentIdPhotoPath
+            && Storage::disk('local')->exists($previousStudentIdPhotoPath)) {
+            Storage::disk('local')->delete($previousStudentIdPhotoPath);
+        }
 
         return redirect()
             ->route('student.dashboard')
             ->with('success', 'Student registration updated successfully. Your status is now pending review.');
+    }
+
+    private function normalizePersonalNameInput(Request $request): void
+    {
+        $request->merge([
+            'first_name' => PersonalName::normalizeInput($request->input('first_name')),
+            'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
+            'last_name' => PersonalName::normalizeInput($request->input('last_name')),
+            'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+        ]);
     }
 
     private function notifyBarangayAdminsOfNewStudentRegistration(Student $student): void

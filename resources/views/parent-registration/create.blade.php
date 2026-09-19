@@ -249,7 +249,7 @@
                 @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-mark', 'alt' => ''])
                 <div>
                     <div class="fw-bold">School Service Monitoring</div>
-                    <div class="small text-muted">Barangay transport registration</div>
+                    <div class="small text-muted">Company transport registration</div>
                 </div>
             </div>
             <a href="{{ url('/') }}" class="btn btn-outline-success rounded-pill px-4">
@@ -297,10 +297,10 @@
                     <section class="section-panel p-4 mb-4">
                         <div class="section-title mb-3">Parent Information</div>
                         <div class="row g-3">
-                            <div class="col-md-6">
-                                <label for="barangay_id" class="form-label fw-semibold">Barangay</label>
+                            <div class="col-12">
+                                <label for="barangay_id" class="form-label fw-semibold">Company</label>
                                 <select name="barangay_id" id="barangay_id" class="form-select form-select-lg" required>
-                                    <option value="">-- Select Barangay --</option>
+                                    <option value="">-- Select Company --</option>
                                     @foreach ($barangays as $barangay)
                                         <option value="{{ $barangay->id }}" {{ old('barangay_id') == $barangay->id ? 'selected' : '' }}>
                                             {{ $barangay->name }}
@@ -309,20 +309,75 @@
                                 </select>
                             </div>
 
-                            <div class="col-md-6">
-                                <label for="full_name" class="form-label fw-semibold">Full Name</label>
+                            <div class="col-12 col-md-6 col-xl-4">
+                                <label for="first_name" class="form-label fw-semibold">First Name</label>
                                 <input
                                     type="text"
-                                    name="full_name"
-                                    id="full_name"
-                                    class="form-control form-control-lg"
-                                    value="{{ old('full_name') }}"
-                                    placeholder="Juan Dela Cruz"
+                                    name="first_name"
+                                    id="first_name"
+                                    class="form-control form-control-lg @error('first_name') is-invalid @enderror"
+                                    value="{{ old('first_name') }}"
+                                    autocomplete="given-name"
+                                    aria-describedby="first_name_error"
                                     required
                                 >
+                                @error('first_name')
+                                    <div id="first_name_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-12 col-md-6 col-xl-3">
+                                <label for="middle_name" class="form-label fw-semibold">Middle Name <span class="text-muted fw-normal">(Optional)</span></label>
+                                <input
+                                    type="text"
+                                    name="middle_name"
+                                    id="middle_name"
+                                    class="form-control form-control-lg @error('middle_name') is-invalid @enderror"
+                                    value="{{ old('middle_name') }}"
+                                    autocomplete="additional-name"
+                                    aria-describedby="middle_name_help middle_name_error"
+                                >
+                                @error('middle_name')
+                                    <div id="middle_name_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                                <div id="middle_name_help" class="form-text">Full middle name or initial, for example C.</div>
+                            </div>
+
+                            <div class="col-12 col-md-8 col-xl-3">
+                                <label for="last_name" class="form-label fw-semibold">Last Name</label>
+                                <input
+                                    type="text"
+                                    name="last_name"
+                                    id="last_name"
+                                    class="form-control form-control-lg @error('last_name') is-invalid @enderror"
+                                    value="{{ old('last_name') }}"
+                                    autocomplete="family-name"
+                                    aria-describedby="last_name_error"
+                                    required
+                                >
+                                @error('last_name')
+                                    <div id="last_name_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12 col-md-4 col-xl-2">
+                                <label for="suffix" class="form-label fw-semibold">Suffix <span class="text-muted fw-normal">(Optional)</span></label>
+                                <input
+                                    type="text"
+                                    name="suffix"
+                                    id="suffix"
+                                    class="form-control form-control-lg @error('suffix') is-invalid @enderror"
+                                    value="{{ old('suffix') }}"
+                                    placeholder="Jr., Sr., II, III"
+                                    autocomplete="honorific-suffix"
+                                    aria-describedby="suffix_error"
+                                >
+                                @error('suffix')
+                                    <div id="suffix_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12">
                                 <label for="contact_number" class="form-label fw-semibold">Contact Number</label>
                                 <input
                                     type="text"
@@ -343,10 +398,10 @@
                                 <div class="guidance-panel p-3 p-lg-4">
                                     <div class="fw-bold text-success mb-2">Guardian Access</div>
                                     <p class="small text-muted mb-2">
-                                        This account will be linked to a registered student and reviewed by the barangay admin.
+                                        This account will be linked to a registered student and reviewed by the Company Admin.
                                     </p>
                                     <ul class="small text-muted mb-0 ps-3">
-                                        <li>Use the same barangay as the linked student.</li>
+                                        <li>Select the same Company as the linked student.</li>
                                         <li>Make sure the student ID number matches the student record.</li>
                                         <li>Approved parent accounts receive read-only transport updates.</li>
                                     </ul>

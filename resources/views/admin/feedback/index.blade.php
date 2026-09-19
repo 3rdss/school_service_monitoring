@@ -85,7 +85,7 @@
                     <div>
                         <div class="feedback-admin-eyebrow mb-1">Student Reports</div>
                         <h1 class="h2 fw-bold mb-1">Student Feedback</h1>
-                        <p class="text-muted mb-0">Review and update feedback submitted within your barangay.</p>
+                        <p class="text-muted mb-0">Review and update feedback submitted within your Company.</p>
                     </div>
                 </div>
 

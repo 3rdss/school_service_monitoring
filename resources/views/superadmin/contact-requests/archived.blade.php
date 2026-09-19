@@ -17,6 +17,7 @@
 
         body {
             min-height: 100vh;
+            padding-top: 73px;
             background:
                 radial-gradient(circle at top right, rgba(244, 197, 66, .12), transparent 32rem),
                 linear-gradient(135deg, var(--owner-navy), var(--owner-navy-soft));
@@ -24,12 +25,11 @@
         }
 
         .owner-nav {
-            background: rgba(17, 24, 39, .96);
-            border-bottom: 1px solid rgba(244, 197, 66, .22);
+            display: none;
         }
 
         .owner-mobile-header {
-            display: none;
+            display: flex;
             position: fixed;
             top: 0;
             left: 0;
@@ -37,12 +37,22 @@
             height: 73px;
             z-index: 1030;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             gap: 1rem;
             padding: 0 1rem;
             color: #ffffff;
             background: linear-gradient(135deg, #0f172a, #172033);
             box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .22);
+        }
+
+        .owner-header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1320px;
+            padding: 0 .75rem;
+            margin: 0 auto;
         }
 
         .owner-mobile-menu-toggle {
@@ -84,6 +94,7 @@
             color: #111827;
             background: var(--owner-gold);
             font-weight: 800;
+            text-decoration: none;
         }
 
         .owner-menu-offcanvas {
@@ -184,18 +195,6 @@
         }
 
         @media (max-width: 767.98px) {
-            body {
-                padding-top: 73px !important;
-            }
-
-            .owner-nav {
-                display: none !important;
-            }
-
-            .owner-mobile-header {
-                display: flex;
-            }
-
             .archive-link-btn {
                 width: 100%;
             }
@@ -223,6 +222,7 @@
     </nav>
 
     <header class="owner-mobile-header">
+        <div class="owner-header-inner">
         <div class="d-flex align-items-center gap-3 min-w-0">
             <button
                 class="btn owner-mobile-menu-toggle p-0"
@@ -242,13 +242,15 @@
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <div class="owner-mobile-avatar" aria-hidden="true">
-            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+        <a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open Profile Settings">
+            {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
+        </a>
         </div>
     </header>
 
     <div
         class="offcanvas offcanvas-start owner-menu-offcanvas"
+        data-bs-scroll="true"
         tabindex="-1"
         id="ownerArchivedContactMobileMenu"
         aria-labelledby="ownerArchivedContactMobileMenuLabel"
@@ -265,7 +267,7 @@
         </div>
 
         <div class="offcanvas-body d-flex flex-column pt-3">
-            <nav class="d-grid gap-2" aria-label="Super admin mobile navigation">
+            <nav class="d-grid gap-2" aria-label="Super admin navigation">
                 <div class="owner-menu-section-label">Modules</div>
                 <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link">Dashboard</a>
                 <a href="{{ route('superadmin.management') }}" class="owner-menu-link">Management</a>

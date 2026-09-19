@@ -223,6 +223,72 @@ it('returns the authenticated mobile user payload from me', function () {
         ->assertJsonMissingPath('user.remember_token');
 });
 
+it('additively returns structured name components while preserving legacy name keys', function () {
+    $barangay = mobileAuthBarangay();
+    $user = mobileAuthUser('student', $barangay->id, [
+        'name' => 'María C. De la Cruz Jr.',
+        'first_name' => 'María',
+        'middle_name' => 'C.',
+        'last_name' => 'De la Cruz',
+        'suffix' => 'Jr.',
+        'email' => 'mobile-structured-name@example.test',
+    ]);
+    $student = mobileAuthStudent($barangay->id, $user->id, [
+        'full_name' => 'María C. De la Cruz Jr.',
+    ]);
+
+    $response = $this->postJson('/api/mobile/login', [
+        'email' => 'mobile-structured-name@example.test',
+        'password' => 'password',
+    ]);
+
+    $response->assertOk()
+        ->assertJsonPath('user.name', 'María C. De la Cruz Jr.')
+        ->assertJsonPath('user.first_name', 'María')
+        ->assertJsonPath('user.middle_name', 'C.')
+        ->assertJsonPath('user.last_name', 'De la Cruz')
+        ->assertJsonPath('user.suffix', 'Jr.')
+        ->assertJsonPath('profile.full_name', 'María C. De la Cruz Jr.');
+
+    $token = $response->json('token');
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/me')
+        ->assertOk()
+        ->assertJsonPath('user.name', 'María C. De la Cruz Jr.')
+        ->assertJsonPath('user.first_name', 'María')
+        ->assertJsonPath('user.middle_name', 'C.')
+        ->assertJsonPath('user.last_name', 'De la Cruz')
+        ->assertJsonPath('user.suffix', 'Jr.')
+        ->assertJsonPath('profile.id', $student->id)
+        ->assertJsonPath('profile.full_name', 'María C. De la Cruz Jr.');
+});
+
+it('returns null structured components for a legacy account without changing its name', function () {
+    $barangay = mobileAuthBarangay();
+    $user = mobileAuthUser('student', $barangay->id, [
+        'name' => 'Existing Legacy Mobile Account',
+        'first_name' => null,
+        'middle_name' => null,
+        'last_name' => null,
+        'suffix' => null,
+    ]);
+    mobileAuthStudent($barangay->id, $user->id, [
+        'full_name' => 'Existing Legacy Mobile Account',
+    ]);
+    $token = $user->createToken('legacy-test-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/me')
+        ->assertOk()
+        ->assertJsonPath('user.name', 'Existing Legacy Mobile Account')
+        ->assertJsonPath('user.first_name', null)
+        ->assertJsonPath('user.middle_name', null)
+        ->assertJsonPath('user.last_name', null)
+        ->assertJsonPath('user.suffix', null)
+        ->assertJsonPath('profile.full_name', 'Existing Legacy Mobile Account');
+});
+
 it('revokes only the current mobile token on logout', function () {
     $barangay = mobileAuthBarangay();
     $user = mobileAuthUser('student', $barangay->id, [

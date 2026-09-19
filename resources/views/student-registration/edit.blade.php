@@ -11,7 +11,7 @@
 
     <div class="container py-5">
         <div class="row justify-content-center">
-            <div class="col-lg-7 col-md-9">
+            <div class="col-xl-10 col-lg-11">
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-4 p-md-5">
                         <div class="text-center mb-4">
@@ -48,7 +48,7 @@
                             @method('PUT')
 
                             <div class="mb-3">
-                                <label for="barangay_id" class="form-label">Barangay</label>
+                                <label for="barangay_id" class="form-label">Company</label>
                                 <select name="barangay_id" id="barangay_id" class="form-select" required>
                                     @foreach ($barangays as $barangay)
                                         <option value="{{ $barangay->id }}" {{ old('barangay_id', $student->barangay_id) == $barangay->id ? 'selected' : '' }}>
@@ -58,9 +58,48 @@
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="full_name" class="form-label">Full Name</label>
-                                <input type="text" name="full_name" id="full_name" class="form-control" value="{{ old('full_name', $student->full_name) }}" required>
+                            @if (! $student->user?->personalName())
+                                <div class="alert alert-info" role="status">
+                                    <div class="fw-semibold">Existing name on your registration</div>
+                                    <div>{{ $student->full_name }}</div>
+                                    <div class="small mt-1">For accuracy, enter your name in the separate fields below. The existing name was not split automatically.</div>
+                                </div>
+                            @endif
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <label for="first_name" class="form-label">First Name</label>
+                                    <input type="text" name="first_name" id="first_name" class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name', $student->user?->first_name) }}" autocomplete="given-name" aria-describedby="first_name_error" required>
+                                    @error('first_name')
+                                        <div id="first_name_error" class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <label for="middle_name" class="form-label">Middle Name <span class="text-muted">(Optional)</span></label>
+                                    <input type="text" name="middle_name" id="middle_name" class="form-control @error('middle_name') is-invalid @enderror" value="{{ old('middle_name', $student->user?->middle_name) }}" autocomplete="additional-name" aria-describedby="middle_name_help middle_name_error">
+                                    @error('middle_name')
+                                        <div id="middle_name_error" class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                    <div id="middle_name_help" class="form-text">Full middle name or initial, for example C.</div>
+                                </div>
+
+                                <div class="col-12 col-md-8 col-xl-3">
+                                    <label for="last_name" class="form-label">Last Name</label>
+                                    <input type="text" name="last_name" id="last_name" class="form-control @error('last_name') is-invalid @enderror" value="{{ old('last_name', $student->user?->last_name) }}" autocomplete="family-name" aria-describedby="last_name_error" required>
+                                    @error('last_name')
+                                        <div id="last_name_error" class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-md-4 col-xl-2">
+                                    <label for="suffix" class="form-label">Suffix <span class="text-muted">(Optional)</span></label>
+                                    <input type="text" name="suffix" id="suffix" class="form-control @error('suffix') is-invalid @enderror" value="{{ old('suffix', $student->user?->suffix) }}" placeholder="Jr., Sr., II, III" autocomplete="honorific-suffix" aria-describedby="suffix_error">
+                                    @error('suffix')
+                                        <div id="suffix_error" class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
                             </div>
 
                             <div class="mb-3">
@@ -101,8 +140,8 @@
                                 <label class="form-label">Current School Proof File</label>
                                 <div>
                                     @if ($student->student_id_photo)
-                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-primary btn-sm">
-                                            View Current File
+                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm d-inline-flex align-items-center">
+                                            <svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View Current School Proof
                                         </a>
                                         <div class="mt-1">
                                             <small class="text-muted">{{ basename($student->student_id_photo) }}</small>

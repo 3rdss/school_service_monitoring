@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,10 +35,11 @@ class ReviewerAccountController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $admin = $this->authorizedTestAdmin($request);
+        $this->normalizePersonalNameInput($request);
 
         $validated = $request->validate([
             'account_type' => ['required', Rule::in(['student', 'parent'])],
-            'full_name' => ['required', 'string', 'max:255'],
+            ...PersonalName::validationRules(),
             'email' => [
                 'required',
                 'email',
@@ -63,6 +65,14 @@ class ReviewerAccountController extends Controller
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
         ]);
+
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
 
         $student = null;
         if ($validated['account_type'] === 'parent') {
@@ -92,9 +102,13 @@ class ReviewerAccountController extends Controller
             }
         }
 
-        DB::transaction(function () use ($admin, $validated, $student): void {
+        DB::transaction(function () use ($admin, $validated, $student, $personalName, $fullName): void {
             $user = User::create([
-                'name' => $validated['full_name'],
+                'name' => $fullName,
+                'first_name' => $personalName->firstName,
+                'middle_name' => $personalName->middleName,
+                'last_name' => $personalName->lastName,
+                'suffix' => $personalName->suffix,
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
                 'role' => $validated['account_type'],
@@ -114,7 +128,7 @@ class ReviewerAccountController extends Controller
                     'student_id_number' => $validated['student_id_number'],
                     'course' => $validated['course'],
                     'year_level' => $validated['year_level'],
-                    'full_name' => $validated['full_name'],
+                    'full_name' => $fullName,
                     'email' => $validated['email'],
                     'contact_number' => $validated['contact_number'],
                     'student_id_photo' => null,
@@ -137,7 +151,7 @@ class ReviewerAccountController extends Controller
             $parent = ParentModel::create([
                 'user_id' => $user->id,
                 'barangay_id' => $admin->barangay_id,
-                'full_name' => $validated['full_name'],
+                'full_name' => $fullName,
                 'email' => $validated['email'],
                 'contact_number' => $validated['contact_number'],
                 'student_id_number' => $student->student_id_number,
@@ -168,8 +182,18 @@ class ReviewerAccountController extends Controller
         $admin = $request->user();
         $admin->loadMissing('barangay');
 
-        abort_unless($admin->barangay?->is_test === true, 403, 'Reviewer accounts can only be provisioned inside a test barangay.');
+        abort_unless($admin->barangay?->is_test === true, 403, 'Reviewer accounts can only be provisioned inside a Reviewer Test Company.');
 
         return $admin;
+    }
+
+    private function normalizePersonalNameInput(Request $request): void
+    {
+        $request->merge([
+            'first_name' => PersonalName::normalizeInput($request->input('first_name')),
+            'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
+            'last_name' => PersonalName::normalizeInput($request->input('last_name')),
+            'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+        ]);
     }
 }

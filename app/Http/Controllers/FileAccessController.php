@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ParentModel;
 use App\Models\Student;
+use App\Models\Driver;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -60,5 +61,29 @@ class FileAccessController extends Controller
         }
 
         abort(403, 'Unauthorized access to parent proof document.');
+    }
+
+    public function driverLicense(Driver $driver): BinaryFileResponse
+    {
+        $user = Auth::user();
+
+        if (
+            $user->role === 'admin' && $user->barangay_id === $driver->barangay_id
+        ) {
+            if (!$driver->license_document || !Storage::disk('local')->exists($driver->license_document)) {
+                abort(404, 'Driver license document not found.');
+            }
+
+            return response()->file(
+                Storage::disk('local')->path($driver->license_document),
+                [
+                    'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                    'Pragma' => 'no-cache',
+                    'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                ]
+            );
+        }
+
+        abort(403, 'Unauthorized access to driver license document.');
     }
 }

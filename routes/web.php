@@ -11,6 +11,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentDashboardController;
 use App\Http\Controllers\StudentRegistrationController;
 use App\Http\Controllers\SuperAdmin\BarangayAdminManagementController;
+use App\Http\Controllers\SuperAdmin\PsgcController;
 use App\Http\Controllers\FcmTokenController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\FileAccessController;
@@ -92,12 +93,31 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
     Route::get('/files/parent-proof/{parent}', [FileAccessController::class, 'parentProof'])
         ->name('files.parent-proof');
 
+    Route::get('/files/driver-license/{driver}', [FileAccessController::class, 'driverLicense'])
+        ->name('files.driver-license');
+
     Route::middleware(['role:super_admin'])->prefix('superadmin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'superAdminDashboard'])
             ->name('superadmin.dashboard');
 
         Route::get('/management', [BarangayAdminManagementController::class, 'index'])
             ->name('superadmin.management');
+
+        Route::get('/management/companies', [BarangayAdminManagementController::class, 'companies'])
+            ->name('superadmin.management.companies');
+
+        Route::get('/management/company-admins', [BarangayAdminManagementController::class, 'admins'])
+            ->name('superadmin.management.admins');
+
+        Route::get('/management/archives', [BarangayAdminManagementController::class, 'archives'])
+            ->name('superadmin.management.archives');
+
+        Route::get('/management/maintenance', [BarangayAdminManagementController::class, 'maintenance'])
+            ->name('superadmin.management.maintenance');
+
+        Route::get('/geography/provinces', [PsgcController::class, 'provinces'])->name('superadmin.geography.provinces');
+        Route::get('/geography/localities', [PsgcController::class, 'localities'])->name('superadmin.geography.localities');
+        Route::get('/geography/barangays', [PsgcController::class, 'barangays'])->name('superadmin.geography.barangays');
 
         Route::get('/barangays/{barangay}/summary', [DashboardController::class, 'superAdminBarangaySummary'])
             ->name('superadmin.barangays.summary');
@@ -211,6 +231,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::put('/drivers/{driver}', [DriverManagementController::class, 'update'])
             ->name('admin.drivers.update');
+
+        Route::patch('/drivers/{driver}/status', [DriverManagementController::class, 'toggleStatus'])
+            ->name('admin.drivers.toggle-status');
 
         Route::delete('/drivers/{driver}', [DriverManagementController::class, 'destroy'])
             ->name('admin.drivers.destroy');

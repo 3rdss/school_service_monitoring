@@ -11,7 +11,7 @@ The signed form and current Laravel repository were compared directly. The task 
 
 This is a major revision, but it is technically possible. It does **not** require replacing Laravel, Blade, Bootstrap, MySQL, Firestore, Firebase Auth, FCM, or Flutter with new core technologies. The existing stack can support the work. A maintained Philippine geographic dataset/package may be added for cascading addresses, and secure private file handling is needed for license/franchise documents, but those are extensions of the present architecture.
 
-A safe, production-quality completion of every major item in one week is not a credible promise for one developer because Company tenancy and structured-name migration affect the database, authorization, APIs, web UI, mobile UI, reports, notifications, tests, and existing production data. One week can produce a defensible prioritized revision if schema decisions are frozen immediately, work is done in small tested migrations, and paper/testing responsibilities run in parallel. Do not rush Company/name migrations without backups and backfill review.
+A safe, production-quality completion of every major item in one week is not a credible promise for one developer. One week can produce a defensible prioritized revision if each item uses the smallest implementation supported by the signed wording, work is done in tested increments, and paper/testing responsibilities run in parallel. Follow `revision-implementation-guardrails.md`; do not turn terminology corrections into speculative database-wide migrations.
 
 ## Current implementation audit
 
@@ -19,7 +19,7 @@ Status meanings: **Existing** = already substantially present; **Partial** = use
 
 | ID | Audited status | Current evidence and remaining system work |
 | --- | --- | --- |
-| SYS-MAJ-01 Company vs Barangay | Missing / highest risk | The tenant and authorization model still relies heavily on `barangay_id`; no `companies` domain was found. Add Company without removing genuine geographic Barangay data. |
+| SYS-MAJ-01 Company vs Barangay | Partial / moderate | Correct provider-facing UI/business wording to Company and retain Barangay for geographic locations. Existing `barangay_id` keys may remain as legacy internal ownership identifiers; a new Company-tenancy schema is not required by the signed wording. |
 | SYS-MAJ-02 Structured names | Missing / highest risk | `users.name` and `full_name` remain widely used by students, parents, drivers, logs, emails, APIs, views, and tests. Requires migration/backfill and compatibility accessors during transition. |
 | SYS-MAJ-03 Address and scoped dropdowns | Partial | Driver bus assignment already uses a same-Barangay Bus dropdown. No authoritative cascading Region/Province/City-or-Municipality/Barangay model was found. |
 | SYS-MAJ-04 Verified direct QR boarding | Partial | Student approval, active-account, active-trip, QR validity, scope, and duplicate-boarding checks exist. QR scanning still previews details and requires a second confirmation before writing the boarding log. |
@@ -42,8 +42,8 @@ Status meanings: **Existing** = already substantially present; **Partial** = use
 
 This ordering is for risk control, not a promise that every item will be production-complete in seven days.
 
-1. **Day 1: freeze definitions and backups.** Confirm Company fields, whether one Company may serve several Barangays, the franchise/authorization type, the name format, and the geographic dataset. Back up the production database and establish migration rollback/backfill checks.
-2. **Days 1-3: database/domain foundation.** Add Company tenancy with compatibility migration, then structured names with safe backfill. Keep temporary compatibility accessors so stable screens are not broken all at once.
+1. **Day 1: freeze definitions and backups.** Confirm visible Company information, the franchise/authorization type, the name format, and the geographic dataset. Preserve the existing ownership model unless a signed behavior cannot be implemented safely without schema state.
+2. **Days 1-2: visible consistency and validation.** Correct provider-facing Company terminology, retain geographic Barangay wording, and implement the smallest structured-name/validation compatibility changes.
 3. **Days 3-4: signed workflow gaps.** Implement direct authorized QR boarding, persisted Wait Request expiry/countdown, and private Driver license upload. These are more defensible within the deadline than an under-secured chat system.
 4. **Days 4-5: management UI.** Add per-Student consolidated details/activity and separate trips table; split displayed dates/times; change Driver actions to accessible icons; finish consistent validation and duplicate errors.
 5. **Days 5-6: evidence and reporting.** Extend event instrumentation and Company-scoped operational reports. Start/export the actual one-month evidence dataset; do not fabricate counts or claim a month of testing before it occurs.
@@ -85,13 +85,13 @@ This file is the persistent, system-only checklist for the signed major revision
 
 **Required result:**
 
-- Introduce Company as the transportation-service provider or tenant.
+- Present Company consistently as the transportation-service provider in UI, account details, and reports.
 - Keep Barangay only as a geographic address, service area, or pickup-area concept where it is genuinely geographic.
-- Re-scope Company-owned administrators, drivers, buses, routes, schedules, students, trips, logs, reports, notifications, and related records without weakening ownership restrictions.
+- Preserve the existing tested ownership restrictions. Legacy `barangay_id` table/column names may remain internal compatibility keys when one existing provider scope maps to one Company.
 - Display appropriate Company details in Super Admin, Company Admin, account, operational, and report views.
-- Migrate existing records safely; do not perform a blind text replacement of `barangay` with `company`.
+- Do not perform a blind text replacement of `barangay` with `company`, and do not add duplicate Company foreign keys across every table unless a real multi-company requirement is confirmed.
 
-**Current-system note:** The existing authorization and data model are heavily based on `barangay_id`, including same-Barangay filtering and Firestore paths. This is a cross-system migration.
+**Current-system note:** The existing authorization and data model use `barangay_id` as the established provider-scope key. Retain it internally for stability and correct only the visible/domain meaning: Company for the provider, Barangay for geographic data.
 
 ### SYS-MAJ-02 - Normalize personal names across the full system
 
@@ -297,18 +297,7 @@ These must not be treated as mandatory signed requirements unless the owner/advi
 
 ## Recommended implementation order
 
-1. Freeze the Company-versus-geographic-Barangay domain definitions and the required franchise/authorization type.
-2. Design migrations and rollback/backfill plans for Company and structured names.
-3. Implement Company scoping and authorization before dependent UI revisions.
-4. Implement structured names and standardized account validation.
-5. Implement geographic address and scoped Bus dropdowns.
-6. Update verified Student and direct authorized boarding workflow.
-7. Implement persisted Wait Request expiry/countdown.
-8. Implement typed Wait Request messaging.
-9. Extend Company logs, operational metrics, and reports.
-10. Add secure Driver license upload and confirmed franchise records.
-11. Reorganize Student/account screens and apply icons, modals, and detail reduction.
-12. Complete Laravel, API, Flutter, privacy/security, concurrency, and regression testing for each changed module.
+The authoritative dependency-aware sequence is maintained in `docs/project-context/canonical-revision-execution-plan.md`. Follow it without skipping: finish structured names/account validation; geographic address and authorized Bus dropdowns; direct QR boarding; combined Wait Request timer and typed messaging; Student activity/history; logs/reports/metrics; confirmed franchise/authorization; cross-module security/consistency; Flutter mirroring; final evidence/paper synchronization. Complete each module's directly related UI/UX and verification in the same step.
 
 ## Implementation gate
 

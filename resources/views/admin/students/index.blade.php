@@ -39,7 +39,7 @@
                     <div>
                         <div class="text-uppercase small fw-bold text-success mb-1">Registration Review</div>
                         <h1 class="h3 fw-bold mb-2">Student Management</h1>
-                        <p class="text-muted mb-0">Review student registrations and supporting school information for your barangay.</p>
+                        <p class="text-muted mb-0">Review student registrations and supporting school information for your Company.</p>
                     </div>
                 </div>
                 <div class="d-flex flex-column flex-sm-row gap-2">
@@ -93,7 +93,7 @@
                             <tr>
                                 <td data-label="Student">
                                     <div>
-                                        <div class="fw-bold">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
+                                        <div class="fw-bold">{{ $student->full_name }}</div>
                                         <div class="small text-muted">Record #{{ $student->id }}</div>
                                     </div>
                                 </td>
@@ -119,7 +119,7 @@
                                             <div class="registration-review-file-name small text-muted mb-2" title="{{ basename($student->student_id_photo) }}">
                                                 {{ basename($student->student_id_photo) }}
                                             </div>
-                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">View File</a>
+                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>
                                         @else
                                             <span class="small text-muted">No file uploaded</span>
                                         @endif
@@ -176,7 +176,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="registration-review-empty">No student registrations found for this barangay.</td></tr>
+                            <tr><td colspan="6" class="registration-review-empty">No student registrations found for this Company.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -192,7 +192,7 @@
                                     <div class="modal-header">
                                         <div>
                                             <div class="small text-danger fw-bold text-uppercase mb-1">Reject Registration</div>
-                                            <h2 class="modal-title h5 fw-bold" id="rejectStudentTitle{{ $student->id }}">{{ \Illuminate\Support\Str::title($student->full_name) }}</h2>
+                                            <h2 class="modal-title h5 fw-bold" id="rejectStudentTitle{{ $student->id }}">{{ $student->full_name }}</h2>
                                         </div>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                     </div>
@@ -223,7 +223,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <p class="mb-2">Deactivate <strong>{{ \Illuminate\Support\Str::title($student->full_name) }}</strong>?</p>
+                                            <p class="mb-2">Deactivate <strong>{{ $student->full_name }}</strong>?</p>
                                             <p class="small text-muted mb-0">Login access, active QR tokens, device notifications, and current waiting actions will stop. Registration and historical records will remain.</p>
                                         </div>
                                         <div class="modal-footer">
@@ -245,7 +245,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <p class="mb-2">Restore login access for <strong>{{ \Illuminate\Support\Str::title($student->full_name) }}</strong>?</p>
+                                            <p class="mb-2">Restore login access for <strong>{{ $student->full_name }}</strong>?</p>
                                             <p class="small text-muted mb-0">The Student can log in again. A new session, device registration, QR token, or waiting action must be created normally.</p>
                                         </div>
                                         <div class="modal-footer">

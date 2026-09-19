@@ -9,7 +9,7 @@
             <div>
                 <div class="admin-live-eyebrow mb-1">Live Operations</div>
                 <h1 class="h2 fw-bold mb-1">Live Bus Monitoring</h1>
-                <p class="text-muted mb-0">Select a barangay bus to view its latest trip and map position.</p>
+                <p class="text-muted mb-0">Select a Company bus to view its latest trip and map position.</p>
             </div>
         </div>
 
@@ -34,7 +34,7 @@
         <div class="card-body p-4">
             <div class="admin-live-eyebrow mb-1">Bus Selection</div>
             <h2 class="h5 fw-bold mb-1">Choose a bus</h2>
-            <p class="text-muted small mb-3">Only buses assigned to your barangay are shown.</p>
+            <p class="text-muted small mb-3">Only buses assigned to your Company are shown.</p>
 
             <form method="GET" action="{{ route('admin.live-monitoring.index') }}" id="adminBusSelectionForm">
                 <div class="row g-3 align-items-end">
@@ -46,10 +46,10 @@
                             class="form-select"
                             onchange="document.getElementById('adminBusSelectionForm').submit();"
                         >
-                            <option value="">Select Bus</option>
+                            <option value="">{{ $availableBuses->isEmpty() ? 'No buses are available for this Company' : 'Select Bus' }}</option>
                             @foreach ($availableBuses as $bus)
                                 <option value="{{ $bus->id }}" {{ request('bus_id') == $bus->id ? 'selected' : '' }}>
-                                    {{ $bus->bus_name }}
+                                    {{ $bus->bus_name }} ({{ $bus->plate_number }})
                                     @if ($bus->route)
                                         — Route: {{ $bus->route->route_name }}
                                     @endif
@@ -61,7 +61,7 @@
 
                     <div class="col-lg-4">
                         <div class="text-muted small">
-                            Only buses from your barangay are shown here.
+                            Only buses from your Company are shown here.
                         </div>
                     </div>
                 </div>
@@ -71,7 +71,7 @@
 
     @if (!$selectedBus && request('bus_id'))
         <div class="alert alert-warning shadow-sm">
-            The selected bus was not found in your barangay.
+            The selected bus was not found in your Company.
         </div>
     @endif
 
@@ -212,7 +212,7 @@
                 </div>
 
                 <div class="alert alert-secondary mt-3 mb-0" id="adminLiveReadStatusMessage">
-                    Preparing Firebase read-only admin listener...
+                    Loading live monitoring...
                 </div>
             </div>
         </div>
@@ -1025,7 +1025,7 @@
                 buildMap(googleMaps);
 
                 adminLiveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
-                adminLiveReadStatusMessage.textContent = 'Requesting Firebase custom token...';
+                adminLiveReadStatusMessage.textContent = 'Connecting to live monitoring...';
 
                 const response = await fetch(@json(route('firebase.custom-token')), {
                     method: 'POST',
@@ -1061,12 +1061,12 @@
                 const db = getFirestore(app);
 
                 adminLiveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
-                adminLiveReadStatusMessage.textContent = 'Signing in to Firebase for admin read-only monitoring...';
+                adminLiveReadStatusMessage.textContent = 'Connecting to live monitoring...';
 
                 await signInWithCustomToken(auth, customToken);
 
-                adminLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                adminLiveReadStatusMessage.textContent = 'Firebase read-only admin monitoring connected.';
+                adminLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0 d-none';
+                adminLiveReadStatusMessage.textContent = '';
 
                 const liveBusDocRef = doc(
                     db,
@@ -1087,7 +1087,7 @@
                         adminLiveLastUpdated.textContent = '—';
 
                         adminLiveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
-                        adminLiveReadStatusMessage.textContent = 'No live Firestore bus document found for the selected bus yet.';
+                        adminLiveReadStatusMessage.textContent = 'No live location is available for the selected Bus yet.';
                         return;
                     }
 
@@ -1124,11 +1124,12 @@
                     refreshLocationFreshness();
                 }, function () {
                     adminLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
-                    adminLiveReadStatusMessage.textContent = 'Live Firestore listener failed. Check Firebase auth/rules/config.';
+                    adminLiveReadStatusMessage.textContent = 'Live monitoring is temporarily unavailable. Please try again.';
                 });
             } catch (error) {
+                console.error('Live monitoring setup error:', error);
                 adminLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
-                adminLiveReadStatusMessage.textContent = error.message;
+                adminLiveReadStatusMessage.textContent = 'Live monitoring is temporarily unavailable. Please try again.';
             }
         });
     </script>

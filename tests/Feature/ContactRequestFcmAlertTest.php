@@ -16,7 +16,7 @@ it('hides the public contact request UI and blocks direct submissions when disab
         ->assertOk()
         ->assertDontSee('Contact Us')
         ->assertDontSee('Send Contact Request')
-        ->assertDontSee('Want to manage your barangay school service?')
+        ->assertDontSee('Want to manage your school transport Company?')
         ->assertDontSee('Contact for barangay access');
 
     $this->post(route('contact-requests.store'), validContactRequestPayload())
@@ -32,7 +32,7 @@ it('shows the public contact request UI when enabled', function () {
         ->assertOk()
         ->assertSee('Contact Us')
         ->assertSee('Send Contact Request')
-        ->assertSee('Want to manage your barangay school service?')
+        ->assertSee('Want to manage your school transport Company?')
         ->assertSee('Contact for barangay access');
 });
 

@@ -72,7 +72,10 @@ function activeTripAssignmentContext(): array
 function driverUpdatePayload(Driver $driver, ?int $busId): array
 {
     return [
-        'full_name' => $driver->full_name,
+        'first_name' => 'Active',
+        'middle_name' => 'Trip',
+        'last_name' => 'Driver',
+        'suffix' => null,
         'email' => $driver->email,
         'contact_number' => $driver->contact_number,
         'license_number' => $driver->license_number,
@@ -165,4 +168,17 @@ it('prevents permanently deleting a legacy archived driver who still has an acti
 
     expect(Driver::onlyTrashed()->find($context['driver']->id))->not->toBeNull()
         ->and(User::find($context['driverUser']->id))->not->toBeNull();
+});
+
+it('keeps the active Trip token available when the quick action deactivates its Driver', function () {
+    $context = activeTripAssignmentContext();
+    $context['driverUser']->createToken('active-trip-device');
+
+    $this->actingAs($context['admin'])
+        ->patch(route('admin.drivers.toggle-status', $context['driver']))
+        ->assertRedirect(route('admin.drivers.index'));
+
+    expect($context['driver']->fresh()->is_active)->toBeFalse()
+        ->and($context['driverUser']->fresh()->is_active)->toBeFalse()
+        ->and($context['driverUser']->tokens()->count())->toBe(1);
 });

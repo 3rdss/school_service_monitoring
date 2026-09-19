@@ -202,7 +202,7 @@
                         <div>
                             @include('partials.brand-logo', ['size' => 88, 'class' => 'system-mark mb-4'])
                             <span class="badge rounded-pill gold-badge px-3 py-2 mb-3">
-                                Barangay School Transport
+                                Company School Transport
                             </span>
                             <h1 class="display-6 fw-bold mb-3">School Service Monitoring</h1>
                             <p class="lead opacity-75 mb-0">

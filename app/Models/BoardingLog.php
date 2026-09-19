@@ -24,6 +24,16 @@ class BoardingLog extends Model
         'boarded_at' => 'datetime',
     ];
 
+    public function getScanSourceLabelAttribute(): string
+    {
+        return match (strtolower((string) $this->scan_source)) {
+            'qr_reusable' => 'Reusable QR',
+            'qr' => 'Dynamic QR',
+            'manual' => 'Manual Confirmation',
+            default => 'Other',
+        };
+    }
+
     public function barangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class);

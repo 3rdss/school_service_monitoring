@@ -2,6 +2,8 @@
 
 use App\Models\AuditLog;
 use App\Models\Barangay;
+use App\Models\PsgcDatasetVersion;
+use App\Models\PsgcPlace;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -54,7 +56,10 @@ it('rejects a forged public parent registration for a test barangay', function (
 
     $this->post(route('parent.register.store'), [
         'barangay_id' => $test->id,
-        'full_name' => 'Public Test Parent',
+        'first_name' => 'Public',
+        'middle_name' => 'Test',
+        'last_name' => 'Parent',
+        'suffix' => null,
         'email' => 'public-test-parent@example.test',
         'password' => 'ValidPassword123!',
         'password_confirmation' => 'ValidPassword123!',
@@ -76,14 +81,15 @@ it('lets an authorized super admin classify and see a test barangay', function (
         'is_approved' => true,
         'is_active' => true,
     ]);
+    $geography = testTenantGeographyPayload();
 
     $this->actingAs($superAdmin)
-        ->post(route('superadmin.barangays.store'), [
+        ->post(route('superadmin.barangays.store'), array_merge($geography, [
             'name' => 'Google Play Review',
             'code' => 'GPR',
             'is_test' => '1',
-        ])
-        ->assertRedirect(route('superadmin.management'));
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'));
 
     $barangay = Barangay::where('code', 'GPR')->firstOrFail();
     expect($barangay->is_test)->toBeTrue();
@@ -93,24 +99,35 @@ it('lets an authorized super admin classify and see a test barangay', function (
     ]);
 
     $this->actingAs($superAdmin)
-        ->get(route('superadmin.management'))
+        ->get(route('superadmin.management.companies'))
         ->assertOk()
+        ->assertSee('Reviewer Test Company')
+        ->assertDontSee('Reviewer Test Barangay')
         ->assertSee('Google Play Review')
         ->assertSee('TEST');
+
+    $this->actingAs($superAdmin)
+        ->get(route('superadmin.barangays.edit', $barangay))
+        ->assertOk()
+        ->assertSee('Reviewer Test Company')
+        ->assertSee('Update Company')
+        ->assertDontSee('Reviewer Test Barangay')
+        ->assertDontSee('Update Barangay');
 });
 
 it('allows only one active reviewer test barangay through super admin management', function () {
     $existing = testTenantBarangay('Existing Reviewer Tenant', true, true);
     $superAdmin = testTenantAdmin(null, 'single-reviewer-owner@example.test', 'super_admin');
+    $geography = testTenantGeographyPayload();
 
     $this->actingAs($superAdmin)
-        ->from(route('superadmin.management'))
-        ->post(route('superadmin.barangays.store'), [
+        ->from(route('superadmin.management.companies'))
+        ->post(route('superadmin.barangays.store'), array_merge($geography, [
             'name' => 'Duplicate Reviewer Tenant',
             'code' => 'DRT',
             'is_test' => '1',
-        ])
-        ->assertRedirect(route('superadmin.management'))
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'))
         ->assertSessionHasErrors('is_test');
 
     expect(Barangay::where('is_test', true)->where('is_active', true)->count())->toBe(1)
@@ -142,7 +159,7 @@ it('blocks classifying another active barangay as reviewer test and allows editi
             'is_active' => '1',
             'is_test' => '1',
         ])
-        ->assertRedirect(route('superadmin.management'))
+        ->assertRedirect(route('superadmin.management.companies'))
         ->assertSessionHasNoErrors();
 });
 
@@ -157,7 +174,7 @@ it('audits reviewer test classification changes', function () {
             'is_active' => '1',
             'is_test' => '1',
         ])
-        ->assertRedirect(route('superadmin.management'));
+        ->assertRedirect(route('superadmin.management.companies'));
 
     $this->assertDatabaseHas('audit_logs', [
         'barangay_id' => $barangay->id,
@@ -171,7 +188,7 @@ it('audits reviewer test classification changes', function () {
             'is_active' => '1',
             'is_test' => '0',
         ])
-        ->assertRedirect(route('superadmin.management'));
+        ->assertRedirect(route('superadmin.management.companies'));
 
     $this->assertDatabaseHas('audit_logs', [
         'barangay_id' => $barangay->id,
@@ -192,6 +209,16 @@ it('excludes test tenants from desktop official global totals while keeping thei
         ->assertOk()
         ->assertViewHas('totalBarangays', 1)
         ->assertViewHas('totalBarangayAdmins', 1)
+        ->assertSee('class="owner-header-inner"', false)
+        ->assertSee('class="col-12"', false)
+        ->assertDontSee('col-xl-9 col-lg-10', false)
+        ->assertSee('data-bs-target="#ownerMobileMenu"', false)
+        ->assertSee('aria-label="Super admin navigation"', false)
+        ->assertSee('aria-label="Open profile settings"', false)
+        ->assertDontSee('navbar navbar-expand-lg navbar-dark owner-nav', false)
+        ->assertSee('Company Operations Overview')
+        ->assertSee('Buses')
+        ->assertDontSee('Company Bus Overview')
         ->assertSee($test->name)
         ->assertSee('TEST');
 });
@@ -216,4 +243,27 @@ function testTenantAdmin(?int $barangayId, string $email, string $role = 'admin'
         'is_approved' => true,
         'is_active' => true,
     ]);
+}
+
+function testTenantGeographyPayload(): array
+{
+    $version = PsgcDatasetVersion::firstOrCreate(['version' => 'tenant-test'], [
+        'as_of_date' => '2026-06-30', 'source_url' => 'https://psa.gov.ph/',
+        'source_sha256' => str_repeat('b', 64), 'record_count' => 4, 'imported_at' => now(),
+    ]);
+    $records = [
+        ['code' => '0100000000', 'name' => 'Region One', 'geographic_level' => 'region', 'parent_code' => null],
+        ['code' => '0102800000', 'name' => 'Test Province', 'geographic_level' => 'province', 'parent_code' => '0100000000'],
+        ['code' => '0102805000', 'name' => 'Test Municipality', 'geographic_level' => 'municipality', 'parent_code' => '0102800000'],
+        ['code' => '0102805001', 'name' => 'Test Barangay', 'geographic_level' => 'barangay', 'parent_code' => '0102805000'],
+    ];
+    foreach ($records as $record) {
+        PsgcPlace::firstOrCreate(['code' => $record['code']], $record + [
+            'dataset_version_id' => $version->id, 'is_active' => true,
+        ]);
+    }
+    return [
+        'psgc_region_code' => '0100000000', 'psgc_province_code' => '0102800000',
+        'psgc_city_municipality_code' => '0102805000', 'psgc_barangay_code' => '0102805001',
+    ];
 }

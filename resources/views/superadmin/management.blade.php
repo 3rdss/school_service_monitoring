@@ -15,17 +15,13 @@
 
         body {
             min-height: 100vh;
+            padding-top: 73px;
             background: #f8fafc;
             color: #111827;
         }
 
-        .owner-nav {
-            background: rgba(15, 23, 42, .96);
-            border-bottom: 1px solid rgba(244, 197, 66, .22);
-        }
-
         .owner-mobile-header {
-            display: none;
+            display: flex;
             position: fixed;
             top: 0;
             left: 0;
@@ -33,12 +29,23 @@
             height: 73px;
             z-index: 1030;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             gap: 1rem;
             padding: 0 1rem;
             color: #ffffff;
             background: linear-gradient(135deg, #0f172a, #172033);
             box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .22);
+        }
+
+        .owner-header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1320px;
+            margin: 0 auto;
+            padding-right: .75rem;
+            padding-left: .75rem;
         }
 
         .owner-mobile-menu-toggle {
@@ -80,6 +87,13 @@
             color: #111827;
             background: var(--owner-gold);
             font-weight: 800;
+            text-decoration: none;
+        }
+
+        .owner-mobile-avatar:hover,
+        .owner-mobile-avatar:focus-visible {
+            color: #111827;
+            box-shadow: 0 0 0 .25rem rgba(244, 197, 66, .3);
         }
 
         .owner-menu-offcanvas {
@@ -182,7 +196,7 @@
         }
 
         .owner-hero {
-            background: #ffffff;
+            background: linear-gradient(135deg, #fffdf4 0%, #ffffff 72%);
             border-left: 8px solid var(--owner-gold);
         }
 
@@ -211,6 +225,40 @@
             color: #475569;
             font-size: .82rem;
             text-transform: uppercase;
+        }
+
+        .company-form-shell { width: 100%; max-width: 1120px; margin-right: auto; margin-left: auto; }
+        .company-form-section { border: 1px solid var(--owner-line); border-radius: 1rem; background: #fff; }
+        .company-form-section-title { color: var(--owner-navy); font-weight: 800; }
+        .company-form-section-kicker { color: #8a6810; font-size: .76rem; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+        .company-form-shell .form-label { font-weight: 700; }
+        .company-form-shell .form-control,
+        .company-form-shell .form-select { min-height: 46px; border-color: #cbd5e1; border-radius: .7rem; }
+        .company-form-shell .form-control:focus,
+        .company-form-shell .form-select:focus { border-color: #9a7412; box-shadow: 0 0 0 .22rem rgba(244, 197, 66, .2); }
+        .company-form-classification { border-left: 4px solid rgba(244, 197, 66, .85); background: #fffdf5; }
+        .company-form-actions { display: flex; flex-wrap: wrap; gap: .65rem; padding-top: 1.25rem; border-top: 1px solid var(--owner-line); }
+        .company-primary-action { min-height: 46px; color: #fff; background: var(--owner-navy); border-color: var(--owner-navy); font-weight: 700; }
+        .company-primary-action:hover,
+        .company-primary-action:focus-visible { color: #fff; background: #1e293b; border-color: #1e293b; box-shadow: 0 0 0 .22rem rgba(244, 197, 66, .28); }
+        .company-address-cell { min-width: 280px; max-width: 430px; white-space: normal; overflow-wrap: anywhere; }
+        .company-table-actions { min-width: 170px; }
+        .owner-panel .table-responsive { border: 1px solid var(--owner-line); border-radius: .85rem; }
+        .owner-table { min-width: 820px; margin-bottom: 0; }
+        .owner-table thead th { padding: .85rem .75rem; background: #f6f8fb; border-bottom: 1px solid var(--owner-line); white-space: nowrap; }
+        .owner-table tbody td { padding: .9rem .75rem; border-color: #e7ebf1; }
+        .owner-table tbody tr:last-child td { border-bottom: 0; }
+        .owner-table tbody tr { transition: background-color .16s ease; }
+        .owner-table .badge { padding: .42rem .65rem; border-radius: 999px; font-weight: 800; }
+        .owner-table .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 999px; padding-right: .85rem; padding-left: .85rem; font-weight: 700; line-height: 1.2; text-align: center; }
+        .owner-table-actions { min-width: 190px; white-space: nowrap; }
+        .owner-empty-state { padding: 2rem !important; color: #64748b !important; background: #fbfcfe; }
+        .owner-archive-table th:last-child,
+        .owner-archive-table td:last-child { width: 330px; text-align: right; }
+        .owner-archive-table td:last-child .d-flex { justify-content: flex-end; }
+
+        @media (hover: hover) and (pointer: fine) {
+            .owner-table tbody tr:hover { background: #fffdf5; }
         }
 
         code {
@@ -266,18 +314,9 @@
         }
 
         @media (max-width: 767.98px) {
-            body {
-                padding-top: 73px !important;
-            }
-
-            .owner-nav {
-                display: none !important;
-            }
-
-            .owner-mobile-header {
-                display: flex;
-            }
-
+            .company-form-section { padding: 1rem !important; }
+            .company-form-actions { display: grid; grid-template-columns: 1fr; }
+            .company-form-actions .btn { min-height: 44px; }
             #ownerManagementTop,
             #createRecords,
             #ownerBarangayManagement,
@@ -288,31 +327,19 @@
                 scroll-margin-top: 78px;
             }
         }
+
+        @media (prefers-reduced-motion: reduce) {
+            .company-form-shell .btn,
+            .company-form-shell .form-control,
+            .company-form-shell .form-select,
+            .owner-table tbody tr { transition: none !important; }
+        }
     </style>
 </head>
 <body>
 
-    <nav class="navbar navbar-expand-lg navbar-dark owner-nav">
-        <div class="container">
-            <a class="navbar-brand d-inline-flex align-items-center gap-2" href="{{ route('superadmin.dashboard') }}">
-                @include('partials.brand-logo', ['size' => 46, 'class' => 'flex-shrink-0', 'alt' => ''])
-                <span>School Service Monitoring</span>
-            </a>
-
-            <div class="ms-auto d-flex align-items-center gap-2">
-                <span class="text-white small">Super Admin</span>
-                <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-light btn-sm">Dashboard</a>
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
-
-                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
-                    @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm" data-submitting-text="Logging out...">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </nav>
-
     <header class="owner-mobile-header">
+        <div class="owner-header-inner">
         <div class="d-flex align-items-center gap-3 min-w-0">
             <button
                 class="btn owner-mobile-menu-toggle p-0"
@@ -332,13 +359,20 @@
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <div class="owner-mobile-avatar" aria-hidden="true">
-            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+        <a
+            href="{{ route('profile.edit') }}"
+            class="owner-mobile-avatar"
+            aria-label="Open profile settings"
+            title="Profile settings"
+        >
+            {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
+        </a>
         </div>
     </header>
 
     <div
         class="offcanvas offcanvas-start owner-menu-offcanvas"
+        data-bs-scroll="true"
         tabindex="-1"
         id="ownerManagementMobileMenu"
         aria-labelledby="ownerManagementMobileMenuLabel"
@@ -355,17 +389,15 @@
         </div>
 
         <div class="offcanvas-body d-flex flex-column pt-3">
-            <nav class="d-grid gap-2" aria-label="Super admin mobile navigation">
+            <nav class="d-grid gap-2" aria-label="Super admin navigation">
                 <div class="owner-menu-section-label">Management</div>
-                <a href="#ownerBarangayManagement" class="owner-menu-link">Create Barangay</a>
-                <a href="#ownerBarangayAdminManagement" class="owner-menu-link">Create Barangay Admin</a>
-                <a href="#activeRecords" class="owner-menu-link">Active Barangays & Admins</a>
-                <a href="#archivedRecords" class="owner-menu-link">Archived / Restore</a>
-                <a href="#routeMaintenance" class="owner-menu-link"> Maintenance</a>
+                <a href="{{ route('superadmin.management.companies') }}" class="owner-menu-link {{ $activePage === 'companies' ? 'section-active' : '' }}">Companies</a>
+                <a href="{{ route('superadmin.management.admins') }}" class="owner-menu-link {{ $activePage === 'admins' ? 'section-active' : '' }}">Company Admins</a>
+                <a href="{{ route('superadmin.management.archives') }}" class="owner-menu-link {{ $activePage === 'archives' ? 'section-active' : '' }}">Archives</a>
+                <a href="{{ route('superadmin.management.maintenance') }}" class="owner-menu-link {{ $activePage === 'maintenance' ? 'section-active' : '' }}">Maintenance</a>
 
                 <div class="owner-menu-section-label">Modules</div>
                 <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link">Dashboard</a>
-                <a href="{{ route('superadmin.management') }}" class="owner-menu-link active">Management</a>
                 <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link">Contact Requests</a>
 
                 <div class="owner-menu-section-label">Account</div>
@@ -412,13 +444,22 @@
             </div>
         @endif
 
+        @php
+            $pageMeta = match ($activePage) {
+                'admins' => ['Company Admins', 'Create and maintain Company Administrator accounts.'],
+                'archives' => ['Archives', 'Restore archived Companies and Company Admins or permanently delete eligible records.'],
+                'maintenance' => ['Maintenance', 'Review safe notification-token and Route-path maintenance guidance.'],
+                default => ['Companies', 'Create and maintain transportation provider records.'],
+            };
+        @endphp
+
         <section class="owner-panel owner-hero p-4 p-lg-5 mb-4">
             <div class="d-flex flex-column flex-lg-row justify-content-between gap-3">
                 <div>
                     <span class="badge rounded-pill owner-badge px-3 py-2 mb-3">Owner Management</span>
-                    <h1 class="display-6 fw-bold mb-3">Super Admin Management</h1>
+                    <h1 class="display-6 fw-bold mb-3">{{ $pageMeta[0] }}</h1>
                     <p class="text-muted mb-0">
-                        Create barangays, create barangay admin accounts, and maintain owner-level records from one page.
+                        {{ $pageMeta[1] }}
                     </p>
                 </div>
                 <div class="align-self-lg-end">
@@ -429,101 +470,116 @@
             </div>
         </section>
 
-        <div class="d-flex flex-wrap gap-2 mb-4">
-            <a href="#createRecords" class="owner-anchor btn btn-sm px-3">Create Records</a>
-            <a href="#activeRecords" class="owner-anchor btn btn-sm px-3">Active Records</a>
-            <a href="#archivedRecords" class="owner-anchor btn btn-sm px-3">Archived Records</a>
-            <a href="#routeMaintenance" class="owner-anchor btn btn-sm px-3">Route Maintenance</a>
-        </div>
-
+        @if (in_array($activePage, ['companies', 'admins'], true))
         <section id="createRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
             <div class="mb-4">
                 <div class="owner-section-title mb-2">Create Records</div>
-                <h2 class="h4 fw-bold mb-1">Barangay and Admin Setup</h2>
-                <p class="text-muted mb-0">Create the barangay first, then create the barangay admin account.</p>
+                <h2 class="h4 fw-bold mb-1">{{ $activePage === 'companies' ? 'Create Company' : 'Create Company Admin' }}</h2>
+                <p class="text-muted mb-0">{{ $activePage === 'companies' ? 'Add one transportation provider record.' : 'Assign the new Administrator to an active Company.' }}</p>
             </div>
 
             <div class="row g-4">
-                <div class="col-lg-6" id="ownerBarangayManagement">
-                    <div class="border rounded-4 p-4 h-100">
-                        <h3 class="h5 fw-bold mb-4">Create Barangay</h3>
-
-                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" data-submit-guard="true">
+                @if ($activePage === 'companies')
+                <div class="col-12" id="ownerBarangayManagement">
+                    <div class="border rounded-4 p-3 p-md-4 h-100">
+                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" data-submit-guard="true">
                             @csrf
-
-                            <div class="mb-3">
-                                <label for="name" class="form-label">Barangay Name</label>
-                                <input type="text" name="name" id="name" class="form-control" value="{{ old('name') }}" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="code" class="form-label">Code</label>
-                                <input type="text" name="code" id="code" class="form-control" value="{{ old('code') }}">
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="contact_number" class="form-label">Contact Number</label>
-                                <input
-                                    type="text"
-                                    name="contact_number"
-                                    id="contact_number"
-                                    class="form-control"
-                                    value="{{ old('contact_number') }}"
-                                    placeholder="Example: 09XXXXXXXXX"
-                                    inputmode="numeric"
-                                    maxlength="11"
-                                    pattern="09[0-9]{9}"
-                                    autocomplete="tel"
-                                >
-                            </div>
-
-                            <div class="mb-4">
-                                <label for="address" class="form-label">Address</label>
-                                <input type="text" name="address" id="address" class="form-control" value="{{ old('address') }}">
-                            </div>
-
-                            <div class="form-check mb-4">
-                                <input class="form-check-input" type="checkbox" name="is_test" id="barangay_is_test" value="1"
-                                    {{ old('is_test') ? 'checked' : '' }}>
-                                <label class="form-check-label" for="barangay_is_test">
-                                    Reviewer Test Barangay
-                                </label>
-                                <div class="form-text">
-                                    For authorized app-review testing only. Hidden from public registration and excluded from official global totals.
+                            <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="company-basic-heading">
+                                <div class="company-form-section-kicker mb-1">Company details</div>
+                                <h3 class="company-form-section-title h5 mb-1" id="company-basic-heading">Basic Company Information</h3>
+                                <p class="text-muted small mb-4">Enter the provider name and its primary contact details.</p>
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <label for="name" class="form-label">Company Name <span class="text-danger" aria-hidden="true">*</span></label>
+                                        <input type="text" name="name" id="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" required>
+                                        @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-12 col-md-5">
+                                        <label for="code" class="form-label">Code <span class="text-muted fw-normal">(Optional)</span></label>
+                                        <input type="text" name="code" id="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code') }}">
+                                        @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-12 col-md-7">
+                                        <label for="contact_number" class="form-label">Contact Number <span class="text-muted fw-normal">(Optional)</span></label>
+                                        <input type="text" name="contact_number" id="contact_number" class="form-control @error('contact_number') is-invalid @enderror" value="{{ old('contact_number') }}" placeholder="Example: 09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" autocomplete="tel">
+                                        @error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Use an 11-digit Philippine mobile number beginning with 09.</div>@enderror
+                                    </div>
                                 </div>
-                            </div>
+                            </section>
 
-                            <button type="submit" class="btn btn-dark rounded-pill px-4">
-                                Create Barangay
-                            </button>
+                            @include('superadmin.partials.company-geographic-address')
+
+                            <section class="company-form-section company-form-classification p-3 p-md-4 mb-4" aria-labelledby="company-classification-heading">
+                                <div class="company-form-section-kicker mb-1">Classification</div>
+                                <h3 class="company-form-section-title h6 mb-3" id="company-classification-heading">Reviewer testing</h3>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="is_test" id="barangay_is_test" value="1" {{ old('is_test') ? 'checked' : '' }}>
+                                    <label class="form-check-label fw-semibold" for="barangay_is_test">Reviewer Test Company</label>
+                                    <div class="form-text">For authorized app-review testing only. Hidden from public registration and excluded from official global totals.</div>
+                                </div>
+                            </section>
+
+                            <div class="company-form-actions">
+                                <button type="submit" class="btn company-primary-action rounded-pill px-4" data-submitting-text="Creating Company...">Create Company</button>
+                            </div>
                         </form>
                     </div>
                 </div>
+                @endif
 
-                <div class="col-lg-6" id="ownerBarangayAdminManagement">
-                    <div class="border rounded-4 p-4 h-100">
-                        <h3 class="h5 fw-bold mb-4">Create Barangay Admin</h3>
-
-                        <form method="POST" action="{{ route('superadmin.admins.store') }}" data-submit-guard="true">
+                @if ($activePage === 'admins')
+                <div class="col-12" id="ownerBarangayAdminManagement">
+                    <div class="border rounded-4 p-3 p-md-4 h-100">
+                        <form method="POST" action="{{ route('superadmin.admins.store') }}" class="company-form-shell" data-submit-guard="true" data-registration-form novalidate>
                             @csrf
 
-                            <div class="mb-3">
-                                <label for="admin_name" class="form-label">Full Name</label>
-                                <input type="text" name="name" id="admin_name" class="form-control" value="{{ old('name') }}" required>
+                            <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="admin-personal-heading">
+                            <div class="company-form-section-kicker mb-1">Administrator details</div>
+                            <h3 class="company-form-section-title h5 mb-1" id="admin-personal-heading">Personal Information</h3>
+                            <p class="text-muted small mb-4">Use the Administrator's complete and accurate name.</p>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6 col-xl-4">
+                                    <label for="admin_first_name" class="form-label">First Name</label>
+                                    <input type="text" name="first_name" id="admin_first_name" class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name') }}" autocomplete="given-name" required>
+                                    @error('first_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <label for="admin_middle_name" class="form-label">Middle Name <span class="text-muted">(Optional)</span></label>
+                                    <input type="text" name="middle_name" id="admin_middle_name" class="form-control @error('middle_name') is-invalid @enderror" value="{{ old('middle_name') }}" autocomplete="additional-name">
+                                    @error('middle_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    <div class="form-text">Full middle name or initial, for example C.</div>
+                                </div>
+                                <div class="col-12 col-md-8 col-xl-3">
+                                    <label for="admin_last_name" class="form-label">Last Name</label>
+                                    <input type="text" name="last_name" id="admin_last_name" class="form-control @error('last_name') is-invalid @enderror" value="{{ old('last_name') }}" autocomplete="family-name" required>
+                                    @error('last_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="col-12 col-md-4 col-xl-2">
+                                    <label for="admin_suffix" class="form-label">Suffix <span class="text-muted">(Optional)</span></label>
+                                    <input type="text" name="suffix" id="admin_suffix" class="form-control @error('suffix') is-invalid @enderror" value="{{ old('suffix') }}" placeholder="Jr., Sr., II, III" autocomplete="honorific-suffix">
+                                    @error('suffix')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                </div>
                             </div>
+                            </section>
 
-                            <div class="mb-3">
+                            <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="admin-contact-heading">
+                            <div class="company-form-section-kicker mb-1">Assignment</div>
+                            <h3 class="company-form-section-title h5 mb-1" id="admin-contact-heading">Contact and Company Assignment</h3>
+                            <p class="text-muted small mb-4">Set the account contact details and authorized Company.</p>
+                            <div class="row g-3">
+                            <div class="col-12 col-md-7">
                                 <label for="admin_email" class="form-label">Email</label>
-                                <input type="email" name="email" id="admin_email" class="form-control" value="{{ old('email') }}" required>
+                                <input type="email" name="email" id="admin_email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
+                                @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
-                            <div class="mb-3">
+                            <div class="col-12 col-md-5">
                                 <label for="admin_contact_number" class="form-label">Contact Number</label>
                                 <input
                                     type="text"
                                     name="contact_number"
                                     id="admin_contact_number"
-                                    class="form-control"
+                                    class="form-control @error('contact_number') is-invalid @enderror"
                                     value="{{ old('contact_number') }}"
                                     placeholder="Example: 09XXXXXXXXX"
                                     inputmode="numeric"
@@ -531,25 +587,33 @@
                                     pattern="09[0-9]{9}"
                                     autocomplete="tel"
                                 >
+                                @error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
-                            <div class="mb-3">
-                                <label for="barangay_id" class="form-label">Assigned Barangay</label>
-                                <select name="barangay_id" id="barangay_id" class="form-select" required>
-                                    <option value="">-- Select Barangay --</option>
+                            <div class="col-12">
+                                <label for="barangay_id" class="form-label">Assigned Company</label>
+                                <select name="barangay_id" id="barangay_id" class="form-select @error('barangay_id') is-invalid @enderror" required>
+                                    <option value="">-- Select Company --</option>
                                     @foreach ($activeBarangays as $barangay)
                                         <option value="{{ $barangay->id }}" {{ old('barangay_id') == $barangay->id ? 'selected' : '' }}>
                                             {{ $barangay->name }}
                                         </option>
                                     @endforeach
                                 </select>
+                                @error('barangay_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            </div>
+                            </section>
 
+                            <section class="company-form-section company-form-classification p-3 p-md-4 mb-4" aria-labelledby="admin-security-heading">
+                            <div class="company-form-section-kicker mb-1">Account access</div>
+                            <h3 class="company-form-section-title h5 mb-1" id="admin-security-heading">Account and Security</h3>
+                            <p class="text-muted small mb-4">Create a strong initial password for this Administrator.</p>
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="password" class="form-label">Password</label>
                                     <div class="owner-password-field">
-                                        <input type="password" name="password" id="password" class="form-control" minlength="12" autocomplete="new-password" required>
+                                        <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror" minlength="12" autocomplete="new-password" required>
                                         <button
                                             type="button"
                                             class="btn owner-password-toggle"
@@ -573,12 +637,13 @@
                                             </span>
                                         </button>
                                     </div>
+                                    @error('password')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                     <div class="form-text">Use 12+ characters with uppercase, lowercase, a number, and a symbol.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="password_confirmation" class="form-label">Confirm Password</label>
                                     <div class="owner-password-field">
-                                        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" minlength="12" autocomplete="new-password" required>
+                                        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control @error('password_confirmation') is-invalid @enderror" minlength="12" autocomplete="new-password" required>
                                         <button
                                             type="button"
                                             class="btn owner-password-toggle"
@@ -602,28 +667,34 @@
                                             </span>
                                         </button>
                                     </div>
+                                    @error('password_confirmation')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                 </div>
                             </div>
+                            </section>
 
-                            <button type="submit" class="btn btn-dark rounded-pill px-4 mt-4">
-                                Create Barangay Admin
-                            </button>
+                            <div class="company-form-actions">
+                                <button type="submit" class="btn company-primary-action rounded-pill px-4" data-submitting-text="Creating Company Admin...">Create Company Admin</button>
+                            </div>
                         </form>
                     </div>
                 </div>
+                @endif
             </div>
         </section>
+        @endif
 
+        @if (in_array($activePage, ['companies', 'admins'], true))
         <section id="activeRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
             <div class="mb-4">
                 <div class="owner-section-title mb-2">Active Records</div>
-                <h2 class="h4 fw-bold mb-1">Barangays and Admins</h2>
-                <p class="text-muted mb-0">Current barangay and barangay admin records.</p>
+                <h2 class="h4 fw-bold mb-1">{{ $activePage === 'companies' ? 'Companies' : 'Company Admins' }}</h2>
+                <p class="text-muted mb-0">Current {{ $activePage === 'companies' ? 'Company' : 'Company Administrator' }} records.</p>
             </div>
 
-            <div class="mb-5">
+            @if ($activePage === 'companies')
+            <div>
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                    <h3 class="h5 fw-bold mb-0">List of Barangays</h3>
+                    <h3 class="h5 fw-bold mb-0">List of Companies</h3>
                     <span class="badge text-bg-light border">{{ $barangays->count() }} records</span>
                 </div>
 
@@ -632,7 +703,7 @@
                         <thead class="table-light">
                             <tr>
                                 <th>ID</th>
-                                <th>Barangay</th>
+                                <th>Company</th>
                                 <th>Code</th>
                                 <th>Contact</th>
                                 <th>Address</th>
@@ -652,7 +723,7 @@
                                     </td>
                                     <td>{{ $barangay->code ?? 'N/A' }}</td>
                                     <td>{{ $barangay->contact_number ?? 'N/A' }}</td>
-                                    <td>{{ $barangay->address ?? 'N/A' }}</td>
+                                    <td class="company-address-cell">{{ $barangay->address ?? 'N/A' }}</td>
                                     <td>
                                         @if ($barangay->is_active)
                                             <span class="badge bg-success">Active</span>
@@ -660,8 +731,8 @@
                                             <span class="badge bg-secondary">Inactive</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        <div class="d-flex flex-wrap gap-2">
+                                    <td class="company-table-actions owner-table-actions">
+                                        <div class="d-flex flex-wrap align-items-center gap-2">
                                             <a href="{{ route('superadmin.barangays.edit', $barangay->id) }}" class="btn btn-warning btn-sm">
                                                 Edit
                                             </a>
@@ -670,7 +741,7 @@
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger btn-sm"
-                                                    onclick="return confirm('Archive this barangay? You can restore it later.')">
+                                                    onclick="return confirm('Archive this Company? You can restore it later.')">
                                                     Archive
                                                 </button>
                                             </form>
@@ -679,17 +750,19 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">No barangays found.</td>
+                                    <td colspan="7" class="text-center owner-empty-state">No Companies found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
+            @endif
 
+            @if ($activePage === 'admins')
             <div>
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                    <h3 class="h5 fw-bold mb-0">List of Barangay Admins</h3>
+                    <h3 class="h5 fw-bold mb-0">List of Company Admins</h3>
                     <span class="badge text-bg-light border">{{ $admins->count() }} records</span>
                 </div>
 
@@ -700,7 +773,7 @@
                                 <th>ID</th>
                                 <th>Name</th>
                                 <th>Email</th>
-                                <th>Barangay</th>
+                                <th>Company</th>
                                 <th>Contact</th>
                                 <th>Status</th>
                                 <th style="min-width: 170px;">Actions</th>
@@ -710,9 +783,9 @@
                             @forelse ($admins as $admin)
                                 <tr>
                                     <td>{{ $admin->id }}</td>
-                                    <td class="fw-semibold">{{ $admin->name }}</td>
+                                    <td class="fw-semibold">{{ $admin->formal_name }}</td>
                                     <td>{{ $admin->email }}</td>
-                                    <td>{{ $admin->barangay->name ?? 'No Barangay' }}</td>
+                                    <td>{{ $admin->barangay->name ?? 'No Company' }}</td>
                                     <td>{{ $admin->contact_number ?? 'N/A' }}</td>
                                     <td>
                                         @if ($admin->is_active)
@@ -721,8 +794,8 @@
                                             <span class="badge bg-secondary">Inactive</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        <div class="d-flex flex-wrap gap-2">
+                                    <td class="owner-table-actions">
+                                        <div class="d-flex flex-wrap align-items-center gap-2">
                                             <a href="{{ route('superadmin.admins.edit', $admin->id) }}" class="btn btn-warning btn-sm">
                                                 Edit
                                             </a>
@@ -740,15 +813,18 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">No admins found.</td>
+                                    <td colspan="7" class="text-center owner-empty-state">No Company Admins found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
+            @endif
         </section>
+        @endif
 
+        @if ($activePage === 'archives')
         <section id="archivedRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
             <div class="mb-4">
                 <div class="owner-section-title mb-2">Archived Records</div>
@@ -757,19 +833,19 @@
             </div>
 
             <div class="row g-4">
-                <div class="col-xl-6">
+                <div class="col-12">
                     <div class="border rounded-4 p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                            <h3 class="h5 fw-bold mb-0">Archived Barangays</h3>
+                            <h3 class="h5 fw-bold mb-0">Archived Companies</h3>
                             <span class="badge text-bg-light border">{{ $deletedBarangays->count() }} records</span>
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table owner-table table-hover align-middle">
+                            <table class="table owner-table owner-archive-table table-hover align-middle">
                                 <thead class="table-light">
                                     <tr>
                                         <th>ID</th>
-                                        <th>Barangay</th>
+                                        <th>Company</th>
                                         <th style="min-width: 220px;">Actions</th>
                                     </tr>
                                 </thead>
@@ -778,8 +854,8 @@
                                         <tr>
                                             <td>{{ $barangay->id }}</td>
                                             <td class="fw-semibold">{{ $barangay->name }}</td>
-                                            <td>
-                                                <div class="d-flex flex-wrap gap-2">
+                                            <td class="owner-table-actions">
+                                                <div class="d-flex flex-wrap align-items-center gap-2">
                                                     <form method="POST" action="{{ route('superadmin.barangays.restore', $barangay->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
@@ -791,7 +867,7 @@
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn btn-danger btn-sm"
-                                                            onclick="return confirm('Are you sure you want to permanently delete this barangay? This cannot be undone.')">
+                                                            onclick="return confirm('Are you sure you want to permanently delete this Company? This cannot be undone.')">
                                                             Permanently Delete
                                                         </button>
                                                     </form>
@@ -800,7 +876,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="3" class="text-center text-muted py-4">No archived barangays found.</td>
+                                            <td colspan="3" class="text-center owner-empty-state">No archived Companies found.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -809,15 +885,15 @@
                     </div>
                 </div>
 
-                <div class="col-xl-6">
+                <div class="col-12">
                     <div class="border rounded-4 p-4 h-100">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                            <h3 class="h5 fw-bold mb-0">Archived Barangay Admins</h3>
+                            <h3 class="h5 fw-bold mb-0">Archived Company Admins</h3>
                             <span class="badge text-bg-light border">{{ $deletedAdmins->count() }} records</span>
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table owner-table table-hover align-middle">
+                            <table class="table owner-table owner-archive-table table-hover align-middle">
                                 <thead class="table-light">
                                     <tr>
                                         <th>ID</th>
@@ -830,10 +906,10 @@
                                     @forelse ($deletedAdmins as $admin)
                                         <tr>
                                             <td>{{ $admin->id }}</td>
-                                            <td class="fw-semibold">{{ $admin->name }}</td>
+                                            <td class="fw-semibold">{{ $admin->formal_name }}</td>
                                             <td>{{ $admin->email }}</td>
-                                            <td>
-                                                <div class="d-flex flex-wrap gap-2">
+                                            <td class="owner-table-actions">
+                                                <div class="d-flex flex-wrap align-items-center gap-2">
                                                     <form method="POST" action="{{ route('superadmin.admins.restore', $admin->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
@@ -854,7 +930,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted py-4">No archived admins found.</td>
+                                            <td colspan="4" class="text-center owner-empty-state">No archived Company Admins found.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -864,13 +940,15 @@
                 </div>
             </div>
         </section>
+        @endif
 
+        @if ($activePage === 'maintenance')
         <section id="routeMaintenance" class="owner-panel bg-white p-4 p-lg-5 mb-4">
             <div class="mb-4">
                 <div class="owner-section-title mb-2">Maintenance</div>
                 <h2 class="h4 fw-bold mb-1">FCM Token Maintenance</h2>
                 <p class="text-muted mb-0">
-                    These notes are for safe system-level web notification token review. Barangay admins do not need database access for normal notification use.
+                    These notes are for safe system-level web notification token review. Company Admins do not need database access for normal notification use.
                 </p>
             </div>
 
@@ -916,7 +994,7 @@
                 <div class="owner-section-title mb-2">Maintenance</div>
                 <h2 class="h4 fw-bold mb-1">Route Path Maintenance</h2>
                 <p class="text-muted mb-0">
-                    These commands are for system-level route path backfill or regeneration. Barangay admins do not need terminal commands for normal route management.
+                    These commands are for system-level route path backfill or regeneration. Company Admins do not need terminal commands for normal route management.
                 </p>
             </div>
 
@@ -958,6 +1036,7 @@
                 </div>
             </div>
         </section>
+        @endif
 
         <div class="text-center">
             <a href="{{ route('superadmin.dashboard') }}" class="btn btn-outline-secondary rounded-pill px-4">
@@ -1009,6 +1088,7 @@
         });
     </script>
 
+    @include('partials.registration-client-validation')
     @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')

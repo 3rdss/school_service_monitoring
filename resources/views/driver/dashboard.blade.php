@@ -57,8 +57,8 @@
         default => 'Set before start',
     };
     $activeTripOppositeDirection = $activeTrip?->trip_direction === 'outbound' ? 'return' : 'outbound';
-    $driverNameRaw = trim(auth()->user()->name ?? 'Driver');
-    $driverDisplayName = ucfirst(strtolower(strtok($driverNameRaw, ' ') ?: $driverNameRaw));
+    $driverNameRaw = trim(auth()->user()->display_name ?? 'Driver');
+    $driverDisplayName = auth()->user()->first_name ?: (strtok($driverNameRaw, ' ') ?: $driverNameRaw);
     $routePickupPointsForDashboard = collect($pickupPointsForMap ?? []);
     $routeNextStopLabel = $activeTrip?->trip_direction === 'return'
         ? ($routePickupPointsForDashboard->last()['name'] ?? null)
@@ -867,7 +867,7 @@ body > main.py-4 {
         <span class="fw-bold fs-5 text-truncate">School Service</span>
     </div>
     <a href="{{ route('profile.edit') }}" class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;" aria-label="Open profile">
-        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+        {{ mb_strtoupper(mb_substr(auth()->user()->display_name, 0, 1)) }}
     </a>
 </header>
 
@@ -881,7 +881,7 @@ body > main.py-4 {
 
         <div class="d-flex align-items-center justify-content-end gap-2 flex-wrap">
             <span class="driver-desktop-role-pill small d-inline-flex align-items-center gap-2">
-                <span class="fw-semibold">{{ auth()->user()->name }}</span>
+                <span class="fw-semibold">{{ auth()->user()->display_name }}</span>
                 <span class="opacity-75">Driver</span>
             </span>
 
@@ -1222,14 +1222,14 @@ body > main.py-4 {
                             <div class="alert {{ $busStatusAlertClass }} mb-0">
                                 <div class="fw-semibold">{{ $busStatusMessage }}</div>
                                 <div class="small">
-                                    Start Trip is disabled until the Barangay Admin marks this bus as available again.
+                                    Start Trip is disabled until the Company Admin marks this bus as available again.
                                 </div>
                             </div>
                         @elseif ($routeStartBlocked)
                             <div class="alert alert-info mb-0">
                                 <div class="fw-semibold">{{ $routeStatusMessage }}</div>
                                 <div class="small">
-                                    Start Trip is disabled until the Barangay Admin assigns a route to this bus.
+                                    Start Trip is disabled until the Company Admin assigns a route to this bus.
                                 </div>
                             </div>
                         @else
@@ -1509,7 +1509,7 @@ body > main.py-4 {
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
+                                <td colspan="7" class="text-muted">No active waiting states for your Company right now.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -1597,7 +1597,7 @@ body > main.py-4 {
 
                                 <div class="col-12 d-grid">
                                     <button type="submit" class="btn btn-success">
-                                        Validate QR Token
+                                        Review Manual Token
                                     </button>
                                 </div>
                             </form>
@@ -1689,7 +1689,7 @@ body > main.py-4 {
                         <div class="border rounded p-3 bg-warning-subtle h-100">
                             <div class="fw-semibold mb-2">Use only when QR cannot be scanned.</div>
                             <p class="small mb-0 text-warning-emphasis">
-                                This fallback boards an approved same-barangay student by Student ID Number.
+                                This fallback boards an approved student from the same Company by Student ID Number.
                                 It is recorded as non-QR/manual fallback in boarding logs and audit logs.
                             </p>
                         </div>
@@ -1722,7 +1722,7 @@ body > main.py-4 {
                                 @error('student_id_number')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @else
-                                    <div class="form-text">The student must be approved and belong to your barangay.</div>
+                                    <div class="form-text">The student must be approved and belong to your Company.</div>
                                 @enderror
                             </div>
 
@@ -1842,7 +1842,7 @@ body > main.py-4 {
                                     <td data-label="Pickup Point">{{ $log->pickupPoint?->pickup_point_name ?? '—' }}</td>
                                     <td data-label="Boarded At">{{ $log->boarded_at?->format('Y-m-d h:i A') ?? '—' }}</td>
                                     <td data-label="Status">{{ ucfirst($log->boarding_status) }}</td>
-                                    <td data-label="Source">{{ $log->scan_source }}</td>
+                                    <td data-label="Source">{{ $log->scan_source_label }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -1891,7 +1891,7 @@ body > main.py-4 {
         <div class="col-lg-6 order-2 order-lg-1">
             <div class="card shadow-sm border-0 h-100" id="driverAnnouncementsPanel">
                 <div class="card-body p-4">
-                    <h2 class="h5 fw-bold mb-3">Barangay Announcements</h2>
+                    <h2 class="h5 fw-bold mb-3">Company Announcements</h2>
 
                     @if ($announcements->isEmpty())
                         <div class="text-muted">No announcements available right now.</div>
@@ -2309,7 +2309,7 @@ body > main.py-4 {
                 <td data-label="Pickup Point">${boardingLog.pickup_point_name ?? '-'}</td>
                 <td data-label="Boarded At">${boardingLog.boarded_at ?? '-'}</td>
                 <td data-label="Status">${boardingLog.boarding_status ?? '-'}</td>
-                <td data-label="Source">${boardingLog.scan_source ?? '-'}</td>
+                <td data-label="Source">${boardingLog.scan_source_label ?? boardingLog.scan_source ?? '-'}</td>
             `;
 
             tableBody.prepend(newRow);
@@ -4338,7 +4338,7 @@ body > main.py-4 {
                 <td data-label="Pickup Point">${boardingLog.pickup_point_name ?? '—'}</td>
                 <td data-label="Boarded At">${boardingLog.boarded_at ?? '—'}</td>
                 <td data-label="Status">${boardingLog.boarding_status ?? '—'}</td>
-                <td data-label="Source">${boardingLog.scan_source ?? '—'}</td>
+                <td data-label="Source">${boardingLog.scan_source_label ?? boardingLog.scan_source ?? '—'}</td>
             `;
 
             tableBody.prepend(newRow);
@@ -4542,7 +4542,7 @@ body > main.py-4 {
             if (!Array.isArray(waitingStates) || waitingStates.length === 0) {
                 tableBody.innerHTML = `
                     <tr>
-                        <td colspan="7" class="text-muted">No active waiting states for your barangay right now.</td>
+                        <td colspan="7" class="text-muted">No active waiting states for your Company right now.</td>
                     </tr>
                 `;
                 return;
@@ -4828,7 +4828,16 @@ body > main.py-4 {
                     return false;
                 }
 
-                setScanStatus('Checking QR token before boarding...', 'info');
+                const scannedToken = qrTokenInput.value.trim();
+                const scanSource = qrScanSourceInput ? qrScanSourceInput.value : 'manual';
+
+                if (scanSource === 'qr') {
+                    setScanStatus('QR scanned. Boarding student securely...', 'info');
+                    finalizeQrBoarding(scannedToken, scanSource);
+                    return false;
+                }
+
+                setScanStatus('Checking manual QR token before boarding...', 'info');
 
                 const submitButton = driverQrValidationForm.querySelector('button[type="submit"]');
 
@@ -4836,8 +4845,6 @@ body > main.py-4 {
                     setButtonPending(submitButton, 'Checking...');
                 }
 
-                const scannedToken = qrTokenInput.value.trim();
-                const scanSource = qrScanSourceInput ? qrScanSourceInput.value : 'manual';
                 const previewRequestController = new AbortController();
                 const previewRequestTimeout = window.setTimeout(function () {
                     previewRequestController.abort();

@@ -14,6 +14,8 @@
             --student-green-soft: #ecfdf5;
             --student-green-soft-2: #d1fae5;
             --student-yellow: #f4c542;
+            min-height: 100vh;
+            padding-top: 73px;
         }
 
         .student-navbar {
@@ -25,19 +27,31 @@
         }
 
         .student-mobile-header {
-            display: none;
+            display: flex;
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
+            height: 73px;
             z-index: 1030;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             gap: 1rem;
-            padding: .85rem 1rem;
+            padding: 0 1rem;
             background: linear-gradient(135deg, #14532d, #1f6b43);
             color: #ffffff;
             box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, .18);
+        }
+
+        .student-header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1320px;
+            margin: 0 auto;
+            padding-right: .75rem;
+            padding-left: .75rem;
         }
 
         .student-mobile-menu-toggle {
@@ -69,8 +83,8 @@
         }
 
         .student-mobile-avatar {
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -78,7 +92,7 @@
             background: var(--student-yellow);
             color: #17211b;
             font-weight: 800;
-            flex: 0 0 42px;
+            flex: 0 0 40px;
             text-decoration: none;
             transition: transform .14s ease, box-shadow .14s ease;
         }
@@ -119,7 +133,16 @@
         .student-menu-offcanvas {
             background: linear-gradient(180deg, #14532d, #0f3f23);
             color: #ffffff;
-            width: 280px !important;
+            width: 300px !important;
+        }
+
+        #studentDashboardTop,
+        #studentRequestStatusCardWrapper,
+        #studentLiveTracking,
+        #studentSchedules,
+        #studentAnnouncements,
+        #studentFeedback {
+            scroll-margin-top: 96px;
         }
 
         .student-menu-mark {
@@ -205,7 +228,8 @@
         }
 
         .student-shell {
-            max-width: 1180px;
+            width: 100%;
+            max-width: 1320px;
         }
 
         .student-dashboard main.container {
@@ -238,20 +262,35 @@
             background: linear-gradient(135deg, #ecfdf5, #ffffff);
         }
 
-        .student-phone-setup-actions {
+        .student-phone-setup-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: .65rem;
+            grid-template-columns: minmax(220px, .8fr) repeat(2, minmax(240px, 1fr));
+            align-items: start;
+            gap: 1rem;
             width: 100%;
         }
 
-        .student-phone-setup-actions .btn {
+        .student-phone-setup-control .btn {
+            width: 100%;
             min-height: 42px;
             padding-inline: 1rem;
             white-space: nowrap;
         }
 
-        .student-phone-setup-actions .btn:disabled {
+        .student-phone-setup-control {
+            height: 100%;
+            padding: .75rem;
+            border: 1px solid rgba(20, 83, 45, .12);
+            border-radius: .85rem;
+            background: rgba(255, 255, 255, .58);
+        }
+
+        .student-phone-setup-control .form-text {
+            padding-inline: .25rem;
+            line-height: 1.45;
+        }
+
+        .student-phone-setup-control .btn:disabled {
             opacity: 1;
         }
 
@@ -260,8 +299,8 @@
             color: #ffffff;
         }
 
-        @media (max-width: 575.98px) {
-            .student-phone-setup-actions {
+        @media (max-width: 991.98px) {
+            .student-phone-setup-grid {
                 grid-template-columns: 1fr;
             }
         }
@@ -461,7 +500,7 @@
             }
 
             .student-dashboard main.container {
-                padding-top: 5rem !important;
+                padding-top: 2rem !important;
                 padding-bottom: max(4rem, 14vh) !important;
             }
 
@@ -642,7 +681,7 @@
     </style>
 </head>
 <body class="bg-light student-dashboard">
-    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm d-none d-md-block">
+    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm d-none" aria-hidden="true">
         <div class="container student-navbar-inner">
             <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
                 @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
@@ -668,6 +707,7 @@
     </nav>
 
     <header class="student-mobile-header">
+        <div class="student-header-inner">
         <div class="d-flex align-items-center gap-3 min-w-0">
             <button
                 class="btn student-mobile-menu-toggle p-0"
@@ -688,8 +728,9 @@
             </div>
         </div>
         <a href="{{ route('profile.edit') }}" class="student-mobile-avatar" aria-label="Open profile">
-            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+            {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
         </a>
+        </div>
     </header>
 
     <div
@@ -712,7 +753,7 @@
         <div class="offcanvas-body d-flex flex-column pt-3">
             @if ($student)
                 <div class="student-menu-account mb-3">
-                    <div class="fw-bold text-truncate">{{ \Illuminate\Support\Str::title($student->full_name) }}</div>
+                    <div class="fw-bold text-truncate">{{ $student->full_name }}</div>
                     <div class="student-menu-muted small">
                         Student
                         @if ($student->status)
@@ -722,7 +763,7 @@
                 </div>
             @endif
 
-            <nav class="d-grid gap-2" aria-label="Student mobile dashboard navigation">
+            <nav class="d-grid gap-2" aria-label="Student dashboard navigation">
                 <div class="student-menu-section-label">Dashboard</div>
                 <a href="#studentDashboardTop" class="student-menu-link">Overview</a>
                 @if ($student && $student->status === 'approved')
@@ -782,23 +823,16 @@
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
-                                <p><strong>Full Name:</strong> {{ \Illuminate\Support\Str::title($student->full_name) }}</p>
-                                <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
-                                <p><strong>Course:</strong> {{ $student->course ?? 'N/A' }}</p>
-                                <p><strong>Year Level:</strong> {{ $student->year_level ?? 'N/A' }}</p>
-                                <p><strong>Email:</strong> {{ $student->email }}</p>
-                                <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
-                                <p><strong>Status:</strong> <span class="badge bg-warning text-dark">Pending</span></p>
-
-                                <p class="mb-4"><strong>School Proof File:</strong>
-                                    @if ($student->student_id_photo)
-                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
-                                            View Current File
-                                        </a>
-                                    @else
-                                        <span class="text-muted">No file uploaded</span>
-                                    @endif
-                                </p>
+                                <div class="student-soft-panel d-grid gap-3 mb-4">
+                                    <div class="student-detail-row"><span class="text-muted">Full Name</span><strong class="student-detail-value">{{ $student->full_name }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Student ID Number</span><strong class="student-detail-value">{{ $student->student_id_number }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Email</span><strong class="student-detail-value text-break">{{ $student->email }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Contact Number</span><strong class="student-detail-value">{{ $student->contact_number ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Status</span><span class="student-detail-value"><span class="badge bg-warning text-dark">Pending</span></span></div>
+                                    <div class="student-detail-row"><span class="text-muted">School Proof</span><span class="student-detail-value">@if ($student->student_id_photo)<a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn student-outline-btn rounded-pill btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>@else<span class="text-muted">No file uploaded</span>@endif</span></div>
+                                </div>
 
                                 <div class="alert alert-warning">
                                     Your registration is currently pending approval. You cannot use student features yet.
@@ -814,23 +848,16 @@
                             <div class="card-body p-4">
                                 <h1 class="h3 fw-bold mb-3">Student Dashboard</h1>
 
-                                <p><strong>Full Name:</strong> {{ \Illuminate\Support\Str::title($student->full_name) }}</p>
-                                <p><strong>Student ID Number:</strong> {{ $student->student_id_number }}</p>
-                                <p><strong>Course:</strong> {{ $student->course ?? 'N/A' }}</p>
-                                <p><strong>Year Level:</strong> {{ $student->year_level ?? 'N/A' }}</p>
-                                <p><strong>Email:</strong> {{ $student->email }}</p>
-                                <p><strong>Contact Number:</strong> {{ $student->contact_number ?? 'N/A' }}</p>
-                                <p><strong>Status:</strong> <span class="badge bg-danger">Rejected</span></p>
-
-                                <p class="mb-4"><strong>School Proof File:</strong>
-                                    @if ($student->student_id_photo)
-                                        <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" class="btn student-outline-btn rounded-pill btn-sm ms-2">
-                                            View Current File
-                                        </a>
-                                    @else
-                                        <span class="text-muted">No file uploaded</span>
-                                    @endif
-                                </p>
+                                <div class="student-soft-panel d-grid gap-3 mb-4">
+                                    <div class="student-detail-row"><span class="text-muted">Full Name</span><strong class="student-detail-value">{{ $student->full_name }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Student ID Number</span><strong class="student-detail-value">{{ $student->student_id_number }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Email</span><strong class="student-detail-value text-break">{{ $student->email }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Contact Number</span><strong class="student-detail-value">{{ $student->contact_number ?? 'N/A' }}</strong></div>
+                                    <div class="student-detail-row"><span class="text-muted">Status</span><span class="student-detail-value"><span class="badge bg-danger">Rejected</span></span></div>
+                                    <div class="student-detail-row"><span class="text-muted">School Proof</span><span class="student-detail-value">@if ($student->student_id_photo)<a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn student-outline-btn rounded-pill btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>@else<span class="text-muted">No file uploaded</span>@endif</span></div>
+                                </div>
 
                                 <div class="alert alert-danger">
                                     <strong>Your registration was rejected.</strong><br>
@@ -850,7 +877,7 @@
                             $etaLabel = '&mdash;';
                             $busLabel = $selectedBus?->bus_name ?? $activeWaitingState?->bus?->bus_name ?? 'No bus selected';
                             $driverLabel = $selectedBus?->driver?->full_name
-                                ? \Illuminate\Support\Str::title($selectedBus->driver->full_name)
+                                ? $selectedBus->driver->full_name
                                 : '&mdash;';
                             $pickupLabel = $activeWaitingState?->pickupPoint?->pickup_point_name ?? 'No pickup selected yet';
                             $pickupDistanceLabel = '&mdash;';
@@ -927,7 +954,7 @@
                                         <span class="text-muted small">{{ $todayDate }}</span>
                                     </div>
                                     <h1 class="display-6 fw-bold text-success-emphasis mb-2">
-                                        Welcome back, {{ \Illuminate\Support\Str::title($student->full_name) }}.
+                                        Welcome back, {{ $student->full_name }}.
                                     </h1>
                                     <p class="lead text-muted mb-0">Here's your transport status today.</p>
                                 </div>
@@ -941,7 +968,7 @@
                         </section>
 
                         <div class="row g-4 mb-4">
-                            <div class="col-12 col-xl-5 order-1 order-xl-1">
+                            <div class="col-12 col-xl-6 order-1 order-xl-1">
                                 <div class="card student-card student-status-card shadow-sm border-0 h-100" id="studentRequestStatusCardWrapper">
                                     <div class="card-body p-4 p-lg-5">
                                         <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
@@ -996,35 +1023,6 @@
                                             <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
                                         </div>
 
-                                        <div class="student-soft-panel student-phone-setup p-3 mb-3">
-                                            <div>
-                                                <div>
-                                                    <div class="fw-bold">Phone Setup</div>
-                                                    <div class="small text-muted">Enable alerts and location for request actions on this phone.</div>
-                                                </div>
-                                                <div class="student-phone-setup-actions mt-3">
-                                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestNotificationPermission">
-                                                        Enable Notifications
-                                                    </button>
-                                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestLocationPermission">
-                                                        Enable Location
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <div class="row g-2 mt-1">
-                                                <div class="col-md-6">
-                                                    <div id="studentNotificationPermissionStatus" class="form-text text-muted">
-                                                        Notifications show driver responses and transport updates.
-                                                    </div>
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <div id="studentLocationPermissionStatus" class="form-text text-muted">
-                                                        Location is used only when submitting Wait Request or I'm Here.
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
                                         <form
                                             action="{{ route('student.waiting-states.clear') }}"
                                             method="POST"
@@ -1040,7 +1038,7 @@
                                 </div>
                             </div>
 
-                            <div class="col-12 col-xl-7 order-2 order-xl-2">
+                            <div class="col-12 col-xl-6 order-2 order-xl-2">
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
@@ -1086,16 +1084,19 @@
 
                                         <form method="GET" action="{{ route('student.dashboard') }}" id="busSelectionForm">
                                             <label for="bus_id" class="form-label fw-semibold">Available Buses</label>
+                                            @if (!$selectedBus)
+                                                <div class="small text-muted mb-2">Select a Bus to view pickup and live tracking details.</div>
+                                            @endif
                                             <select
                                                 name="bus_id"
                                                 id="bus_id"
                                                 class="form-select rounded-pill"
                                                 onchange="document.getElementById('busSelectionForm').submit();"
                                             >
-                                                <option value="">Select Bus</option>
+                                                <option value="">{{ $availableBuses->isEmpty() ? 'No available buses for your Company' : 'Select Bus' }}</option>
                                                 @foreach ($availableBuses as $bus)
                                                     <option value="{{ $bus->id }}" {{ (int) ($selectedBus?->id) === (int) $bus->id ? 'selected' : '' }}>
-                                                        {{ $bus->bus_name }}
+                                                        {{ $bus->bus_name }} ({{ $bus->plate_number }})
                                                         @if($bus->route)
                                                             - Route: {{ $bus->route->route_name }}
                                                         @endif
@@ -1107,6 +1108,31 @@
                                 </div>
                             </div>
                         </div>
+
+                        <section class="student-soft-panel student-phone-setup p-3 p-md-4 mb-4" aria-labelledby="studentPhoneSetupTitle">
+                            <div class="student-phone-setup-grid">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-1" id="studentPhoneSetupTitle">Phone Setup</h2>
+                                    <div class="small text-muted">Enable alerts and location for request actions on this phone.</div>
+                                </div>
+                                <div class="student-phone-setup-control">
+                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestNotificationPermission">
+                                        Enable Notifications
+                                    </button>
+                                    <div id="studentNotificationPermissionStatus" class="form-text text-muted mt-2">
+                                        Notifications show driver responses and transport updates.
+                                    </div>
+                                </div>
+                                <div class="student-phone-setup-control">
+                                    <button type="button" class="btn btn-success btn-sm rounded-pill" id="studentRequestLocationPermission">
+                                        Enable Location
+                                    </button>
+                                    <div id="studentLocationPermissionStatus" class="form-text text-muted mt-2">
+                                        Location is used only when submitting Wait Request or I'm Here.
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
 
                         @if ($selectedBus && $selectedBusHasRoute)
                             <div class="card student-card student-main-feature border-0 my-5" id="studentLiveTracking">
@@ -1165,7 +1191,7 @@
                                     </div>
 
                                     <div class="alert alert-secondary mt-3 mb-0" id="liveReadStatusMessage">
-                                        Preparing Firebase read-only live listener...
+                                        Loading live tracking...
                                     </div>
                                 </div>
                                 <div class="student-map-frame">
@@ -3395,13 +3421,13 @@
 
                 try {
                     liveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
-                    liveReadStatusMessage.textContent = 'Loading Google Maps...';
+                    liveReadStatusMessage.textContent = 'Loading map...';
 
                     const googleMaps = await loadGoogleMapsApi(googleMapsApiKey);
                     buildMap(googleMaps);
 
                     liveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
-                    liveReadStatusMessage.textContent = 'Requesting Firebase custom token...';
+                    liveReadStatusMessage.textContent = 'Connecting to live tracking...';
 
                     const response = await fetch(@json(route('firebase.custom-token')), {
                         method: 'POST',
@@ -3436,12 +3462,12 @@
                     const db = getFirestore(app);
 
                     liveReadStatusMessage.className = 'alert alert-info mt-3 mb-0';
-                    liveReadStatusMessage.textContent = 'Signing in to Firebase for read-only live tracking...';
+                    liveReadStatusMessage.textContent = 'Connecting to live tracking...';
 
                     await signInWithCustomToken(auth, customToken);
 
-                    liveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                    liveReadStatusMessage.textContent = 'Firebase read-only live listener connected.';
+                    liveReadStatusMessage.className = 'alert alert-success mt-3 mb-0 d-none';
+                    liveReadStatusMessage.textContent = '';
 
                     const liveBusDocRef = doc(
                         db,
@@ -3466,7 +3492,7 @@
                             document.getElementById('pickupDistanceLabel').textContent = '—';
 
                             liveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
-                            liveReadStatusMessage.textContent = 'No live Firestore bus document found for the selected bus yet.';
+                            liveReadStatusMessage.textContent = 'No live location is available for the selected Bus yet.';
                             return;
                         }
 
@@ -3517,8 +3543,9 @@
                         liveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                     });
                 } catch (error) {
+                    console.error('Live tracking setup error:', error);
                     liveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
-                    liveReadStatusMessage.textContent = error.message;
+                    liveReadStatusMessage.textContent = 'Live tracking is temporarily unavailable. Please try again.';
                 }
             });
         </script>

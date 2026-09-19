@@ -62,7 +62,10 @@
 
     .driver-management-status { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 800; }
     .driver-management-status::before { width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; content: ''; }
-    .driver-management-actions { min-width: 190px; }
+    .driver-management-actions { min-width: 142px; }
+    .driver-action-icon { width: 42px; height: 42px; flex: 0 0 42px; padding: 0; }
+    .driver-action-icon svg { width: 19px; height: 19px; }
+    .driver-inline-icon { width: 16px; height: 16px; margin-right: .35rem; }
 
     .driver-management .btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-weight: 700; line-height: 1.2; text-align: center; transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease; }
     .driver-management .btn:not(.driver-password-toggle):not(:disabled):active { transform: scale(.97); box-shadow: none; filter: brightness(.95); }
@@ -115,9 +118,10 @@
         .driver-management-table td { display: grid; grid-template-columns: minmax(88px, .7fr) minmax(0, 1.3fr); gap: .75rem; align-items: start; padding: .72rem .8rem; border: 0; border-bottom: 1px solid #e8efeb; }
         .driver-management-table td:last-child { border-bottom: 0; }
         .driver-management-table td::before { color: var(--dm-muted); content: attr(data-label); font-size: .71rem; font-weight: 800; letter-spacing: .025em; text-transform: uppercase; }
-        .driver-management-table td[data-label="Actions"] { display: block; padding: .85rem; background: #f7faf8; }
-        .driver-management-table td[data-label="Actions"]::before { display: block; margin-bottom: .55rem; }
-        .driver-management-actions { min-width: 0; }
+        .driver-management-table td[data-label="Actions"] { display: grid; padding: .85rem; background: #f7faf8; }
+        .driver-management-table td[data-label="Actions"]::before { margin-bottom: 0; }
+        .driver-management-actions { min-width: 0; justify-content: flex-end !important; }
+        .driver-action-icon { width: 44px; height: 44px; flex-basis: 44px; }
         .driver-management .btn { min-height: 44px; }
         .driver-management .modal-dialog { margin: .75rem; }
         .driver-management .modal-footer { display: grid; grid-template-columns: 1fr 1fr; }

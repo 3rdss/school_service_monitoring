@@ -18,6 +18,7 @@ class Driver extends Model
         'email',
         'contact_number',
         'license_number',
+        'license_document',
         'notes',
         'is_active',
     ];

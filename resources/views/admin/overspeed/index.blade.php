@@ -393,7 +393,7 @@
 
                             <div class="col-12">
                                 <div class="form-text">
-                                    Applies only to future overspeed detections within your barangay.
+                                    Applies only to future overspeed detections within your Company.
                                 </div>
                             </div>
                         </div>

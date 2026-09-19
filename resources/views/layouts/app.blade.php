@@ -284,7 +284,7 @@
             && auth()->user()->role === 'parent'
             && request()->routeIs('parent.*');
         $displayUserName = auth()->check()
-            ? ucwords(strtolower(auth()->user()->name))
+            ? auth()->user()->display_name
             : null;
     @endphp
 
@@ -309,9 +309,9 @@
                 @auth
                     @if ($isAdminTopbar)
                         <span class="admin-account-pill small d-none d-sm-inline-flex align-items-center gap-2">
-                            <span class="fw-semibold">{{ auth()->user()->name }}</span>
+                            <span class="fw-semibold">{{ $displayUserName }}</span>
                             <span class="opacity-75">
-                                {{ auth()->user()->barangay?->name ?? 'Barangay Admin' }}
+                                {{ auth()->user()->barangay?->name ?? 'Company Admin' }}
                             </span>
                         </span>
 
@@ -405,12 +405,12 @@
                 <div class="min-w-0">
                     <div class="admin-mobile-title text-truncate">School Service</div>
                     <div class="admin-mobile-subtitle text-truncate">
-                        {{ auth()->user()->barangay?->name ?? 'Barangay Admin' }}
+                        {{ auth()->user()->barangay?->name ?? 'Company Admin' }}
                     </div>
                 </div>
             </div>
             <a href="{{ route('profile.edit') }}" class="admin-mobile-avatar" aria-label="Open profile">
-                {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 1)) }}
+                {{ mb_strtoupper(mb_substr($displayUserName ?: 'A', 0, 1)) }}
             </a>
         </header>
 
@@ -425,14 +425,14 @@
                     @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-logo-inline', 'alt' => ''])
                     <div>
                         <h2 class="h5 fw-bold mb-1" id="adminMobileMenuLabel">School Service</h2>
-                        <div class="admin-menu-muted small">Barangay Admin</div>
+                        <div class="admin-menu-muted small">Company Admin</div>
                     </div>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
             </div>
 
             <div class="offcanvas-body d-flex flex-column pt-3">
-                <nav class="d-grid gap-1" aria-label="Barangay admin mobile navigation">
+                <nav class="d-grid gap-1" aria-label="Company admin mobile navigation">
                     <div class="admin-menu-section-label">Workspace</div>
                     <a href="{{ route('admin.dashboard') }}" class="admin-menu-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
                     <a href="{{ route('admin.students.index') }}" class="admin-menu-link {{ request()->routeIs('admin.students.*') ? 'active' : '' }}">Students</a>

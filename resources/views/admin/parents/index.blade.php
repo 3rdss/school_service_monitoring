@@ -39,7 +39,7 @@
                     <div>
                         <div class="text-uppercase small fw-bold text-success mb-1">Registration Review</div>
                         <h1 class="h3 fw-bold mb-2">Parent Management</h1>
-                        <p class="text-muted mb-0">Review parent registrations, linked student information, and protected student school proof for your barangay.</p>
+                        <p class="text-muted mb-0">Review parent registrations, linked student information, and protected student school proof for your Company.</p>
                     </div>
                 </div>
                 <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a>
@@ -90,7 +90,7 @@
                             <tr>
                                 <td data-label="Parent">
                                     <div>
-                                        <div class="fw-bold">{{ \Illuminate\Support\Str::title($parent->full_name) }}</div>
+                                        <div class="fw-bold">{{ $parent->full_name }}</div>
                                         <div class="small text-muted">Record #{{ $parent->id }}</div>
                                     </div>
                                 </td>
@@ -112,7 +112,7 @@
                                             <div class="registration-review-file-name small text-muted mb-2" title="{{ basename($parent->proof_document) }}">
                                                 {{ basename($parent->proof_document) }}
                                             </div>
-                                            <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" class="btn btn-outline-success btn-sm">View File</a>
+                                            <a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>
                                         @else
                                             <span class="small text-muted">No file uploaded</span>
                                         @endif
@@ -169,7 +169,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="registration-review-empty">No parent registrations found for this barangay.</td></tr>
+                            <tr><td colspan="6" class="registration-review-empty">No parent registrations found for this Company.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -185,7 +185,7 @@
                                     <div class="modal-header">
                                         <div>
                                             <div class="small text-danger fw-bold text-uppercase mb-1">Reject Registration</div>
-                                            <h2 class="modal-title h5 fw-bold" id="rejectParentTitle{{ $parent->id }}">{{ \Illuminate\Support\Str::title($parent->full_name) }}</h2>
+                                            <h2 class="modal-title h5 fw-bold" id="rejectParentTitle{{ $parent->id }}">{{ $parent->full_name }}</h2>
                                         </div>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                     </div>
@@ -216,7 +216,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <p class="mb-2">Deactivate <strong>{{ \Illuminate\Support\Str::title($parent->full_name) }}</strong>?</p>
+                                            <p class="mb-2">Deactivate <strong>{{ $parent->full_name }}</strong>?</p>
                                             <p class="small text-muted mb-0">Login access, active app sessions, and device notifications will stop. Registration and historical records will remain.</p>
                                         </div>
                                         <div class="modal-footer">
@@ -238,7 +238,7 @@
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <p class="mb-2">Restore login access for <strong>{{ \Illuminate\Support\Str::title($parent->full_name) }}</strong>?</p>
+                                            <p class="mb-2">Restore login access for <strong>{{ $parent->full_name }}</strong>?</p>
                                             <p class="small text-muted mb-0">The Parent can log in again and register the current device normally.</p>
                                         </div>
                                         <div class="modal-footer">

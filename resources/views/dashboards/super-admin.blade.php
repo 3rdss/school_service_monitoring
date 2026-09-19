@@ -18,13 +18,13 @@
 
         body {
             min-height: 100vh;
+            padding-top: 73px;
             background: #f8fafc;
             color: #111827;
         }
 
         .owner-nav {
-            background: rgba(15, 23, 42, .96);
-            border-bottom: 1px solid rgba(244, 197, 66, .22);
+            display: none;
         }
 
         .owner-nav-inner {
@@ -68,19 +68,30 @@
         }
 
         .owner-mobile-header {
-            display: none;
+            display: flex;
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
             z-index: 1030;
             align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            padding: .85rem 1rem;
+            justify-content: center;
+            height: 73px;
+            padding: 0 1rem;
             color: #ffffff;
             background: linear-gradient(135deg, #0f172a, #172033);
             box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .22);
+        }
+
+        .owner-header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1320px;
+            margin: 0 auto;
+            padding-right: .75rem;
+            padding-left: .75rem;
         }
 
         .owner-mobile-menu-toggle {
@@ -232,7 +243,7 @@
 
         .owner-hero {
             color: #111827;
-            background: #ffffff;
+            background: linear-gradient(135deg, #fffdf4 0%, #ffffff 72%);
             border-left: 8px solid var(--owner-gold);
         }
 
@@ -311,14 +322,6 @@
         }
 
         @media (max-width: 767.98px) {
-            .owner-nav {
-                display: none !important;
-            }
-
-            .owner-mobile-header {
-                display: flex;
-            }
-
             #ownerDashboardTop,
             #ownerSystemHealth,
             #ownerShortcuts,
@@ -533,31 +536,8 @@
 </head>
 <body>
 
-    <nav class="navbar navbar-expand-lg navbar-dark owner-nav">
-        <div class="container owner-nav-inner">
-            <a class="navbar-brand d-inline-flex align-items-center gap-2" href="{{ route('superadmin.dashboard') }}">
-                @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
-                <span>School Service Monitoring</span>
-            </a>
-
-           <div class="ms-auto d-flex align-items-center gap-2">
-                <span class="text-white small">Super Admin</span>
-
-                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Notifications</a>
-
-                <a href="{{ route('profile.edit') }}" class="btn btn-light btn-sm rounded-pill px-3">Profile</a>
-
-                <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
-
-                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
-                    @csrf
-                    <button type="submit" class="btn btn-outline-light btn-sm rounded-pill px-3" data-submitting-text="Logging out...">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </nav>
-
     <header class="owner-mobile-header">
+        <div class="owner-header-inner">
         <div class="d-flex align-items-center gap-3 min-w-0">
             <button
                 class="btn owner-mobile-menu-toggle p-0"
@@ -577,13 +557,15 @@
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open profile">
-            {{ strtoupper(substr(auth()->user()->name ?? 'S', 0, 1)) }}
+        <a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open profile settings" title="Profile settings">
+            {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
         </a>
+        </div>
     </header>
 
     <div
         class="offcanvas offcanvas-start owner-menu-offcanvas"
+        data-bs-scroll="true"
         tabindex="-1"
         id="ownerMobileMenu"
         aria-labelledby="ownerMobileMenuLabel"
@@ -600,12 +582,12 @@
         </div>
 
         <div class="offcanvas-body d-flex flex-column pt-3">
-            <nav class="d-grid gap-2" aria-label="Super admin mobile navigation">
+            <nav class="d-grid gap-2" aria-label="Super admin navigation">
                 <div class="owner-menu-section-label">Dashboard</div>
                 <a href="#ownerDashboardTop" class="owner-menu-link">Overview</a>
                 <a href="#ownerSystemHealth" class="owner-menu-link">System Health</a>
                 <a href="#ownerShortcuts" class="owner-menu-link">Owner Shortcuts</a>
-                <a href="#ownerBarangayOverview" class="owner-menu-link">Barangay Overview</a>
+                <a href="#ownerBarangayOverview" class="owner-menu-link">Company Overview</a>
 
                 <div class="owner-menu-section-label">Modules</div>
                 <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link active">Dashboard</a>
@@ -637,7 +619,7 @@
 
     <div class="container py-5" id="ownerDashboardTop">
         <div class="row justify-content-center">
-            <div class="col-xl-9 col-lg-10">
+            <div class="col-12">
 
                 <section class="owner-panel owner-hero p-4 p-lg-5 mb-4">
                     <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
@@ -645,7 +627,7 @@
                             <span class="badge rounded-pill owner-badge px-3 py-2 mb-3">Owner Access</span>
                             <h1 class="display-6 fw-bold mb-3">Super Admin Dashboard</h1>
                             <p class="text-muted mb-0">
-                                Manage barangay access, review system requests, and keep ownership-level controls in one place.
+                                Manage Company access, review system requests, and keep ownership-level controls in one place.
                             </p>
                         </div>
                         <div class="text-lg-end align-self-lg-end">
@@ -658,20 +640,20 @@
                 <section class="owner-panel bg-white p-4 p-lg-5 mb-4" id="ownerSystemHealth">
                     <div class="mb-4">
                         <h2 class="h4 fw-bold mb-1">System Health</h2>
-                        <p class="text-muted mb-0">Privacy-safe totals across registered barangays.</p>
+                        <p class="text-muted mb-0">Privacy-safe totals across registered Companies.</p>
                     </div>
 
                     <div class="row g-3">
                         <div class="col-md-4 col-xl-3">
                             <div class="owner-stat p-3 h-100">
-                                <div class="small text-muted">Barangays</div>
+                                <div class="small text-muted">Companies</div>
                                 <div class="owner-stat-value">{{ $totalBarangays ?? 0 }}</div>
                                 <div class="small text-muted">{{ $activeBarangays ?? 0 }} active, {{ $inactiveBarangays ?? 0 }} inactive</div>
                             </div>
                         </div>
                         <div class="col-md-4 col-xl-3">
                             <div class="owner-stat p-3 h-100">
-                                <div class="small text-muted">Barangay Admins</div>
+                                <div class="small text-muted">Company Admins</div>
                                 <div class="owner-stat-value">{{ $totalBarangayAdmins ?? 0 }}</div>
                                 <div class="small text-muted">{{ $activeBarangayAdmins ?? 0 }} active, {{ $inactiveBarangayAdmins ?? 0 }} inactive</div>
                             </div>
@@ -733,9 +715,9 @@
                                 <div class="d-flex gap-3 align-items-start mb-3">
                                     <div class="owner-icon d-inline-flex align-items-center justify-content-center">MG</div>
                                     <div>
-                                        <h3 class="h5 fw-bold mb-1">Barangay Management</h3>
+                                        <h3 class="h5 fw-bold mb-1">Company Management</h3>
                                         <p class="text-muted mb-0">
-                                            Create and manage barangays and barangay admin accounts.
+                                            Create and manage Companies and Company Admin accounts.
                                         </p>
                                     </div>
                                 </div>
@@ -771,9 +753,9 @@
                 <section class="owner-panel bg-white p-4 p-lg-5" id="ownerBarangayOverview">
                     <div class="d-flex flex-column flex-lg-row justify-content-between gap-2 mb-4">
                         <div>
-                            <h2 class="h4 fw-bold mb-1">Barangay Bus Overview</h2>
+                            <h2 class="h4 fw-bold mb-1">Company Operations Overview</h2>
                             <p class="text-muted mb-0">
-                                Counts only. Student, parent, document, and detailed trip records stay inside each barangay workflow.
+                                View operational counts for each Company. Detailed student, parent, document, and trip records remain within the authorized Company workflow.
                             </p>
                         </div>
                         <span class="badge rounded-pill text-bg-light border align-self-lg-start px-3 py-2">
@@ -785,11 +767,11 @@
                         <table class="table owner-table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Barangay</th>
+                                    <th>Company</th>
                                     <th>Status</th>
                                     <th>Admins</th>
                                     <th>People</th>
-                                    <th>Bus</th>
+                                    <th>Buses</th>
                                     <th class="owner-count-heading">Routes</th>
                                     <th class="owner-count-heading">Active Trips</th>
                                     <th>Last Activity</th>
@@ -846,7 +828,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="9" class="text-center text-muted py-4">
-                                            No barangays found yet.
+                                            No Companies found yet.
                                         </td>
                                     </tr>
                                 @endforelse

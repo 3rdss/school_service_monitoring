@@ -69,6 +69,10 @@ class MobileAuthController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'first_name' => $user->first_name,
+                'middle_name' => $user->middle_name,
+                'last_name' => $user->last_name,
+                'suffix' => $user->suffix,
                 'email' => $user->email,
                 'role' => $user->role,
                 'barangay_id' => $user->barangay_id,

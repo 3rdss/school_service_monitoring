@@ -17,7 +17,7 @@
         <div class="route-management-stat"><div class="route-management-stat-label">Archived</div><div class="route-management-stat-value text-danger">{{ $deletedRoutes->count() }}</div></div>
     </div>
     <section class="route-management-panel card mb-4"><div class="card-body p-4"><div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Routes</h2><p class="small text-muted mb-0">Check route information and whether a saved road-following path is ready.</p></div>
-    @if($routes->isEmpty())<div class="text-center text-muted py-5">No current routes found for this barangay.</div>@else
+    @if($routes->isEmpty())<div class="text-center text-muted py-5">No current routes found for this Company.</div>@else
     <div class="route-management-table-wrap"><table class="route-management-table table align-middle"><thead><tr><th>Route</th><th>Description</th><th>Start and End</th><th>Path Status</th><th>Actions</th></tr></thead><tbody>
     @foreach($routes as $route)<tr>
         <td data-label="Route"><div class="fw-bold">{{ $route->route_name }}</div></td>

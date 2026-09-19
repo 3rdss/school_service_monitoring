@@ -245,7 +245,7 @@ it('shows a bus unavailable message instead of the web start trip form when no a
         ->get(route('driver.dashboard'))
         ->assertOk()
         ->assertSee('Mobile Driver Trip Bus is under maintenance.')
-        ->assertSee('Start Trip is disabled until the Barangay Admin marks this bus as available again.')
+        ->assertSee('Start Trip is disabled until the Company Admin marks this bus as available again.')
         ->assertSee('Live tracking unavailable')
         ->assertDontSee('id="driverStartTripForm"', false)
         ->assertDontSee('id="driverMap"', false);
@@ -294,7 +294,7 @@ it('blocks web start trip cleanly when the assigned bus has no route and no acti
         ->get(route('driver.dashboard'))
         ->assertOk()
         ->assertSee('Mobile Driver Trip Bus has no route assigned yet.')
-        ->assertSee('Start Trip is disabled until the Barangay Admin assigns a route to this bus.')
+        ->assertSee('Start Trip is disabled until the Company Admin assigns a route to this bus.')
         ->assertSee('Live tracking unavailable')
         ->assertDontSee('id="driverStartTripForm"', false)
         ->assertDontSee('id="driverMap"', false);

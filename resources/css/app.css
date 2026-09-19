@@ -1,5 +1,10 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 
+/* Reserve scrollbar space so opening or closing dashboard drawers does not shift desktop content. */
+html {
+    scrollbar-gutter: stable;
+}
+
 /* Stable full-height mobile drawers across dashboard shells. */
 .student-menu-offcanvas,
 .parent-menu-offcanvas,

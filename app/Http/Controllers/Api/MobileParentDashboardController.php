@@ -47,7 +47,7 @@ class MobileParentDashboardController extends Controller
                     ? 'No linked student record was found for this parent account.'
                     : ($parent->status === 'rejected'
                         ? 'Review the rejection reason and update your parent registration form on the web.'
-                        : 'Your registration is waiting for barangay admin review. You may review or correct your registration form on the web while it is pending.'),
+                        : 'Your registration is waiting for Company Admin review. You may review or correct your registration form on the web while it is pending.'),
                 'rejection_reason' => $parent->status === 'rejected' ? $parent->rejection_reason : null,
                 'registration_edit_path' => route('parent.registration.edit', absolute: false),
             ],

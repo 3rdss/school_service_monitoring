@@ -109,7 +109,7 @@
         <div>
             <h2 class="fw-bold mb-2">Admin and Super Admin Access</h2>
             <p class="mb-0">
-                Barangay admins and super admins may access relevant records based on their role and barangay
+                Company Admins and Super Admins may access relevant records based on their role and Company
                 permissions. Access is intended only for account approval, transport operations, safety monitoring,
                 support, reporting, and system administration.
             </p>
@@ -196,7 +196,7 @@
             </p>
             <p class="mb-0">
                 Approved Students and Parents/Guardians may view authorized live bus and transport information. Drivers
-                may view information needed for assigned operations. Barangay Admins are limited to their authorized
+                may view information needed for assigned operations. Company Admins are limited to their authorized
                 barangay, while Super Admins may access broader system information for administration and support.
                 Information may also be disclosed when required by law or necessary to protect users and the Service.
                 We do not sell personal information or use it for third-party advertising.

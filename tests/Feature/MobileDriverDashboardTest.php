@@ -104,7 +104,7 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         'scan_source' => 'qr',
     ]);
 
-    Schedule::create([
+    $visibleSchedule = Schedule::create([
         'barangay_id' => $context['barangay']->id,
         'route_model_id' => $context['route']->id,
         'schedule_name' => 'Driver Morning Trip',
@@ -112,6 +112,21 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         strtolower(now()->englishDayOfWeek) => true,
         'departure_time' => now()->copy()->addHour()->format('H:i:s'),
         'arrival_time' => now()->copy()->addHours(2)->format('H:i:s'),
+    ]);
+
+    $otherRoute = RouteModel::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_name' => 'Unassigned Driver Route',
+    ]);
+
+    Schedule::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $otherRoute->id,
+        'schedule_name' => 'Unassigned Route Schedule',
+        'trip_direction' => 'return',
+        strtolower(now()->englishDayOfWeek) => true,
+        'departure_time' => now()->copy()->addHours(3)->format('H:i:s'),
+        'arrival_time' => now()->copy()->addHours(4)->format('H:i:s'),
     ]);
 
     Announcement::create([
@@ -143,6 +158,8 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         ->assertJsonPath('pickup_points.0.total_active_count', 1)
         ->assertJsonPath('recent_boarding_logs.0.student.full_name', 'Mobile Driver Dashboard Student')
         ->assertJsonPath('visible_schedules.0.schedule_name', 'Driver Morning Trip')
+        ->assertJsonCount(1, 'visible_schedules')
+        ->assertJsonMissing(['schedule_name' => 'Unassigned Route Schedule'])
         ->assertJsonPath('announcements.0.title', 'Driver Advisory')
         ->assertJsonPath('trip_direction_suggestion.direction', 'outbound');
 });

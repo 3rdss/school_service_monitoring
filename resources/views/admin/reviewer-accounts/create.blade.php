@@ -29,17 +29,37 @@
                 <div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
 
-            <form method="POST" action="{{ route('admin.reviewer-accounts.store') }}" data-submit-guard="true">
+            <form method="POST" action="{{ route('admin.reviewer-accounts.store') }}" data-submit-guard="true" data-registration-form novalidate>
                 @csrf
                 <div class="row g-3">
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label for="account_type" class="form-label fw-semibold">Account type</label>
                         <select id="account_type" name="account_type" class="form-select" required>
                             <option value="student" @selected(old('account_type', 'student') === 'student')>Student</option>
                             <option value="parent" @selected(old('account_type') === 'parent')>Parent</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-6"><label for="full_name" class="form-label fw-semibold">Full name</label><input id="full_name" name="full_name" class="form-control" value="{{ old('full_name') }}" maxlength="255" required></div>
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <label for="first_name" class="form-label fw-semibold">First Name</label>
+                        <input id="first_name" name="first_name" class="form-control @error('first_name') is-invalid @enderror" value="{{ old('first_name') }}" autocomplete="given-name" maxlength="100" aria-describedby="first_name_error" required>
+                        @error('first_name')<div id="first_name_error" class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label for="middle_name" class="form-label fw-semibold">Middle Name <span class="text-muted fw-normal">(Optional)</span></label>
+                        <input id="middle_name" name="middle_name" class="form-control @error('middle_name') is-invalid @enderror" value="{{ old('middle_name') }}" autocomplete="additional-name" maxlength="100" aria-describedby="middle_name_help middle_name_error">
+                        @error('middle_name')<div id="middle_name_error" class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div id="middle_name_help" class="form-text">Full middle name or initial, for example C.</div>
+                    </div>
+                    <div class="col-12 col-md-8 col-xl-3">
+                        <label for="last_name" class="form-label fw-semibold">Last Name</label>
+                        <input id="last_name" name="last_name" class="form-control @error('last_name') is-invalid @enderror" value="{{ old('last_name') }}" autocomplete="family-name" maxlength="100" aria-describedby="last_name_error" required>
+                        @error('last_name')<div id="last_name_error" class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-12 col-md-4 col-xl-2">
+                        <label for="suffix" class="form-label fw-semibold">Suffix <span class="text-muted fw-normal">(Optional)</span></label>
+                        <input id="suffix" name="suffix" class="form-control @error('suffix') is-invalid @enderror" value="{{ old('suffix') }}" placeholder="Jr., Sr., II, III" autocomplete="honorific-suffix" maxlength="30" aria-describedby="suffix_error">
+                        @error('suffix')<div id="suffix_error" class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
                     <div class="col-12 col-md-6">
                         <label for="email" class="form-label fw-semibold">Reviewer login email</label>
                         <input id="email" type="email" name="email" class="form-control" value="{{ old('email') }}" maxlength="255" required>
@@ -120,4 +140,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+@include('partials.registration-client-validation')
 @endsection

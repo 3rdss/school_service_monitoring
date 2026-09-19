@@ -33,6 +33,15 @@ it('renders reviewer input safeguards and password visibility controls', functio
         ->assertOk()
         ->assertSee('maxlength="11"', false)
         ->assertSee('maxlength="10"', false)
+        ->assertSee('col-12 col-md-6 col-xl-4', false)
+        ->assertSee('col-12 col-md-6 col-xl-3', false)
+        ->assertSee('col-12 col-md-8 col-xl-3', false)
+        ->assertSee('col-12 col-md-4 col-xl-2', false)
+        ->assertSee('autocomplete="given-name"', false)
+        ->assertSee('autocomplete="additional-name"', false)
+        ->assertSee('autocomplete="family-name"', false)
+        ->assertSee('autocomplete="honorific-suffix"', false)
+        ->assertSee('Full middle name or initial, for example C.')
         ->assertSee('data-password-toggle="password"', false)
         ->assertSee('data-password-toggle="password_confirmation"', false);
 });
@@ -47,6 +56,12 @@ it('creates an approved reviewer student without proof email or privacy acceptan
     $student = Student::where('user_id', $user->id)->firstOrFail();
 
     expect($user->role)->toBe('student')
+        ->and($user->first_name)->toBe('Reviewer')
+        ->and($user->middle_name)->toBe('Test')
+        ->and($user->last_name)->toBe('Student')
+        ->and($user->suffix)->toBe('Jr.')
+        ->and($user->name)->toBe('Reviewer Test Student Jr.')
+        ->and($student->full_name)->toBe($user->name)
         ->and($user->approval_status)->toBe('approved')->and($user->is_approved)->toBeTrue()->and($user->is_active)->toBeTrue()
         ->and($user->privacy_terms_accepted_at)->toBeNull()->and($user->privacy_terms_version)->toBeNull()
         ->and(Hash::check('Reviewer1234!', $user->password))->toBeTrue()
@@ -60,14 +75,17 @@ it('creates an approved reviewer parent linked to an approved test student', fun
     $student = reviewerProvisioningStudent($admin, '202600001');
 
     $payload = reviewerProvisioningPayload([
-        'account_type' => 'parent', 'full_name' => 'Reviewer Parent', 'email' => 'reviewer+parent@example.test',
+        'account_type' => 'parent', 'first_name' => 'Reviewer', 'middle_name' => null, 'last_name' => 'Parent', 'suffix' => null, 'email' => 'reviewer+parent@example.test',
         'student_id_number' => $student->student_id_number, 'course' => null, 'year_level' => null, 'relationship' => 'Guardian',
     ]);
     $this->actingAs($admin)->post(route('admin.reviewer-accounts.store'), $payload)
         ->assertRedirect(route('admin.reviewer-accounts.create'));
 
     $parent = ParentModel::where('email', 'reviewer+parent@example.test')->firstOrFail();
-    expect($parent->proof_document)->toBeNull()->and($parent->student_id_number)->toBe($student->student_id_number)
+    expect($parent->user->first_name)->toBe('Reviewer')->and($parent->user->middle_name)->toBeNull()
+        ->and($parent->user->last_name)->toBe('Parent')->and($parent->user->suffix)->toBeNull()
+        ->and($parent->user->name)->toBe('Reviewer Parent')->and($parent->full_name)->toBe($parent->user->name)
+        ->and($parent->proof_document)->toBeNull()->and($parent->student_id_number)->toBe($student->student_id_number)
         ->and($parent->status)->toBe('approved')->and($parent->is_approved)->toBeTrue()
         ->and($parent->user->privacy_terms_accepted_at)->toBeNull()
         ->and(AuditLog::where('action_type', 'reviewer_parent_account_created')->where('student_id', $student->id)->exists())->toBeTrue();
@@ -121,6 +139,22 @@ it('rejects overlong reviewer contact and student identifiers server side', func
     expect(User::where('email', 'reviewer+student@example.test')->exists())->toBeFalse();
 });
 
+it('normalizes Reviewer names and returns field-specific validation errors', function () {
+    $admin = reviewerProvisioningAdmin(true, 'name-validation-admin');
+
+    $this->actingAs($admin)
+        ->from(route('admin.reviewer-accounts.create'))
+        ->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
+            'first_name' => '1234',
+            'last_name' => '   ',
+        ]))
+        ->assertRedirect(route('admin.reviewer-accounts.create'))
+        ->assertSessionHasErrors(['first_name', 'last_name'])
+        ->assertSessionHasInput('first_name', '1234');
+
+    expect(User::where('email', 'reviewer+student@example.test')->exists())->toBeFalse();
+});
+
 function reviewerProvisioningAdmin(bool $isTest, string $slug): User
 {
     $barangay = Barangay::create(['name' => ucwords(str_replace('-', ' ', $slug)).' Barangay', 'is_active' => true, 'is_test' => $isTest]);
@@ -146,7 +180,8 @@ function reviewerProvisioningStudent(User $admin, string $studentId): Student
 function reviewerProvisioningPayload(array $overrides = []): array
 {
     return array_merge([
-        'account_type' => 'student', 'full_name' => 'Reviewer Student', 'email' => 'reviewer+student@example.test',
+        'account_type' => 'student', 'first_name' => '  Reviewer ', 'middle_name' => ' Test ',
+        'last_name' => ' Student ', 'suffix' => ' Jr. ', 'email' => 'reviewer+student@example.test',
         'password' => 'Reviewer1234!', 'password_confirmation' => 'Reviewer1234!', 'contact_number' => '09123456789',
         'student_id_number' => '202600001', 'course' => 'TEST', 'year_level' => 'TEST', 'relationship' => null,
     ], $overrides);

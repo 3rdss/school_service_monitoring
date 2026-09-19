@@ -95,7 +95,9 @@ it('notifies only active approved same barangay admins when a student registers'
     $driver = registrationUploadUser('driver', $barangay->id);
     $parent = registrationUploadUser('parent', $barangay->id);
     $payload = studentRegistrationPayload($barangay, [
-        'full_name' => 'New Student Alert',
+        'first_name' => 'New',
+        'middle_name' => 'Student',
+        'last_name' => 'Alert',
         'email' => 'new-student-alert@example.test',
     ]);
 
@@ -203,7 +205,9 @@ it('notifies only active approved same barangay admins when a parent registers',
     $driver = registrationUploadUser('driver', $context['barangay']->id);
     $studentUser = registrationUploadUser('student', $context['barangay']->id);
     $payload = parentRegistrationPayload($context['barangay'], $context['student'], [
-        'full_name' => 'New Parent Alert',
+        'first_name' => 'New',
+        'middle_name' => 'Parent',
+        'last_name' => 'Alert',
         'email' => 'new-parent-alert@example.test',
     ]);
 
@@ -456,7 +460,10 @@ function studentRegistrationPayload(Barangay $barangay, array $overrides = []): 
 
     return array_merge([
         'barangay_id' => $barangay->id,
-        'full_name' => 'Registration Upload Student',
+        'first_name' => 'Registration',
+        'middle_name' => 'Upload',
+        'last_name' => 'Student',
+        'suffix' => null,
         'email' => 'registration-upload-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
         'password' => 'StrongPass!234',
         'password_confirmation' => 'StrongPass!234',
@@ -473,7 +480,10 @@ function parentRegistrationPayload(Barangay $barangay, Student $student, array $
 {
     return array_merge([
         'barangay_id' => $barangay->id,
-        'full_name' => 'Registration Upload Parent',
+        'first_name' => 'Registration',
+        'middle_name' => 'Upload',
+        'last_name' => 'Parent',
+        'suffix' => null,
         'email' => 'registration-upload-parent-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
         'password' => 'StrongPass!234',
         'password_confirmation' => 'StrongPass!234',
@@ -578,7 +588,10 @@ function studentUpdatePayload(Barangay $barangay, Student $student, array $overr
 {
     return array_merge([
         'barangay_id' => $barangay->id,
-        'full_name' => $student->full_name,
+        'first_name' => 'Registration',
+        'middle_name' => 'Upload',
+        'last_name' => 'Student',
+        'suffix' => null,
         'email' => $student->email,
         'contact_number' => $student->contact_number,
         'student_id_number' => $student->student_id_number,
@@ -591,7 +604,10 @@ function parentUpdatePayload(Barangay $barangay, Student $student, ParentModel $
 {
     return array_merge([
         'barangay_id' => $barangay->id,
-        'full_name' => $parent->full_name,
+        'first_name' => 'Registration',
+        'middle_name' => 'Upload',
+        'last_name' => 'Parent',
+        'suffix' => null,
         'email' => $parent->email,
         'contact_number' => $parent->contact_number,
         'student_id_number' => $student->student_id_number,

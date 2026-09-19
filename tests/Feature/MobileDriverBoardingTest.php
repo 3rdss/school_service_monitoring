@@ -108,7 +108,7 @@ it('rejects a student from another barangay for mobile manual boarding', functio
         ])
         ->assertUnprocessable()
         ->assertJsonPath('success', false)
-        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your barangay.');
+        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your Company.');
 });
 
 it('rejects pending or rejected students for mobile manual boarding', function () {
@@ -130,14 +130,14 @@ it('rejects pending or rejected students for mobile manual boarding', function (
             'student_id_number' => $pendingStudent->student_id_number,
         ])
         ->assertUnprocessable()
-        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your barangay.');
+        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your Company.');
 
     $this->withToken($token)
         ->postJson('/api/mobile/driver/boarding', [
             'student_id_number' => $rejectedStudent->student_id_number,
         ])
         ->assertUnprocessable()
-        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your barangay.');
+        ->assertJsonPath('message', 'No approved student was found with that Student ID Number in your Company.');
 });
 
 it('requires an active trip for mobile manual boarding', function () {

@@ -83,7 +83,7 @@ class AuditLogController extends Controller
 
         return view('admin.audit-logs.print', [
             'admin' => $admin,
-            'barangayName' => $admin->barangay?->name ?? 'Assigned Barangay',
+            'barangayName' => $admin->barangay?->name ?? 'Assigned Company',
             'auditLogs' => $auditLogs,
             'summaryRows' => $summaryRows,
             'totalMatchingRecords' => $auditLogs->count(),

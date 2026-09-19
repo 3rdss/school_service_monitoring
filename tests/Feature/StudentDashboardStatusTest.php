@@ -13,6 +13,42 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+it('shows only available same-Company buses in the Student selector', function () {
+    $context = studentDashboardStatusContext();
+    $otherCompany = Barangay::create(['name' => 'Other Bus Company', 'is_active' => true]);
+    $otherBus = Bus::create([
+        'barangay_id' => $otherCompany->id,
+        'bus_name' => 'Other Company Bus',
+        'plate_number' => 'OTHER-303',
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+    Bus::create([
+        'barangay_id' => $context['barangay']->id,
+        'bus_name' => 'Unavailable Same Company Bus',
+        'plate_number' => 'DOWN-404',
+        'status' => 'maintenance',
+        'capacity' => 30,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.dashboard', ['bus_id' => $otherBus->id]))
+        ->assertOk()
+        ->assertSee('Open student menu')
+        ->assertSee('Student dashboard navigation')
+        ->assertSee('Select a Bus to view pickup and live tracking details.')
+        ->assertSee('Student Status Bus ('.$context['bus']->plate_number.')')
+        ->assertDontSee('Other Company Bus')
+        ->assertDontSee('Unavailable Same Company Bus');
+
+    expect(session('student.selected_bus_id'))->toBeNull();
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.dashboard', ['bus_id' => $context['bus']->id]))
+        ->assertOk()
+        ->assertDontSee('Select a Bus to view pickup and live tracking details.');
+});
+
 it('keeps active waiting state priority over closed cannot wait notices', function () {
     $context = studentDashboardStatusContext();
 

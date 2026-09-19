@@ -286,7 +286,7 @@
             <div>
                 <div class="analytics-eyebrow mb-1">Reports and Insights</div>
                 <h1 class="h2 fw-bold mb-1">Analytics Dashboard</h1>
-            <p class="text-muted mb-0">Behavioral, safety, boarding, and waiting-request reports for your barangay only.</p>
+            <p class="text-muted mb-0">Behavioral, safety, boarding, and waiting-request reports for your Company only.</p>
             </div>
         </div>
 

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\FcmService;
 use App\Services\Firebase\FirebaseCustomTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -424,14 +425,17 @@ it('marks system-created barangay admin users as approved', function () {
 
     $this->actingAs($superAdmin)
         ->post(route('superadmin.admins.store'), [
-            'name' => 'Created Barangay Admin',
+            'first_name' => 'Created',
+            'middle_name' => 'Barangay',
+            'last_name' => 'Admin',
+            'suffix' => null,
             'email' => 'created-admin@example.test',
             'password' => 'StrongPass!234',
             'password_confirmation' => 'StrongPass!234',
             'barangay_id' => $barangay->id,
             'contact_number' => '09171234567',
         ])
-        ->assertRedirect(route('superadmin.management'));
+        ->assertRedirect(route('superadmin.management.admins'));
 
     $this->assertDatabaseHas('users', [
         'email' => 'created-admin@example.test',
@@ -449,12 +453,16 @@ it('marks system-created driver users as approved', function () {
 
     $this->actingAs($admin)
         ->post(route('admin.drivers.store'), [
-            'full_name' => 'Created Driver User',
+            'first_name' => 'Created',
+            'middle_name' => 'Driver',
+            'last_name' => 'User',
+            'suffix' => null,
             'email' => 'created-driver@example.test',
             'password' => 'StrongPass!234',
             'password_confirmation' => 'StrongPass!234',
             'contact_number' => '09179876543',
             'license_number' => 'A01-00-123456',
+            'license_document' => UploadedFile::fake()->create('driver-license.pdf', 100, 'application/pdf'),
             'bus_id' => null,
             'notes' => null,
             'is_active' => true,
@@ -667,7 +675,10 @@ it('revokes driver mobile tokens when a driver is deactivated or deleted', funct
 
     $this->actingAs($admin)
         ->put(route('admin.drivers.update', $driver), [
-            'full_name' => 'Token Revoke Driver',
+            'first_name' => 'Token',
+            'middle_name' => 'Revoke',
+            'last_name' => 'Driver',
+            'suffix' => null,
             'email' => 'driver-token-revoke@example.test',
             'contact_number' => '09171234567',
             'license_number' => 'A01-00-123456',
@@ -698,13 +709,16 @@ it('revokes barangay admin mobile tokens when an admin is deactivated or deleted
 
     $this->actingAs($superAdmin)
         ->put(route('superadmin.admins.update', $adminUser), [
-            'name' => $adminUser->name,
+            'first_name' => 'Admin',
+            'middle_name' => null,
+            'last_name' => 'Token',
+            'suffix' => null,
             'email' => $adminUser->email,
             'barangay_id' => $barangay->id,
             'contact_number' => '09170000000',
             'is_active' => false,
         ])
-        ->assertRedirect(route('superadmin.management'));
+        ->assertRedirect(route('superadmin.management.admins'));
 
     expect($adminUser->tokens()->count())->toBe(0);
 
@@ -712,7 +726,7 @@ it('revokes barangay admin mobile tokens when an admin is deactivated or deleted
 
     $this->actingAs($superAdmin)
         ->delete(route('superadmin.admins.destroy', $adminUser))
-        ->assertRedirect(route('superadmin.management'));
+        ->assertRedirect(route('superadmin.management.admins'));
 
     expect($adminUser->tokens()->count())->toBe(0);
 });

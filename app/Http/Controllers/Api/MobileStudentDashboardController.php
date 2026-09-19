@@ -47,7 +47,7 @@ class MobileStudentDashboardController extends Controller
                     ? 'Student mobile dashboard data is available.'
                     : ($student->status === 'rejected'
                         ? 'Review the rejection reason and update your student registration form on the web.'
-                        : 'Your registration is waiting for barangay admin review. You may review or correct your registration form on the web while it is pending.'),
+                        : 'Your registration is waiting for Company Admin review. You may review or correct your registration form on the web while it is pending.'),
                 'rejection_reason' => $student->status === 'rejected' ? $student->rejection_reason : null,
                 'registration_edit_path' => route('student.registration.edit', absolute: false),
             ],

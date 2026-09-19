@@ -89,7 +89,7 @@ class DriverBoardingController extends Controller
         if (!$student) {
             return response()->json([
                 'success' => false,
-                'message' => 'No approved student was found with that Student ID Number in your barangay.',
+                'message' => 'No approved student was found with that Student ID Number in your Company.',
             ], 422);
         }
 
@@ -225,13 +225,13 @@ class DriverBoardingController extends Controller
             if ($this->shouldReturnJson($request)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'No approved student was found with that Student ID Number in your barangay.',
+                    'message' => 'No approved student was found with that Student ID Number in your Company.',
                 ], 422);
             }
 
             return redirect()
                 ->route('driver.dashboard')
-                ->with('error', 'No approved student was found with that Student ID Number in your barangay.');
+                ->with('error', 'No approved student was found with that Student ID Number in your Company.');
         }
 
         $existingWaitingState = null;

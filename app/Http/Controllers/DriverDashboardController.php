@@ -99,10 +99,15 @@ class DriverDashboardController extends Controller
                 ->latest('id')
                 ->get();
 
-            $visibleSchedules = Schedule::with('route')
-                ->where('barangay_id', $user->barangay_id)
-                ->orderBy('departure_time')
-                ->get();
+            $operationalRouteId = $activeTrip?->route_model_id ?? $driver->bus?->route_id;
+
+            if ($operationalRouteId) {
+                $visibleSchedules = Schedule::with('route')
+                    ->where('barangay_id', $user->barangay_id)
+                    ->where('route_model_id', $operationalRouteId)
+                    ->orderBy('departure_time')
+                    ->get();
+            }
 
             $tripDirectionSuggestion = $this->resolveTripDirectionSuggestion($driver, $user->barangay_id);
             $suggestedTripDirection = $tripDirectionSuggestion['direction'];

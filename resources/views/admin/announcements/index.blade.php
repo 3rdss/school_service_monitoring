@@ -29,7 +29,7 @@
             <strong>Create Announcement</strong>
         </div>
         <div class="card-body">
-            <div class="announcement-admin-recipient-note p-3 mb-3"><strong>Recipients:</strong> Approved active students and parents in your barangay are notified when a new announcement is posted.</div>
+            <div class="announcement-admin-recipient-note p-3 mb-3"><strong>Recipients:</strong> Approved active students and parents in your Company are notified when a new announcement is posted.</div>
             <form action="{{ route('admin.announcements.store') }}" method="POST" data-submit-guard="true">
                 @csrf
 

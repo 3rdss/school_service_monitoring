@@ -117,7 +117,7 @@
             <div>
                 <div class="audit-admin-eyebrow mb-1">Operational Records</div>
                 <h1 class="h2 fw-bold mb-1">Audit Logs</h1>
-                <p class="text-muted mb-0">Review recorded transport activity within your barangay.</p>
+                <p class="text-muted mb-0">Review recorded transport activity within your Company.</p>
             </div>
         </div>
 

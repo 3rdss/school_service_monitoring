@@ -279,6 +279,18 @@
         background: var(--parent-green-soft);
     }
 
+    .parent-registration-detail-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .parent-registration-detail-value {
+        max-width: 65%;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
     @media (max-width: 767.98px) {
         body > nav.parent-topbar {
             display: none !important;
@@ -393,6 +405,16 @@
             min-height: 42px;
         }
 
+        .parent-registration-detail-row {
+            flex-direction: column;
+            gap: .25rem;
+        }
+
+        .parent-registration-detail-value {
+            max-width: 100%;
+            text-align: left;
+        }
+
         .parent-dashboard a.btn {
             display: inline-flex;
             align-items: center;
@@ -469,7 +491,7 @@
         </div>
     </div>
     <a href="{{ route('profile.edit') }}" class="parent-mobile-avatar" aria-label="Open profile">
-        {{ strtoupper(substr(auth()->user()->name ?? 'P', 0, 1)) }}
+        {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'P', 0, 1)) }}
     </a>
 </header>
 
@@ -536,25 +558,14 @@
                 <div class="card-body p-4">
                     <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
 
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Full Name</div>
-                                <div class="fw-semibold">{{ ucwords(strtolower($parent->full_name)) }}</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Email</div>
-                                <div class="fw-semibold">{{ $parent->email }}</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Student ID Number</div>
-                                <div class="fw-semibold">{{ $parent->student_id_number }}</div>
-                            </div>
-                        </div>
+                    <div class="parent-mini-card p-3 d-grid gap-3 mb-4">
+                        <div class="parent-registration-detail-row"><span class="text-muted">Full Name</span><strong class="parent-registration-detail-value">{{ $parent->full_name }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Email</span><strong class="parent-registration-detail-value">{{ $parent->email }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Contact Number</span><strong class="parent-registration-detail-value">{{ $parent->contact_number ?? 'N/A' }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Linked Student ID</span><strong class="parent-registration-detail-value">{{ $parent->student_id_number }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Relationship</span><strong class="parent-registration-detail-value">{{ $parent->relationship ?? 'N/A' }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Status</span><span class="parent-registration-detail-value"><span class="badge bg-warning text-dark">Pending</span></span></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">School Proof</span><span class="parent-registration-detail-value">@if ($parent->proof_document)<a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success rounded-pill btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>@else<span class="text-muted">No file uploaded</span>@endif</span></div>
                     </div>
 
                     <div class="alert alert-warning mb-4">
@@ -571,25 +582,14 @@
                 <div class="card-body p-4">
                     <h1 class="h3 fw-bold mb-3">Parent Dashboard</h1>
 
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Full Name</div>
-                                <div class="fw-semibold">{{ ucwords(strtolower($parent->full_name)) }}</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Email</div>
-                                <div class="fw-semibold">{{ $parent->email }}</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="parent-mini-card p-3 h-100">
-                                <div class="text-muted small">Student ID Number</div>
-                                <div class="fw-semibold">{{ $parent->student_id_number }}</div>
-                            </div>
-                        </div>
+                    <div class="parent-mini-card p-3 d-grid gap-3 mb-4">
+                        <div class="parent-registration-detail-row"><span class="text-muted">Full Name</span><strong class="parent-registration-detail-value">{{ $parent->full_name }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Email</span><strong class="parent-registration-detail-value">{{ $parent->email }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Contact Number</span><strong class="parent-registration-detail-value">{{ $parent->contact_number ?? 'N/A' }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Linked Student ID</span><strong class="parent-registration-detail-value">{{ $parent->student_id_number }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Relationship</span><strong class="parent-registration-detail-value">{{ $parent->relationship ?? 'N/A' }}</strong></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">Status</span><span class="parent-registration-detail-value"><span class="badge bg-danger">Rejected</span></span></div>
+                        <div class="parent-registration-detail-row"><span class="text-muted">School Proof</span><span class="parent-registration-detail-value">@if ($parent->proof_document)<a href="{{ route('files.parent-proof', $parent->id) }}?v={{ urlencode($parent->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success rounded-pill btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>@else<span class="text-muted">No file uploaded</span>@endif</span></div>
                     </div>
 
                     <div class="alert alert-danger mb-4">
@@ -607,9 +607,7 @@
                 $formatName = function (?string $name, string $fallback = 'N/A') {
                     $cleanName = trim((string) $name);
 
-                    return $cleanName !== ''
-                        ? ucwords(strtolower($cleanName))
-                        : $fallback;
+                    return $cleanName !== '' ? $cleanName : $fallback;
                 };
 
                 $parentName = $formatName($parent->full_name);
@@ -881,8 +879,8 @@
                                         </svg>
                                     </div>
                                     <div>
-                                        <h2 class="h5 fw-bold mb-1">Barangay Announcements</h2>
-                                        <p class="text-muted small mb-0">Transport updates and reminders from your barangay.</p>
+                                        <h2 class="h5 fw-bold mb-1">Company Announcements</h2>
+                                        <p class="text-muted small mb-0">Transport updates and reminders from your Company.</p>
                                     </div>
                                 </div>
                                 <span class="badge text-bg-light border rounded-pill px-3 py-2">{{ $announcements->count() }} active</span>
@@ -1852,8 +1850,8 @@
 
                 await signInWithCustomToken(auth, customToken);
 
-                parentLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0';
-                parentLiveReadStatusMessage.textContent = 'Live tracking connected.';
+                parentLiveReadStatusMessage.className = 'alert alert-success mt-3 mb-0 d-none';
+                parentLiveReadStatusMessage.textContent = '';
 
                 const liveBusDocRef = doc(
                     db,
@@ -1872,7 +1870,7 @@
                         document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for trip...';
                         document.getElementById('parentChildStopEtaLabel').textContent = 'N/A';
                         parentLiveReadStatusMessage.className = 'alert alert-warning mt-3 mb-0';
-                        parentLiveReadStatusMessage.textContent = 'No live bus document found for the tracked bus yet.';
+                        parentLiveReadStatusMessage.textContent = 'No live location is available for the tracked Bus yet.';
                         return;
                     }
 
@@ -1916,8 +1914,9 @@
                     parentLiveReadStatusMessage.textContent = 'Live tracking failed to connect.';
                 });
             } catch (error) {
+                console.error('Parent live tracking setup error:', error);
                 parentLiveReadStatusMessage.className = 'alert alert-danger mt-3 mb-0';
-                parentLiveReadStatusMessage.textContent = error.message;
+                parentLiveReadStatusMessage.textContent = 'Live tracking is temporarily unavailable. Please try again.';
             }
         });
     </script>

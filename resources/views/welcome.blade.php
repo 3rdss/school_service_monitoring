@@ -376,7 +376,7 @@
                             Know your school service status before and during every trip.
                         </h1>
                         <p class="lead text-muted mb-4">
-                            A web-based system for barangay-provided school service buses, helping students, parents, drivers, and barangay admins stay connected from route start to boarding.
+                            A web-based system for Company-operated school service buses, helping students, parents, drivers, and Company Admins stay connected from route start to boarding.
                         </p>
                         <div class="d-flex flex-wrap gap-3">
                             <a href="{{ route('student.register.create') }}" class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn">
@@ -428,7 +428,7 @@
                                             <path d="M4 20v-7a8 8 0 0 1 16 0v7M8 20v-6M16 20v-6M9 8a3 3 0 0 1 6 0"/>
                                         </svg>
                                     </div>
-                                    <div><div class="fw-bold">Barangay access</div><div class="small text-muted">Records and approvals are limited to the assigned barangay.</div></div>
+                                    <div><div class="fw-bold">Company access</div><div class="small text-muted">Records and approvals are limited to the assigned Company.</div></div>
                                 </div>
                             </div>
                         </div>
@@ -490,9 +490,9 @@
                     <div class="row align-items-center g-4">
                         <div class="col-lg-5">
                             <span class="section-label mb-3">For Barangay and SK Offices</span>
-                            <h2 class="fw-bold mb-3">Want to manage your barangay school service?</h2>
+                            <h2 class="fw-bold mb-3">Want to manage your school transport Company?</h2>
                             <p class="text-muted mb-0">
-                                Barangay or SK officers who manage student transport can request access from the system owner. Once your admin account is created, your barangay can manage its own records and daily operations.
+                                Barangay or SK officers who coordinate with a school transport Company can request access from the system owner. Once the admin account is created, the Company can manage its own records and daily operations.
                             </p>
                         </div>
                         <div class="col-lg-7">
@@ -512,7 +512,7 @@
                                 <div class="col-md-4">
                                     <div class="bg-light rounded-4 p-3 h-100">
                                         <div class="small text-muted mb-1">Step 3</div>
-                                        <div class="fw-bold">Manage your barangay</div>
+                                        <div class="fw-bold">Manage your Company</div>
                                     </div>
                                 </div>
                             </div>
@@ -570,7 +570,7 @@
                                     </svg>
                                 </div>
                                 <h3 class="h5 fw-bold">Barangay-managed routes</h3>
-                                <p class="text-muted mb-0">Admins manage buses, drivers, routes, pickup points, and student approvals by barangay.</p>
+                                <p class="text-muted mb-0">Admins manage buses, drivers, routes, pickup points, and student approvals by Company.</p>
                             </div>
                         </div>
                     </div>
@@ -584,13 +584,13 @@
                     <div class="col-lg-4">
                         <span class="section-label mb-2">How It Works</span>
                         <h2 class="fw-bold mb-3">Simple steps for Students and Parents</h2>
-                        <p class="text-muted mb-0">Registration is reviewed by the barangay admin before accounts can use the transport monitoring tools.</p>
+                        <p class="text-muted mb-0">Registration is reviewed by the Company Admin before accounts can use the transport monitoring tools.</p>
                     </div>
                     <div class="col-lg-8">
                         <div class="row g-3">
                             @foreach ([
                                 ['Register', 'Submit a student or parent account request.'],
-                                ['Get approved', 'Barangay admin verifies and approves the account.'],
+                                ['Get approved', 'Company Admin verifies and approves the account.'],
                                 ['Track your bus', 'View the assigned bus and route context.'],
                                 ['Board safely', 'Student boarding is recorded through QR verification.'],
                             ] as $index => $step)
@@ -686,7 +686,7 @@
                                 <div class="contact-item p-4">
                                     <div class="fw-bold text-success mb-2">What happens next?</div>
                                     <p class="text-muted mb-0">
-                                        After discussion and approval, the system owner creates a barangay admin account through the super admin account. The barangay admin can then manage their own students, parents, drivers, buses, routes, pickup points, schedules, and trip records.
+                                        After discussion and approval, the system owner creates a Company Admin account through the Super Admin account. The Company Admin can then manage their own students, parents, drivers, buses, routes, pickup points, schedules, and trip records.
                                     </p>
                                 </div>
                             </div>

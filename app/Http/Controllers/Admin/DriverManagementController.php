@@ -7,12 +7,17 @@ use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
+use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Throwable;
 
 class DriverManagementController extends Controller
 {
@@ -52,14 +57,21 @@ class DriverManagementController extends Controller
         $request->merge([
             'license_number' => $this->normalizeLicenseNumber($request->input('license_number')),
         ]);
+        $this->normalizePersonalNameInput($request);
 
         $validated = $request->validate([
-            'full_name' => 'required|string|max:255',
+            ...PersonalName::validationRules(),
             'email' => 'required|email|max:255|unique:users,email|unique:drivers,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
-            'bus_id' => 'nullable|exists:buses,id',
+            'license_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'bus_id' => [
+                'nullable',
+                Rule::exists('buses', 'id')->where(fn ($query) => $query
+                    ->where('barangay_id', $admin->barangay_id)
+                    ->whereNull('deleted_at')),
+            ],
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
@@ -67,6 +79,10 @@ class DriverManagementController extends Controller
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
+            'license_document.required' => 'A Driver license image or PDF is required.',
+            'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
+            'license_document.max' => 'The Driver license must not exceed 5MB.',
+            'bus_id.exists' => 'The selected Bus is not available for your Company.',
         ]);
 
         $busId = null;
@@ -99,29 +115,53 @@ class DriverManagementController extends Controller
             $busId = $bus->id;
         }
 
-        $user = User::create([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'driver',
-            'barangay_id' => $admin->barangay_id,
-            'contact_number' => $validated['contact_number'],
-            'approval_status' => 'approved',
-            'is_approved' => true,
-            'is_active' => $validated['is_active'],
-        ]);
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
+        $licenseDocumentPath = $request->file('license_document')->store('driver_license_documents', 'local');
 
-        Driver::create([
-            'user_id' => $user->id,
-            'barangay_id' => $admin->barangay_id,
-            'bus_id' => $busId,
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'],
-            'license_number' => strtoupper($validated['license_number']),
-            'notes' => $validated['notes'] ?? null,
-            'is_active' => $validated['is_active'],
-        ]);
+        try {
+            DB::transaction(function () use ($validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
+                $user = User::create([
+                    'name' => $fullName,
+                    'first_name' => $personalName->firstName,
+                    'middle_name' => $personalName->middleName,
+                    'last_name' => $personalName->lastName,
+                    'suffix' => $personalName->suffix,
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'driver',
+                    'barangay_id' => $admin->barangay_id,
+                    'contact_number' => $validated['contact_number'],
+                    'approval_status' => 'approved',
+                    'is_approved' => true,
+                    'is_active' => $validated['is_active'],
+                ]);
+
+                Driver::create([
+                    'user_id' => $user->id,
+                    'barangay_id' => $admin->barangay_id,
+                    'bus_id' => $busId,
+                    'full_name' => $fullName,
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'],
+                    'license_number' => $validated['license_number'],
+                    'license_document' => $licenseDocumentPath,
+                    'notes' => $validated['notes'] ?? null,
+                    'is_active' => $validated['is_active'],
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if (Storage::disk('local')->exists($licenseDocumentPath)) {
+                Storage::disk('local')->delete($licenseDocumentPath);
+            }
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('admin.drivers.index')
@@ -155,14 +195,21 @@ class DriverManagementController extends Controller
         $request->merge([
             'license_number' => $this->normalizeLicenseNumber($request->input('license_number')),
         ]);
+        $this->normalizePersonalNameInput($request);
 
         $validated = $request->validate([
-            'full_name' => 'required|string|max:255',
+            ...PersonalName::validationRules(),
             'email' => 'required|email|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
-            'bus_id' => 'nullable|exists:buses,id',
+            'license_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'bus_id' => [
+                'nullable',
+                Rule::exists('buses', 'id')->where(fn ($query) => $query
+                    ->where('barangay_id', $admin->barangay_id)
+                    ->whereNull('deleted_at')),
+            ],
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
@@ -170,6 +217,9 @@ class DriverManagementController extends Controller
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
+            'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
+            'license_document.max' => 'The Driver license must not exceed 5MB.',
+            'bus_id.exists' => 'The selected Bus is not available for your Company.',
         ]);
 
         $activeTrip = $this->activeTripForDriver($driver);
@@ -214,33 +264,70 @@ class DriverManagementController extends Controller
             $busId = $bus->id;
         }
 
-        $driver->user->update([
-            'name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'],
-            'is_active' => $validated['is_active'],
-            'barangay_id' => $admin->barangay_id,
-        ]);
+        $personalName = PersonalName::from(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+        $fullName = $personalName->normal();
+        $previousLicenseDocumentPath = $driver->license_document;
+        $licenseDocumentPath = $previousLicenseDocumentPath;
+        $newLicenseDocumentPath = null;
+
+        if ($request->hasFile('license_document')) {
+            $newLicenseDocumentPath = $request->file('license_document')->store('driver_license_documents', 'local');
+            $licenseDocumentPath = $newLicenseDocumentPath;
+        }
+
+        try {
+            DB::transaction(function () use ($driver, $validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
+                $userUpdates = [
+                    'name' => $fullName,
+                    'first_name' => $personalName->firstName,
+                    'middle_name' => $personalName->middleName,
+                    'last_name' => $personalName->lastName,
+                    'suffix' => $personalName->suffix,
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'],
+                    'is_active' => $validated['is_active'],
+                    'barangay_id' => $admin->barangay_id,
+                ];
+
+                if (!empty($validated['password'])) {
+                    $userUpdates['password'] = Hash::make($validated['password']);
+                }
+
+                $driver->user->update($userUpdates);
+
+                $driver->update([
+                    'bus_id' => $busId,
+                    'full_name' => $fullName,
+                    'email' => $validated['email'],
+                    'contact_number' => $validated['contact_number'],
+                    'license_number' => $validated['license_number'],
+                    'license_document' => $licenseDocumentPath,
+                    'notes' => $validated['notes'] ?? null,
+                    'is_active' => $validated['is_active'],
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($newLicenseDocumentPath && Storage::disk('local')->exists($newLicenseDocumentPath)) {
+                Storage::disk('local')->delete($newLicenseDocumentPath);
+            }
+
+            throw $exception;
+        }
+
+        if ($newLicenseDocumentPath
+            && $previousLicenseDocumentPath
+            && Storage::disk('local')->exists($previousLicenseDocumentPath)) {
+            Storage::disk('local')->delete($previousLicenseDocumentPath);
+        }
 
         if (!$validated['is_active'] && !$this->driverHasActiveTrip($driver)) {
             $driver->user->tokens()->delete();
         }
-
-        if (!empty($validated['password'])) {
-            $driver->user->update([
-                'password' => Hash::make($validated['password']),
-            ]);
-        }
-
-        $driver->update([
-            'bus_id' => $busId,
-            'full_name' => $validated['full_name'],
-            'email' => $validated['email'],
-            'contact_number' => $validated['contact_number'],
-            'license_number' => strtoupper($validated['license_number']),
-            'notes' => $validated['notes'] ?? null,
-            'is_active' => $validated['is_active'],
-        ]);
 
         return redirect()
             ->route('admin.drivers.index')
@@ -274,6 +361,40 @@ class DriverManagementController extends Controller
         return redirect()
             ->route('admin.drivers.index')
             ->with('success', 'Driver archived successfully.');
+    }
+
+    public function toggleStatus(Driver $driver): RedirectResponse
+    {
+        $admin = Auth::user();
+
+        if ($driver->barangay_id !== $admin->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $user = $driver->user;
+
+        if (!$user) {
+            return back()->withErrors([
+                'driver' => 'This Driver account is incomplete and its status could not be changed.',
+            ]);
+        }
+
+        $isActive = !(bool) $user->is_active;
+
+        DB::transaction(function () use ($driver, $user, $isActive): void {
+            $user->update(['is_active' => $isActive]);
+            $driver->update(['is_active' => $isActive]);
+        });
+
+        if (!$isActive && !$this->driverHasActiveTrip($driver)) {
+            $user->tokens()->delete();
+        }
+
+        return redirect()
+            ->route('admin.drivers.index')
+            ->with('success', $isActive
+                ? 'Driver account activated successfully.'
+                : 'Driver account deactivated successfully.');
     }
 
     public function restore(int $driverId): RedirectResponse
@@ -316,12 +437,17 @@ class DriverManagementController extends Controller
         }
 
         $user = $driver->user;
+        $licenseDocumentPath = $driver->license_document;
 
         $driver->forceDelete();
 
         if ($user) {
             $user->tokens()->delete();
             $user->forceDelete();
+        }
+
+        if ($licenseDocumentPath && Storage::disk('local')->exists($licenseDocumentPath)) {
+            Storage::disk('local')->delete($licenseDocumentPath);
         }
 
         return redirect()
@@ -366,5 +492,15 @@ class DriverManagementController extends Controller
         $normalized = preg_replace('/-+/', '-', $normalized);
 
         return $normalized;
+    }
+
+    private function normalizePersonalNameInput(Request $request): void
+    {
+        $request->merge([
+            'first_name' => PersonalName::normalizeInput($request->input('first_name')),
+            'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
+            'last_name' => PersonalName::normalizeInput($request->input('last_name')),
+            'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+        ]);
     }
 }

@@ -21,17 +21,24 @@
 
         .profile-navbar-inner,
         .profile-shell {
-            max-width: 1180px;
+            max-width: 1320px;
         }
 
         .profile-navbar-inner {
             min-height: 56px;
+            padding-right: .75rem;
+            padding-left: .75rem;
         }
 
         .profile-navbar .navbar-brand {
             font-size: 1.35rem;
-            line-height: 1.05;
+            line-height: 1.2;
             letter-spacing: 0;
+        }
+
+        .profile-navbar .navbar-brand > span {
+            padding-bottom: .08rem;
+            overflow: visible;
         }
 
         .profile-page .btn-outline-light {
@@ -62,6 +69,10 @@
 
         .profile-card-heading {
             letter-spacing: 0;
+        }
+
+        .profile-password-content {
+            max-width: 760px;
         }
 
         .profile-page .form-label {
@@ -168,7 +179,11 @@
     </style>
 </head>
 <body class="bg-light profile-page">
+    @if (auth()->user()->role === 'super_admin')
+        @include('superadmin.partials.navigation')
+    @endif
 
+    @unless (auth()->user()->role === 'super_admin')
     <nav class="navbar navbar-expand-lg navbar-dark profile-navbar shadow-sm">
         <div class="container profile-navbar-inner">
             <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('dashboard') }}">
@@ -186,6 +201,7 @@
             </div>
         </div>
     </nav>
+    @endunless
 
     <main class="container py-5">
         <div class="profile-shell mx-auto">
@@ -207,7 +223,7 @@
             @endif
 
             <div class="row g-4 align-items-start">
-                <div class="col-lg-6">
+                <div class="col-12">
                     <div class="card profile-card border-0">
                         <div class="card-body p-4">
                             <h2 class="h4 fw-bold mb-2 profile-card-heading">Update Profile Information</h2>
@@ -227,21 +243,56 @@
                                 </div>
                             @endif
 
-                            <form method="post" action="{{ route('profile.update') }}" data-submit-guard="true">
+                            @if (!$user->first_name || !$user->last_name)
+                                <div class="alert alert-info" role="status">
+                                    <strong>Current name:</strong> {{ $user->name }}
+                                    <div class="small mt-1">Your existing name was not split automatically. Enter your First Name and Last Name below when saving your profile.</div>
+                                </div>
+                            @endif
+
+                            <form method="post" action="{{ route('profile.update') }}" data-submit-guard="true" data-registration-form novalidate>
                                 @csrf
                                 @method('patch')
 
-                                <div class="mb-3">
-                                    <label for="name" class="form-label">Name</label>
-                                    <input
-                                        id="name"
-                                        name="name"
-                                        type="text"
-                                        class="form-control"
-                                        value="{{ old('name', auth()->user()->name) }}"
-                                        required
-                                    >
+                                <div class="row g-3 mb-2">
+                                    @php
+                                        $profileNameFields = [
+                                            ['name' => 'first_name', 'label' => 'First Name', 'autocomplete' => 'given-name', 'classes' => 'col-12 col-md-6 col-xl-4', 'required' => true],
+                                            ['name' => 'middle_name', 'label' => 'Middle Name', 'autocomplete' => 'additional-name', 'classes' => 'col-12 col-md-6 col-xl-3', 'required' => false],
+                                            ['name' => 'last_name', 'label' => 'Last Name', 'autocomplete' => 'family-name', 'classes' => 'col-12 col-md-8 col-xl-3', 'required' => true],
+                                            ['name' => 'suffix', 'label' => 'Suffix', 'autocomplete' => 'honorific-suffix', 'classes' => 'col-12 col-md-4 col-xl-2', 'required' => false],
+                                        ];
+                                    @endphp
+
+                                    @foreach ($profileNameFields as $field)
+                                        <div class="{{ $field['classes'] }}">
+                                            <label for="profile_{{ $field['name'] }}" class="form-label">
+                                                {{ $field['label'] }}
+                                                @if (!$field['required'])
+                                                    <span class="fw-normal text-muted">(Optional)</span>
+                                                @endif
+                                            </label>
+                                            <input
+                                                id="profile_{{ $field['name'] }}"
+                                                name="{{ $field['name'] }}"
+                                                type="text"
+                                                class="form-control {{ $errors->updateProfileInformation->has($field['name']) ? 'is-invalid' : '' }}"
+                                                value="{{ old($field['name'], $user->{$field['name']}) }}"
+                                                autocomplete="{{ $field['autocomplete'] }}"
+                                                @if ($field['name'] === 'suffix') placeholder="Jr., Sr., II, III" @endif
+                                                @if ($field['required']) required @endif
+                                                aria-describedby="profile_{{ $field['name'] }}_error"
+                                            >
+                                            @if ($errors->updateProfileInformation->has($field['name']))
+                                                <div id="profile_{{ $field['name'] }}_error" class="invalid-feedback">
+                                                    {{ $errors->updateProfileInformation->first($field['name']) }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
                                 </div>
+
+                                <p class="form-text mb-3"><strong>Name guidance:</strong> Middle Name may be your full middle name or an initial (for example, C.). Leave Middle Name and Suffix blank if not applicable.</p>
 
                                 <div class="mb-4">
                                     <label for="email" class="form-label">Email</label>
@@ -249,10 +300,17 @@
                                         id="email"
                                         name="email"
                                         type="email"
-                                        class="form-control"
-                                        value="{{ old('email', auth()->user()->email) }}"
+                                        class="form-control {{ $errors->updateProfileInformation->has('email') ? 'is-invalid' : '' }}"
+                                        value="{{ old('email', $user->email) }}"
+                                        autocomplete="email"
                                         required
+                                        aria-describedby="profile_email_error"
                                     >
+                                    @if ($errors->updateProfileInformation->has('email'))
+                                        <div id="profile_email_error" class="invalid-feedback">
+                                            {{ $errors->updateProfileInformation->first('email') }}
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <button type="submit" class="btn btn-primary profile-action-btn">
@@ -263,27 +321,28 @@
                     </div>
                 </div>
 
-                <div class="col-lg-6">
+                <div class="col-12">
                     <div class="card profile-card border-0">
                         <div class="card-body p-4">
-                            <h2 class="h4 fw-bold mb-2 profile-card-heading">Update Password</h2>
-                            <p class="text-muted mb-4">Use a strong password to keep your account secure.</p>
+                            <div class="profile-password-content">
+                                <h2 class="h4 fw-bold mb-2 profile-card-heading">Update Password</h2>
+                                <p class="text-muted mb-4">Use a strong password to keep your account secure.</p>
 
-                            @if ($errors->updatePassword->any())
-                                <div class="alert alert-danger">
-                                    @if ($errors->updatePassword->count() === 1)
-                                        <div>{{ $errors->updatePassword->first() }}</div>
-                                    @else
-                                        <ul class="mb-0">
-                                            @foreach ($errors->updatePassword->all() as $error)
-                                                <li>{{ $error }}</li>
-                                            @endforeach
-                                        </ul>
-                                    @endif
-                                </div>
-                            @endif
+                                @if ($errors->updatePassword->any())
+                                    <div class="alert alert-danger">
+                                        @if ($errors->updatePassword->count() === 1)
+                                            <div>{{ $errors->updatePassword->first() }}</div>
+                                        @else
+                                            <ul class="mb-0">
+                                                @foreach ($errors->updatePassword->all() as $error)
+                                                    <li>{{ $error }}</li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+                                @endif
 
-                            <form method="post" action="{{ route('password.update') }}" data-submit-guard="true">
+                                <form method="post" action="{{ route('password.update') }}" data-submit-guard="true">
                                 @csrf
                                 @method('put')
 
@@ -398,7 +457,8 @@
                                 <button type="submit" class="btn btn-dark profile-action-btn" data-submitting-text="Changing...">
                                     Change Password
                                 </button>
-                            </form>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -426,5 +486,6 @@
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
     @include('partials.submit-guard')
+    @include('partials.registration-client-validation')
 </body>
 </html>

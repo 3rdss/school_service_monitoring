@@ -94,7 +94,7 @@ class DriverQrValidationController extends Controller
         if (!$student || $student->barangay_id !== $driver->barangay_id) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR token does not belong to a valid student in your barangay.',
+                'message' => 'QR token does not belong to a valid student in your Company.',
             ], 422);
         }
 
@@ -144,9 +144,7 @@ class DriverQrValidationController extends Controller
                     'trip_direction' => $activeTrip->trip_direction,
                     'trip_direction_label' => $this->tripDirectionLabel($activeTrip->trip_direction),
                     'boarded_at' => 'Pending confirmation',
-                    'scan_source' => $reusableQrCredential
-                        ? 'REUSABLE QR'
-                        : strtoupper($validated['scan_source'] ?? 'manual'),
+                    'scan_source' => $reusableQrCredential ? 'REUSABLE QR' : 'DYNAMIC QR',
                     'qr_type' => $reusableQrCredential ? 'reusable' : 'dynamic',
                     'boarding_log_id' => null,
                 ],
@@ -190,7 +188,10 @@ class DriverQrValidationController extends Controller
             'scan_source' => 'nullable|in:qr,manual',
         ]);
 
-        $scanSource = $validated['scan_source'] ?? 'manual';
+        // This endpoint accepts a verified QR credential. How the token reached
+        // the endpoint (camera or typed/pasted fallback) does not make it a
+        // non-QR boarding. Student-ID fallback uses DriverBoardingController.
+        $scanSource = 'qr';
 
         $qrToken = StudentQrToken::with('student')
             ->where('token', $validated['qr_token'])
@@ -263,13 +264,13 @@ class DriverQrValidationController extends Controller
             if ($request->expectsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'QR token does not belong to a valid student in your barangay.',
+                    'message' => 'QR token does not belong to a valid student in your Company.',
                 ], 422);
             }
 
             return redirect()
                 ->route('driver.dashboard')
-                ->with('error', 'QR token does not belong to a valid student in your barangay.');
+                ->with('error', 'QR token does not belong to a valid student in your Company.');
         }
 
         if ($student->status !== 'approved' || ! $student->is_approved || ! $student->user?->is_active) {
@@ -521,6 +522,7 @@ class DriverQrValidationController extends Controller
                         'boarded_at' => optional($boardingLog->boarded_at)->format('Y-m-d h:i A') ?? '—',
                         'boarding_status' => ucfirst($boardingLog->boarding_status),
                         'scan_source' => $boardingLog->scan_source,
+                        'scan_source_label' => $boardingLog->scan_source_label,
                     ],
                     'boarding_confirmation' => [
                         'student_name' => $student->full_name ?? '-',
@@ -559,8 +561,8 @@ class DriverQrValidationController extends Controller
     {
         return match (strtolower((string) $source)) {
             'qr_reusable' => 'Reusable QR',
-            'qr' => 'QR',
-            'manual' => 'MANUAL',
+            'qr' => 'Dynamic QR',
+            'manual' => 'Manual Confirmation',
             default => strtoupper((string) ($source ?: 'qr')),
         };
     }

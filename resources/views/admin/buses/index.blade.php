@@ -32,9 +32,9 @@
     </div>
 
     <section class="bus-management-panel card mb-4"><div class="card-body p-4">
-        <div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Buses</h2><p class="small text-muted mb-0">Operational fleet records for your barangay, newest first.</p></div>
+        <div class="mb-4"><h2 class="h5 fw-bold mb-1">Current Buses</h2><p class="small text-muted mb-0">Operational fleet records for your Company, newest first.</p></div>
         @if ($buses->isEmpty())
-            <div class="text-center text-muted py-5">No current buses found for this barangay.</div>
+            <div class="text-center text-muted py-5">No current buses found for this Company.</div>
         @else
             <div class="bus-management-table-wrap"><table class="bus-management-table table align-middle">
                 <thead><tr><th>Bus</th><th>Capacity</th><th>Assigned Route</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead>

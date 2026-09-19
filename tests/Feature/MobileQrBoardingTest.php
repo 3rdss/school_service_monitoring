@@ -21,6 +21,16 @@ use Illuminate\Support\Facades\Crypt;
 
 uses(RefreshDatabase::class);
 
+it('submits camera QR scans directly while retaining review for manual fallback', function () {
+    $driverDashboard = file_get_contents(resource_path('views/driver/dashboard.blade.php'));
+
+    expect($driverDashboard)
+        ->toContain("if (scanSource === 'qr')")
+        ->toContain('finalizeQrBoarding(scannedToken, scanSource)')
+        ->toContain('Review Manual Token')
+        ->toContain('driverQrPreviewUrl');
+});
+
 it('requires a bearer token for the mobile student qr token endpoint', function () {
     $this->getJson('/api/mobile/student/qr-token')
         ->assertUnauthorized();
@@ -186,7 +196,11 @@ it('boards once per active trip with a reusable qr and allows it on a later trip
             'scan_source' => 'qr',
         ])
         ->assertOk()
-        ->assertJsonPath('data.boarding_log.scan_source', 'qr_reusable');
+        ->assertJsonPath('data.boarding_log.scan_source', 'qr_reusable')
+        ->assertJsonPath('data.boarding_log.scan_source_label', 'Reusable QR');
+
+    $reusableBoardingLog = BoardingLog::where('student_id', $context['student']->id)->firstOrFail();
+    expect($reusableBoardingLog->scan_source_label)->toBe('Reusable QR');
 
     expect($dynamicToken->fresh()->is_active)->toBeFalse()
         ->and($dynamicToken->fresh()->used_at)->toBeNull();
@@ -262,7 +276,7 @@ it('lets an assigned mobile driver validate a student qr token and create a boar
         ->assertJsonPath('data.boarding_confirmation.route_name', 'Mobile QR Boarding Route')
         ->assertJsonPath('data.boarding_confirmation.trip_id', $context['trip']->id)
         ->assertJsonPath('data.boarding_confirmation.trip_direction_label', 'Outbound')
-        ->assertJsonPath('data.boarding_confirmation.scan_source', 'QR')
+        ->assertJsonPath('data.boarding_confirmation.scan_source', 'Dynamic QR')
         ->assertJsonPath('data.closed_waiting_state_id', $context['waitingState']->id);
 
     $boardingLog = BoardingLog::where('student_id', $context['student']->id)->firstOrFail();
@@ -354,7 +368,7 @@ it('lets a mobile driver preview qr details without writing boarding records', f
         ->assertJsonPath('data.boarding_preview.trip_id', $context['trip']->id)
         ->assertJsonPath('data.boarding_preview.trip_direction_label', 'Outbound')
         ->assertJsonPath('data.boarding_preview.boarded_at', 'Pending confirmation')
-        ->assertJsonPath('data.boarding_preview.scan_source', 'QR');
+        ->assertJsonPath('data.boarding_preview.scan_source', 'DYNAMIC QR');
 
     expect(BoardingLog::count())->toBe(0)
         ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(0)
@@ -394,7 +408,8 @@ it('confirms boarding exactly once after a mobile qr preview', function () {
             'scan_source' => 'manual',
         ])
         ->assertOk()
-        ->assertJsonPath('success', true);
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_preview.scan_source', 'DYNAMIC QR');
 
     expect(BoardingLog::count())->toBe(0)
         ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(0);
@@ -406,11 +421,14 @@ it('confirms boarding exactly once after a mobile qr preview', function () {
         ])
         ->assertOk()
         ->assertJsonPath('success', true)
+        ->assertJsonPath('data.boarding_log.scan_source', 'qr')
+        ->assertJsonPath('data.boarding_log.scan_source_label', 'Dynamic QR')
         ->assertJsonPath('data.boarding_confirmation.student_name', 'Mobile QR Boarding Student')
-        ->assertJsonPath('data.boarding_confirmation.scan_source', 'MANUAL')
+        ->assertJsonPath('data.boarding_confirmation.scan_source', 'Dynamic QR')
         ->assertJsonPath('data.closed_waiting_state_id', $context['waitingState']->id);
 
     expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(1)
+        ->and(BoardingLog::where('student_id', $context['student']->id)->value('scan_source'))->toBe('qr')
         ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(1)
         ->and($qrToken->fresh()->used_at)->not->toBeNull()
         ->and($qrToken->fresh()->is_active)->toBeFalse()
@@ -449,7 +467,7 @@ it('lets a web driver preview qr details before confirming boarding', function (
         ->assertJsonPath('data.boarding_preview.trip_id', $context['trip']->id)
         ->assertJsonPath('data.boarding_preview.trip_direction_label', 'Outbound')
         ->assertJsonPath('data.boarding_preview.boarded_at', 'Pending confirmation')
-        ->assertJsonPath('data.boarding_preview.scan_source', 'QR');
+        ->assertJsonPath('data.boarding_preview.scan_source', 'DYNAMIC QR');
 
     $this->assertDatabaseMissing('boarding_logs', [
         'student_id' => $context['student']->id,
