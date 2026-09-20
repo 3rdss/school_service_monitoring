@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\RouteManagementController;
 use App\Http\Controllers\Admin\ScheduleManagementController;
 use App\Http\Controllers\Admin\PickupPointManagementController;
 use App\Http\Controllers\StudentWaitingStateController;
+use App\Http\Controllers\WaitingStateMessageController;
 use App\Http\Controllers\Driver\DriverWaitingStateController;
 use App\Http\Controllers\Driver\DriverBoardingController;
 use App\Http\Controllers\StudentQrController;
@@ -95,6 +96,10 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
     Route::get('/files/driver-license/{driver}', [FileAccessController::class, 'driverLicense'])
         ->name('files.driver-license');
+
+    Route::get('/files/company-business-permit/{companyId}', [FileAccessController::class, 'companyBusinessPermit'])
+        ->whereNumber('companyId')
+        ->name('files.company-business-permit');
 
     Route::middleware(['role:super_admin'])->prefix('superadmin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'superAdminDashboard'])
@@ -183,6 +188,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::get('/students', [StudentManagementController::class, 'index'])
             ->name('admin.students.index');
+
+        Route::get('/students/{student}', [StudentManagementController::class, 'show'])
+            ->name('admin.students.show');
 
         Route::post('/students/{student}/approve', [StudentManagementController::class, 'approve'])
             ->name('admin.students.approve');
@@ -424,6 +432,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::get('/student/waiting-states/status', [StudentDashboardController::class, 'waitingStateStatus'])
             ->name('student.waiting-states.status');
 
+        Route::get('/student/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'index'])
+            ->name('student.waiting-states.messages.index');
+        Route::post('/student/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'store'])
+            ->middleware('throttle:waiting-state-messages')
+            ->name('student.waiting-states.messages.store');
+
         Route::get('/student/qr', [StudentQrController::class, 'index'])
             ->name('student.qr.index');
 
@@ -466,6 +480,12 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
             ->name('driver.waiting-states.done');
+
+        Route::get('/driver/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'index'])
+            ->name('driver.waiting-states.messages.index');
+        Route::post('/driver/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'store'])
+            ->middleware('throttle:waiting-state-messages')
+            ->name('driver.waiting-states.messages.store');
 
         Route::post('/driver/boarding-logs/preview', [DriverBoardingController::class, 'preview'])
             ->name('driver.boarding.preview');

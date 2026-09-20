@@ -1387,6 +1387,26 @@ body > main.py-4 {
                     </tbody>
                 </table>
             </div>
+            <div class="modal fade" id="driverWaitMessagesModal" tabindex="-1" aria-labelledby="driverWaitMessagesTitle" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <div><h3 class="modal-title h5 mb-0" id="driverWaitMessagesTitle">Wait Request Messages</h3><div id="driverWaitMessagesState" class="small text-muted">Loading...</div></div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div id="driverWaitMessageHistory" class="border rounded bg-light p-3 mb-3" style="min-height: 120px;"></div>
+                            <form id="driverWaitMessageForm" class="d-flex flex-column gap-2">
+                                @csrf
+                                <label for="driverWaitMessageInput" class="form-label">Message</label>
+                                <input id="driverWaitMessageInput" name="message" type="text" maxlength="1000" class="form-control" placeholder="Type a message about this request" required>
+                                <button type="submit" class="btn btn-primary">Send Message</button>
+                            </form>
+                            <div id="driverWaitMessageFeedback" class="small mt-2 d-none" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
                 </div>
             </div>
@@ -1467,6 +1487,9 @@ body > main.py-4 {
                                     @else
                                         <span class="badge bg-success">I’m Here</span>
                                     @endif
+                                    @if ($waitingState->expires_at)
+                                        <div class="small fw-semibold text-success driver-wait-countdown mt-1" data-expires-at="{{ $waitingState->expires_at->toIso8601String() }}" data-server-time="{{ now()->toIso8601String() }}"></div>
+                                    @endif
                                 </td>
                                 <td data-label="Pickup Point">{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
                                 <td data-label="Requested At">{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
@@ -1504,6 +1527,9 @@ body > main.py-4 {
                                                 Mark as Done
                                             </button>
                                         </form>
+                                        @if ($waitingState->action_type === 'wait_request')
+                                            <button type="button" class="btn btn-sm btn-outline-primary driverWaitMessagesButton" data-waiting-state-id="{{ $waitingState->id }}" data-student-name="{{ $waitingState->student?->full_name ?? 'Student' }}">Messages{{ ($waitingState->unread_message_count ?? 0) > 0 ? ' ('.$waitingState->unread_message_count.' unread)' : '' }}</button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -2559,6 +2585,8 @@ body > main.py-4 {
         let returnDestinationReminderShown = false;
         let driverWaitingActionStatusHideTimer = null;
         let lastWaitingCount = {{ $activeWaitingStates->count() }};
+        let activeDriverConversationRequestId = null;
+        let driverConversationPollTimerId = null;
 
         const DRIVER_AUTO_SEND_INTERVAL_MS = 5000;
         const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
@@ -4499,6 +4527,7 @@ body > main.py-4 {
                     <td data-label="Requested At">${waitingState.requested_at ?? '—'}</td>
                     <td data-label="Response" id="waitingStateResponseCell${waitingState.id}">
                         ${formatDriverResponseText(waitingState.driver_response)}
+                        ${waitingState.expires_at ? `<div class="small fw-semibold text-success driver-wait-countdown mt-1" data-expires-at="${waitingState.expires_at}" data-server-time="${waitingState.server_time}"></div>` : ''}
                     </td>
                     <td>
                         <div class="d-flex flex-column gap-2" id="waitingStateActionsCell${waitingState.id}">
@@ -4526,6 +4555,7 @@ body > main.py-4 {
                                     Mark as Done
                                 </button>
                                 </form>
+                            ${waitingState.action_type === 'wait_request' ? `<button type="button" class="btn btn-outline-primary w-100 driverWaitMessagesButton" data-waiting-state-id="${waitingState.id}">Messages${Number(waitingState.unread_message_count || 0) > 0 ? ` (${waitingState.unread_message_count} unread)` : ''}</button>` : ''}
                             </div>
                         </td>
                     </tr>
@@ -4553,6 +4583,8 @@ body > main.py-4 {
             }).join('');
 
             bindDriverWaitingStateAjaxForms();
+            bindDriverWaitMessageButtons();
+            refreshDriverWaitCountdowns();
         }
 
         function refreshWaitingStateSnapshotFromBackend() {
@@ -4660,6 +4692,105 @@ body > main.py-4 {
                 console.error('Waiting state snapshot refresh error:', error);
             });
         }
+
+        function refreshDriverWaitCountdowns() {
+            document.querySelectorAll('.driver-wait-countdown').forEach(function (element) {
+                const expiresAt = Date.parse(element.dataset.expiresAt || '');
+                const serverTime = Date.parse(element.dataset.serverTime || '');
+                if (!Number.isFinite(expiresAt) || !Number.isFinite(serverTime)) return;
+                if (!element.dataset.clientDeadlineMs) {
+                    element.dataset.clientDeadlineMs = String(Date.now() + Math.max(0, expiresAt - serverTime));
+                }
+                const remaining = Math.max(0, Math.ceil((Number(element.dataset.clientDeadlineMs) - Date.now()) / 1000));
+                element.textContent = remaining > 0
+                    ? `Time remaining: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+                    : 'Wait time ended';
+            });
+        }
+
+        const driverWaitMessagesModalElement = document.getElementById('driverWaitMessagesModal');
+        const driverWaitMessagesState = document.getElementById('driverWaitMessagesState');
+        const driverWaitMessageHistory = document.getElementById('driverWaitMessageHistory');
+        const driverWaitMessageForm = document.getElementById('driverWaitMessageForm');
+        const driverWaitMessageInput = document.getElementById('driverWaitMessageInput');
+        const driverWaitMessageFeedback = document.getElementById('driverWaitMessageFeedback');
+
+        async function loadDriverWaitMessages() {
+            if (!activeDriverConversationRequestId) return;
+            try {
+                const response = await fetch(`/driver/waiting-states/${activeDriverConversationRequestId}/messages`, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.message || 'Unable to load messages.');
+                driverWaitMessageHistory.innerHTML = '';
+                if (!payload.messages.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'text-muted mb-0';
+                    empty.textContent = 'No messages yet.';
+                    driverWaitMessageHistory.appendChild(empty);
+                } else {
+                    payload.messages.forEach(function (item) {
+                        const row = document.createElement('div');
+                        row.className = `mb-2 ${item.is_mine ? 'text-end' : ''}`;
+                        const bubble = document.createElement('span');
+                        bubble.className = `d-inline-block rounded px-3 py-2 ${item.is_mine ? 'bg-primary text-white' : 'bg-white border'}`;
+                        bubble.textContent = item.message;
+                        row.appendChild(bubble);
+                        driverWaitMessageHistory.appendChild(row);
+                    });
+                }
+                const writable = payload.request?.is_writable === true;
+                driverWaitMessagesState.textContent = writable ? 'Open' : 'Read-only history';
+                driverWaitMessageInput.disabled = !writable;
+                driverWaitMessageForm.querySelector('button').disabled = !writable;
+            } catch (error) {
+                driverWaitMessagesState.textContent = 'Unable to load. Retrying...';
+            }
+        }
+
+        function bindDriverWaitMessageButtons() {
+            document.querySelectorAll('.driverWaitMessagesButton').forEach(function (button) {
+                if (button.dataset.bound === 'true') return;
+                button.dataset.bound = 'true';
+                button.addEventListener('click', function () {
+                    activeDriverConversationRequestId = button.dataset.waitingStateId;
+                    bootstrap.Modal.getOrCreateInstance(driverWaitMessagesModalElement).show();
+                    loadDriverWaitMessages();
+                    if (driverConversationPollTimerId) clearInterval(driverConversationPollTimerId);
+                    driverConversationPollTimerId = setInterval(loadDriverWaitMessages, 8000);
+                });
+            });
+        }
+
+        driverWaitMessagesModalElement?.addEventListener('hidden.bs.modal', function () {
+            activeDriverConversationRequestId = null;
+            if (driverConversationPollTimerId) clearInterval(driverConversationPollTimerId);
+            driverConversationPollTimerId = null;
+        });
+
+        driverWaitMessageForm?.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            if (!activeDriverConversationRequestId || !driverWaitMessageInput.value.trim()) return;
+            const button = driverWaitMessageForm.querySelector('button');
+            button.disabled = true;
+            try {
+                const response = await fetch(`/driver/waiting-states/${activeDriverConversationRequestId}/messages`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': driverWaitMessageForm.querySelector('[name="_token"]').value },
+                    body: JSON.stringify({ message: driverWaitMessageInput.value.trim() }),
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.message || 'Unable to send message.');
+                driverWaitMessageInput.value = '';
+                driverWaitMessageFeedback.textContent = 'Message sent.';
+                driverWaitMessageFeedback.className = 'small mt-2 text-success';
+                await loadDriverWaitMessages();
+            } catch (error) {
+                driverWaitMessageFeedback.textContent = error.message || 'Unable to send message. Please retry.';
+                driverWaitMessageFeedback.className = 'small mt-2 text-danger';
+            } finally {
+                button.disabled = false;
+            }
+        });
 
         function bindDriverWaitingStateAjaxForms() {
             document.querySelectorAll('.driverWaitingRespondForm').forEach(function (form) {
@@ -5466,6 +5597,9 @@ body > main.py-4 {
         }
 
         bindDriverWaitingStateAjaxForms();
+        bindDriverWaitMessageButtons();
+        refreshDriverWaitCountdowns();
+        setInterval(refreshDriverWaitCountdowns, 1000);
         bindDriverQrValidationAjaxForm();
         bindQrBoardingConfirmationActions();
 

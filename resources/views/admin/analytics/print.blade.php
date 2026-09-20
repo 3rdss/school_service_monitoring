@@ -112,6 +112,56 @@
     </section>
 
     <section class="section">
+        <h2 class="section-title">Operational Metrics Overview</h2>
+        <table><thead><tr><th>Metric</th><th>Total</th><th>Definition</th></tr></thead><tbody>
+        @foreach ($operationalMetricRows as $metric)
+            <tr><td>{{ $metric['label'] }}</td><td>{{ number_format($metric['total']) }}</td><td>{{ $metric['definition'] }}</td></tr>
+        @endforeach
+        </tbody></table>
+        <p class="muted"><strong>Measured transactions:</strong> {{ number_format($measuredSuccessfulTransactionCount) }} successful and {{ number_format($measuredFailedTransactionCount) }} failed. These totals cover QR boarding and notification delivery only.</p>
+    </section>
+
+    <section class="section">
+        <h2 class="section-title">Recent Operational Records</h2>
+        <p class="muted">Up to 20 newest Company records per category in the selected range.</p>
+        <div class="table-grid">
+            <div class="panel"><h3>Trips / Tracking Sessions</h3>
+                @if ($latestTrackingSessions->isEmpty())<div class="empty">No records in the selected range.</div>@else
+                <table><thead><tr><th>Date</th><th>Time</th><th>Driver</th><th>Bus</th><th>Status</th></tr></thead><tbody>
+                @foreach ($latestTrackingSessions as $row)<tr><td>{{ $row->started_at?->format('Y-m-d') }}</td><td>{{ $row->started_at?->format('h:i A') }}</td><td>{{ $row->driver?->full_name ?? 'Unavailable' }}</td><td>{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td>{{ $row->ended_at ? 'Completed' : ucfirst($row->trip_status) }}</td></tr>@endforeach
+                </tbody></table>@endif
+            </div>
+            <div class="panel"><h3>QR Boarding Attempts</h3>
+                @if ($latestQrBoardingAttempts->isEmpty())<div class="empty">No records in the selected range.</div>@else
+                <table><thead><tr><th>Date</th><th>Time</th><th>Result</th><th>Student</th><th>Driver</th></tr></thead><tbody>
+                @foreach ($latestQrBoardingAttempts as $row)<tr><td>{{ $row->logged_at?->format('Y-m-d') }}</td><td>{{ $row->logged_at?->format('h:i A') }}</td><td>{{ $row->action_type_label }}</td><td>{{ $row->student?->full_name ?? 'Not identified' }}</td><td>{{ $row->driver?->full_name ?? 'Unavailable' }}</td></tr>@endforeach
+                </tbody></table>@endif
+            </div>
+            <div class="panel"><h3>Wait Requests</h3>
+                @if ($latestWaitRequests->isEmpty())<div class="empty">No records in the selected range.</div>@else
+                <table><thead><tr><th>Date</th><th>Time</th><th>Student</th><th>Bus</th><th>Outcome</th></tr></thead><tbody>
+                @foreach ($latestWaitRequests as $row)<tr><td>{{ $row->requested_at?->format('Y-m-d') }}</td><td>{{ $row->requested_at?->format('h:i A') }}</td><td>{{ $row->student?->full_name ?? 'Unavailable' }}</td><td>{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td>{{ $row->lifecycle_status ? ucwords(str_replace('_', ' ', $row->lifecycle_status)) : ($row->driver_response ? ucwords(str_replace('_', ' ', $row->driver_response)) : 'Pending') }}</td></tr>@endforeach
+                </tbody></table>@endif
+            </div>
+            <div class="panel"><h3>Notification Delivery</h3>
+                @if ($latestNotificationEvents->isEmpty())<div class="empty">No records in the selected range.</div>@else
+                <table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Recipient</th><th>Delivery</th></tr></thead><tbody>
+                @foreach ($latestNotificationEvents as $row)
+                    @php $delivery = $row->failed_at ? ($row->sent_at ? 'Partial failure' : 'Failed') : ($row->sent_at ? 'Delivered' : 'Pending'); @endphp
+                    <tr><td>{{ $row->created_at?->format('Y-m-d') }}</td><td>{{ $row->created_at?->format('h:i A') }}</td><td>{{ ucwords(str_replace('_', ' ', $row->type)) }}</td><td>{{ $row->user?->display_name ?? 'Unavailable' }}</td><td>{{ $delivery }}</td></tr>
+                @endforeach
+                </tbody></table>@endif
+            </div>
+            <div class="panel"><h3>Overspeed Events</h3>
+                @if ($latestOverspeedEvents->isEmpty())<div class="empty">No records in the selected range.</div>@else
+                <table><thead><tr><th>Date</th><th>Time</th><th>Driver</th><th>Bus</th><th>Speed</th></tr></thead><tbody>
+                @foreach ($latestOverspeedEvents as $row)<tr><td>{{ $row->detected_at?->format('Y-m-d') }}</td><td>{{ $row->detected_at?->format('h:i A') }}</td><td>{{ $row->driver?->full_name ?? 'Unavailable' }}</td><td>{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td>{{ $row->detected_speed_kmh }} / {{ $row->speed_limit_kmh }} km/h</td></tr>@endforeach
+                </tbody></table>@endif
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
         <h2 class="section-title">System Insights</h2>
         <div class="insights">
             @foreach ([

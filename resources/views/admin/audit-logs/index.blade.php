@@ -13,6 +13,9 @@
     .audit-admin-count strong { color:var(--audit-green); font-size:1rem; font-weight:800; }
     .audit-admin-page .form-control,.audit-admin-page .form-select,.audit-admin-page .btn { min-height:44px; }
     .audit-admin-actions { display:flex; flex-wrap:wrap; gap:.55rem; }
+    .audit-admin-table { min-width: 1180px; }
+    .audit-admin-date { width: 7rem; white-space: nowrap; }
+    .audit-admin-time { width: 6rem; white-space: nowrap; }
     .audit-admin-activity { min-width:18rem; max-width:38rem; white-space:normal; overflow-wrap:anywhere; }
     .audit-admin-action-badge { display:inline-flex; width:max-content; max-width:100%; padding:.36rem .68rem; border:1px solid #c9d9cf; border-radius:999px; color:#245b3b; background:#edf5f0; font-size:.76rem; font-weight:700; white-space:normal; }
     .audit-print-only {
@@ -29,6 +32,7 @@
         .audit-admin-actions { width:100%; }
         .audit-admin-actions .btn { flex:1 1 calc(50% - .55rem); }
         .audit-admin-actions .audit-back-action { order:-1; flex-basis:100%; }
+        .audit-admin-table { min-width:0; }
         .audit-admin-table,.audit-admin-table thead,.audit-admin-table tbody,.audit-admin-table tr,.audit-admin-table th,.audit-admin-table td { display:block; width:100%; }
         .audit-admin-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
         .audit-admin-table tbody tr { overflow:hidden; margin-bottom:.9rem; border:1px solid var(--audit-line); border-radius:.8rem; background:#fff; }
@@ -36,14 +40,15 @@
         .audit-admin-table td { display:grid; grid-template-columns:minmax(7.2rem,36%) minmax(0,1fr); gap:.75rem; align-items:start; padding:.72rem .85rem; border-width:0 0 1px; overflow-wrap:anywhere; }
         .audit-admin-table td:last-child { border-bottom:0; }
         .audit-admin-table td::before { color:#607066; font-size:.7rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
-        .audit-admin-table td:nth-child(1)::before { content:"Logged At"; }
-        .audit-admin-table td:nth-child(2)::before { content:"Action"; }
-        .audit-admin-table td:nth-child(3)::before { content:"Student"; }
-        .audit-admin-table td:nth-child(4)::before { content:"Driver"; }
-        .audit-admin-table td:nth-child(5)::before { content:"Bus"; }
-        .audit-admin-table td:nth-child(6)::before { content:"Route"; }
-        .audit-admin-table td:nth-child(7)::before { content:"Pickup Point"; }
-        .audit-admin-table td:nth-child(8)::before { content:"Activity"; }
+        .audit-admin-table td:nth-child(1)::before { content:"Date"; }
+        .audit-admin-table td:nth-child(2)::before { content:"Time"; }
+        .audit-admin-table td:nth-child(3)::before { content:"Action"; }
+        .audit-admin-table td:nth-child(4)::before { content:"Student"; }
+        .audit-admin-table td:nth-child(5)::before { content:"Driver"; }
+        .audit-admin-table td:nth-child(6)::before { content:"Bus"; }
+        .audit-admin-table td:nth-child(7)::before { content:"Route"; }
+        .audit-admin-table td:nth-child(8)::before { content:"Pickup Point"; }
+        .audit-admin-table td:nth-child(9)::before { content:"Activity"; }
         .audit-admin-activity { min-width:0; max-width:none; }
     }
 
@@ -213,7 +218,8 @@
                     <table class="table table-bordered align-middle audit-admin-table">
                         <thead class="table-light">
                             <tr>
-                                <th>Logged At</th>
+                                <th>Date</th>
+                                <th>Time</th>
                                 <th>Action Type</th>
                                 <th>Student</th>
                                 <th>Driver</th>
@@ -226,7 +232,8 @@
                         <tbody>
                             @foreach ($auditLogs as $log)
                                 <tr>
-                                    <td>{{ $log->logged_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                    <td class="audit-admin-date">{{ $log->logged_at?->format('Y-m-d') ?? '—' }}</td>
+                                    <td class="audit-admin-time">{{ $log->logged_at?->format('h:i A') ?? '—' }}</td>
                                     <td>
                                         <span class="audit-admin-action-badge">
                                             {{ $log->action_type_label }}

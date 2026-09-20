@@ -174,6 +174,146 @@ it('does not leak another students closed cannot wait', function () {
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
 
+it('blocks Student waiting actions when the selected Bus has no active Trip', function () {
+    $context = studentDashboardStatusContext();
+
+    $this->actingAs($context['studentUser'])
+        ->withSession(['student.selected_bus_id' => $context['bus']->id])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('has_active_trip', false)
+        ->assertJsonPath('can_submit_waiting_actions', false)
+        ->assertJsonPath('waiting_actions_message', "Wait Request and I'm Here will be available when the selected Bus starts a Trip.");
+});
+
+it('allows Student waiting actions when the selected Bus has an active Trip and the Student has not boarded', function () {
+    $context = studentDashboardStatusContext();
+
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'started_at' => now(),
+        'ended_at' => null,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->withSession(['student.selected_bus_id' => $context['bus']->id])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('has_active_trip', true)
+        ->assertJsonPath('can_submit_waiting_actions', true)
+        ->assertJsonPath('waiting_actions_message', null);
+});
+
+it('closes an expired Wait Request without boarding the Student and permits another request during the active Trip', function () {
+    $context = studentDashboardStatusContext();
+
+    $trip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'trip_id' => $trip->id,
+        'driver_id' => $context['driver']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'wait_5_minutes',
+        'lifecycle_status' => 'waiting',
+        'requested_at' => now()->subMinutes(8),
+        'driver_responded_at' => now()->subMinutes(6),
+        'expires_at' => now()->subMinute(),
+        'completed_at' => null,
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->withSession(['student.selected_bus_id' => $context['bus']->id])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_expired_state.id', $waitingState->id)
+        ->assertJsonPath('has_active_trip', true)
+        ->assertJsonPath('can_submit_waiting_actions', true);
+
+    expect($waitingState->fresh()->lifecycle_status)->toBe('expired')
+        ->and($waitingState->fresh()->is_active)->toBeFalse()
+        ->and(\App\Models\BoardingLog::where('student_id', $context['student']->id)->count())->toBe(0);
+});
+
+it('does not revive an older expired or Cannot Wait notice after the latest request is cancelled', function () {
+    $context = studentDashboardStatusContext();
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'lifecycle_status' => 'cannot_wait',
+        'requested_at' => now()->subMinutes(20),
+        'driver_responded_at' => now()->subMinutes(19),
+        'completed_at' => now()->subMinutes(19),
+        'is_active' => false,
+    ]);
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'wait_5_minutes',
+        'lifecycle_status' => 'expired',
+        'requested_at' => now()->subMinutes(15),
+        'driver_responded_at' => now()->subMinutes(14),
+        'expires_at' => now()->subMinutes(9),
+        'completed_at' => now()->subMinutes(9),
+        'is_active' => false,
+    ]);
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => null,
+        'lifecycle_status' => 'cancelled',
+        'requested_at' => now()->subMinutes(5),
+        'completed_at' => now()->subMinutes(4),
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->getJson(route('student.waiting-states.status'))
+        ->assertOk()
+        ->assertJsonPath('active_waiting_state', null)
+        ->assertJsonPath('latest_closed_cannot_wait_state', null)
+        ->assertJsonPath('latest_closed_expired_state', null);
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.dashboard', ['bus_id' => $context['bus']->id]))
+        ->assertOk()
+        ->assertViewHas('latestClosedCannotWaitState', null);
+});
+
 function studentDashboardStatusOtherStudent(array $context): Student
 {
     $studentUser = User::factory()->create([

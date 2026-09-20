@@ -71,6 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const locality = root.querySelector('[name="psgc_city_municipality_code"]');
         const barangay = root.querySelector('[name="psgc_barangay_code"]');
         const status = root.querySelector('[data-geography-status]');
+        const permitIssuer = document.getElementById('business_permit_issuing_lgu');
         const selected = {
             province: root.dataset.selectedProvince,
             locality: root.dataset.selectedLocality,
@@ -104,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (province.value) url.searchParams.set('province_code', province.value);
             const records = await load(url, locality, 'Loading cities and municipalities...');
             fill(locality, records, records.length ? 'Select City or Municipality' : 'No cities or municipalities found', value);
+            syncPermitIssuer();
             status.textContent = records.length ? 'Next, select the City or Municipality.' : 'No City or Municipality is available for this selection.';
         };
         const loadBarangays = async (value = '') => {
@@ -136,9 +138,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 status.textContent = `${error.message} Reselect the previous field to retry.`;
             }
         };
+        const syncPermitIssuer = () => {
+            if (!permitIssuer || !locality.value) return;
+            const localityName = locality.options[locality.selectedIndex]?.text?.trim();
+            if (!localityName) return;
+            if (!permitIssuer.value.trim() || permitIssuer.dataset.autoFilled === 'true') {
+                permitIssuer.value = localityName;
+                permitIssuer.dataset.autoFilled = 'true';
+                permitIssuer.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        };
+        permitIssuer?.addEventListener('input', (event) => {
+            if (event.isTrusted) permitIssuer.dataset.autoFilled = 'false';
+        });
         region.addEventListener('change', () => safely(async () => region.value ? loadProvinces() : (reset(province, 'Select a Region first'), reset(locality, 'Select a Province option first'), reset(barangay, 'Select a City or Municipality first'))));
         province.addEventListener('change', () => safely(() => loadLocalities()));
-        locality.addEventListener('change', () => safely(async () => locality.value ? loadBarangays() : reset(barangay, 'Select a City or Municipality first')));
+        locality.addEventListener('change', () => safely(async () => {
+            syncPermitIssuer();
+            return locality.value ? loadBarangays() : reset(barangay, 'Select a City or Municipality first');
+        }));
         barangay.addEventListener('change', () => {
             status.classList.toggle('text-success', Boolean(barangay.value));
             status.textContent = barangay.value

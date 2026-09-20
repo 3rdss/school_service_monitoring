@@ -12,8 +12,11 @@ use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Throwable;
 
 class BarangayAdminManagementController extends Controller
 {
@@ -71,12 +74,14 @@ class BarangayAdminManagementController extends Controller
 
     public function storeBarangay(Request $request): RedirectResponse
     {
+        $this->normalizeBusinessPermitInput($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:barangays,name',
             'code' => 'nullable|string|max:255|unique:barangays,code',
             'contact_number' => 'nullable|string|max:255',
             'is_test' => 'nullable|boolean',
-        ]);
+            ...$this->businessPermitRules(requireCompletePermit: true),
+        ], $this->businessPermitMessages());
         $geography = CompanyGeographicAddress::validate($request);
 
         if ($request->boolean('is_test') && $this->activeReviewerTestBarangayExists()) {
@@ -85,18 +90,39 @@ class BarangayAdminManagementController extends Controller
                 ->withInput();
         }
 
-        $barangay = Barangay::create([
-            'name' => $validated['name'],
-            'code' => $validated['code'] ?? null,
-            'contact_number' => $validated['contact_number'] ?? null,
-            'address' => $geography['address'],
-            'psgc_region_code' => $geography['psgc_region_code'],
-            'psgc_province_code' => $geography['psgc_province_code'] ?? null,
-            'psgc_city_municipality_code' => $geography['psgc_city_municipality_code'],
-            'psgc_barangay_code' => $geography['psgc_barangay_code'],
-            'is_active' => true,
-            'is_test' => $request->boolean('is_test'),
-        ]);
+        $permitDocumentPath = $request->hasFile('business_permit_document')
+            ? $request->file('business_permit_document')->store('company_business_permits', 'local')
+            : null;
+
+        try {
+            $barangay = DB::transaction(function () use ($validated, $geography, $request, $permitDocumentPath): Barangay {
+                $barangay = Barangay::create([
+                    'name' => $validated['name'],
+                    'code' => $validated['code'] ?? null,
+                    'contact_number' => $validated['contact_number'] ?? null,
+                    'address' => $geography['address'],
+                    'psgc_region_code' => $geography['psgc_region_code'],
+                    'psgc_province_code' => $geography['psgc_province_code'] ?? null,
+                    'psgc_city_municipality_code' => $geography['psgc_city_municipality_code'],
+                    'psgc_barangay_code' => $geography['psgc_barangay_code'],
+                    'is_active' => true,
+                    'is_test' => $request->boolean('is_test'),
+                    ...$this->businessPermitValues($validated, $permitDocumentPath),
+                ]);
+
+                if ($this->hasBusinessPermitInput($validated, $permitDocumentPath)) {
+                    $this->recordCompanyAudit($request, $barangay, 'company_business_permit_added', 'added the Company Business Permit record');
+                }
+
+                return $barangay;
+            });
+        } catch (Throwable $exception) {
+            if ($permitDocumentPath && Storage::disk('local')->exists($permitDocumentPath)) {
+                Storage::disk('local')->delete($permitDocumentPath);
+            }
+
+            throw $exception;
+        }
 
         if ($barangay->is_test) {
             $this->recordReviewerTestBarangayAudit(
@@ -122,13 +148,15 @@ class BarangayAdminManagementController extends Controller
 
     public function updateBarangay(Request $request, Barangay $barangay): RedirectResponse
     {
+        $this->normalizeBusinessPermitInput($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:barangays,name,' . $barangay->id,
             'code' => 'nullable|string|max:255|unique:barangays,code,' . $barangay->id,
             'contact_number' => 'nullable|string|max:255',
             'is_active' => 'required|boolean',
             'is_test' => 'nullable|boolean',
-        ]);
+            ...$this->businessPermitRules(),
+        ], $this->businessPermitMessages());
 
         $requestedIsTest = $request->boolean('is_test');
         $requestedIsActive = (bool) $validated['is_active'];
@@ -169,7 +197,41 @@ class BarangayAdminManagementController extends Controller
                 'psgc_barangay_code' => $geography['psgc_barangay_code'],
             ]);
         }
-        $barangay->update($updates);
+        $previousPermitDocumentPath = $barangay->business_permit_document;
+        $newPermitDocumentPath = null;
+        $permitDocumentPath = $previousPermitDocumentPath;
+
+        if ($request->hasFile('business_permit_document')) {
+            $newPermitDocumentPath = $request->file('business_permit_document')->store('company_business_permits', 'local');
+            $permitDocumentPath = $newPermitDocumentPath;
+        }
+
+        $permitChanged = $this->businessPermitChanged($barangay, $validated, $permitDocumentPath);
+
+        try {
+            DB::transaction(function () use ($barangay, $updates, $validated, $permitDocumentPath, $permitChanged, $request): void {
+                $barangay->update([
+                    ...$updates,
+                    ...$this->businessPermitValues($validated, $permitDocumentPath),
+                ]);
+
+                if ($permitChanged) {
+                    $this->recordCompanyAudit($request, $barangay, 'company_business_permit_updated', 'updated the Company Business Permit record');
+                }
+            });
+        } catch (Throwable $exception) {
+            if ($newPermitDocumentPath && Storage::disk('local')->exists($newPermitDocumentPath)) {
+                Storage::disk('local')->delete($newPermitDocumentPath);
+            }
+
+            throw $exception;
+        }
+
+        if ($newPermitDocumentPath
+            && $previousPermitDocumentPath
+            && Storage::disk('local')->exists($previousPermitDocumentPath)) {
+            Storage::disk('local')->delete($previousPermitDocumentPath);
+        }
 
         if ($wasTest !== $requestedIsTest) {
             $action = $requestedIsTest
@@ -234,7 +296,12 @@ class BarangayAdminManagementController extends Controller
     public function forceDeleteBarangay(int $id): RedirectResponse
     {
         $barangay = Barangay::onlyTrashed()->findOrFail($id);
+        $permitDocumentPath = $barangay->business_permit_document;
         $barangay->forceDelete();
+
+        if ($permitDocumentPath && Storage::disk('local')->exists($permitDocumentPath)) {
+            Storage::disk('local')->delete($permitDocumentPath);
+        }
 
         return redirect()
             ->route('superadmin.management.archives')
@@ -401,6 +468,105 @@ class BarangayAdminManagementController extends Controller
             ->where('is_active', true)
             ->when($exceptBarangayId, fn ($query) => $query->whereKeyNot($exceptBarangayId))
             ->exists();
+    }
+
+    private function businessPermitRules(bool $requireCompletePermit = false): array
+    {
+        $requiredCore = $requireCompletePermit
+            ? ['required']
+            : ['nullable', 'required_with:business_permit_document,business_permit_issuing_lgu,business_permit_number,business_permit_issue_date,business_permit_valid_from,business_permit_expiry_date'];
+
+        return [
+            'business_permit_number' => [...$requiredCore, 'string', 'max:100', 'regex:/^(?=.*\d)[A-Za-z0-9][A-Za-z0-9.\/-]*$/'],
+            'business_permit_issuing_lgu' => [...$requiredCore, 'string', 'max:255'],
+            'business_permit_issue_date' => ['nullable', 'date'],
+            'business_permit_valid_from' => ['nullable', 'date'],
+            'business_permit_expiry_date' => [...$requiredCore, 'date', 'after_or_equal:business_permit_issue_date', 'after_or_equal:business_permit_valid_from'],
+            'business_permit_document' => [$requireCompletePermit ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ];
+    }
+
+    private function businessPermitMessages(): array
+    {
+        return [
+            'business_permit_number.required' => 'Enter the Business Permit number.',
+            'business_permit_number.required_with' => 'Enter the Business Permit number to complete this permit record.',
+            'business_permit_number.regex' => 'Enter a valid Permit Number with at least one digit; letters, periods, slashes, and hyphens are allowed.',
+            'business_permit_issuing_lgu.required' => 'Enter the City, Municipality, or LGU that issued the Business Permit.',
+            'business_permit_issuing_lgu.required_with' => 'Enter the issuing City, Municipality, or LGU to complete this permit record.',
+            'business_permit_expiry_date.required' => 'Enter the Business Permit expiry date.',
+            'business_permit_expiry_date.required_with' => 'Enter the Business Permit expiry date to complete this permit record.',
+            'business_permit_expiry_date.after_or_equal' => 'The expiry date must not be earlier than the recorded issue or validity date.',
+            'business_permit_document.required' => 'Upload the private Business Permit document.',
+            'business_permit_document.mimes' => 'The Business Permit must be a JPG, JPEG, PNG, or PDF file.',
+            'business_permit_document.max' => 'The Business Permit must not exceed 5MB.',
+        ];
+    }
+
+    private function businessPermitValues(array $validated, ?string $documentPath): array
+    {
+        return [
+            'business_permit_number' => $this->nullableTrimmed($validated['business_permit_number'] ?? null),
+            'business_permit_issuing_lgu' => $this->nullableTrimmed($validated['business_permit_issuing_lgu'] ?? null),
+            'business_permit_issue_date' => $validated['business_permit_issue_date'] ?? null,
+            'business_permit_valid_from' => $validated['business_permit_valid_from'] ?? null,
+            'business_permit_expiry_date' => $validated['business_permit_expiry_date'] ?? null,
+            'business_permit_status' => $documentPath
+                && filled($validated['business_permit_number'] ?? null)
+                && filled($validated['business_permit_issuing_lgu'] ?? null)
+                && filled($validated['business_permit_expiry_date'] ?? null)
+                    ? 'recorded'
+                    : null,
+            'business_permit_document' => $documentPath,
+        ];
+    }
+
+    private function hasBusinessPermitInput(array $validated, ?string $documentPath): bool
+    {
+        return $documentPath !== null || collect($this->businessPermitValues($validated, null))->except('business_permit_document')->filter()->isNotEmpty();
+    }
+
+    private function businessPermitChanged(Barangay $barangay, array $validated, ?string $documentPath): bool
+    {
+        foreach ($this->businessPermitValues($validated, $documentPath) as $field => $value) {
+            $current = $barangay->{$field};
+            if ($current instanceof \DateTimeInterface) {
+                $current = $current->format('Y-m-d');
+            }
+            if (($current ?: null) !== ($value ?: null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function nullableTrimmed(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    private function normalizeBusinessPermitInput(Request $request): void
+    {
+        $permitNumber = $this->nullableTrimmed($request->input('business_permit_number'));
+        $request->merge([
+            'business_permit_number' => $permitNumber === null ? null : mb_strtoupper($permitNumber),
+            'business_permit_issuing_lgu' => $this->nullableTrimmed($request->input('business_permit_issuing_lgu')),
+        ]);
+    }
+
+    private function recordCompanyAudit(Request $request, Barangay $barangay, string $actionType, string $action): void
+    {
+        $actor = $request->user()?->name ?: 'A Super Admin';
+
+        AuditLog::create([
+            'barangay_id' => $barangay->id,
+            'action_type' => $actionType,
+            'description' => "{$actor} {$action} for {$barangay->name}.",
+            'logged_at' => now(),
+        ]);
     }
 
     private function regions()

@@ -13,6 +13,7 @@ use App\Models\StudentReusableQrCredential;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -171,16 +172,7 @@ class DriverQrValidationController extends Controller
             ->first();
 
         if (!$activeTrip && !$driver->bus_id) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No bus is assigned to your account.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'No bus is assigned to your account.');
+            return $this->qrFailureResponse($request, $driver, null, null, 'no_assigned_bus', 'No bus is assigned to your account.');
         }
 
         $validated = $request->validate([
@@ -201,44 +193,18 @@ class DriverQrValidationController extends Controller
             ->where('token_hash', StudentReusableQrCredential::hashToken($validated['qr_token']))
             ->whereNull('revoked_at')
             ->first();
+        $student = $qrToken?->student ?? $reusableQrCredential?->student;
 
         if (! $qrToken && ! $reusableQrCredential) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QR is invalid or no longer active. Ask the Student to show their current QR.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'QR is invalid or no longer active. Ask the Student to show their current QR.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'invalid_credential', 'QR is invalid or no longer active. Ask the Student to show their current QR.');
         }
 
         if ($qrToken && $qrToken->used_at !== null) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QR token has already been used.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'QR token has already been used.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_used', 'QR token has already been used.');
         }
 
         if ($qrToken && ! $qrToken->is_active) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QR token is inactive.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'QR token is inactive.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_inactive', 'QR token is inactive.');
         }
 
         if ($qrToken && $qrToken->expires_at <= now()) {
@@ -246,57 +212,19 @@ class DriverQrValidationController extends Controller
                 'is_active' => false,
             ]);
 
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QR token has expired.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'QR token has expired.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_expired', 'QR token has expired.');
         }
 
-        $student = $qrToken?->student ?? $reusableQrCredential?->student;
-
         if (!$student || $student->barangay_id !== $driver->barangay_id) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QR token does not belong to a valid student in your Company.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'QR token does not belong to a valid student in your Company.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'wrong_company_or_student', 'QR token does not belong to a valid student in your Company.');
         }
 
         if ($student->status !== 'approved' || ! $student->is_approved || ! $student->user?->is_active) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Student is not approved for boarding.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'Student is not approved for boarding.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'student_ineligible', 'Student is not approved for boarding.');
         }
 
         if (!$activeTrip) {
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No active trip was found. Start a trip before validating QR boarding.',
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', 'No active trip was found. Start a trip before validating QR boarding.');
+            return $this->qrFailureResponse($request, $driver, null, $student, 'no_active_trip', 'No active trip was found. Start a trip before validating QR boarding.');
         }
 
         $existingWaitingState = null;
@@ -413,10 +341,10 @@ class DriverQrValidationController extends Controller
             ]);
 
             if ($existingWaitingState) {
-                $existingWaitingState->update([
-                    'is_active' => false,
-                    'completed_at' => now(),
-                ]);
+                app(StudentWaitingStateLifecycleService::class)->close(
+                    $existingWaitingState,
+                    StudentWaitingStateLifecycleService::STATUS_BOARDED
+                );
             }
 
             return 'created';
@@ -432,16 +360,7 @@ class DriverQrValidationController extends Controller
                 default => 'No active trip was found. Start a trip before validating QR boarding.',
             };
 
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $message,
-                ], 422);
-            }
-
-            return redirect()
-                ->route('driver.dashboard')
-                ->with('error', $message);
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, $boardingResult, $message);
         }
 
         // Trigger 3: Notify parent about boarding confirmation
@@ -565,5 +484,45 @@ class DriverQrValidationController extends Controller
             'manual' => 'Manual Confirmation',
             default => strtoupper((string) ($source ?: 'qr')),
         };
+    }
+
+    private function qrFailureResponse(
+        Request $request,
+        Driver $driver,
+        ?Trip $trip,
+        ?Student $student,
+        string $reasonCode,
+        string $message
+    ): JsonResponse|RedirectResponse {
+        try {
+            $sameCompanyStudent = $student && (int) $student->barangay_id === (int) $driver->barangay_id
+                ? $student
+                : null;
+
+            AuditLog::create([
+                'barangay_id' => $driver->barangay_id,
+                'student_id' => $sameCompanyStudent?->id,
+                'driver_id' => $driver->id,
+                'bus_id' => $trip?->bus_id ?? $driver->bus_id,
+                'route_model_id' => $trip?->route_model_id,
+                'trip_id' => $trip?->id,
+                'action_type' => 'qr_boarding_failed',
+                'description' => 'QR boarding was rejected: ' . str_replace('_', ' ', $reasonCode) . '.',
+                'logged_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            Log::warning('Unable to record QR boarding rejection metric.', [
+                'driver_id' => $driver->id,
+                'trip_id' => $trip?->id,
+                'reason_code' => $reasonCode,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => false, 'message' => $message], 422);
+        }
+
+        return redirect()->route('driver.dashboard')->with('error', $message);
     }
 }

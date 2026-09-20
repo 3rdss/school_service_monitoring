@@ -8,6 +8,7 @@ use App\Models\Driver;
 use App\Models\PickupPoint;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,6 +53,7 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             ]);
         }
 
+        app(StudentWaitingStateLifecycleService::class)->reconcileDueForDriver($driver->id, $activeTrip?->id);
         $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id, $driver, $activeTrip);
         $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id, $driver, $activeTrip);
 
@@ -181,6 +183,8 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             'driver_response' => $waitingState->driver_response,
             'is_active' => (bool) $waitingState->is_active,
             'bus_id' => $waitingState->bus_id,
+            ...app(StudentWaitingStateLifecycleService::class)->payload($waitingState),
+            'unread_message_count' => (int) ($waitingState->unread_message_count ?? 0),
         ];
     }
 
@@ -190,6 +194,8 @@ class MobileDriverWaitingStateSnapshotController extends Controller
             ->where('barangay_id', $barangayId)
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
+
+        $query->withCount(['messages as unread_message_count' => fn ($messages) => $messages->where('sender_user_id', '!=', $driver->user_id)->whereNull('read_at')]);
 
         if ($activeTrip) {
             $query->where('bus_id', $activeTrip->bus_id);

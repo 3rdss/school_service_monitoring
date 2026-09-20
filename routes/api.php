@@ -22,6 +22,7 @@ use App\Http\Controllers\Driver\DriverTripController;
 use App\Http\Controllers\Driver\DriverWaitingStateController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\StudentWaitingStateController;
+use App\Http\Controllers\WaitingStateMessageController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('mobile')->group(function (): void {
@@ -82,6 +83,11 @@ Route::prefix('mobile')->group(function (): void {
 
                 Route::get('/student/waiting-state/status', [MobileStudentWaitingStateStatusController::class, 'show'])
                     ->name('api.mobile.student.waiting-state.status');
+                Route::get('/student/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'index'])
+                    ->name('api.mobile.student.waiting-states.messages.index');
+                Route::post('/student/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'store'])
+                    ->middleware('throttle:waiting-state-messages')
+                    ->name('api.mobile.student.waiting-states.messages.store');
 
                 Route::get('/student/qr-token', [MobileStudentQrController::class, 'show'])
                     ->name('api.mobile.student.qr-token.show');
@@ -136,6 +142,11 @@ Route::prefix('mobile')->group(function (): void {
 
                 Route::post('/driver/waiting-states/{studentWaitingState}/done', [DriverWaitingStateController::class, 'markDone'])
                     ->name('api.mobile.driver.waiting-states.done');
+                Route::get('/driver/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'index'])
+                    ->name('api.mobile.driver.waiting-states.messages.index');
+                Route::post('/driver/waiting-states/{studentWaitingState}/messages', [WaitingStateMessageController::class, 'store'])
+                    ->middleware('throttle:waiting-state-messages')
+                    ->name('api.mobile.driver.waiting-states.messages.store');
 
                 Route::post('/driver/qr-validation/preview', [DriverQrValidationController::class, 'preview'])
                     ->name('api.mobile.driver.qr-validation.preview');

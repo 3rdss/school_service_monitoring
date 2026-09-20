@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BoardingLog;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -56,7 +57,11 @@ class MobileStudentWaitingStateStatusController extends Controller
             return response()->json($payload);
         }
 
+        $waitingLifecycle = app(StudentWaitingStateLifecycleService::class);
+        $waitingLifecycle->reconcileDueForStudent($student->id);
+
         $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
+            ->withCount(['messages as unread_message_count' => fn ($query) => $query->where('sender_user_id', '!=', $user->id)->whereNull('read_at')])
             ->where('student_id', $student->id)
             ->where('is_active', true)
             ->latest('requested_at')
@@ -117,6 +122,8 @@ class MobileStudentWaitingStateStatusController extends Controller
             'driver_response' => $waitingState->driver_response,
             'driver_response_label' => $this->driverResponseLabel($waitingState->driver_response),
             'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
+            ...app(StudentWaitingStateLifecycleService::class)->payload($waitingState),
+            'unread_message_count' => (int) ($waitingState->unread_message_count ?? 0),
         ];
     }
 

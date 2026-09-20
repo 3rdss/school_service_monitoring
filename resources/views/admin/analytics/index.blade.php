@@ -59,6 +59,13 @@
         background: #f5f9ff;
     }
 
+    .analytics-metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
+    .analytics-metric-card { min-width:0; padding:1rem; border:1px solid var(--analytics-line); border-radius:.8rem; background:#fff; }
+    .analytics-metric-total { color:var(--analytics-green); font-size:1.65rem; font-weight:800; line-height:1; }
+    .analytics-metric-label { margin-top:.55rem; font-weight:750; }
+    .analytics-metric-definition { margin-top:.35rem; color:#64748b; font-size:.875rem; line-height:1.45; }
+    .analytics-outcome-note { padding:.8rem 1rem; border-left:4px solid var(--analytics-green); border-radius:.45rem; background:#f3f8f5; }
+
     .analytics-donut-layout {
         display: grid;
         grid-template-columns: minmax(130px, 160px) 1fr;
@@ -267,6 +274,24 @@
         .analytics-donut {
             width: 140px;
         }
+
+        .analytics-metric-grid { grid-template-columns:1fr; }
+        .analytics-operational-table,
+        .analytics-operational-table thead,
+        .analytics-operational-table tbody,
+        .analytics-operational-table tr,
+        .analytics-operational-table th,
+        .analytics-operational-table td { display:block; width:100%; }
+        .analytics-operational-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+        .analytics-operational-table tbody tr { overflow:hidden; margin-bottom:.75rem; border:1px solid var(--analytics-line); border-radius:.7rem; background:#fff; }
+        .analytics-operational-table tbody tr:last-child { margin-bottom:0; }
+        .analytics-operational-table td { display:grid; grid-template-columns:minmax(7rem,38%) minmax(0,1fr); gap:.65rem; padding:.65rem .75rem; border-width:0 0 1px; overflow-wrap:anywhere; }
+        .analytics-operational-table td:last-child { border-bottom:0; }
+        .analytics-operational-table td::before { color:#607066; content:attr(data-label); font-size:.72rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+    }
+
+    @media (min-width: 576px) and (max-width: 1199.98px) {
+        .analytics-metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
     }
 
     @media (hover:hover) and (pointer:fine) {
@@ -314,9 +339,6 @@
                 <div class="analytics-print-only small text-muted">
                     Printed: {{ now('Asia/Manila')->format('M d, Y h:i A') }}
                 </div>
-                <a href="{{ route('admin.analytics.index') }}" class="btn btn-outline-secondary rounded-pill align-self-start align-self-lg-center px-4 analytics-no-print">
-                    Reset
-                </a>
             </div>
 
             @if ($errors->any())
@@ -362,10 +384,9 @@
                     >
                 </div>
 
-                <div class="col-lg-3">
-                    <button type="submit" class="btn btn-success rounded-pill px-4 w-100">
-                        Apply Filter
-                    </button>
+                <div class="col-lg-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-success rounded-pill px-4 flex-grow-1">Apply Filter</button>
+                    <a href="{{ route('admin.analytics.index') }}" class="btn btn-outline-secondary rounded-pill px-3 analytics-no-print">Reset</a>
                 </div>
             </form>
         </div>
@@ -379,6 +400,85 @@
         <span class="badge bg-success-subtle text-success border border-success-subtle align-self-start align-self-lg-center">
             MySQL source of truth
         </span>
+    </div>
+
+    <div class="card analytics-chart-card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between gap-2 mb-3">
+                <div>
+                    <h3 class="h5 fw-bold mb-1">Operational Metrics Overview</h3>
+                    <p class="text-muted small mb-0">Required Company activity and delivery results for the selected date range.</p>
+                </div>
+            </div>
+            <div class="analytics-metric-grid">
+                @foreach ($operationalMetricRows as $metric)
+                    <div class="analytics-metric-card">
+                        <div class="analytics-metric-total">{{ number_format($metric['total']) }}</div>
+                        <div class="analytics-metric-label">{{ $metric['label'] }}</div>
+                        <div class="analytics-metric-definition">{{ $metric['definition'] }}</div>
+                    </div>
+                @endforeach
+            </div>
+            <div class="analytics-outcome-note small mt-3">
+                <strong>Recorded QR and notification outcomes:</strong>
+                {{ number_format($measuredSuccessfulTransactionCount) }} successful and {{ number_format($measuredFailedTransactionCount) }} failed or partially failed.
+                These totals do not represent every action performed in the system.
+            </div>
+        </div>
+    </div>
+
+    <div class="card analytics-chart-card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h3 class="h5 fw-bold mb-1">Recent Operational Records</h3>
+            <p class="text-muted small mb-3">Up to 20 newest records per category within the selected date range. Full Trip, Audit, and Overspeed pages retain their existing detailed workflows.</p>
+            <div class="accordion" id="operationalRecordsAccordion">
+                @foreach ([
+                    ['id' => 'tracking', 'title' => 'Trips / Tracking Sessions', 'rows' => $latestTrackingSessions],
+                    ['id' => 'qr', 'title' => 'QR Boarding Attempts', 'rows' => $latestQrBoardingAttempts],
+                    ['id' => 'wait', 'title' => 'Wait Requests', 'rows' => $latestWaitRequests],
+                    ['id' => 'notifications', 'title' => 'Notification Delivery', 'rows' => $latestNotificationEvents],
+                    ['id' => 'overspeed', 'title' => 'Overspeed Events', 'rows' => $latestOverspeedEvents],
+                ] as $section)
+                    <div class="accordion-item">
+                        <h4 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#operational-{{ $section['id'] }}" aria-expanded="false" aria-controls="operational-{{ $section['id'] }}">
+                                {{ $section['title'] }} <span class="badge text-bg-light border ms-2">{{ $section['rows']->count() }} shown</span>
+                            </button>
+                        </h4>
+                        <div id="operational-{{ $section['id'] }}" class="accordion-collapse collapse" data-bs-parent="#operationalRecordsAccordion">
+                            <div class="accordion-body">
+                                @if ($section['rows']->isEmpty())
+                                    <p class="text-muted mb-0">No {{ strtolower($section['title']) }} found in this date range.</p>
+                                @else
+                                    <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0 analytics-operational-table"><thead class="table-light">
+                                        @if ($section['id'] === 'tracking')<tr><th>Date</th><th>Time</th><th>Driver</th><th>Bus</th><th>Route</th><th>Status</th></tr>
+                                        @elseif ($section['id'] === 'qr')<tr><th>Date</th><th>Time</th><th>Result</th><th>Student</th><th>Driver</th><th>Bus</th></tr>
+                                        @elseif ($section['id'] === 'wait')<tr><th>Date</th><th>Time</th><th>Student</th><th>Bus</th><th>Pickup Point</th><th>Outcome</th></tr>
+                                        @elseif ($section['id'] === 'notifications')<tr><th>Date</th><th>Time</th><th>Type</th><th>Recipient</th><th>Delivery</th><th>Trip</th></tr>
+                                        @else<tr><th>Date</th><th>Time</th><th>Driver</th><th>Bus</th><th>Speed</th><th>Limit</th></tr>@endif
+                                    </thead><tbody>
+                                    @foreach ($section['rows'] as $row)
+                                        @if ($section['id'] === 'tracking')
+                                            <tr><td data-label="Date">{{ $row->started_at?->format('Y-m-d') ?? '—' }}</td><td data-label="Time">{{ $row->started_at?->format('h:i A') ?? '—' }}</td><td data-label="Driver">{{ $row->driver?->full_name ?? 'Unavailable' }}</td><td data-label="Bus">{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td data-label="Route">{{ $row->route?->route_name ?? 'Not specified' }}</td><td data-label="Status">{{ $row->ended_at ? 'Completed' : ucfirst($row->trip_status) }}</td></tr>
+                                        @elseif ($section['id'] === 'qr')
+                                            <tr><td data-label="Date">{{ $row->logged_at?->format('Y-m-d') ?? '—' }}</td><td data-label="Time">{{ $row->logged_at?->format('h:i A') ?? '—' }}</td><td data-label="Result">{{ $row->action_type_label }}</td><td data-label="Student">{{ $row->student?->full_name ?? 'Not identified' }}</td><td data-label="Driver">{{ $row->driver?->full_name ?? 'Unavailable' }}</td><td data-label="Bus">{{ $row->bus?->bus_name ?? 'Unavailable' }}</td></tr>
+                                        @elseif ($section['id'] === 'wait')
+                                            <tr><td data-label="Date">{{ $row->requested_at?->format('Y-m-d') ?? '—' }}</td><td data-label="Time">{{ $row->requested_at?->format('h:i A') ?? '—' }}</td><td data-label="Student">{{ $row->student?->full_name ?? 'Unavailable' }}</td><td data-label="Bus">{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td data-label="Pickup Point">{{ $row->pickupPoint?->pickup_point_name ?? 'Unavailable' }}</td><td data-label="Outcome">{{ $row->lifecycle_status ? ucwords(str_replace('_', ' ', $row->lifecycle_status)) : ($row->driver_response ? ucwords(str_replace('_', ' ', $row->driver_response)) : 'Pending') }}</td></tr>
+                                        @elseif ($section['id'] === 'notifications')
+                                            @php $delivery = $row->failed_at ? ($row->sent_at ? 'Partial failure' : 'Failed') : ($row->sent_at ? 'Delivered' : 'Pending'); @endphp
+                                            <tr><td data-label="Date">{{ $row->created_at?->format('Y-m-d') ?? '—' }}</td><td data-label="Time">{{ $row->created_at?->format('h:i A') ?? '—' }}</td><td data-label="Type">{{ ucwords(str_replace('_', ' ', $row->type)) }}</td><td data-label="Recipient">{{ $row->user?->display_name ?? 'Unavailable' }}</td><td data-label="Delivery">{{ $delivery }}</td><td data-label="Trip">{{ $row->trip_id ? '#'.$row->trip_id : '—' }}</td></tr>
+                                        @else
+                                            <tr><td data-label="Date">{{ $row->detected_at?->format('Y-m-d') ?? '—' }}</td><td data-label="Time">{{ $row->detected_at?->format('h:i A') ?? '—' }}</td><td data-label="Driver">{{ $row->driver?->full_name ?? 'Unavailable' }}</td><td data-label="Bus">{{ $row->bus?->bus_name ?? 'Unavailable' }}</td><td data-label="Speed">{{ $row->detected_speed_kmh }} km/h</td><td data-label="Limit">{{ $row->speed_limit_kmh }} km/h</td></tr>
+                                        @endif
+                                    @endforeach
+                                    </tbody></table></div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
     </div>
 
     <div class="row g-4 mb-4">

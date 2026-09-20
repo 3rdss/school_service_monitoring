@@ -9,7 +9,7 @@
     <style>
         :root { --owner-navy:#0f172a; --owner-gold:#f4c542; --owner-line:#d8dee8; }
         body { min-height:100vh; padding-top:73px; background:#f8fafc; color:#111827; }
-        .company-edit-wrap { max-width: 1040px; }
+        .company-edit-wrap { max-width: 1320px; }
         .company-edit-hero,.company-edit-card { border:1px solid rgba(216,222,232,.86); border-radius:1rem; background:#fff; box-shadow:0 16px 38px rgba(15,23,42,.1); }
         .company-edit-hero { border-left:7px solid var(--owner-gold); background:linear-gradient(135deg,#fffdf4,#fff 72%); }
         .company-edit-mark { display:inline-flex; align-items:center; justify-content:center; width:46px; height:46px; border-radius:.8rem; color:var(--owner-navy); background:rgba(244,197,66,.24); }
@@ -22,6 +22,7 @@
         .company-form-shell .form-control:focus,.company-form-shell .form-select:focus { border-color:#9a7412; box-shadow:0 0 0 .22rem rgba(244,197,66,.2); }
         .company-form-classification { border-left:4px solid rgba(244,197,66,.85); background:#fffdf5; }
         .company-form-actions { display:flex; flex-wrap:wrap; gap:.65rem; padding-top:1.25rem; border-top:1px solid var(--owner-line); }
+        .company-form-actions .btn { display:inline-flex; align-items:center; justify-content:center; text-align:center; }
         .company-primary-action { min-height:46px; color:#fff; background:var(--owner-navy); border-color:var(--owner-navy); font-weight:700; }
         .company-primary-action:hover,.company-primary-action:focus-visible { color:#fff; background:#1e293b; border-color:#1e293b; box-shadow:0 0 0 .22rem rgba(244,197,66,.28); }
         @media (max-width:767.98px) { .company-edit-wrap{padding:1rem .75rem 1.5rem!important}.company-edit-hero,.company-edit-card{padding:1rem!important}.company-form-section{padding:1rem!important}.company-form-actions{display:grid;grid-template-columns:1fr}.company-form-actions .btn{min-height:44px} }
@@ -60,7 +61,7 @@
                 @endif
 
                 <section class="company-edit-card p-3 p-md-4">
-                        <form method="POST" action="{{ route('superadmin.barangays.update', $barangay->id) }}" class="company-form-shell" data-submit-guard="true">
+                        <form method="POST" action="{{ route('superadmin.barangays.update', $barangay->id) }}" class="company-form-shell" data-submit-guard="true" data-registration-form enctype="multipart/form-data" novalidate>
                             @csrf
                             @method('PUT')
 
@@ -76,6 +77,8 @@
                             </section>
 
                             @include('superadmin.partials.company-geographic-address', ['company' => $barangay])
+
+                            @include('superadmin.partials.company-business-permit', ['company' => $barangay])
 
                             <section class="company-form-section company-form-classification p-3 p-md-4 mb-4" aria-labelledby="company-status-heading">
                                 <div class="company-form-section-kicker mb-1">Classification and status</div>
@@ -103,6 +106,7 @@
     </main>
 
     @include('partials.submit-guard')
+    @include('partials.registration-client-validation')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentWaitingState extends Model
 {
@@ -13,10 +14,14 @@ class StudentWaitingState extends Model
         'bus_id',
         'route_model_id',
         'pickup_point_id',
+        'trip_id',
+        'driver_id',
         'action_type',
         'driver_response',
+        'lifecycle_status',
         'requested_at',
         'driver_responded_at',
+        'expires_at',
         'completed_at',
         'is_active',
     ];
@@ -24,6 +29,7 @@ class StudentWaitingState extends Model
     protected $casts = [
         'requested_at' => 'datetime',
         'driver_responded_at' => 'datetime',
+        'expires_at' => 'datetime',
         'completed_at' => 'datetime',
         'is_active' => 'boolean',
     ];
@@ -51,5 +57,20 @@ class StudentWaitingState extends Model
     public function barangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class);
+    }
+
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(StudentWaitingStateMessage::class)->orderBy('id');
     }
 }

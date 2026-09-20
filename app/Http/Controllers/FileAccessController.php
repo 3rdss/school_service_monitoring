@@ -5,12 +5,43 @@ namespace App\Http\Controllers;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\Driver;
+use App\Models\Barangay;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class FileAccessController extends Controller
 {
+    public function companyBusinessPermit(int $companyId): BinaryFileResponse
+    {
+        $user = Auth::user();
+
+        if (
+            $user->role !== 'super_admin'
+            || !$user->is_active
+            || !$user->is_approved
+            || $user->approval_status !== 'approved'
+        ) {
+            abort(403, 'Unauthorized access to Company Business Permit.');
+        }
+
+        $company = Barangay::withTrashed()->findOrFail($companyId);
+
+        if (!$company->business_permit_document || !Storage::disk('local')->exists($company->business_permit_document)) {
+            abort(404, 'Company Business Permit file not found.');
+        }
+
+        return response()->file(
+            Storage::disk('local')->path($company->business_permit_document),
+            [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
+    }
+
     public function studentId(Student $student): BinaryFileResponse
     {
         $user = Auth::user();

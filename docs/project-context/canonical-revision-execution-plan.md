@@ -99,6 +99,8 @@ Completion gate: web/API behavior, audit/boarding source, duplicate safety, and 
 
 ### 4. Implement Wait Request timer and typed messaging as one coordinated module
 
+**Local status (2026-09-19):** Implemented and focused-test verified; manual Student/Driver browser and real-phone acceptance remains. MySQL now preserves multiple request rows while a generated unique active-Student key and Student-row transaction lock enforce exactly one active request. Driver Wait 5/10 responses persist an exact server `expires_at`; Student and Driver web/API payloads include server time and remaining seconds for refresh-safe countdowns. Request-scoped plain-text messages persist sender, sent/read timestamps, unread counts, notification dedupe, and read-only history. Authorization is limited to the request Student and recorded active-Trip Driver. Student actions render only for a selected Bus with an active Trip and stop after boarding. Messaging appears only for an active Wait Request; `I'm Here` remains a status-only action. Expiry, cancellation, Cannot Wait, Mark Done, boarding, Trip end, and account deactivation close the request and active composer without deleting history. Expiry does not create a Boarding Log or missed-boarding state, and a fresh request is allowed while the Trip remains active and the Student has not boarded. No WebSocket, direct Firestore write, Flutter source, deployment, broad Driver navigation redesign, or Step 5 work occurred.
+
 Implement in internal substeps, but do not treat them as unrelated projects:
 
 1. Persist one authoritative server expiry timestamp and status transitions.
@@ -116,6 +118,8 @@ Completion gate: authorization, expiry races, refresh/background recovery, polli
 
 ### 5. Reorganize Student Management activity and Trip History
 
+**Local status (2026-09-19):** Implemented at the smallest no-schema web scope; manual responsive acceptance remains. Student Management now links each same-Company Student to one focused details/activity destination. Existing Student-linked Audit Logs and Wait Request lifecycle rows are presented as separate readable history sections, while boardings linked to Trips appear in a distinct Student Trips table. Date and Time are separate columns. Existing Company-wide Trip History remains unchanged, and no duplicate history storage, API contract, Flutter source, deployment, or Step 6 reporting work was added.
+
 - Put View History/Activity in the appropriate Student Management context.
 - Provide one organized Student detail/activity surface.
 - Keep Trips in a distinct table/section.
@@ -125,6 +129,8 @@ Completion gate: authorization, expiry races, refresh/background recovery, polli
 Completion gate: same-scope access, empty/history states, responsive layout, and correct date/time presentation pass.
 
 ### 6. Complete Logs, Reports, and operational metrics
+
+**Local status (2026-09-20):** Implemented using the existing Company-scoped Audit Logs, Trips, Boarding Logs, Wait Requests, Notification Events, Overspeed Events, and Analytics. Metrics now have explicit definitions, shared date filtering, bounded recent-detail records, and printable output. Audit records show Date and Time separately. Missing QR rejection evidence is now recorded prospectively as sanitized Audit Logs without storing QR tokens; historical failed attempts are not fabricated. No migration or duplicate reporting subsystem was added. Automated verification passed; manual desktop/phone and print acceptance remains pending.
 
 - Extend existing Audit Logs, Trips, Boarding, Notifications, Overspeed, Wait Requests, and Analytics.
 - Define each metric before counting it.
@@ -138,6 +144,8 @@ Completion gate: metric definitions, counts, Company/same-scope isolation, empty
 
 ### 7. Company Business Permit / operating-authorization record
 
+**Local status (2026-09-20):** Implemented and automated-test verified; manual desktop/tablet/phone acceptance remains pending. New Company creation requires permit number, issuing LGU, expiry date, and the private document through matching browser and server validation; Issue Date and Valid From remain optional when absent from the permit. Edit dynamically requires the same core fields when a file/value starts a permit record, with independent server enforcement. Permit identifiers require a digit but allow common LGU letter and separator formats. Official City/Municipality selection safely pre-fills an empty Issuing LGU while preserving manual overrides. Nullable storage preserves historical Companies, which remain editable without a forced backfill, and an existing document need not be uploaded again. Super Admin alone manages and accesses the record through existing Company create/edit/archive authority. Because there is no separate submitter/reviewer workflow, the redundant manual Pending/Verified/Rejected selector was removed; complete records show a factual Recorded state and the UI separately identifies when the recorded expiry date has passed. Archive preserves the document, permanent deletion removes only the exact referenced file, and permit state has no automatic operational or account consequence. Migration batch 51, verified pre-migration backup, unchanged core counts, private-file lifecycle, audit entries, isolated rollback coverage, and focused regressions are recorded in the handoff. No API or Flutter source was changed. Step 8 must wait for owner acceptance of the recorded manual checklist.
+
 - Owner clarification records that the panel intended the Company's current LGU **Business Permit (Mayor's Permit)** as the minimum system document. Do not label it “Barangay Permit”; Barangay Clearance is a distinct prerequisite in the local permitting process and is not a separate required upload unless the panel later explicitly adds it.
 - Add only the minimum Company-level private Business Permit record needed for the signed revision: permit number, issuing City/Municipality or LGU, issue/validity or expiry information when present on the document, private file upload, review/status, authorized access, validation, and audit entry.
 - Do not create a licensing-management platform or claim that an uploaded/verified Business Permit by itself replaces any LTFRB CPC, Provisional Authority, LTO, school/PTA endorsement, or other transport-specific legal requirement that may apply outside the capstone's confirmed system scope.
@@ -146,6 +154,14 @@ Completion gate: metric definitions, counts, Company/same-scope isolation, empty
 
 - Re-run authorization, ownership, private-file, upload, concurrency, and compatibility regressions across every revised workflow.
 - Perform only final shared consistency/accessibility fixes for navigation, terminology, spacing, responsive layout, labels, appropriate modals/confirmations, concise important-detail presentation, and loading/empty/error/success states.
+- Audit report/history tables so genuine tabular timestamps use separate Date and Time columns, while compact notifications, announcements, and prose status cards retain one readable combined timestamp where that is clearer.
+- Verify every wide table at desktop, tablet, and phone widths. Prefer responsive record cards on phones when horizontal scrolling would hide identity/action context; retain horizontal scrolling only as an intentional fallback for genuinely dense tables. Add sticky headers only where they improve long-table scanning without creating nested-scroll or fixed-header conflicts.
+- Audit browser UI typography at real device/browser zoom: primary text, values, forms, and actions must remain standard and readable; smaller sizes are reserved for secondary labels, badges, metadata, and print-specific layouts. Do not shrink important content merely to fit columns.
+- Complete the deferred role header/navigation consistency rollout using Super Admin and Student as the interaction reference, including hamburger/offcanvas behavior and clickable avatar hover/focus/active feedback that opens Profile.
+- Real-device check Student, Parent, Driver, Company Admin, and Super Admin navigation at desktop/tablet/phone widths: fixed/sticky header visibility, hamburger open/close, background scroll lock, drawer-only scrolling, same-page smooth-scroll targets, route links, current/active state, back navigation, Logout, and no jump/reset or banner/header overlap.
+- Recheck the revision-touched account-management presentation without broad redesign: status meanings remain visually distinct, buttons retain explicit text and touch targets, supporting proof/file actions remain aligned, helper text is useful rather than redundant, and empty/error/success states do not expose developer wording.
+- Recheck Student, Parent, and Company Admin live-map presentation together: normal successful tracking must not show noisy technical connection banners, saved-route/fallback ETA wording must remain understandable and honest, delayed/stale/offline/error warnings must remain visible, and no map calculation, polling, or Firestore authority rule is weakened for visual consistency.
+- Preserve concise daily information on dashboards and focused destinations for distinct workflows; do not split every card into a separate page or recombine Student Activity/Trips, reports, management, and chat into overloaded pages.
 - Do not use this as a second whole-system redesign.
 
 ### 9. Flutter mirroring

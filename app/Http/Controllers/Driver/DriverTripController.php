@@ -585,16 +585,23 @@ class DriverTripController extends Controller
                 'ended_at' => $endedAt,
             ]);
 
+            $waitingStateClosure = [
+                'is_active' => false,
+                'completed_at' => $endedAt,
+            ];
+
+            $waitingLifecycle = app(\App\Services\StudentWaitingStateLifecycleService::class);
+            if ($waitingLifecycle->isAvailable()) {
+                $waitingStateClosure['lifecycle_status'] = $waitingLifecycle::STATUS_TRIP_ENDED;
+            }
+
             StudentWaitingState::where('barangay_id', $lockedTrip->barangay_id)
                 ->where('bus_id', $lockedTrip->bus_id)
                 ->where('route_model_id', $lockedTrip->route_model_id)
                 ->whereIn('action_type', ['wait_request', 'im_here'])
                 ->where('is_active', true)
                 ->whereBetween('requested_at', [$lockedTrip->started_at, $endedAt])
-                ->update([
-                    'is_active' => false,
-                    'completed_at' => $endedAt,
-                ]);
+                ->update($waitingStateClosure);
 
             AuditLog::create([
                 'barangay_id' => $lockedTrip->barangay_id,

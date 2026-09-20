@@ -11,10 +11,12 @@ use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class StudentWaitingStateController extends Controller
@@ -213,10 +215,12 @@ class StudentWaitingStateController extends Controller
             $resolvedPickupPoint = $nearestMatchedPickupPoint;
         }
 
-        $existingState = StudentWaitingState::where('student_id', $student->id)->first();
+        $waitingLifecycle = app(StudentWaitingStateLifecycleService::class);
 
-        if ($existingState) {
-            $existingState->update([
+        if (!$waitingLifecycle->isAvailable()) {
+            $existingState = StudentWaitingState::where('student_id', $student->id)->first();
+
+            $waitingStateData = [
                 'barangay_id' => $user->barangay_id,
                 'bus_id' => $bus->id,
                 'route_model_id' => $route->id,
@@ -227,21 +231,59 @@ class StudentWaitingStateController extends Controller
                 'driver_responded_at' => null,
                 'completed_at' => null,
                 'is_active' => true,
-            ]);
+            ];
+
+            if ($existingState) {
+                $existingState->update($waitingStateData);
+            } else {
+                $existingState = StudentWaitingState::create([
+                    ...$waitingStateData,
+                    'student_id' => $student->id,
+                ]);
+            }
         } else {
-            $existingState = StudentWaitingState::create([
+            $existingState = DB::transaction(function () use (
+            $student,
+            $user,
+            $bus,
+            $route,
+            $activeTrip,
+            $resolvedPickupPoint,
+            $validated
+        ): StudentWaitingState {
+            Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+
+            $activeStates = StudentWaitingState::query()
+                ->where('student_id', $student->id)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($activeStates as $activeState) {
+                app(StudentWaitingStateLifecycleService::class)->close(
+                    $activeState,
+                    StudentWaitingStateLifecycleService::STATUS_CANCELLED
+                );
+            }
+
+            return StudentWaitingState::create([
                 'barangay_id' => $user->barangay_id,
                 'student_id' => $student->id,
                 'bus_id' => $bus->id,
                 'route_model_id' => $route->id,
                 'pickup_point_id' => $resolvedPickupPoint->id,
+                'trip_id' => $activeTrip->id,
+                'driver_id' => $activeTrip->driver_id,
                 'action_type' => $validated['action_type'],
                 'driver_response' => null,
+                'lifecycle_status' => StudentWaitingStateLifecycleService::STATUS_PENDING,
                 'requested_at' => now(),
                 'driver_responded_at' => null,
+                'expires_at' => null,
                 'completed_at' => null,
                 'is_active' => true,
             ]);
+            }, 3);
         }
 
         AuditLog::create([
@@ -329,6 +371,7 @@ class StudentWaitingStateController extends Controller
                         'cannot_wait' => 'Cannot wait',
                         default => 'No response yet',
                     },
+                    ...app(StudentWaitingStateLifecycleService::class)->payload($existingState),
                 ],
             ]);
         }
@@ -348,14 +391,17 @@ class StudentWaitingStateController extends Controller
 
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
-        $waitingState = StudentWaitingState::where('student_id', $student->id)->first();
+        $waitingState = StudentWaitingState::where('student_id', $student->id)
+            ->where('is_active', true)
+            ->latest('requested_at')
+            ->first();
         $busId = $waitingState?->bus_id;
 
         if ($waitingState) {
-            $waitingState->update([
-                'is_active' => false,
-                'completed_at' => now(),
-            ]);
+            app(StudentWaitingStateLifecycleService::class)->close(
+                $waitingState,
+                StudentWaitingStateLifecycleService::STATUS_CANCELLED
+            );
 
             AuditLog::create([
                 'barangay_id' => $waitingState->barangay_id,

@@ -42,7 +42,8 @@
         th, td { padding: 7px 6px; border: 1px solid var(--report-line); vertical-align: top; overflow-wrap: anywhere; }
         th { color: #fff; background: var(--report-green); font-size: 10px; letter-spacing: .03em; text-align: left; text-transform: uppercase; }
         tbody tr:nth-child(even) { background: #f6f8f7; }
-        .column-time { width: 11%; }
+        .column-date { width: 8%; }
+        .column-time { width: 7%; }
         .column-action { width: 13%; }
         .column-person { width: 10%; }
         .column-bus { width: 9%; }
@@ -115,7 +116,7 @@
             <h2 id="coverage-heading" class="report-section-title">Report Coverage</h2>
             <div class="report-meta">
                 <div class="report-meta-item">
-                    <span class="report-label">Barangay</span>
+                    <span class="report-label">Company</span>
                     <span class="report-value">{{ $barangayName }}</span>
                 </div>
                 <div class="report-meta-item">
@@ -158,7 +159,8 @@
                     <table>
                         <thead>
                             <tr>
-                                <th class="column-time">Logged At</th>
+                                <th class="column-date">Date</th>
+                                <th class="column-time">Time</th>
                                 <th class="column-action">Action Type</th>
                                 <th class="column-person">Student</th>
                                 <th class="column-person">Driver</th>
@@ -171,7 +173,8 @@
                         <tbody>
                             @foreach ($auditLogs as $log)
                                 <tr>
-                                    <td>{{ $log->logged_at?->format('Y-m-d h:i A') ?? '—' }}</td>
+                                    <td>{{ $log->logged_at?->format('Y-m-d') ?? '—' }}</td>
+                                    <td>{{ $log->logged_at?->format('h:i A') ?? '—' }}</td>
                                     <td>{{ $log->action_type_label }}</td>
                                     <td>{{ $log->student?->full_name ?? '—' }}</td>
                                     <td>{{ $log->driver?->full_name ?? '—' }}</td>
@@ -188,7 +191,7 @@
         </section>
 
         <footer class="report-footer">
-            System-generated internal report. Record visibility is restricted to the authenticated administrator’s barangay.
+            System-generated internal report. Record visibility is restricted to the authenticated administrator’s Company.
         </footer>
     </main>
 </body>

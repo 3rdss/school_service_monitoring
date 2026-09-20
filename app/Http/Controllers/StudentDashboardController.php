@@ -11,6 +11,8 @@ use App\Models\Student;
 use App\Models\StudentFeedback;
 use App\Models\StudentFeedbackDismissal;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +39,7 @@ class StudentDashboardController extends Controller
         $routeEndLng = null;
         $activeWaitingState = null;
         $hasBoardedActiveTrip = false;
+        $selectedBusHasActiveTrip = false;
         $latestClosedCannotWaitState = null;
         $announcements = collect();
         $visibleSchedules = collect();
@@ -98,27 +101,37 @@ class StudentDashboardController extends Controller
                             ];
                         })->values()->toArray();
                     }
+
+                    $selectedBusHasActiveTrip = Trip::where('barangay_id', $user->barangay_id)
+                        ->where('bus_id', $selectedBus->id)
+                        ->where('trip_status', 'active')
+                        ->whereNull('ended_at')
+                        ->exists();
                 } else {
                     $request->session()->forget('student.selected_bus_id');
                 }
             }
 
+            app(StudentWaitingStateLifecycleService::class)->reconcileDueForStudent($student->id);
+
             $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
+                ->withCount(['messages as unread_message_count' => fn ($query) => $query->where('sender_user_id', '!=', $user->id)->whereNull('read_at')])
                 ->where('student_id', $student->id)
                 ->where('is_active', true)
                 ->latest('requested_at')
                 ->first();
 
-            $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
+            $latestWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
                 ->where('student_id', $student->id)
-                ->where('driver_response', 'cannot_wait')
-                ->where('is_active', false)
-                ->latest('driver_responded_at')
+                ->latest('requested_at')
+                ->latest('id')
                 ->first();
 
-            if ($activeWaitingState) {
-                $latestClosedCannotWaitState = null;
-            }
+            $latestClosedCannotWaitState = !$activeWaitingState
+                && !$latestWaitingState?->is_active
+                && $latestWaitingState?->driver_response === 'cannot_wait'
+                    ? $latestWaitingState
+                    : null;
 
             $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
                 ->where('boarding_status', 'boarded')
@@ -177,6 +190,7 @@ class StudentDashboardController extends Controller
             'pickupPointsForMap',
             'activeWaitingState',
             'hasBoardedActiveTrip',
+            'selectedBusHasActiveTrip',
             'latestClosedCannotWaitState',
             'announcements',
             'visibleSchedules',
@@ -230,7 +244,6 @@ class StudentDashboardController extends Controller
         }
 
         $student = Student::where('user_id', $user->id)->firstOrFail();
-
         if ((int) $feedback->student_id !== (int) $student->id) {
             abort(403, 'You can only dismiss your own feedback updates.');
         }
@@ -252,7 +265,7 @@ class StudentDashboardController extends Controller
             ->with('success', 'Feedback update hidden.');
     }
 
-    public function waitingStateStatus(): JsonResponse
+    public function waitingStateStatus(Request $request): JsonResponse
     {
         $user = Auth::user();
 
@@ -261,23 +274,33 @@ class StudentDashboardController extends Controller
         }
 
         $student = Student::where('user_id', $user->id)->firstOrFail();
+        $waitingLifecycle = app(StudentWaitingStateLifecycleService::class);
+        $waitingLifecycle->reconcileDueForStudent($student->id);
 
         $activeWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
+            ->withCount(['messages as unread_message_count' => fn ($query) => $query->where('sender_user_id', '!=', $user->id)->whereNull('read_at')])
             ->where('student_id', $student->id)
             ->where('is_active', true)
             ->latest('requested_at')
             ->first();
 
-        $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
+        $latestWaitingState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $student->id)
-            ->where('driver_response', 'cannot_wait')
-            ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
 
-        if ($activeWaitingState) {
-            $latestClosedCannotWaitState = null;
-        }
+        $latestClosedCannotWaitState = !$activeWaitingState
+            && !$latestWaitingState?->is_active
+            && $latestWaitingState?->driver_response === 'cannot_wait'
+                ? $latestWaitingState
+                : null;
+
+        $latestClosedExpiredState = !$activeWaitingState
+            && !$latestWaitingState?->is_active
+            && $latestWaitingState?->lifecycle_status === StudentWaitingStateLifecycleService::STATUS_EXPIRED
+                ? $latestWaitingState
+                : null;
 
         $hasBoardedActiveTrip = BoardingLog::where('student_id', $student->id)
             ->where('boarding_status', 'boarded')
@@ -287,11 +310,21 @@ class StudentDashboardController extends Controller
             })
             ->exists();
 
+        $selectedBusId = $request->session()->get('student.selected_bus_id');
+        $hasActiveTrip = $selectedBusId !== null && Trip::where('barangay_id', $user->barangay_id)
+            ->where('bus_id', $selectedBusId)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->exists();
+
         return response()->json([
-            'can_submit_waiting_actions' => !$hasBoardedActiveTrip,
-            'waiting_actions_message' => $hasBoardedActiveTrip
-                ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
-                : null,
+            'has_active_trip' => $hasActiveTrip,
+            'can_submit_waiting_actions' => $hasActiveTrip && !$hasBoardedActiveTrip,
+            'waiting_actions_message' => !$hasActiveTrip
+                ? 'Wait Request and I\'m Here will be available when the selected Bus starts a Trip.'
+                : ($hasBoardedActiveTrip
+                    ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+                    : null),
             'active_waiting_state' => $activeWaitingState ? [
                 'id' => $activeWaitingState->id,
                 'action_type' => $activeWaitingState->action_type,
@@ -310,12 +343,20 @@ class StudentDashboardController extends Controller
                     'cannot_wait' => 'Cannot wait',
                     default => 'No response yet',
                 },
+                ...$waitingLifecycle->payload($activeWaitingState),
+                'unread_message_count' => (int) $activeWaitingState->unread_message_count,
             ] : null,
             'latest_closed_cannot_wait_state' => $latestClosedCannotWaitState ? [
                 'id' => $latestClosedCannotWaitState->id,
                 'bus_name' => $latestClosedCannotWaitState->bus?->bus_name ?? '—',
                 'pickup_point_name' => $latestClosedCannotWaitState->pickupPoint?->pickup_point_name ?? '—',
                 'driver_responded_at_timestamp' => optional($latestClosedCannotWaitState->driver_responded_at)?->timestamp,
+            ] : null,
+            'latest_closed_expired_state' => $latestClosedExpiredState ? [
+                'id' => $latestClosedExpiredState->id,
+                'bus_name' => $latestClosedExpiredState->bus?->bus_name ?? '—',
+                'pickup_point_name' => $latestClosedExpiredState->pickupPoint?->pickup_point_name ?? '—',
+                'completed_at_timestamp' => optional($latestClosedExpiredState->completed_at)?->timestamp,
             ] : null,
         ]);
     }

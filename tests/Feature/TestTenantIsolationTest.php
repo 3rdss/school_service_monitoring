@@ -74,6 +74,7 @@ it('rejects a forged public parent registration for a test barangay', function (
 });
 
 it('lets an authorized super admin classify and see a test barangay', function () {
+    Storage::fake('local');
     $superAdmin = User::factory()->create([
         'role' => 'super_admin',
         'barangay_id' => null,
@@ -84,7 +85,7 @@ it('lets an authorized super admin classify and see a test barangay', function (
     $geography = testTenantGeographyPayload();
 
     $this->actingAs($superAdmin)
-        ->post(route('superadmin.barangays.store'), array_merge($geography, [
+        ->post(route('superadmin.barangays.store'), array_merge($geography, testTenantPermitPayload(), [
             'name' => 'Google Play Review',
             'code' => 'GPR',
             'is_test' => '1',
@@ -116,13 +117,14 @@ it('lets an authorized super admin classify and see a test barangay', function (
 });
 
 it('allows only one active reviewer test barangay through super admin management', function () {
+    Storage::fake('local');
     $existing = testTenantBarangay('Existing Reviewer Tenant', true, true);
     $superAdmin = testTenantAdmin(null, 'single-reviewer-owner@example.test', 'super_admin');
     $geography = testTenantGeographyPayload();
 
     $this->actingAs($superAdmin)
         ->from(route('superadmin.management.companies'))
-        ->post(route('superadmin.barangays.store'), array_merge($geography, [
+        ->post(route('superadmin.barangays.store'), array_merge($geography, testTenantPermitPayload(), [
             'name' => 'Duplicate Reviewer Tenant',
             'code' => 'DRT',
             'is_test' => '1',
@@ -265,5 +267,15 @@ function testTenantGeographyPayload(): array
     return [
         'psgc_region_code' => '0100000000', 'psgc_province_code' => '0102800000',
         'psgc_city_municipality_code' => '0102805000', 'psgc_barangay_code' => '0102805001',
+    ];
+}
+
+function testTenantPermitPayload(): array
+{
+    return [
+        'business_permit_number' => 'TEST-BP-2026',
+        'business_permit_issuing_lgu' => 'Test Municipality',
+        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_document' => UploadedFile::fake()->create('business-permit.pdf', 100, 'application/pdf'),
     ];
 }

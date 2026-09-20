@@ -98,6 +98,12 @@
         }
 
         .student-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
+        .student-mobile-avatar:hover,
+        .student-mobile-avatar:focus-visible {
+            color: #17211b;
+            transform: translateY(-1px);
+            box-shadow: 0 0 0 .25rem rgba(244, 197, 66, .3);
+        }
         .student-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(23, 33, 27, .2); }
 
         .student-navbar-subtitle {
@@ -1021,6 +1027,24 @@
                                             <div class="mt-2" id="studentRequestStatusBus">{!! $initialBusText !!}</div>
                                             <div id="studentRequestStatusPickupPoint">{!! $initialPickupPointText !!}</div>
                                             <div id="studentRequestStatusExtra">{!! $initialExtraText !!}</div>
+                                            <div id="studentWaitCountdown" class="fw-semibold text-success mt-2 d-none" aria-live="polite"></div>
+                                        </div>
+
+                                        <div id="studentWaitConversation" class="student-soft-panel p-3 mb-3 d-none">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                                <strong>Driver Messages <span id="studentWaitUnreadBadge" class="badge bg-danger d-none"></span></strong>
+                                                <span id="studentWaitConversationState" class="small text-muted">Loading...</span>
+                                            </div>
+                                            <div id="studentWaitMessageHistory" class="border rounded bg-white p-3 mb-3" style="max-height: 240px; overflow-y: auto;" aria-live="polite">
+                                                <p class="text-muted small mb-0">No messages yet.</p>
+                                            </div>
+                                            <form id="studentWaitMessageForm" class="d-flex flex-column flex-sm-row gap-2">
+                                                @csrf
+                                                <label class="visually-hidden" for="studentWaitMessageInput">Message to Driver</label>
+                                                <input id="studentWaitMessageInput" name="message" type="text" maxlength="1000" class="form-control" placeholder="Type a message about this request" required>
+                                                <button type="submit" class="btn student-btn px-4">Send</button>
+                                            </form>
+                                            <div id="studentWaitMessageFeedback" class="small mt-2 d-none" role="status"></div>
                                         </div>
 
                                         <form
@@ -1226,12 +1250,14 @@
 
                                         <div
                                             id="studentWaitingActionsBlockedNotice"
-                                            class="alert alert-info mb-3 {{ $hasBoardedActiveTrip ? '' : 'd-none' }}"
+                                            class="alert alert-info mb-3 {{ (!$selectedBusHasActiveTrip || $hasBoardedActiveTrip) ? '' : 'd-none' }}"
                                         >
-                                            You have already boarded the active trip. Wait Request and I'm Here will be available again after the trip ends.
+                                            {{ !$selectedBusHasActiveTrip
+                                                ? "Wait Request and I'm Here will be available when the selected Bus starts a Trip."
+                                                : "You have already boarded the active trip. Wait Request and I'm Here will be available again after the trip ends." }}
                                         </div>
 
-                                        <div id="studentWaitingActionPanels" class="row g-3 {{ $hasBoardedActiveTrip ? 'd-none' : '' }}">
+                                        <div id="studentWaitingActionPanels" class="row g-3 {{ (!$selectedBusHasActiveTrip || $hasBoardedActiveTrip) ? 'd-none' : '' }}">
                                             <div class="col-md-6">
                                                 <div class="student-soft-panel student-action-panel p-4 h-100">
                                                     <div class="d-flex align-items-center gap-3 mb-3">
@@ -1645,6 +1671,14 @@
                 const studentRequestStatusBus = document.getElementById('studentRequestStatusBus');
                 const studentRequestStatusPickupPoint = document.getElementById('studentRequestStatusPickupPoint');
                 const studentRequestStatusExtra = document.getElementById('studentRequestStatusExtra');
+                const studentWaitCountdown = document.getElementById('studentWaitCountdown');
+                const studentWaitConversation = document.getElementById('studentWaitConversation');
+                const studentWaitConversationState = document.getElementById('studentWaitConversationState');
+                const studentWaitUnreadBadge = document.getElementById('studentWaitUnreadBadge');
+                const studentWaitMessageHistory = document.getElementById('studentWaitMessageHistory');
+                const studentWaitMessageForm = document.getElementById('studentWaitMessageForm');
+                const studentWaitMessageInput = document.getElementById('studentWaitMessageInput');
+                const studentWaitMessageFeedback = document.getElementById('studentWaitMessageFeedback');
                 const todayStatusBadge = document.getElementById('todayStatusBadge');
                 const todayEtaSummary = document.getElementById('todayEtaSummary');
                 const driverNameSummary = document.getElementById('driverNameSummary');
@@ -1693,6 +1727,9 @@
                 let waitingStatePollInFlight = false;
                 let studentActionSubmitInFlight = false;
                 let studentActionFeedbackTimeoutId = null;
+                let waitingCountdownTimerId = null;
+                let waitingServerOffsetMs = 0;
+                let activeConversationRequestId = null;
 
                 const BUS_MARKER_ANIMATION_MS = 4500;
                 const LOCATION_FRESH_MS = 20000;
@@ -1705,8 +1742,8 @@
                     }
 
                     const ageMs = Math.max(0, Date.now() - latestLocationTimestampMs);
-                    let alertClass = 'success';
-                    let message = 'Live — location updated within the last 20 seconds.';
+                    let alertClass = null;
+                    let message = '';
                     let markerOpacity = 1;
 
                     if (ageMs > LOCATION_VERY_STALE_MS) {
@@ -1723,7 +1760,9 @@
                         markerOpacity = 0.75;
                     }
 
-                    liveReadStatusMessage.className = `alert alert-${alertClass} mt-3 mb-0`;
+                    liveReadStatusMessage.className = alertClass
+                        ? `alert alert-${alertClass} mt-3 mb-0`
+                        : 'd-none';
                     liveReadStatusMessage.textContent = message;
                     if (busMarker) {
                         busMarker.setOpacity(markerOpacity);
@@ -2037,6 +2076,7 @@
                     if (clearCurrentRequestForm) {
                         clearCurrentRequestForm.style.display = 'none';
                     }
+                    updateWaitConversation(null);
                 }
 
                 function setUnifiedCardActive(activeState) {
@@ -2055,7 +2095,106 @@
                     if (clearCurrentRequestForm) {
                         clearCurrentRequestForm.style.display = '';
                     }
+                    updateWaitConversation(activeState);
                 }
+
+                function renderWaitingCountdown(activeState) {
+                    if (waitingCountdownTimerId) clearInterval(waitingCountdownTimerId);
+                    waitingCountdownTimerId = null;
+
+                    if (!studentWaitCountdown || !activeState?.expires_at || !activeState?.server_time) {
+                        studentWaitCountdown?.classList.add('d-none');
+                        return;
+                    }
+
+                    waitingServerOffsetMs = Date.parse(activeState.server_time) - Date.now();
+                    const expiresAtMs = Date.parse(activeState.expires_at);
+                    const render = function () {
+                        const remaining = Math.max(0, Math.ceil((expiresAtMs - (Date.now() + waitingServerOffsetMs)) / 1000));
+                        const minutes = Math.floor(remaining / 60);
+                        const seconds = String(remaining % 60).padStart(2, '0');
+                        studentWaitCountdown.textContent = remaining > 0
+                            ? `Driver wait time remaining: ${minutes}:${seconds}`
+                            : 'Driver wait time has ended.';
+                        studentWaitCountdown.classList.remove('d-none');
+                        if (remaining === 0 && waitingCountdownTimerId) {
+                            clearInterval(waitingCountdownTimerId);
+                            waitingCountdownTimerId = null;
+                            pollWaitingStateStatus();
+                        }
+                    };
+                    render();
+                    waitingCountdownTimerId = setInterval(render, 1000);
+                }
+
+                function updateWaitConversation(activeState) {
+                    renderWaitingCountdown(activeState);
+                    const show = activeState?.action_type === 'wait_request';
+                    studentWaitConversation?.classList.toggle('d-none', !show);
+                    activeConversationRequestId = show ? activeState.id : null;
+                    if (!show) return;
+                    const unreadCount = Number(activeState.unread_message_count || 0);
+                    studentWaitUnreadBadge.textContent = unreadCount > 0 ? `${unreadCount} unread` : '';
+                    studentWaitUnreadBadge.classList.toggle('d-none', unreadCount === 0);
+                    loadStudentWaitMessages();
+                }
+
+                async function loadStudentWaitMessages() {
+                    if (!activeConversationRequestId || !studentWaitMessageHistory) return;
+                    try {
+                        const response = await fetch(`/student/waiting-states/${activeConversationRequestId}/messages`, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                        const payload = await response.json();
+                        if (!response.ok) throw new Error(payload.message || 'Unable to load messages.');
+                        studentWaitMessageHistory.innerHTML = '';
+                        if (!payload.messages.length) {
+                            const empty = document.createElement('p');
+                            empty.className = 'text-muted small mb-0';
+                            empty.textContent = 'No messages yet.';
+                            studentWaitMessageHistory.appendChild(empty);
+                        } else {
+                            payload.messages.forEach(function (item) {
+                                const row = document.createElement('div');
+                                row.className = `mb-2 ${item.is_mine ? 'text-end' : ''}`;
+                                const bubble = document.createElement('span');
+                                bubble.className = `d-inline-block rounded px-3 py-2 ${item.is_mine ? 'bg-success text-white' : 'bg-light border'}`;
+                                bubble.textContent = item.message;
+                                row.appendChild(bubble);
+                                studentWaitMessageHistory.appendChild(row);
+                            });
+                        }
+                        const writable = payload.request?.is_writable === true;
+                        studentWaitConversationState.textContent = writable ? 'Open' : 'Read-only';
+                        studentWaitMessageInput.disabled = !writable;
+                        studentWaitMessageForm.querySelector('button').disabled = !writable;
+                    } catch (error) {
+                        studentWaitConversationState.textContent = 'Retrying...';
+                    }
+                }
+
+                studentWaitMessageForm?.addEventListener('submit', async function (event) {
+                    event.preventDefault();
+                    if (!activeConversationRequestId || !studentWaitMessageInput.value.trim()) return;
+                    const button = studentWaitMessageForm.querySelector('button');
+                    button.disabled = true;
+                    try {
+                        const response = await fetch(`/student/waiting-states/${activeConversationRequestId}/messages`, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': studentWaitMessageForm.querySelector('[name="_token"]').value },
+                            body: JSON.stringify({ message: studentWaitMessageInput.value.trim() }),
+                        });
+                        const payload = await response.json();
+                        if (!response.ok) throw new Error(payload.message || 'Unable to send message.');
+                        studentWaitMessageInput.value = '';
+                        studentWaitMessageFeedback.textContent = 'Message sent.';
+                        studentWaitMessageFeedback.className = 'small mt-2 text-success';
+                        await loadStudentWaitMessages();
+                    } catch (error) {
+                        studentWaitMessageFeedback.textContent = error.message || 'Unable to send message. Please retry.';
+                        studentWaitMessageFeedback.className = 'small mt-2 text-danger';
+                    } finally {
+                        button.disabled = false;
+                    }
+                });
 
                 function setUnifiedCardCannotWait(closedState) {
                     if (!studentRequestStatusAlert) {
@@ -2070,11 +2209,40 @@
                         return;
                     }
 
+                    updateWaitConversation(null);
+
                     studentRequestStatusAlert.className = 'student-soft-panel p-3 mb-3 position-relative pe-5 border border-warning-subtle';
                     studentRequestStatusMain.innerHTML = '<strong>Live Update:</strong> Cannot wait';
                     studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '&mdash;'}`;
                     studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '&mdash;'}`;
-                    studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> Your latest wait request was closed automatically by the driver.';
+                    studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> The driver cannot wait, so this request is now closed.';
+                    setSelectedPickupPointLabel(null);
+                    showDismissButton(noticeKey);
+
+                    if (clearCurrentRequestForm) {
+                        clearCurrentRequestForm.style.display = 'none';
+                    }
+                }
+
+                function setUnifiedCardExpired(closedState) {
+                    if (!studentRequestStatusAlert) {
+                        return;
+                    }
+
+                    const noticeKey = `expired_${closedState.id}_${closedState.completed_at_timestamp ?? ''}`;
+                    const dismissStorageKey = getDismissStorageKey();
+
+                    if (dismissStorageKey && localStorage.getItem(dismissStorageKey) === noticeKey) {
+                        setUnifiedCardNeutral();
+                        return;
+                    }
+
+                    updateWaitConversation(null);
+                    studentRequestStatusAlert.className = 'student-soft-panel p-3 mb-3 position-relative pe-5 border border-warning-subtle';
+                    studentRequestStatusMain.innerHTML = '<strong>Wait time ended</strong>';
+                    studentRequestStatusBus.innerHTML = `<strong>Bus:</strong> ${closedState.bus_name ?? '&mdash;'}`;
+                    studentRequestStatusPickupPoint.innerHTML = `<strong>Pickup Point:</strong> ${closedState.pickup_point_name ?? '&mdash;'}`;
+                    studentRequestStatusExtra.innerHTML = '<strong>Status:</strong> This request is closed. You may send a new Wait Request while the Trip is active.';
                     setSelectedPickupPointLabel(null);
                     showDismissButton(noticeKey);
 
@@ -2522,6 +2690,9 @@
                         } else if (payload.latest_closed_cannot_wait_state) {
                             activeWaitingStateData = null;
                             setUnifiedCardCannotWait(payload.latest_closed_cannot_wait_state);
+                        } else if (payload.latest_closed_expired_state) {
+                            activeWaitingStateData = null;
+                            setUnifiedCardExpired(payload.latest_closed_expired_state);
                         } else {
                             activeWaitingStateData = null;
                             setUnifiedCardNeutral();
@@ -2610,11 +2781,9 @@
                     const updateStatusBadge = (elementId, result) => {
                         const el = document.getElementById(elementId);
                         if (!el) return;
-                        if (result.usedLegData) {
-                            el.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>';
-                        } else {
-                            el.innerHTML = '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
-                        }
+                        el.innerHTML = result.usedLegData
+                            ? '<span class="badge bg-success" style="font-size: 0.7rem;">Using saved route timing</span>'
+                            : '<span class="badge bg-secondary" style="font-size: 0.7rem;">Using fallback estimate</span>';
                     };
 
                     const destinationTargetIndex = direction === 'return' ? 0 : path.getLength() - 1;

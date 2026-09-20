@@ -114,6 +114,12 @@
                     return;
                 }
 
+                // Registration-style forms render their field errors in a later
+                // submit listener. Do not show a false loading state first.
+                if (form.matches('[data-registration-form]') && !form.checkValidity()) {
+                    return;
+                }
+
                 if (form.dataset.submitting === 'true') {
                     event.preventDefault();
                     return;

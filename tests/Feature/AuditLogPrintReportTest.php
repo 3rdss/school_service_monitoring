@@ -39,6 +39,8 @@ it('prints a complete same-barangay audit report with summary beyond the paginat
         ->get(route('admin.audit-logs.print'))
         ->assertOk()
         ->assertSee('Audit Log Summary Report')
+        ->assertSee('<th class="column-date">Date</th>', false)
+        ->assertSee('<th class="column-time">Time</th>', false)
         ->assertSee('Report Admin')
         ->assertSee('Own trip record 21')
         ->assertSee('Trip Direction Corrected')

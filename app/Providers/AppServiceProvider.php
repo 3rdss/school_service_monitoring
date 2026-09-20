@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Support\ArtisanDatabaseSafetyGuard;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
@@ -19,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            ArtisanDatabaseSafetyGuard::assertCommandIsSafe($event->command, $event->input);
+        });
+
         Paginator::useBootstrapFive();
 
         Password::defaults(fn () => Password::min(12)
@@ -77,6 +84,9 @@ class AppServiceProvider extends ServiceProvider
                         ->withHeaders($headers)),
             ];
         });
+
+        RateLimiter::for('waiting-state-messages', fn (Request $request): Limit => Limit::perMinute(8)
+            ->by('waiting-state-message:'.($request->user()?->id ?? $request->ip())));
     }
 
     private function registrationLimits(Request $request, string $prefix): array

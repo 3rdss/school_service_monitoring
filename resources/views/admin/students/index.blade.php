@@ -119,58 +119,62 @@
                                             <div class="registration-review-file-name small text-muted mb-2" title="{{ basename($student->student_id_photo) }}">
                                                 {{ basename($student->student_id_photo) }}
                                             </div>
-                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm d-inline-flex align-items-center"><svg class="me-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View School Proof</a>
+                                            <a href="{{ route('files.student-id', $student->id) }}?v={{ urlencode($student->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm registration-review-proof-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span>View School Proof</span></a>
                                         @else
                                             <span class="small text-muted">No file uploaded</span>
                                         @endif
                                     </div>
                                 </td>
                                 <td data-label="Status">
-                                    @if ($student->status === 'approved')
-                                        <span class="registration-review-status bg-success-subtle text-success">Approved</span>
-                                    @elseif ($student->status === 'rejected')
-                                        <span class="registration-review-status bg-danger-subtle text-danger">Rejected</span>
-                                    @else
-                                        <span class="registration-review-status bg-warning-subtle text-warning-emphasis">Pending</span>
-                                    @endif
+                                    <div class="registration-review-status-stack">
+                                        @if ($student->status === 'approved')
+                                            <span class="registration-review-status bg-success-subtle text-success">Approved</span>
+                                        @elseif ($student->status === 'rejected')
+                                            <span class="registration-review-status bg-danger-subtle text-danger">Rejected</span>
+                                        @else
+                                            <span class="registration-review-status bg-warning-subtle text-warning-emphasis">Pending</span>
+                                        @endif
+                                        @if ($student->status === 'approved' && $student->user)
+                                            @if ($student->user->is_active)
+                                                <span class="registration-review-status registration-review-account-status text-bg-success">Account Active</span>
+                                            @else
+                                                <span class="registration-review-status registration-review-account-status text-bg-secondary">Account Inactive</span>
+                                            @endif
+                                        @elseif ($student->status === 'approved')
+                                            <span class="registration-review-status registration-review-account-status text-bg-secondary">Account Unavailable</span>
+                                        @endif
+                                    </div>
                                     @if ($student->rejection_reason)
                                         <div class="registration-review-reason mt-2"><span class="fw-semibold">Reason:</span> {{ $student->rejection_reason }}</div>
                                     @endif
-                                    @if ($student->status === 'approved' && $student->user)
-                                        <div class="mt-2">
-                                            @if ($student->user->is_active)
-                                                <span class="badge text-bg-success">Account Active</span>
-                                            @else
-                                                <span class="badge text-bg-secondary">Account Inactive</span>
-                                            @endif
-                                        </div>
-                                    @endif
                                 </td>
                                 <td data-label="Actions">
-                                    <div class="registration-review-actions d-flex flex-column gap-2">
+                                    <div class="registration-review-actions">
+                                        <a href="{{ route('admin.students.show', $student) }}" class="btn btn-outline-success btn-sm registration-review-action-btn registration-review-action-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6M4 4v4.6h4.6"/><path d="M12 8v4l3 2"/></svg><span>View Activity</span></a>
+
                                         @if ($student->status !== 'approved')
-                                            <form method="POST" action="{{ route('admin.students.approve', $student->id) }}" data-submit-guard="true">
+                                            <form method="POST" action="{{ route('admin.students.approve', $student->id) }}" data-submit-guard="true" class="{{ $student->status === 'rejected' ? 'registration-review-action-primary' : '' }}">
                                                 @csrf
-                                                <button type="submit" class="btn btn-success btn-sm w-100">Approve</button>
+                                                <button type="submit" class="btn btn-success btn-sm registration-review-action-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>Approve</span></button>
                                             </form>
                                         @endif
 
                                         @if ($student->status !== 'rejected')
-                                            <button class="btn btn-outline-danger btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#rejectStudent{{ $student->id }}">Reject</button>
+                                            <button class="btn btn-outline-danger btn-sm registration-review-action-btn {{ !$student->user ? 'registration-review-action-primary' : '' }}" type="button" data-bs-toggle="modal" data-bs-target="#rejectStudent{{ $student->id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Reject</span></button>
                                         @endif
 
                                         @if ($student->status === 'approved')
                                             @if ($student->user)
                                                 @if ($student->user->is_active)
-                                                    <button class="btn btn-outline-secondary btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#deactivateStudent{{ $student->id }}">Deactivate Account</button>
+                                                    <button class="btn btn-outline-secondary btn-sm registration-review-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#deactivateStudent{{ $student->id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span>Deactivate</span></button>
                                                 @else
-                                                    <button class="btn btn-outline-success btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#reactivateStudent{{ $student->id }}">Reactivate Account</button>
+                                                    <button class="btn btn-outline-success btn-sm registration-review-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#reactivateStudent{{ $student->id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><span>Reactivate</span></button>
                                                 @endif
                                             @else
-                                                <span class="small text-danger">No linked login account.</span>
+                                                <span class="small text-danger">Account access cannot be managed because its login account is unavailable.</span>
                                             @endif
                                         @elseif ($student->status === 'rejected')
-                                            <span class="small text-muted">Approve to restore account access.</span>
+                                            <span class="registration-review-action-helper registration-review-action-primary">Approve to restore account access.</span>
                                         @endif
                                     </div>
                                 </td>

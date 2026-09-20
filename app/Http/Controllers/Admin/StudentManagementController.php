@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\StudentStatusMail;
 use App\Models\AuditLog;
+use App\Models\BoardingLog;
 use App\Models\FcmToken;
 use App\Models\Student;
 use App\Models\StudentQrToken;
@@ -31,6 +32,48 @@ class StudentManagementController extends Controller
             ->get();
 
         return view('admin.students.index', compact('students'));
+    }
+
+    public function show(Student $student): View
+    {
+        $user = Auth::user();
+
+        if ((int) $student->barangay_id !== (int) $user->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $student->load('user');
+
+        $activityLogs = AuditLog::with(['bus', 'driver', 'pickupPoint', 'trip'])
+            ->where('barangay_id', $user->barangay_id)
+            ->where('student_id', $student->id)
+            ->latest('logged_at')
+            ->latest('id')
+            ->paginate(10, ['*'], 'activity_page')
+            ->withQueryString();
+
+        $waitingHistory = StudentWaitingState::with(['bus', 'pickupPoint', 'trip', 'driver'])
+            ->where('barangay_id', $user->barangay_id)
+            ->where('student_id', $student->id)
+            ->latest('requested_at')
+            ->latest('id')
+            ->paginate(10, ['*'], 'waiting_page')
+            ->withQueryString();
+
+        $studentTrips = BoardingLog::with(['trip', 'bus', 'driver', 'route', 'pickupPoint'])
+            ->where('barangay_id', $user->barangay_id)
+            ->where('student_id', $student->id)
+            ->latest('boarded_at')
+            ->latest('id')
+            ->paginate(10, ['*'], 'trips_page')
+            ->withQueryString();
+
+        return view('admin.students.show', compact(
+            'student',
+            'activityLogs',
+            'waitingHistory',
+            'studentTrips'
+        ));
     }
 
     public function approve(Student $student): RedirectResponse
@@ -140,12 +183,19 @@ class StudentManagementController extends Controller
                 ->whereNull('revoked_at')
                 ->update(['revoked_at' => now()]);
 
+            $waitingStateClosure = [
+                'is_active' => false,
+                'completed_at' => now(),
+            ];
+
+            $waitingLifecycle = app(\App\Services\StudentWaitingStateLifecycleService::class);
+            if ($waitingLifecycle->isAvailable()) {
+                $waitingStateClosure['lifecycle_status'] = $waitingLifecycle::STATUS_ACCOUNT_DEACTIVATED;
+            }
+
             StudentWaitingState::where('student_id', $student->id)
                 ->where('is_active', true)
-                ->update([
-                    'is_active' => false,
-                    'completed_at' => now(),
-                ]);
+                ->update($waitingStateClosure);
 
             AuditLog::create([
                 'barangay_id' => $student->barangay_id,

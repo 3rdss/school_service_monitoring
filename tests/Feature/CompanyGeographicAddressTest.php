@@ -5,10 +5,13 @@ use App\Models\PsgcDatasetVersion;
 use App\Models\PsgcPlace;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('local');
     $version = PsgcDatasetVersion::create([
         'version' => 'test', 'as_of_date' => '2026-06-30', 'source_url' => 'https://psa.gov.ph/',
         'source_sha256' => str_repeat('a', 64), 'record_count' => 9, 'imported_at' => now(),
@@ -36,6 +39,9 @@ it('shows protected cascading Company address controls and filtered endpoints', 
         ->assertSee('City / Municipality')->assertSee('Address will be formatted automatically')
         ->assertSee('records.length === 0', false)
         ->assertSee('This Region has no Province step.', false);
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertSee('syncPermitIssuer', false)
+        ->assertSee("permitIssuer.dataset.autoFilled = 'true'", false);
     $this->actingAs($owner)->getJson(route('superadmin.geography.provinces', ['region_code' => '0100000000']))
         ->assertOk()->assertJson([['code' => '0102800000', 'name' => 'Sample Province']]);
     $this->actingAs($owner)->getJson(route('superadmin.geography.localities', ['region_code' => '1300000000']))
@@ -114,6 +120,10 @@ function geoPayload(array $overrides = []): array
         'name' => 'Geographic Company', 'code' => 'GEO', 'contact_number' => '09171234567', 'is_test' => 0,
         'psgc_region_code' => '0100000000', 'psgc_province_code' => '0102800000',
         'psgc_city_municipality_code' => '0102805000', 'psgc_barangay_code' => '0102805001',
+        'business_permit_number' => 'GEO-BP-2026',
+        'business_permit_issuing_lgu' => 'Sample Municipality',
+        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_document' => UploadedFile::fake()->create('business-permit.pdf', 100, 'application/pdf'),
     ], $overrides);
 }
 

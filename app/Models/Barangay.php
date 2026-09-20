@@ -15,6 +15,13 @@ class Barangay extends Model
         'name',
         'code',
         'contact_number',
+        'business_permit_number',
+        'business_permit_issuing_lgu',
+        'business_permit_issue_date',
+        'business_permit_valid_from',
+        'business_permit_expiry_date',
+        'business_permit_status',
+        'business_permit_document',
         'address',
         'psgc_region_code',
         'psgc_province_code',
@@ -29,6 +36,9 @@ class Barangay extends Model
         'is_active' => 'boolean',
         'is_test' => 'boolean',
         'overspeed_limit_kmh' => 'decimal:2',
+        'business_permit_issue_date' => 'date',
+        'business_permit_valid_from' => 'date',
+        'business_permit_expiry_date' => 'date',
     ];
 
     public function scopeOfficial(Builder $query): Builder

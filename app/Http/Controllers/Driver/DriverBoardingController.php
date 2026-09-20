@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -308,10 +309,10 @@ class DriverBoardingController extends Controller
             ]);
 
             if ($existingWaitingState) {
-                $existingWaitingState->update([
-                    'is_active' => false,
-                    'completed_at' => now(),
-                ]);
+                app(StudentWaitingStateLifecycleService::class)->close(
+                    $existingWaitingState,
+                    StudentWaitingStateLifecycleService::STATUS_BOARDED
+                );
             }
 
             return 'created';

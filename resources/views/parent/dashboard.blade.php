@@ -987,8 +987,8 @@
                 }
 
                 const ageMs = Math.max(0, Date.now() - latestLocationTimestampMs);
-                let alertClass = 'success';
-                let message = 'Live — location updated within the last 20 seconds.';
+                let alertClass = null;
+                let message = '';
                 let markerOpacity = 1;
 
                 if (ageMs > LOCATION_VERY_STALE_MS) {
@@ -1005,7 +1005,9 @@
                     markerOpacity = 0.75;
                 }
 
-                parentLiveReadStatusMessage.className = `alert alert-${alertClass} mt-3 mb-0`;
+                parentLiveReadStatusMessage.className = alertClass
+                    ? `alert alert-${alertClass} mt-3 mb-0`
+                    : 'd-none';
                 parentLiveReadStatusMessage.textContent = message;
                 if (busMarker) {
                     busMarker.setOpacity(markerOpacity);

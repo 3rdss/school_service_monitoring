@@ -482,7 +482,7 @@
                 @if ($activePage === 'companies')
                 <div class="col-12" id="ownerBarangayManagement">
                     <div class="border rounded-4 p-3 p-md-4 h-100">
-                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" data-submit-guard="true">
+                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" data-submit-guard="true" data-registration-form enctype="multipart/form-data" novalidate>
                             @csrf
                             <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="company-basic-heading">
                                 <div class="company-form-section-kicker mb-1">Company details</div>
@@ -508,6 +508,8 @@
                             </section>
 
                             @include('superadmin.partials.company-geographic-address')
+
+                            @include('superadmin.partials.company-business-permit')
 
                             <section class="company-form-section company-form-classification p-3 p-md-4 mb-4" aria-labelledby="company-classification-heading">
                                 <div class="company-form-section-kicker mb-1">Classification</div>
@@ -707,6 +709,7 @@
                                 <th>Code</th>
                                 <th>Contact</th>
                                 <th>Address</th>
+                                <th>Business Permit</th>
                                 <th>Status</th>
                                 <th style="min-width: 170px;">Actions</th>
                             </tr>
@@ -724,6 +727,19 @@
                                     <td>{{ $barangay->code ?? 'N/A' }}</td>
                                     <td>{{ $barangay->contact_number ?? 'N/A' }}</td>
                                     <td class="company-address-cell">{{ $barangay->address ?? 'N/A' }}</td>
+                                    <td>
+                                        @if ($barangay->business_permit_document)
+                                            @if ($barangay->business_permit_expiry_date?->lt(today()))
+                                                <span class="badge bg-danger">Expired</span>
+                                                <div class="small text-danger mt-1">Recorded expiry date has passed.</div>
+                                            @else
+                                                <span class="badge bg-success">Recorded</span>
+                                            @endif
+                                            <a href="{{ route('files.company-business-permit', $barangay->id) }}" class="small fw-semibold ms-1 text-nowrap">View Permit</a>
+                                        @else
+                                            <span class="text-muted">Not recorded</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         @if ($barangay->is_active)
                                             <span class="badge bg-success">Active</span>
@@ -750,7 +766,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center owner-empty-state">No Companies found.</td>
+                                    <td colspan="8" class="text-center owner-empty-state">No Companies found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -846,6 +862,7 @@
                                     <tr>
                                         <th>ID</th>
                                         <th>Company</th>
+                                        <th>Business Permit</th>
                                         <th style="min-width: 220px;">Actions</th>
                                     </tr>
                                 </thead>
@@ -854,6 +871,13 @@
                                         <tr>
                                             <td>{{ $barangay->id }}</td>
                                             <td class="fw-semibold">{{ $barangay->name }}</td>
+                                            <td>
+                                                @if ($barangay->business_permit_document)
+                                                    <a href="{{ route('files.company-business-permit', $barangay->id) }}" class="btn btn-outline-primary btn-sm">View Permit</a>
+                                                @else
+                                                    <span class="text-muted">No document</span>
+                                                @endif
+                                            </td>
                                             <td class="owner-table-actions">
                                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                                     <form method="POST" action="{{ route('superadmin.barangays.restore', $barangay->id) }}" data-submit-guard="true">
@@ -876,7 +900,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="3" class="text-center owner-empty-state">No archived Companies found.</td>
+                                            <td colspan="4" class="text-center owner-empty-state">No archived Companies found.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>

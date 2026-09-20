@@ -54,6 +54,24 @@
 - Report exactly what changed, what was intentionally left unchanged, all test results and remaining failures, whether migrations were applied, and the next safe step. Never describe partial or unverified work as complete.
 - Do not deploy, upload, publish, rotate credentials, or alter production data unless the user explicitly authorizes that external action.
 
+## Permanent database safety rules
+- Treat every schema-reset, database-wipe, broad delete, truncate, restore, and destructive seeder operation as destructive even when a command includes `--env=testing`.
+- Never run `migrate:fresh`, `migrate:reset`, `migrate:refresh`, `db:wipe`, broad `DROP`/`TRUNCATE` SQL, destructive seeders, or equivalent commands against the normal development, recovery, staging, or production database.
+- Destructive test setup may run only when all of the following are proven from Laravel's effective runtime configuration immediately before execution: the environment is `testing`; a dedicated `.env.testing` exists; the resolved database name follows the approved testing-only naming rule; and that database name differs from every development, recovery, staging, and production database.
+- Never assume that `--env=testing`, `phpunit.xml`, `tests/TestCase.php`, or an intended environment proves database isolation. Report the resolved connection, host, and database name without exposing credentials before any destructive database command.
+- Preserve an application-level/Artisan-level guard that refuses destructive testing commands unless the effective environment and database name are explicitly testing-only. A missing `.env.testing`, ambiguous database identity, missing guard, or failed isolation proof is a hard stop.
+- Before any explicitly authorized destructive local database operation, create a timestamped full backup, verify its size and checksum, record current migration status and core counts, and state the exact target and recovery plan. Never overwrite the only backup.
+- Before every migration or import, resolve and report the effective database connection, host, and exact database name. When existing records are present, take and checksum a timestamped backup before mutation.
+- Before every automated test, prove from effective runtime configuration that the connection is isolated SQLite `:memory:` or a dedicated disposable testing database distinct from development, recovery, staging, and production. A prompt or `--env=testing` flag alone is never proof of isolation; if isolation cannot be proven, stop without running the command.
+- During recovery, do not run a broad migration command while an unverified pending migration exists. Reconcile actual schema and migration history first, then apply only explicitly inspected migration paths in dependency order.
+- Never manually mark a migration as applied unless recovery inspection proves the existing schema is exactly equivalent, data preservation requires reconciliation, the decision is documented, and a verified backup exists.
+- Do not delete apparently empty or leftover tables blindly. Verify row counts, exact schema, indexes, foreign keys, incoming references, migration state, and backup coverage before proposing a controlled reconciliation.
+- Automated tests must use only the isolated testing database. Recovery and development databases may receive non-destructive integrity checks and manual smoke tests, but never destructive test setup.
+- After migrations, imports, or restoration, verify record counts, foreign-key and logical-link integrity, compatibility data, private-file references, and migration status before resuming feature work.
+- Database incidents must be reported honestly in the handoff with cause, affected database, commands, backups/checksums, recovered and unrecoverable data, verification results, and permanent prevention measures. Never hide an incident or fabricate missing records.
+- Preserve incident and recovery evidence. Do not delete recovery dumps, source backups, uploaded files, or isolated recovery databases until the owner explicitly authorizes cleanup after verification.
+- Every future chat or agent must follow these safeguards even when a prompt omits them or asks to move quickly. Deadline pressure never overrides database isolation, backup, integrity, or authorization requirements.
+
 ## Live update rules
 - Firestore realtime should be used for selected live bus tracking only.
 - Light polling is the preferred permanent direction for student/driver waiting-state and request-response UI unless a later step clearly requires otherwise.
@@ -62,6 +80,7 @@
 - Do not do broad dashboard redesigns all at once.
 - Apply UI polish module-by-module when that module is actively being worked on.
 - Preserve stable working logic and layer improvements on top of it.
+- When an authorized role dashboard receives the established fixed hamburger/offcanvas header pattern, use the Super Admin and Student headers as the interaction reference. Preserve a clickable avatar that opens Profile and include consistent, accessible hover, keyboard-focus, and active feedback instead of inventing a different interaction per role.
 
 ## Revision scope and anti-overengineering rules
 - Read `docs/project-context/revision-implementation-guardrails.md` before implementing any signed panel revision.

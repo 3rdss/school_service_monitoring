@@ -444,7 +444,9 @@ it('confirms boarding exactly once after a mobile qr preview', function () {
         ->assertJsonPath('message', 'QR token has already been used.');
 
     expect(BoardingLog::where('student_id', $context['student']->id)->count())->toBe(1)
-        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(1);
+        ->and(AuditLog::where('action_type', 'qr_boarding_validated')->count())->toBe(1)
+        ->and(AuditLog::where('action_type', 'qr_boarding_failed')->count())->toBe(1)
+        ->and(AuditLog::where('action_type', 'qr_boarding_failed')->value('description'))->not->toContain($qrToken->token);
 });
 
 it('lets a web driver preview qr details before confirming boarding', function () {

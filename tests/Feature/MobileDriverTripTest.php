@@ -5,14 +5,19 @@ use App\Models\Barangay;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\NotificationEvent;
+use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
+use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\Firestore\LiveTrackingFirestoreService;
 use App\Services\NotificationEventService;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -166,6 +171,79 @@ it('ends an active mobile driver trip successfully', function () {
 
     expect(Trip::find($trip->id)->ended_at)->not->toBeNull()
         ->and(AuditLog::where('trip_id', $trip->id)->where('action_type', 'trip_ended')->exists())->toBeTrue();
+});
+
+it('ends a trip safely while the additive waiting lifecycle migration is pending', function () {
+    $context = mobileDriverTripContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $trip = mobileDriverTripActiveTrip($context);
+
+    Schema::dropIfExists('student_waiting_state_messages');
+    Schema::table('student_waiting_states', function (Blueprint $table): void {
+        $table->dropForeign(['trip_id']);
+        $table->dropForeign(['driver_id']);
+        $table->dropIndex('waiting_states_trip_active_index');
+        $table->dropIndex('waiting_states_active_expiry_index');
+        $table->dropIndex('waiting_states_lifecycle_status_index');
+    });
+    Schema::table('student_waiting_states', function (Blueprint $table): void {
+        $table->dropColumn(['trip_id', 'driver_id', 'lifecycle_status', 'expires_at']);
+    });
+
+    $studentUser = mobileDriverTripUser('student', $context['barangay']->id);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $context['barangay']->id,
+        'student_id_number' => 'MDT-PENDING-' . fake()->unique()->numberBetween(10000, 99999),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Pending Lifecycle Student',
+        'email' => 'pending-lifecycle-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09174444444',
+        'student_id_photo' => 'private/student-id.jpg',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $pickupPoint = PickupPoint::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_name' => 'Pending Lifecycle Pickup',
+    ]);
+
+    $waitingState = StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $student->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $pickupPoint->id,
+        'action_type' => 'wait_request',
+        'requested_at' => now(),
+        'is_active' => true,
+    ]);
+
+    app(StudentWaitingStateLifecycleService::class)
+        ->applyTimedResponse($waitingState, 'wait_5_minutes', now());
+    $waitingState->refresh();
+
+    expect($waitingState->driver_response)->toBe('wait_5_minutes')
+        ->and($waitingState->is_active)->toBeTrue();
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($trip) {
+        $mock->shouldReceive('syncTripEnded')
+            ->once()
+            ->withArgs(fn ($syncedTrip) => $syncedTrip->id === $trip->id)
+            ->andReturnNull();
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/trips/end')
+        ->assertOk()
+        ->assertJsonPath('trip.trip_status', 'ended');
+
+    $waitingState->refresh();
+
+    expect($waitingState->is_active)->toBeFalse()
+        ->and($waitingState->completed_at)->not->toBeNull();
 });
 
 it('revokes mobile access after an inactive driver ends the current active trip', function () {

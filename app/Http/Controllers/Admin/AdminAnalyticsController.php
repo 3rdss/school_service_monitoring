@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
+use App\Models\NotificationEvent;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Services\NotificationEventService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -576,6 +579,94 @@ class AdminAnalyticsController extends Controller
                 ? sprintf('QR adoption is high at %s%% of boardings. Only %s%% used non-QR fallback boarding, suggesting most students are using QR verification successfully.', $qrBoardingRate, $manualBoardingRate)
                 : sprintf('QR boardings are %s%% and non-QR fallback boardings are %s%%. A higher non-QR share may indicate forgotten QR access, scanning issues, or cases that needed staff assistance.', $qrBoardingRate, $manualBoardingRate));
 
+        $trackingSessionCount = Trip::where('barangay_id', $barangayId)
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->count();
+        $completedTrackingSessionCount = Trip::where('barangay_id', $barangayId)
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->whereNotNull('ended_at')
+            ->count();
+        $waitRequestSubmissionCount = StudentWaitingState::where('barangay_id', $barangayId)
+            ->where('action_type', 'wait_request')
+            ->whereBetween('requested_at', [$analyticsStartDate, $analyticsEndDate])
+            ->count();
+
+        $notificationEvents = NotificationEvent::where('barangay_id', $barangayId)
+            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate]);
+        $notificationDeliveredCount = (clone $notificationEvents)
+            ->whereNotNull('sent_at')
+            ->count();
+        $notificationFailedCount = (clone $notificationEvents)
+            ->whereNotNull('failed_at')
+            ->count();
+        $notificationPendingCount = (clone $notificationEvents)
+            ->whereNull('sent_at')
+            ->whereNull('failed_at')
+            ->count();
+        $staleLocationIncidentCount = (clone $notificationEvents)
+            ->where('type', NotificationEventService::TYPE_BUS_DELAYED)
+            ->whereNotNull('trip_id')
+            ->distinct()
+            ->count('trip_id');
+
+        $qrBoardingSuccessCount = BoardingLog::where('barangay_id', $barangayId)
+            ->whereBetween('boarded_at', [$analyticsStartDate, $analyticsEndDate])
+            ->whereIn(DB::raw('LOWER(scan_source)'), ['qr', 'qr_reusable'])
+            ->count();
+        $qrBoardingFailureCount = AuditLog::where('barangay_id', $barangayId)
+            ->where('action_type', 'qr_boarding_failed')
+            ->whereBetween('logged_at', [$analyticsStartDate, $analyticsEndDate])
+            ->count();
+
+        $operationalMetricRows = collect([
+            ['label' => 'Trips / tracking sessions', 'total' => $trackingSessionCount, 'definition' => 'Trips started in the selected range. Each persisted Trip is one tracking session.'],
+            ['label' => 'Completed tracking sessions', 'total' => $completedTrackingSessionCount, 'definition' => 'Selected-range Trips with a recorded server end time.'],
+            ['label' => 'QR boarding successes', 'total' => $qrBoardingSuccessCount, 'definition' => 'Boarding Logs recorded from a validated dynamic or reusable QR credential.'],
+            ['label' => 'QR boarding failures', 'total' => $qrBoardingFailureCount, 'definition' => 'Rejected QR boarding submissions recorded by the system. Earlier unrecorded failures are not included.'],
+            ['label' => 'Wait Requests', 'total' => $waitRequestSubmissionCount, 'definition' => 'Wait Request rows submitted in the selected range, regardless of later outcome.'],
+            ['label' => 'Notifications delivered', 'total' => $notificationDeliveredCount, 'definition' => 'Notification Events with at least one recorded successful delivery.'],
+            ['label' => 'Notification failures', 'total' => $notificationFailedCount, 'definition' => 'Notification Events with a recorded failed or partially failed delivery.'],
+            ['label' => 'Notifications pending', 'total' => $notificationPendingCount, 'definition' => 'Notification Events with neither a sent nor failed timestamp.'],
+            ['label' => 'Overspeed events', 'total' => $totalOverspeedByDayCount, 'definition' => 'Persisted overspeed detections in the selected range.'],
+            ['label' => 'Stale-location incidents', 'total' => $staleLocationIncidentCount, 'definition' => 'Distinct Trips that generated a delayed/stale-location notification in the selected range.'],
+        ]);
+
+        $measuredSuccessfulTransactionCount = $qrBoardingSuccessCount + $notificationDeliveredCount;
+        $measuredFailedTransactionCount = $qrBoardingFailureCount + $notificationFailedCount;
+
+        $latestTrackingSessions = Trip::with(['driver' => fn ($query) => $query->withTrashed(), 'bus' => fn ($query) => $query->withTrashed(), 'route' => fn ($query) => $query->withTrashed()])
+            ->where('barangay_id', $barangayId)
+            ->whereBetween('started_at', [$analyticsStartDate, $analyticsEndDate])
+            ->latest('started_at')
+            ->take(20)
+            ->get();
+        $latestQrBoardingAttempts = AuditLog::with(['student', 'driver', 'bus', 'trip'])
+            ->where('barangay_id', $barangayId)
+            ->whereIn('action_type', ['qr_boarding_validated', 'qr_boarding_failed'])
+            ->whereBetween('logged_at', [$analyticsStartDate, $analyticsEndDate])
+            ->latest('logged_at')
+            ->take(20)
+            ->get();
+        $latestWaitRequests = StudentWaitingState::with(['student', 'driver', 'bus', 'pickupPoint'])
+            ->where('barangay_id', $barangayId)
+            ->where('action_type', 'wait_request')
+            ->whereBetween('requested_at', [$analyticsStartDate, $analyticsEndDate])
+            ->latest('requested_at')
+            ->take(20)
+            ->get();
+        $latestNotificationEvents = NotificationEvent::with(['user', 'trip'])
+            ->where('barangay_id', $barangayId)
+            ->whereBetween('created_at', [$analyticsStartDate, $analyticsEndDate])
+            ->latest('created_at')
+            ->take(20)
+            ->get();
+        $latestOverspeedEvents = OverspeedEvent::with(['driver', 'bus', 'trip'])
+            ->where('barangay_id', $barangayId)
+            ->whereBetween('detected_at', [$analyticsStartDate, $analyticsEndDate])
+            ->latest('detected_at')
+            ->take(20)
+            ->get();
+
         return view('admin.analytics.index', compact(
             'analyticsRange',
             'analyticsRangeLabel',
@@ -613,7 +704,15 @@ class AdminAnalyticsController extends Controller
             'boardingSourceBreakdown',
             'maxBoardingSourceCount',
             'totalFilteredBoardingCount',
-            'boardingSourceInsight'
+            'boardingSourceInsight',
+            'operationalMetricRows',
+            'measuredSuccessfulTransactionCount',
+            'measuredFailedTransactionCount',
+            'latestTrackingSessions',
+            'latestQrBoardingAttempts',
+            'latestWaitRequests',
+            'latestNotificationEvents',
+            'latestOverspeedEvents'
         ));
     }
 

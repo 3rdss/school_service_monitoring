@@ -8,6 +8,7 @@ use App\Models\Driver;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,10 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $operationalBusId) {
+        if ($studentWaitingState->bus_id !== $operationalBusId
+            || $studentWaitingState->barangay_id !== $driver->barangay_id
+            || ($studentWaitingState->trip_id !== null && $studentWaitingState->trip_id !== $activeTrip?->id)
+            || ($studentWaitingState->driver_id !== null && $studentWaitingState->driver_id !== $driver->id)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -75,12 +79,15 @@ class DriverWaitingStateController extends Controller
             $studentWaitingState,
             $operationalBusId,
             $validated,
-            $driver
+            $driver,
+            $activeTrip
         ): string {
             $lockedState = StudentWaitingState::with(['student', 'bus'])
                 ->whereKey($studentWaitingState->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            app(StudentWaitingStateLifecycleService::class)->reconcileExpiry($lockedState);
 
             $sameCompletedResponse = !$lockedState->is_active
                 && $lockedState->action_type === 'wait_request'
@@ -90,7 +97,11 @@ class DriverWaitingStateController extends Controller
                 return 'unchanged';
             }
 
-            if ($lockedState->bus_id !== $operationalBusId || !$lockedState->is_active) {
+            if ($lockedState->bus_id !== $operationalBusId
+                || $lockedState->barangay_id !== $driver->barangay_id
+                || ($lockedState->trip_id !== null && $lockedState->trip_id !== $activeTrip?->id)
+                || ($lockedState->driver_id !== null && $lockedState->driver_id !== $driver->id)
+                || !$lockedState->is_active) {
                 return 'unauthorized';
             }
 
@@ -107,17 +118,11 @@ class DriverWaitingStateController extends Controller
                 return 'unchanged';
             }
 
-            $updateData = [
-                'driver_response' => $validated['driver_response'],
-                'driver_responded_at' => now(),
-            ];
-
-            if ($validated['driver_response'] === 'cannot_wait') {
-                $updateData['is_active'] = false;
-                $updateData['completed_at'] = now();
-            }
-
-            $lockedState->update($updateData);
+            app(StudentWaitingStateLifecycleService::class)->applyTimedResponse(
+                $lockedState,
+                $validated['driver_response'],
+                now()
+            );
 
             $studentLabel = $lockedState->student?->full_name
                 ? 'Student ' . $lockedState->student->full_name
@@ -215,6 +220,7 @@ class DriverWaitingStateController extends Controller
                     'driver_response' => $studentWaitingState->driver_response,
                     'is_active' => (bool) $studentWaitingState->is_active,
                     'action_type' => $studentWaitingState->action_type,
+                    ...app(StudentWaitingStateLifecycleService::class)->payload($studentWaitingState),
                 ],
             ]);
         }
@@ -255,11 +261,14 @@ class DriverWaitingStateController extends Controller
                 ->with('error', 'No bus is assigned to your account.');
         }
 
-        if ($studentWaitingState->bus_id !== $operationalBusId) {
+        if ($studentWaitingState->bus_id !== $operationalBusId
+            || $studentWaitingState->barangay_id !== $driver->barangay_id
+            || ($studentWaitingState->trip_id !== null && $studentWaitingState->trip_id !== $activeTrip?->id)
+            || ($studentWaitingState->driver_id !== null && $studentWaitingState->driver_id !== $driver->id)) {
             abort(403, 'Unauthorized action.');
         }
 
-        $doneResult = DB::transaction(function () use ($studentWaitingState, $operationalBusId, $driver): string {
+        $doneResult = DB::transaction(function () use ($studentWaitingState, $operationalBusId, $driver, $activeTrip): string {
             $lockedState = StudentWaitingState::with(['student', 'bus'])
                 ->whereKey($studentWaitingState->id)
                 ->lockForUpdate()
@@ -269,14 +278,18 @@ class DriverWaitingStateController extends Controller
                 return 'unchanged';
             }
 
-            if ($lockedState->bus_id !== $operationalBusId || !$lockedState->is_active) {
+            if ($lockedState->bus_id !== $operationalBusId
+                || $lockedState->barangay_id !== $driver->barangay_id
+                || ($lockedState->trip_id !== null && $lockedState->trip_id !== $activeTrip?->id)
+                || ($lockedState->driver_id !== null && $lockedState->driver_id !== $driver->id)
+                || !$lockedState->is_active) {
                 return 'unauthorized';
             }
 
-            $lockedState->update([
-                'is_active' => false,
-                'completed_at' => now(),
-            ]);
+            app(StudentWaitingStateLifecycleService::class)->close(
+                $lockedState,
+                StudentWaitingStateLifecycleService::STATUS_COMPLETED
+            );
 
             $studentLabel = $lockedState->student?->full_name
                 ? 'Student ' . $lockedState->student->full_name

@@ -419,7 +419,7 @@ it('blocks pickup points from another route or barangay on mobile manual fallbac
     expect(StudentWaitingState::query()->count())->toBe(0);
 });
 
-it('keeps latest action wins behavior for mobile waiting state submissions', function () {
+it('keeps latest action active while preserving the prior request history', function () {
     $context = mobileStudentWaitingStateContext();
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
 
@@ -440,7 +440,15 @@ it('keeps latest action wins behavior for mobile waiting state submissions', fun
         ->assertOk()
         ->assertJsonPath('active_waiting_state.action_type', 'im_here');
 
-    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(1);
+    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(2)
+        ->and(StudentWaitingState::where('student_id', $context['student']->id)->where('is_active', true)->count())->toBe(1);
+
+    $this->assertDatabaseHas('student_waiting_states', [
+        'student_id' => $context['student']->id,
+        'action_type' => 'wait_request',
+        'lifecycle_status' => 'cancelled',
+        'is_active' => false,
+    ]);
 
     $this->assertDatabaseHas('student_waiting_states', [
         'student_id' => $context['student']->id,

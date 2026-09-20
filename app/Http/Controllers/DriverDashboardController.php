@@ -10,6 +10,7 @@ use App\Models\PickupPoint;
 use App\Models\Schedule;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
+use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
@@ -83,6 +84,7 @@ class DriverDashboardController extends Controller
                 ->take(10)
                 ->get();
 
+            app(StudentWaitingStateLifecycleService::class)->reconcileDueForDriver($driver->id, $activeTrip?->id);
             $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id, $driver, $activeTrip);
 
             $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id, $driver, $activeTrip);
@@ -263,6 +265,9 @@ class DriverDashboardController extends Controller
             ->latest('id')
             ->first();
 
+        $waitingLifecycle = app(StudentWaitingStateLifecycleService::class);
+        $waitingLifecycle->reconcileDueForDriver($driver->id, $activeTrip?->id);
+
         $activeWaitingStates = $this->buildActiveWaitingStates($user->barangay_id, $driver, $activeTrip);
         $waitingCountsByPickupPoint = $this->buildWaitingCountsByPickupPoint($user->barangay_id, $driver, $activeTrip);
 
@@ -282,7 +287,7 @@ class DriverDashboardController extends Controller
                         'count' => $count,
                     ];
                 })->values()->toArray(),
-                'active_waiting_states' => $activeWaitingStates->map(function ($waitingState) {
+                'active_waiting_states' => $activeWaitingStates->map(function ($waitingState) use ($waitingLifecycle) {
                     return [
                         'id' => $waitingState->id,
                         'student_name' => $waitingState->student?->full_name ?? '—',
@@ -292,6 +297,8 @@ class DriverDashboardController extends Controller
                         'driver_response' => $waitingState->driver_response,
                         'is_active' => (bool) $waitingState->is_active,
                         'bus_id' => $waitingState->bus_id,
+                        ...$waitingLifecycle->payload($waitingState),
+                        'unread_message_count' => (int) ($waitingState->unread_message_count ?? 0),
                     ];
                 })->values()->toArray(),
             ],
@@ -304,6 +311,10 @@ class DriverDashboardController extends Controller
             ->where('barangay_id', $barangayId)
             ->where('is_active', true)
             ->whereIn('action_type', ['wait_request', 'im_here']);
+
+        if ($driver?->user_id) {
+            $query->withCount(['messages as unread_message_count' => fn ($messages) => $messages->where('sender_user_id', '!=', $driver->user_id)->whereNull('read_at')]);
+        }
 
         if ($activeTrip) {
             $query->where('bus_id', $activeTrip->bus_id);

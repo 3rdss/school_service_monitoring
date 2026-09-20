@@ -85,6 +85,7 @@ class AuditLog extends Model
                 . ' after manual validation by ' . $this->driverName() . '.',
             'qr_boarding_validated' => $this->studentName() . ' boarded ' . $this->busName()
                 . ' using QR validation by ' . $this->driverName() . '.',
+            'qr_boarding_failed' => $this->description ?: 'A QR boarding attempt was rejected.',
             'wait_request' => $this->studentName() . ' asked the driver to wait at '
                 . $this->pickupPointName() . ' for ' . $this->busName() . '.',
             'im_here' => $this->studentName() . ' marked I\'m here at '
@@ -114,6 +115,7 @@ class AuditLog extends Model
             'trip_departed_barangay_route' => 'Departed for Barangay Route',
             'manual_boarding_logged' => 'Manual Boarding Logged',
             'qr_boarding_validated' => 'QR Boarding Validated',
+            'qr_boarding_failed' => 'QR Boarding Rejected',
             'wait_request' => 'Wait Request',
             'im_here' => 'I\'m Here',
             'driver_wait_response' => 'Driver Wait Response',

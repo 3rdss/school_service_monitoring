@@ -16,6 +16,7 @@ class NotificationEventService
     public const TYPE_BUS_DELAYED = 'bus_delayed';
     public const TYPE_STUDENT_WAITING_STATE = 'student_waiting_state';
     public const TYPE_DRIVER_RESPONSE = 'driver_response';
+    public const TYPE_WAITING_STATE_MESSAGE = 'waiting_state_message';
     public const TYPE_BOARDING_CONFIRMATION = 'boarding_confirmation';
     public const TYPE_OVERSPEED_ALERT = 'overspeed_alert';
     public const TYPE_STUDENT_BOARDING_CONFIRMATION = 'student_boarding_confirmation';
@@ -167,6 +168,7 @@ class NotificationEventService
             self::TYPE_BUS_DELAYED => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE => $this->buildStudentWaitingStateDedupeKey($data, $userId),
             self::TYPE_DRIVER_RESPONSE => $this->buildDriverResponseDedupeKey($data, $userId),
+            self::TYPE_WAITING_STATE_MESSAGE => $this->buildWaitingStateMessageDedupeKey($data, $userId),
             self::TYPE_BOARDING_CONFIRMATION => $this->buildBoardingConfirmationDedupeKey($data, $userId),
             self::TYPE_OVERSPEED_ALERT => $this->buildOverspeedAlertDedupeKey($data, $userId),
             self::TYPE_STUDENT_BOARDING_CONFIRMATION => $this->buildStudentBoardingConfirmationDedupeKey($data, $userId),
@@ -194,6 +196,7 @@ class NotificationEventService
             self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE,
             self::TYPE_DRIVER_RESPONSE,
+            self::TYPE_WAITING_STATE_MESSAGE,
             self::TYPE_BOARDING_CONFIRMATION,
             self::TYPE_OVERSPEED_ALERT,
             self::TYPE_STUDENT_BOARDING_CONFIRMATION,
@@ -233,6 +236,14 @@ class NotificationEventService
         $respondedAt = $this->requiredDataValue($data, 'responded_at', self::TYPE_DRIVER_RESPONSE);
 
         return "state:{$waitingStateId}:response:{$driverResponse}:responded:{$respondedAt}:user:{$userId}:type:" . self::TYPE_DRIVER_RESPONSE;
+    }
+
+    private function buildWaitingStateMessageDedupeKey(array $data, int $userId): string
+    {
+        $waitingStateId = $this->requiredDataValue($data, 'waiting_state_id', self::TYPE_WAITING_STATE_MESSAGE);
+        $messageId = $this->requiredDataValue($data, 'message_id', self::TYPE_WAITING_STATE_MESSAGE);
+
+        return "state:{$waitingStateId}:message:{$messageId}:user:{$userId}:type:" . self::TYPE_WAITING_STATE_MESSAGE;
     }
 
     private function buildBoardingConfirmationDedupeKey(array $data, int $userId): string

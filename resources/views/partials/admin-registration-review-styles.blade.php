@@ -150,6 +150,21 @@
         content: '';
     }
 
+    .registration-review-status-stack {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+
+    .registration-review-status-stack .registration-review-status {
+        min-width: 116px;
+        justify-content: flex-start;
+    }
+
+    .registration-review-account-status::before {
+        background: currentColor;
+    }
+
     .registration-review-reason {
         max-width: 220px;
         color: #64748b;
@@ -165,6 +180,17 @@
 
     .registration-review-file {
         min-width: 0;
+    }
+
+    .registration-review-proof-btn {
+        gap: .35rem;
+        padding-inline: .75rem;
+        font-size: .82rem;
+        white-space: nowrap;
+    }
+
+    .registration-review-proof-btn svg {
+        flex: 0 0 16px;
     }
 
     .registration-review .modal-content {
@@ -183,7 +209,29 @@
     }
 
     .registration-review-actions {
+        display: grid;
         min-width: 190px;
+        gap: .45rem;
+    }
+
+    .registration-review-action-btn {
+        width: 100%;
+        gap: .4rem;
+    }
+
+    .registration-review-action-btn svg {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+    }
+
+    .registration-review-action-helper {
+        display: block;
+        padding-inline: .35rem;
+        color: #64748b;
+        font-size: .8rem;
+        line-height: 1.35;
+        text-align: center;
     }
 
     .registration-review-empty {
@@ -299,6 +347,19 @@
 
         .registration-review-table td[data-label="Status"] .registration-review-status {
             width: 100%;
+        }
+
+        .registration-review-table td[data-label="Status"] .registration-review-status-stack {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .registration-review-actions {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .registration-review-action-primary {
+            grid-column: 1 / -1;
         }
 
         .registration-review-table td[data-label="Status"] .registration-review-reason {
