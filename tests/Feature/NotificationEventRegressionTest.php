@@ -1845,7 +1845,7 @@ it('sends student feedback alerts only to active same barangay admins', function
             'subject' => 'Broken bus seatbelt',
             'message' => 'The seatbelt in the middle row is not working.',
         ])
-        ->assertRedirect(route('student.dashboard'));
+        ->assertRedirect(route('student.feedback.index'));
 
     $feedback = StudentFeedback::where('student_id', $student->id)->firstOrFail();
 

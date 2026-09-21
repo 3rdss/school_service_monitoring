@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CompanyAdminCreatedMail;
 use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\PsgcPlace;
@@ -13,6 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -332,7 +335,7 @@ class BarangayAdminManagementController extends Controller
                 ->with('error', 'Cannot assign an admin to an inactive Company.');
         }
 
-        User::create([
+        $admin = DB::transaction(fn (): User => User::create([
             'name' => $personalName->normal(),
             'first_name' => $personalName->firstName,
             'middle_name' => $personalName->middleName,
@@ -346,11 +349,29 @@ class BarangayAdminManagementController extends Controller
             'approval_status' => 'approved',
             'is_approved' => true,
             'is_active' => true,
-        ]);
+        ]));
+
+        try {
+            Mail::to($admin->email)->send(new CompanyAdminCreatedMail(
+                recipientName: $admin->display_name,
+                companyName: $barangay->name,
+                signInUrl: route('login'),
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('Company Admin account-created email could not be sent after account creation.', [
+                'company_admin_id' => $admin->id,
+                'company_id' => $barangay->id,
+                'exception_class' => $exception::class,
+            ]);
+
+            return redirect()
+                ->route('superadmin.management.admins')
+                ->with('warning', 'Company Admin created successfully, but the account-created notification email could not be delivered. Please notify the administrator directly.');
+        }
 
         return redirect()
             ->route('superadmin.management.admins')
-            ->with('success', 'Company Admin created successfully.');
+            ->with('success', 'Company Admin created successfully and the account-created notification email was sent.');
     }
 
     public function editAdmin(User $admin): View

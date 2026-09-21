@@ -21,8 +21,25 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
+        $user = $request->user();
+
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'student' => $user->role === 'student'
+                ? Student::where('user_id', $user->id)
+                    ->where('barangay_id', $user->barangay_id)
+                    ->first()
+                : null,
+            'driver' => $user->role === 'driver'
+                ? Driver::where('user_id', $user->id)
+                    ->where('barangay_id', $user->barangay_id)
+                    ->first()
+                : null,
+            'parent' => $user->role === 'parent'
+                ? ParentModel::where('user_id', $user->id)
+                    ->where('barangay_id', $user->barangay_id)
+                    ->first()
+                : null,
         ]);
     }
 

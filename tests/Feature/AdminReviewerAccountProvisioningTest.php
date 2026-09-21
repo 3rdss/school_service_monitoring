@@ -43,7 +43,10 @@ it('renders reviewer input safeguards and password visibility controls', functio
         ->assertSee('autocomplete="honorific-suffix"', false)
         ->assertSee('Full middle name or initial, for example C.')
         ->assertSee('data-password-toggle="password"', false)
-        ->assertSee('data-password-toggle="password_confirmation"', false);
+        ->assertSee('data-password-toggle="password_confirmation"', false)
+        ->assertSee("var passwordPolicyMessage = 'Use 12 or more characters with uppercase, lowercase, a number, and a symbol.'", false)
+        ->assertSee("var passwordMatchMessage = 'Passwords do not match.'", false)
+        ->assertSee('validatePasswords(true)', false);
 });
 
 it('creates an approved reviewer student without proof email or privacy acceptance', function () {

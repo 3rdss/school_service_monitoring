@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\NotificationEvent;
 use App\Models\NotificationEventDismissal;
+use App\Models\Driver;
+use App\Models\ParentModel;
+use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,7 +25,23 @@ class NotificationInboxController extends Controller
             ->latest('id')
             ->paginate(20);
 
-        return view('notifications.index', compact('notifications'));
+        $student = $user->role === 'student'
+            ? Student::where('user_id', $user->id)
+                ->where('barangay_id', $user->barangay_id)
+                ->first()
+            : null;
+
+        $driver = $user->role === 'driver'
+            ? Driver::where('user_id', $user->id)
+                ->where('barangay_id', $user->barangay_id)
+                ->first()
+            : null;
+
+        $parent = $user->role === 'parent'
+            ? ParentModel::where('user_id', $user->id)->where('barangay_id', $user->barangay_id)->first()
+            : null;
+
+        return view('notifications.index', compact('notifications', 'student', 'driver', 'parent'));
     }
 
     public function dismiss(Request $request, NotificationEvent $notification): RedirectResponse

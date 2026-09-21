@@ -91,6 +91,11 @@ class DriverDashboardController extends Controller
 
             $recentBoardingLogs = BoardingLog::with(['student', 'bus', 'pickupPoint'])
                 ->where('barangay_id', $user->barangay_id)
+                ->where('driver_id', $driver->id)
+                ->whereHas('trip', function ($query) use ($driver, $user): void {
+                    $query->where('driver_id', $driver->id)
+                        ->where('barangay_id', $user->barangay_id);
+                })
                 ->latest('boarded_at')
                 ->take(10)
                 ->get();

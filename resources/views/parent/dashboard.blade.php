@@ -17,11 +17,11 @@
     }
 
     .parent-shell {
-        max-width: 1180px;
+        max-width: 1320px;
     }
 
     body > nav.parent-topbar > .container {
-        max-width: 1180px;
+        max-width: 1320px;
     }
 
     body > main.py-4 {
@@ -33,7 +33,7 @@
     }
 
     .parent-mobile-header {
-        display: none;
+        display: flex;
         position: fixed;
         top: 0;
         left: 0;
@@ -42,38 +42,71 @@
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
-        padding: .85rem 1rem;
+        height: 73px;
+        padding: 0 1rem;
         color: #ffffff;
         background: linear-gradient(135deg, #14532d, #1f6b43);
         box-shadow: 0 .75rem 1.5rem rgba(20, 83, 45, .16);
+    }
+
+    .parent-header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 0;
     }
 
     .parent-mobile-menu-toggle {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        border-radius: 50%;
         color: #ffffff;
         border: 0;
         background: transparent;
+        text-decoration: none;
+        transition: transform .14s ease, background-color .14s ease, box-shadow .14s ease;
     }
 
     .parent-mobile-menu-toggle:hover,
-    .parent-mobile-menu-toggle:focus {
+    .parent-mobile-menu-toggle:focus-visible {
         color: #ffffff;
-        background: transparent;
+        background: rgba(255, 255, 255, .14);
         box-shadow: none;
     }
 
+    .parent-mobile-menu-toggle:focus-visible {
+        outline: 3px solid rgba(255, 255, 255, .9);
+        outline-offset: 2px;
+    }
+
+    .parent-mobile-menu-toggle:active {
+        background: rgba(255, 255, 255, .2);
+        transform: scale(.94);
+    }
+
     .parent-mobile-title {
+        font-size: 1.05rem;
         font-weight: 800;
         line-height: 1.1;
     }
 
     .parent-mobile-subtitle {
         color: rgba(255, 255, 255, .74);
-        font-size: .82rem;
+        font-size: .8rem;
         line-height: 1.1;
+    }
+
+    @media (max-width: 575.98px) {
+        .parent-mobile-title { font-size: 0; }
+        .parent-mobile-title::after { content: "School Service"; font-size: .98rem; }
+        .parent-header-inner { padding-inline: .75rem; }
     }
 
     .parent-mobile-avatar {
@@ -91,11 +124,13 @@
         transition: transform .14s ease, box-shadow .14s ease;
     }
 
+    .parent-mobile-avatar:hover,
+    .parent-mobile-avatar:focus-visible { color:#0f2f22; transform:translateY(-1px); box-shadow:0 0 0 .25rem rgba(219,234,254,.32); }
     .parent-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
     .parent-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(15, 47, 34, .2); }
 
     .parent-menu-offcanvas {
-        width: 280px !important;
+        width: 300px !important;
         color: #ffffff;
         background: #14532d;
         background-image: linear-gradient(180deg, #14532d, #0f3f23);
@@ -129,8 +164,8 @@
         align-items: center;
         justify-content: space-between;
         width: 100%;
-        min-height: 48px;
-        padding: .8rem 1rem;
+        min-height: 50px;
+        padding: .85rem 1rem;
         border: 0;
         border-radius: .75rem;
         color: #ffffff;
@@ -291,25 +326,26 @@
         overflow-wrap: anywhere;
     }
 
+    body > nav.parent-topbar {
+        display: none !important;
+    }
+
+    .parent-dashboard.py-5 {
+        padding-top: 5rem !important;
+    }
+
+    #parentDashboardTop,
+    #parentChildStatusSection,
+    #parentLiveTrackingSection,
+    #parentAnnouncementsSection {
+        scroll-margin-top: 88px;
+    }
+
     @media (max-width: 767.98px) {
-        body > nav.parent-topbar {
-            display: none !important;
-        }
 
         body > main.py-4 {
             padding-top: 0 !important;
             padding-bottom: 0 !important;
-        }
-
-        .parent-mobile-header {
-            display: flex;
-        }
-
-        #parentDashboardTop,
-        #parentChildStatusSection,
-        #parentLiveTrackingSection,
-        #parentAnnouncementsSection {
-            scroll-margin-top: 88px;
         }
 
         .parent-dashboard {
@@ -317,7 +353,6 @@
         }
 
         .parent-dashboard.py-5 {
-            padding-top: 5rem !important;
             padding-bottom: max(4rem, 14vh) !important;
         }
 
@@ -471,6 +506,7 @@
 </style>
 
 <header class="parent-mobile-header">
+    <div class="parent-header-inner">
     <div class="d-flex align-items-center gap-3 min-w-0">
         <button
             class="btn parent-mobile-menu-toggle p-0"
@@ -486,13 +522,17 @@
         </button>
         @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
         <div class="min-w-0">
-            <div class="parent-mobile-title text-truncate">School Service</div>
+            <div class="parent-mobile-title text-truncate">School Service Monitoring</div>
             <div class="parent-mobile-subtitle text-truncate">Parent Dashboard</div>
         </div>
     </div>
+    <div class="d-flex align-items-center gap-2">
+    <a href="{{ route('notifications.index') }}" class="parent-mobile-menu-toggle text-decoration-none" aria-label="Open notifications" title="Notifications"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a>
     <a href="{{ route('profile.edit') }}" class="parent-mobile-avatar" aria-label="Open profile">
         {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'P', 0, 1)) }}
     </a>
+    </div>
+    </div>
 </header>
 
 <div

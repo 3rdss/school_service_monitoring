@@ -8,6 +8,10 @@
         max-width: 1180px;
     }
 
+    .driver-management.driver-management-wide {
+        max-width: 1320px;
+    }
+
     .driver-management-header,
     .driver-management-panel {
         border: 1px solid rgba(31, 95, 59, .11);

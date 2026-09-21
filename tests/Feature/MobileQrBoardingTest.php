@@ -156,12 +156,43 @@ it('shows the reusable qr inside the existing web my qr page', function () {
     $credential = StudentReusableQrCredential::where('student_id', $context['student']->id)
         ->firstOrFail();
 
-    $this->actingAs($context['studentUser'])
-        ->get(route('student.qr.index'))
+    $response = $this->actingAs($context['studentUser'])
+        ->get(route('student.qr.index'));
+
+    $response
         ->assertOk()
         ->assertSee('Dynamic QR')
         ->assertSee('data-bs-target="#reusableQrPanel"', false)
+        ->assertSee('action="'.route('student.qr.reusable.replace').'"', false)
+        ->assertSee('Replace Reusable QR?')
+        ->assertSee('Dynamic QR tokens are separate and remain unchanged.')
+        ->assertSee('data-confirm-label="Replace Reusable QR"', false)
+        ->assertSee('student-reusable-replace-action', false)
+        ->assertDontSee('onsubmit="return confirm(', false)
         ->assertSee($credential->token(), false);
+
+    $modalMarkup = str($response->getContent())
+        ->between('<!-- destructive-confirmation:start -->', '<!-- destructive-confirmation:end -->')
+        ->toString();
+
+    expect($modalMarkup)
+        ->not->toContain($credential->token())
+        ->not->toContain('encrypted_token')
+        ->not->toContain('token_hash');
+
+    $previousToken = $credential->token();
+
+    $this->actingAs($context['studentUser'])
+        ->post(route('student.qr.reusable.replace'))
+        ->assertRedirect(route('student.qr.index'))
+        ->assertSessionHas('success', 'Reusable QR replaced. The previous QR is no longer valid.');
+
+    $replacement = StudentReusableQrCredential::where('student_id', $context['student']->id)->firstOrFail();
+
+    expect($replacement->token())->not->toBe($previousToken)
+        ->and(AuditLog::where('student_id', $context['student']->id)
+            ->where('action_type', 'student_reusable_qr_replaced')
+            ->exists())->toBeTrue();
 });
 
 it('boards once per active trip with a reusable qr and allows it on a later trip', function () {

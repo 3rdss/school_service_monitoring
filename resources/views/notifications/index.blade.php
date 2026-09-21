@@ -7,6 +7,17 @@
     <title>Notifications</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
+    @if (auth()->user()->role === 'super_admin')
+        {{-- Super Admin shell styles are emitted with its navigation partial. --}}
+    @elseif (auth()->user()->role === 'student')
+        @include('student.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'driver')
+        @include('driver.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'parent')
+        @include('parent.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'admin')
+        @include('admin.partials.navigation-styles')
+    @endif
     <style>
         body {
             min-height: 100vh;
@@ -22,7 +33,7 @@
 
         .notifications-navbar-inner,
         .notifications-shell {
-            max-width: 980px;
+            max-width: 1320px;
         }
 
         .notifications-navbar-inner {
@@ -151,7 +162,18 @@
         }
     </style>
 </head>
-<body class="notifications-page">
+<body class="notifications-page {{ auth()->user()->role === 'student' ? 'student-authenticated-page' : (auth()->user()->role === 'driver' ? 'driver-authenticated-page' : (auth()->user()->role === 'parent' ? 'parent-authenticated-page' : (auth()->user()->role === 'admin' ? 'company-admin-authenticated-page' : ''))) }}">
+    @if (auth()->user()->role === 'super_admin')
+        @include('superadmin.partials.navigation', ['pageLabel' => 'Notifications'])
+    @elseif (auth()->user()->role === 'student')
+        @include('student.partials.navigation', ['pageLabel' => 'Notifications'])
+    @elseif (auth()->user()->role === 'driver')
+        @include('driver.partials.navigation', ['pageLabel' => 'Notifications'])
+    @elseif (auth()->user()->role === 'parent')
+        @include('parent.partials.navigation', ['pageLabel' => 'Notifications'])
+    @elseif (auth()->user()->role === 'admin')
+        @include('admin.partials.navigation', ['pageLabel' => 'Notifications'])
+    @else
     <nav class="navbar navbar-expand-lg navbar-dark notifications-navbar shadow-sm">
         <div class="container notifications-navbar-inner">
             <span class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2">
@@ -170,6 +192,7 @@
             </div>
         </div>
     </nav>
+    @endif
 
     <main class="container py-5">
         <div class="notifications-shell mx-auto">

@@ -224,7 +224,9 @@ window.registerDashboardMobileMenuNavigation = function registerDashboardMobileM
     };
 
     const updateActiveSectionLink = () => {
-        if (!sectionItems.length) {
+        const visibleSectionItems = sectionItems.filter(({ link }) => link.getClientRects().length > 0);
+
+        if (!visibleSectionItems.length) {
             return;
         }
 
@@ -233,9 +235,9 @@ window.registerDashboardMobileMenuNavigation = function registerDashboardMobileM
             ? headerElement.getBoundingClientRect().height + (options.headerGap || 16)
             : 0;
         const markerTop = getDashboardScrollY() + headerOffset + 24;
-        let activeItem = sectionItems[0];
+        let activeItem = visibleSectionItems[0];
 
-        sectionItems.forEach((item) => {
+        visibleSectionItems.forEach((item) => {
             const itemTop = item.targetElement.getBoundingClientRect().top + getDashboardScrollY();
 
             if (itemTop <= markerTop) {

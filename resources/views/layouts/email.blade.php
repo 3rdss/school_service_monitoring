@@ -140,6 +140,10 @@
     </style>
 </head>
 <body>
+@php
+    $emailLogoUrl = config('mail.logo_url')
+        ?: rtrim(config('app.url'), '/').'/images/school-service-monitoring-logo-web.png';
+@endphp
 <table border="0" cellpadding="0" cellspacing="0" width="100%">
     <tr>
         <td class="email-wrapper" align="center">
@@ -152,7 +156,7 @@
                             <tr>
                                 <td class="email-header">
                                     <img
-                                        src="{{ rtrim(config('app.url'), '/') }}/images/school-service-monitoring-logo-web.png"
+                                        src="{{ $emailLogoUrl }}"
                                         alt="School Service Monitoring Logo"
                                         width="64"
                                         height="64"

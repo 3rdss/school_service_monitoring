@@ -25,6 +25,7 @@ use App\Http\Controllers\StudentWaitingStateController;
 use App\Http\Controllers\WaitingStateMessageController;
 use App\Http\Controllers\Driver\DriverWaitingStateController;
 use App\Http\Controllers\Driver\DriverBoardingController;
+use App\Http\Controllers\Driver\DriverBoardingHistoryController;
 use App\Http\Controllers\StudentQrController;
 use App\Http\Controllers\Driver\DriverQrValidationController;
 use App\Http\Controllers\Driver\DriverTripController;
@@ -450,6 +451,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::post('/student/qr/reusable/replace', [StudentQrController::class, 'replaceReusable'])
             ->name('student.qr.reusable.replace');
 
+        Route::get('/student/feedback', [StudentFeedbackController::class, 'show'])
+            ->name('student.feedback.index');
+
         Route::post('/student/feedback', [StudentFeedbackController::class, 'store'])
             ->name('student.feedback.store');
 
@@ -492,6 +496,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::post('/driver/boarding-logs', [DriverBoardingController::class, 'store'])
             ->name('driver.boarding.store');
+
+        Route::get('/driver/boarding-history', [DriverBoardingHistoryController::class, 'index'])
+            ->name('driver.boarding-history.index');
 
         Route::post('/driver/qr-validation/preview', [DriverQrValidationController::class, 'preview'])
             ->name('driver.qr.validate.preview');

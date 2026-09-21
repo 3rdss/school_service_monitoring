@@ -7,6 +7,7 @@
     <title>Student QR Token</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
+    @include('student.partials.navigation-styles')
     <style>
         .student-qr-page {
             --student-green: #14532d;
@@ -15,6 +16,7 @@
             --student-green-soft-2: #d1fae5;
             --student-yellow: #f4c542;
             min-height: 100vh;
+            padding-top: 73px;
             color: #111827;
             background:
                 radial-gradient(circle at top left, rgba(244, 197, 66, .10), transparent 32rem),
@@ -25,9 +27,8 @@
             background: linear-gradient(135deg, var(--student-green), var(--student-green-mid));
         }
 
-        .student-qr-navbar-inner,
         .student-qr-shell {
-            max-width: 1180px;
+            max-width: 1320px;
         }
 
         .student-qr-navbar-inner {
@@ -107,6 +108,14 @@
             color: #ffffff;
         }
 
+        .student-reusable-replace-action {
+            width: 100%;
+            min-height: 46px;
+            border-width: 2px;
+            border-radius: .75rem;
+            font-weight: 700;
+        }
+
         .student-qr-mode-switch {
             max-width: 520px;
             padding: .3rem;
@@ -178,27 +187,7 @@
 </head>
 <body class="bg-light student-qr-page">
 
-    <nav class="navbar navbar-expand-lg navbar-dark student-qr-navbar shadow-sm">
-        <div class="container student-qr-navbar-inner">
-            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ $studentDashboardUrl }}">
-                @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
-                <span class="d-flex flex-column min-w-0">
-                    <span class="text-truncate">School Service Monitoring</span>
-                    <span class="student-qr-navbar-subtitle text-truncate">Student QR Boarding</span>
-                </span>
-            </a>
-
-            <div class="ms-auto d-flex gap-2">
-                <a href="{{ $studentDashboardUrl }}" class="btn btn-outline-light btn-sm">Dashboard</a>
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm">Profile</a>
-
-                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
-                    @csrf
-                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold" data-submitting-text="Logging out...">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </nav>
+    @include('student.partials.navigation', ['pageLabel' => 'My QR'])
 
     <main class="container py-5">
         <div class="row justify-content-center">
@@ -308,11 +297,19 @@
                                                 <div class="alert alert-warning">
                                                     <strong>Reusable credential:</strong> No normal expiry. The Driver still verifies your approval, barangay, active trip, and existing boarding record.
                                                 </div>
-                                                <form action="{{ route('student.qr.reusable.replace') }}" method="POST" data-submit-guard="true" onsubmit="return confirm('Replace your reusable QR? The previous QR will stop working immediately.');">
+                                                <form action="{{ route('student.qr.reusable.replace') }}" method="POST" data-submit-guard="true">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-outline-danger" data-submitting-text="Replacing...">
+                                                    <span class="d-none" data-confirm-record-name>Reusable QR credential</span>
+                                                    <button type="button" class="btn btn-outline-danger student-reusable-replace-action"
+                                                        data-destructive-confirmation
+                                                        data-confirm-title="Replace Reusable QR?"
+                                                        data-confirm-description="After a successful replacement, your previous reusable QR will no longer work. Dynamic QR tokens are separate and remain unchanged."
+                                                        data-confirm-record-label="Credential"
+                                                        data-confirm-label="Replace Reusable QR"
+                                                        data-confirm-submitting-text="Replacing...">
                                                         Replace Reusable QR
                                                     </button>
+                                                    <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Replacing..." tabindex="-1" aria-hidden="true">Replace Reusable QR</button>
                                                 </form>
                                             </div>
                                         </div>
@@ -406,6 +403,7 @@
         });
     </script>
 
+    @include('partials.destructive-confirmation-modal')
     @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')

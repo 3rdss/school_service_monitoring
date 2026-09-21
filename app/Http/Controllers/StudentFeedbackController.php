@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
 use Throwable;
 
 class StudentFeedbackController extends Controller
@@ -72,6 +73,36 @@ class StudentFeedbackController extends Controller
         ]);
     }
 
+    public function show(Request $request): View
+    {
+        $user = $request->user() ?? Auth::user();
+
+        abort_unless($user?->role === 'student', 403, 'Unauthorized action.');
+
+        $student = Student::where('user_id', $user->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->firstOrFail();
+
+        abort_unless(
+            $student->status === 'approved' && (bool) $student->is_approved && (bool) $user->is_approved,
+            403,
+            'Only approved students can view feedback updates.'
+        );
+
+        $feedbackItems = StudentFeedback::where('student_id', $student->id)
+            ->where('barangay_id', $user->barangay_id)
+            ->whereDoesntHave('dismissals', function ($query) use ($student) {
+                $query->where('student_id', $student->id)
+                    ->whereColumn('student_feedback_dismissals.dismissed_status', 'student_feedback.status')
+                    ->whereColumn('student_feedback_dismissals.dismissed_feedback_updated_at', 'student_feedback.updated_at');
+            })
+            ->latest('submitted_at')
+            ->latest('id')
+            ->paginate(10);
+
+        return view('student.feedback.index', compact('student', 'feedbackItems'));
+    }
+
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user() ?? Auth::user();
@@ -109,7 +140,7 @@ class StudentFeedbackController extends Controller
             }
 
             return redirect()
-                ->route('student.dashboard')
+                ->route('student.feedback.index')
                 ->with('error', 'Only approved students can submit feedback.');
         }
 
@@ -126,7 +157,7 @@ class StudentFeedbackController extends Controller
             }
 
             return redirect()
-                ->route('student.dashboard')
+                ->route('student.feedback.index')
                 ->with('error', 'You can submit a maximum of 2 feedback reports per day. Please try again tomorrow.');
         }
 
@@ -166,7 +197,7 @@ class StudentFeedbackController extends Controller
         }
 
         return redirect()
-            ->route('student.dashboard')
+            ->route('student.feedback.index')
             ->with('success', 'Your feedback has been submitted successfully.');
     }
 

@@ -206,12 +206,12 @@
                             </span>
                             <h1 class="display-6 fw-bold mb-3">School Service Monitoring</h1>
                             <p class="lead opacity-75 mb-0">
-                                Sign in to access your assigned dashboard for transport monitoring, approvals, trips, boarding, or live tracking.
+                                Log in to access your assigned dashboard for transport monitoring, approvals, trips, boarding, or live tracking.
                             </p>
                         </div>
 
                         <div class="border-top border-white border-opacity-25 mt-5 pt-4 small opacity-75">
-                            MySQL records stay as the official source of truth for registrations, trips, and boarding logs.
+                            Use your approved account to access the dashboard and transport tools assigned to your role.
                         </div>
                     </section>
                 </div>
@@ -220,7 +220,7 @@
                     <div class="card login-card h-100">
                         <div class="card-body p-4 p-md-5">
                             <div class="mb-4">
-                                <span class="badge rounded-pill text-bg-success px-3 py-2 mb-3">Secure Login</span>
+                                <span class="badge rounded-pill text-bg-success px-3 py-2 mb-3">Secure Log In</span>
                                 <h2 class="h1 fw-bold mb-2">Welcome Back</h2>
                                 <p class="text-muted mb-0">Enter your account credentials to continue.</p>
                             </div>

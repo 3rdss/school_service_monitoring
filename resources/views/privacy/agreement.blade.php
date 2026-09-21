@@ -6,6 +6,17 @@
     <title>Privacy Policy & User Agreement</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
+    @if ($useSuperAdminShell ?? false)
+        {{-- Super Admin shell styles are emitted with its navigation partial. --}}
+    @elseif ($useStudentShell ?? false)
+        @include('student.partials.navigation-styles')
+    @elseif ($useDriverShell ?? false)
+        @include('driver.partials.navigation-styles')
+    @elseif ($useParentShell ?? false)
+        @include('parent.partials.navigation-styles')
+    @elseif ($useCompanyAdminShell ?? false)
+        @include('admin.partials.navigation-styles')
+    @endif
     <style>
         :root {
             --site-green: #14532d;
@@ -186,12 +197,24 @@
         }
     </style>
 </head>
-<body>
+<body class="{{ ($useStudentShell ?? false) ? 'student-authenticated-page' : (($useDriverShell ?? false) ? 'driver-authenticated-page' : (($useParentShell ?? false) ? 'parent-authenticated-page' : (($useCompanyAdminShell ?? false) ? 'company-admin-authenticated-page' : ''))) }}">
     @php
         $isMobileSource = request()->query('source') === 'mobile';
         $safeBackUrl = auth()->check() ? route('dashboard') : url('/');
     @endphp
+    @if ($useSuperAdminShell ?? false)
+        @include('superadmin.partials.navigation', ['pageLabel' => 'Privacy'])
+    @elseif ($useStudentShell ?? false)
+        @include('student.partials.navigation', ['pageLabel' => 'Privacy'])
+    @elseif ($useDriverShell ?? false)
+        @include('driver.partials.navigation', ['pageLabel' => 'Privacy'])
+    @elseif ($useParentShell ?? false)
+        @include('parent.partials.navigation', ['pageLabel' => 'Privacy'])
+    @elseif ($useCompanyAdminShell ?? false)
+        @include('admin.partials.navigation', ['pageLabel' => 'Privacy'])
+    @endif
     <main class="container privacy-shell py-4 py-lg-5">
+        @unless (($useSuperAdminShell ?? false) || ($useStudentShell ?? false) || ($useDriverShell ?? false) || ($useParentShell ?? false) || ($useCompanyAdminShell ?? false))
         <nav class="privacy-topbar px-4 py-3 mb-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
             <div class="d-flex align-items-center gap-3">
                 @include('partials.brand-logo', ['class' => 'brand-mark', 'size' => 52, 'alt' => ''])
@@ -208,6 +231,7 @@
                 </a>
             @endif
         </nav>
+        @endunless
 
         <section class="privacy-hero p-4 p-lg-5 mb-4">
             <div class="d-flex flex-column gap-3">
@@ -242,5 +266,9 @@
             </div>
         </div>
     </main>
+    @if (($useSuperAdminShell ?? false) || ($useStudentShell ?? false) || ($useDriverShell ?? false) || ($useParentShell ?? false) || ($useCompanyAdminShell ?? false))
+        @include('partials.toast-notifications')
+        @include('partials.fcm-init')
+    @endif
 </body>
 </html>

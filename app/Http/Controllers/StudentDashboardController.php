@@ -248,6 +248,10 @@ class StudentDashboardController extends Controller
             abort(403, 'You can only dismiss your own feedback updates.');
         }
 
+        if ((int) $feedback->barangay_id !== (int) $user->barangay_id) {
+            abort(403, 'You can only dismiss your own feedback updates.');
+        }
+
         StudentFeedbackDismissal::updateOrCreate(
             [
                 'student_id' => $student->id,

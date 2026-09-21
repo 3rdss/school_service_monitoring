@@ -158,7 +158,7 @@ it('preserves existing same-barangay admin notification behavior for mobile feed
     ]);
 });
 
-it('keeps existing web feedback route behavior unchanged', function () {
+it('keeps web feedback submission behavior on the focused student page', function () {
     $context = mobileStudentFeedbackContext();
 
     $this->actingAs($context['studentUser'])
@@ -167,7 +167,7 @@ it('keeps existing web feedback route behavior unchanged', function () {
             'subject' => 'Add signage',
             'message' => 'Please add clearer pickup point signage.',
         ]))
-        ->assertRedirect(route('student.dashboard'))
+        ->assertRedirect(route('student.feedback.index'))
         ->assertSessionHas('success', 'Your feedback has been submitted successfully.');
 
     $this->assertDatabaseHas('student_feedback', [

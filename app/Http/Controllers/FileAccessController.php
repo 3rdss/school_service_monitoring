@@ -46,6 +46,8 @@ class FileAccessController extends Controller
     {
         $user = Auth::user();
 
+        $this->authorizeActiveApprovedAccount($user);
+
         if (
             $user->role === 'super_admin' ||
             ($user->role === 'admin' && $user->barangay_id === $student->barangay_id) ||
@@ -61,6 +63,7 @@ class FileAccessController extends Controller
                     'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
                     'Pragma' => 'no-cache',
                     'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                    'X-Content-Type-Options' => 'nosniff',
                 ]
             );
         }
@@ -71,6 +74,8 @@ class FileAccessController extends Controller
     public function parentProof(ParentModel $parent): BinaryFileResponse
     {
         $user = Auth::user();
+
+        $this->authorizeActiveApprovedAccount($user);
 
         if (
             $user->role === 'super_admin' ||
@@ -87,6 +92,7 @@ class FileAccessController extends Controller
                     'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
                     'Pragma' => 'no-cache',
                     'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                    'X-Content-Type-Options' => 'nosniff',
                 ]
             );
         }
@@ -97,6 +103,8 @@ class FileAccessController extends Controller
     public function driverLicense(Driver $driver): BinaryFileResponse
     {
         $user = Auth::user();
+
+        $this->authorizeActiveApprovedAccount($user);
 
         if (
             $user->role === 'admin' && $user->barangay_id === $driver->barangay_id
@@ -111,10 +119,23 @@ class FileAccessController extends Controller
                     'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
                     'Pragma' => 'no-cache',
                     'Expires' => 'Fri, 01 Jan 1990 00:00:00 GMT',
+                    'X-Content-Type-Options' => 'nosniff',
                 ]
             );
         }
 
         abort(403, 'Unauthorized access to driver license document.');
+    }
+
+    private function authorizeActiveApprovedAccount($user): void
+    {
+        if (
+            !$user
+            || !$user->is_active
+            || !$user->is_approved
+            || $user->approval_status !== 'approved'
+        ) {
+            abort(403, 'Unauthorized access to private document.');
+        }
     }
 }

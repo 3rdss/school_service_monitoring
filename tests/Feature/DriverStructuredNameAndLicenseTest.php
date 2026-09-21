@@ -27,6 +27,9 @@ it('shows structured Driver fields, private license upload guidance, and accessi
         ->assertSee('Full middle name or initial, for example C.')
         ->assertSee('Driver License Document')
         ->assertSee('Stored privately')
+        ->assertSee("var passwordPolicyMessage = 'Use 12 or more characters with uppercase, lowercase, a number, and a symbol.'", false)
+        ->assertSee("var passwordMatchMessage = 'Passwords do not match.'", false)
+        ->assertSee('validatePasswords(true)', false)
         ->assertSeeInOrder(['License Number', 'Driver License Document', 'Password', 'Confirm Password']);
 
     $this->actingAs($context['admin'])
@@ -277,7 +280,12 @@ it('authorizes private Driver license access by role and Company', function () {
     $other = driverManagementContext();
     $superAdmin = User::factory()->create(['role' => 'super_admin']);
 
-    $this->actingAs($context['admin'])->get(route('files.driver-license', $driver))->assertOk();
+    $this->actingAs($context['admin'])
+        ->get(route('files.driver-license', $driver))
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+    $context['admin']->update(['is_active' => false]);
+    $this->actingAs($context['admin'])->get(route('files.driver-license', $driver))->assertForbidden();
     $this->actingAs($superAdmin)->get(route('files.driver-license', $driver))->assertForbidden();
     $this->actingAs($driver->user)->get(route('files.driver-license', $driver))->assertForbidden();
     $this->actingAs($other['admin'])->get(route('files.driver-license', $driver))->assertForbidden();

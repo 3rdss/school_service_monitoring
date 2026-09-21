@@ -115,6 +115,13 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    | A public HTTPS override for email clients that cannot reliably fetch
+    | assets from the active APP_URL (for example, a temporary local tunnel).
+    | When unset, the shared email layout uses APP_URL plus the public logo path.
+    */
+    'logo_url' => env('MAIL_LOGO_URL'),
+
     'contact_requests' => [
         'to' => [
             'address' => env('CONTACT_REQUEST_MAIL_TO', env('MAIL_FROM_ADDRESS', 'hello@example.com')),

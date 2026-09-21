@@ -121,7 +121,7 @@
     $systemTools = [
         [
             'title' => 'Announcements',
-            'description' => 'Post and manage barangay service announcements.',
+            'description' => 'Post and manage Company service announcements.',
             'icon' => 'announcement',
             'meta' => ($activeAnnouncements ?? '&mdash;') . ' active',
             'route' => route('admin.announcements.index'),
@@ -181,7 +181,7 @@
 
     body > nav.admin-topbar > .container,
     .admin-dashboard.container {
-        max-width: 1180px;
+        max-width: 1320px;
     }
 
     body > main.py-4 {
@@ -541,7 +541,7 @@
                         Welcome back, {{ $adminUser?->display_name ?? 'Admin' }}
                     </h1>
                     <p class="text-muted fs-6 mb-0" style="max-width: 760px;">
-                        Manage approvals, transport records, communications, and barangay service operations.
+                        Manage approvals, transport records, communications, and Company service operations.
                     </p>
                 </div>
 

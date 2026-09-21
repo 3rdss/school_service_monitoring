@@ -17,7 +17,7 @@ APP_NAME="School Service Monitoring"
 APP_ENV=production
 APP_KEY=GENERATE_ON_SERVER_DO_NOT_COPY_LOCAL_KEY
 APP_DEBUG=false
-APP_URL=https://YOUR_FINAL_DOMAIN
+APP_URL=https://schoolservicemonitoring.site
 APP_TIMEZONE=Asia/Manila
 
 APP_LOCALE=en
@@ -60,6 +60,7 @@ MAIL_USERNAME=PRIVATE_SMTP_USERNAME
 MAIL_PASSWORD=PRIVATE_SMTP_PASSWORD
 MAIL_FROM_ADDRESS="YOUR_VERIFIED_SENDER"
 MAIL_FROM_NAME="${APP_NAME}"
+MAIL_LOGO_URL=
 CONTACT_REQUEST_MAIL_TO=OPTIONAL_PRIVATE_INBOX
 
 PUBLIC_CONTACT_REQUESTS_ENABLED=false
@@ -80,6 +81,8 @@ VITE_APP_NAME="${APP_NAME}"
 ```
 
 Do not copy the local `APP_KEY`, database credentials, local URLs, or local Firebase credential path. Keep `DB_TIMEZONE=+00:00` until an explicit timestamp regression confirms a different database-session timezone is safe; Laravel displays business time using `Asia/Manila`.
+
+Leave `MAIL_LOGO_URL` empty in production when the current branded file is publicly available at `https://schoolservicemonitoring.site/images/school-service-monitoring-logo-web.png`; the shared email layout then derives the logo from `APP_URL`. Before sending production mail, verify that exact URL returns HTTP 200 with `Content-Type: image/png` and visually matches the repository asset. The hosted file inspected on 2026-09-21 returned a valid PNG response but did not match the current complete bus-and-location-pin branding, so replace that public asset during the next explicitly authorized deployment before relying on the fallback. `MAIL_LOGO_URL` is an optional public HTTPS image override for temporary tunnel/local mail testing only; it must never point to private storage. Transactional links such as Sign In continue to use `APP_URL` and must not be redirected through this logo-only setting.
 
 For the initial one-server controlled rollout, file sessions/cache and synchronous queue processing are deliberate. Do not select database queues without a tested worker or cron consumer.
 
@@ -286,6 +289,7 @@ If application code fails without a destructive schema change, restore the previ
 - Manual/QR boarding, waiting response, Trip start/depart/end, audit logs, and notification deduplication work using test-only records.
 - Web and Flutter simultaneous boarding test from the Phase 3 checklist passes.
 - No local URL, ngrok URL, debug trace, sample account, SQL dump, `.env`, or service credential is publicly accessible.
+- Company Admin, Student, and Parent email renders show the current logo or meaningful logo alt text plus the `School Service Monitoring` text heading; their Sign In button and fallback URL use the production `APP_URL`.
 
 ## 10. Seeder warning
 

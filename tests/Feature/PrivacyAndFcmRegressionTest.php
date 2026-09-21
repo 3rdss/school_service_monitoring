@@ -171,11 +171,24 @@ it('prevents wrong users from accessing private student and parent uploaded docu
 
     $this->actingAs($studentOwner)
         ->get(route('files.student-id', $student))
-        ->assertOk();
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
 
     $this->actingAs($parentOwner)
         ->get(route('files.parent-proof', $parent))
-        ->assertOk();
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+    $studentOwner->update(['is_active' => false]);
+    $parentOwner->update(['is_active' => false]);
+
+    $this->actingAs($studentOwner)
+        ->get(route('files.student-id', $student))
+        ->assertForbidden();
+
+    $this->actingAs($parentOwner)
+        ->get(route('files.parent-proof', $parent))
+        ->assertForbidden();
 
     $this->actingAs($otherStudentUser)
         ->get(route('files.student-id', $student))

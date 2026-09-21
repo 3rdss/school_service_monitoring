@@ -10,7 +10,7 @@
 
 @include('partials.admin-driver-management-styles')
 
-<div class="driver-management container py-4 py-lg-5">
+<div class="driver-management driver-management-wide container py-4 py-lg-5">
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif

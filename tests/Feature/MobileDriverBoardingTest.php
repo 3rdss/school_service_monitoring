@@ -18,6 +18,118 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+it('keeps detailed boarding records off the dashboard and exposes the focused history link', function () {
+    $context = mobileDriverBoardingContext();
+
+    BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => now(),
+        'boarding_status' => 'boarded',
+        'scan_source' => 'manual',
+    ]);
+
+    $otherDriverUser = mobileDriverBoardingUser('driver', $context['barangay']->id);
+    $otherDriver = mobileDriverBoardingDriver($context['barangay']->id, $otherDriverUser->id, $context['bus']->id);
+    $otherStudentUser = mobileDriverBoardingUser('student', $context['barangay']->id);
+    $otherStudent = mobileDriverBoardingStudent($context['barangay']->id, $otherStudentUser->id, [
+        'full_name' => 'Another Driver Boarding Student',
+    ]);
+    $otherTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $otherDriver->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'ended',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subHour(),
+        'ended_at' => now()->subMinutes(30),
+    ]);
+
+    BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $otherStudent->id,
+        'driver_id' => $otherDriver->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $otherTrip->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => now()->subMinutes(30),
+        'boarding_status' => 'boarded',
+        'scan_source' => 'manual',
+    ]);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('View Boarding History')
+        ->assertSee('href="'.route('driver.boarding-history.index').'"', false)
+        ->assertDontSee($otherStudent->full_name);
+});
+
+it('shows only the authenticated drivers own records in boarding history with separate date and time', function () {
+    $context = mobileDriverBoardingContext();
+    $boardedAt = now()->setDate(2026, 9, 20)->setTime(15, 31);
+
+    BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $context['trip']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => $boardedAt,
+        'boarding_status' => 'boarded',
+        'scan_source' => 'manual',
+    ]);
+
+    $otherDriverUser = mobileDriverBoardingUser('driver', $context['barangay']->id);
+    $otherDriver = mobileDriverBoardingDriver($context['barangay']->id, $otherDriverUser->id, $context['bus']->id);
+    $otherStudentUser = mobileDriverBoardingUser('student', $context['barangay']->id);
+    $otherStudent = mobileDriverBoardingStudent($context['barangay']->id, $otherStudentUser->id, [
+        'full_name' => 'Private Other Driver Student',
+    ]);
+    $otherTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $otherDriver->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'ended',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subHour(),
+        'ended_at' => now()->subMinutes(30),
+    ]);
+    BoardingLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $otherStudent->id,
+        'driver_id' => $otherDriver->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $otherTrip->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => now()->subMinutes(30),
+        'boarding_status' => 'boarded',
+        'scan_source' => 'manual',
+    ]);
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.boarding-history.index'))
+        ->assertOk()
+        ->assertSee('Boarding History')
+        ->assertSee('<th scope="col">Date</th>', false)
+        ->assertSee('<th scope="col">Time</th>', false)
+        ->assertSee($context['student']->full_name)
+        ->assertSee($boardedAt->format('M d, Y'))
+        ->assertSee($boardedAt->format('h:i A'))
+        ->assertDontSee($otherStudent->full_name);
+});
+
 it('requires a bearer token for mobile manual boarding', function () {
     $this->postJson('/api/mobile/driver/boarding')
         ->assertUnauthorized();

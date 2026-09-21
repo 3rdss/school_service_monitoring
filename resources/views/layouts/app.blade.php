@@ -17,7 +17,7 @@
         }
 
         .admin-topbar > .container {
-            max-width: 1180px;
+            max-width: 1320px;
             min-height: 56px;
         }
 
@@ -40,7 +40,7 @@
         }
 
         .admin-mobile-header {
-            display: none;
+            display: flex;
             position: fixed;
             top: 0;
             left: 0;
@@ -49,37 +49,57 @@
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
-            padding: .85rem 1rem;
+            height: 73px;
+            padding: 0 1rem;
             color: #ffffff;
             background: linear-gradient(135deg, #17472d, #1f5f3b);
             box-shadow: 0 .75rem 1.5rem rgba(23, 71, 45, .18);
         }
 
-        .admin-mobile-menu-toggle {
+        .admin-header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 0;
+        }
+
+        .admin-mobile-menu-toggle,
+        .admin-mobile-notification {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
             color: #ffffff;
             border: 0;
             background: transparent;
+            text-decoration: none;
         }
 
         .admin-mobile-menu-toggle:hover,
-        .admin-mobile-menu-toggle:focus {
+        .admin-mobile-menu-toggle:focus,
+        .admin-mobile-notification:hover,
+        .admin-mobile-notification:focus-visible,
+        .admin-mobile-notification.active {
             color: #ffffff;
-            background: transparent;
+            background: rgba(255, 255, 255, .14);
             box-shadow: none;
         }
 
         .admin-mobile-title {
+            font-size: 1.05rem;
             font-weight: 800;
             line-height: 1.1;
         }
 
         .admin-mobile-subtitle {
             color: rgba(255, 255, 255, .74);
-            font-size: .82rem;
+            font-size: .8rem;
             line-height: 1.1;
         }
 
@@ -98,6 +118,8 @@
             transition: transform .14s ease, box-shadow .14s ease;
         }
 
+        .admin-mobile-avatar:hover,
+        .admin-mobile-avatar:focus-visible { color:#17211b; transform:translateY(-1px); box-shadow:0 0 0 .25rem rgba(244,197,66,.3); }
         .admin-mobile-avatar:focus-visible { outline: 3px solid rgba(255, 255, 255, .9); outline-offset: 3px; }
         .admin-mobile-avatar:active { transform: scale(.94); box-shadow: inset 0 .15rem .35rem rgba(23, 33, 27, .2); }
 
@@ -142,8 +164,8 @@
             align-items: center;
             justify-content: space-between;
             width: 100%;
-            min-height: 46px;
-            padding: .72rem .95rem;
+            min-height: 50px;
+            padding: .85rem 1rem;
             border: 0;
             border-radius: .7rem;
             color: #ffffff;
@@ -180,7 +202,19 @@
         }
 
         .admin-menu-link.active {
-            background: rgba(244, 197, 66, .18);
+            color: #ffffff;
+            background: rgba(244, 197, 66, .16);
+        }
+
+        .admin-menu-link.active::before {
+            position: absolute;
+            top: .65rem;
+            bottom: .65rem;
+            left: .35rem;
+            width: 3px;
+            border-radius: 999px;
+            background: #f4c542;
+            content: "";
         }
 
         .admin-menu-section-label {
@@ -221,18 +255,17 @@
             margin-top: 1.5rem !important;
         }
 
+        body > nav.admin-topbar {
+            display: none !important;
+        }
+
+        .admin-mobile-header ~ main.py-4 {
+            padding-top: 4.5rem !important;
+        }
+
         @media (max-width: 767.98px) {
-            body > nav.admin-topbar {
-                display: none !important;
-            }
-
-            body > main.py-4 {
-                padding-top: 4.5rem !important;
+            .admin-mobile-header ~ main.py-4 {
                 padding-bottom: max(4rem, 14vh) !important;
-            }
-
-            .admin-mobile-header {
-                display: flex;
             }
         }
 
@@ -388,6 +421,7 @@
 
     @if ($isAdminTopbar)
         <header class="admin-mobile-header">
+            <div class="admin-header-inner">
             <div class="d-flex align-items-center gap-3 min-w-0">
                 <button
                     class="btn admin-mobile-menu-toggle p-0"
@@ -403,15 +437,19 @@
                 </button>
                 @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
                 <div class="min-w-0">
-                    <div class="admin-mobile-title text-truncate">School Service</div>
+                    <div class="admin-mobile-title text-truncate">School Service Monitoring</div>
                     <div class="admin-mobile-subtitle text-truncate">
                         {{ auth()->user()->barangay?->name ?? 'Company Admin' }}
                     </div>
                 </div>
             </div>
+            <div class="d-flex align-items-center gap-2">
+            <a href="{{ route('notifications.index') }}" class="admin-mobile-notification {{ request()->routeIs('notifications.*') ? 'active' : '' }}" aria-label="Open notifications" title="Notifications"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a>
             <a href="{{ route('profile.edit') }}" class="admin-mobile-avatar" aria-label="Open profile">
                 {{ mb_strtoupper(mb_substr($displayUserName ?: 'A', 0, 1)) }}
             </a>
+            </div>
+            </div>
         </header>
 
         <div
@@ -433,30 +471,35 @@
 
             <div class="offcanvas-body d-flex flex-column pt-3">
                 <nav class="d-grid gap-1" aria-label="Company admin mobile navigation">
-                    <div class="admin-menu-section-label">Workspace</div>
+                    <div class="admin-menu-section-label">Dashboard</div>
                     <a href="{{ route('admin.dashboard') }}" class="admin-menu-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
+
+                    <div class="admin-menu-section-label">Management</div>
                     <a href="{{ route('admin.students.index') }}" class="admin-menu-link {{ request()->routeIs('admin.students.*') ? 'active' : '' }}">Students</a>
                     <a href="{{ route('admin.parents.index') }}" class="admin-menu-link {{ request()->routeIs('admin.parents.*') ? 'active' : '' }}">Parents</a>
                     <a href="{{ route('admin.drivers.index') }}" class="admin-menu-link {{ request()->routeIs('admin.drivers.*') ? 'active' : '' }}">Drivers</a>
                     <a href="{{ route('admin.buses.index') }}" class="admin-menu-link {{ request()->routeIs('admin.buses.*') ? 'active' : '' }}">Buses</a>
+
+                    <div class="admin-menu-section-label">Operations</div>
                     <a href="{{ route('admin.routes.index') }}" class="admin-menu-link {{ request()->routeIs('admin.routes.*') ? 'active' : '' }}">Routes</a>
                     <a href="{{ route('admin.schedules.index') }}" class="admin-menu-link {{ request()->routeIs('admin.schedules.*') ? 'active' : '' }}">Schedules</a>
                     <a href="{{ route('admin.pickup-points.index') }}" class="admin-menu-link {{ request()->routeIs('admin.pickup-points.*') ? 'active' : '' }}">Pickup Points</a>
                     <a href="{{ route('admin.announcements.index') }}" class="admin-menu-link {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}">Announcements</a>
 
-                    <div class="admin-menu-section-label">Monitoring</div>
                     <a href="{{ route('admin.live-monitoring.index') }}" class="admin-menu-link {{ request()->routeIs('admin.live-monitoring.*') ? 'active' : '' }}">Live Monitoring</a>
                     <a href="{{ route('admin.trip-history.index') }}" class="admin-menu-link {{ request()->routeIs('admin.trip-history.*') ? 'active' : '' }}">Trip History</a>
-                    <a href="{{ route('admin.analytics.index') }}" class="admin-menu-link {{ request()->routeIs('admin.analytics.*') ? 'active' : '' }}">Analytics</a>
                     <a href="{{ route('admin.overspeed.index') }}" class="admin-menu-link {{ request()->routeIs('admin.overspeed.*') ? 'active' : '' }}">Overspeed Monitoring</a>
+
+                    <div class="admin-menu-section-label">Reports</div>
+                    <a href="{{ route('admin.analytics.index') }}" class="admin-menu-link {{ request()->routeIs('admin.analytics.*') ? 'active' : '' }}">Analytics</a>
                     <a href="{{ route('admin.audit-logs.index') }}" class="admin-menu-link {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}">Audit Logs</a>
                     <a href="{{ route('admin.feedback.index') }}" class="admin-menu-link {{ request()->routeIs('admin.feedback.*') ? 'active' : '' }}">Reports / Feedback</a>
 
                     <div class="admin-menu-section-label">Account</div>
-                    <a href="{{ route('notifications.index') }}" class="admin-menu-link">Notifications</a>
-                    <a href="{{ route('profile.edit') }}" class="admin-menu-link">Profile</a>
+                    <a href="{{ route('notifications.index') }}" class="admin-menu-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}">Notifications</a>
+                    <a href="{{ route('profile.edit') }}" class="admin-menu-link {{ request()->routeIs('profile.*') ? 'active' : '' }}">Profile</a>
                     @if (Route::has('privacy.agreement'))
-                        <a href="{{ route('privacy.agreement') }}" class="admin-menu-link">Privacy Notice & User Agreement</a>
+                        <a href="{{ route('privacy.agreement') }}" class="admin-menu-link {{ request()->routeIs('privacy.*') ? 'active' : '' }}">Privacy Notice & User Agreement</a>
                     @endif
                 </nav>
 

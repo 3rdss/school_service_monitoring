@@ -6,6 +6,15 @@
     <title>Profile Settings</title>
     @include('partials.brand-head')
     @vite('resources/js/app.js')
+    @if (auth()->user()->role === 'student')
+        @include('student.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'driver')
+        @include('driver.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'parent')
+        @include('parent.partials.navigation-styles')
+    @elseif (auth()->user()->role === 'admin')
+        @include('admin.partials.navigation-styles')
+    @endif
     <style>
         .profile-page {
             min-height: 100vh;
@@ -178,12 +187,20 @@
         }
     </style>
 </head>
-<body class="bg-light profile-page">
+<body class="bg-light profile-page {{ auth()->user()->role === 'student' ? 'student-authenticated-page' : (auth()->user()->role === 'driver' ? 'driver-authenticated-page' : (auth()->user()->role === 'parent' ? 'parent-authenticated-page' : (auth()->user()->role === 'admin' ? 'company-admin-authenticated-page' : ''))) }}">
     @if (auth()->user()->role === 'super_admin')
-        @include('superadmin.partials.navigation')
+        @include('superadmin.partials.navigation', ['pageLabel' => 'Profile'])
+    @elseif (auth()->user()->role === 'student')
+        @include('student.partials.navigation', ['pageLabel' => 'Profile'])
+    @elseif (auth()->user()->role === 'driver')
+        @include('driver.partials.navigation', ['pageLabel' => 'Profile'])
+    @elseif (auth()->user()->role === 'parent')
+        @include('parent.partials.navigation', ['pageLabel' => 'Profile'])
+    @elseif (auth()->user()->role === 'admin')
+        @include('admin.partials.navigation', ['pageLabel' => 'Profile'])
     @endif
 
-    @unless (auth()->user()->role === 'super_admin')
+    @unless (in_array(auth()->user()->role, ['super_admin', 'student', 'driver', 'parent', 'admin'], true))
     <nav class="navbar navbar-expand-lg navbar-dark profile-navbar shadow-sm">
         <div class="container profile-navbar-inner">
             <a class="navbar-brand fw-semibold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('dashboard') }}">

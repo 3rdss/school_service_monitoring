@@ -370,7 +370,7 @@
                 <div class="row align-items-center g-4">
                     <div class="col-lg-7">
                         <span class="badge rounded-pill accent-badge px-3 py-2 mb-3">
-                            Barangay School Transport Service
+                            School Transport Service
                         </span>
                         <h1 class="display-4 fw-bold mb-3">
                             Know your school service status before and during every trip.
@@ -517,7 +517,7 @@
                                 </div>
                             </div>
                             <div class="small text-muted mt-3">
-                                Admin accounts are not publicly registered to keep barangay records and approvals controlled.
+                                Admin accounts are not publicly registered to keep Company records and approvals controlled.
                             </div>
                         </div>
                     </div>
@@ -531,7 +531,7 @@
                 <div class="text-start mb-4">
                     <span class="section-label mb-2">System Features</span>
                     <h2 class="fw-bold mb-2">Designed for safe daily operations</h2>
-                    <p class="text-muted mb-0">Core tools for transport visibility, boarding records, and barangay oversight.</p>
+                    <p class="text-muted mb-0">Core tools for transport visibility, boarding records, and Company operations.</p>
                 </div>
 
                 <div class="row g-4">
@@ -569,7 +569,7 @@
                                         <path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M8 11h.01M16 11h.01"/>
                                     </svg>
                                 </div>
-                                <h3 class="h5 fw-bold">Barangay-managed routes</h3>
+                                <h3 class="h5 fw-bold">Company-managed routes</h3>
                                 <p class="text-muted mb-0">Admins manage buses, drivers, routes, pickup points, and student approvals by Company.</p>
                             </div>
                         </div>

@@ -50,8 +50,8 @@
             width: 100%;
             max-width: 1320px;
             margin: 0 auto;
-            padding-right: .75rem;
-            padding-left: .75rem;
+            padding-right: 0;
+            padding-left: 0;
         }
 
         .student-mobile-menu-toggle {
@@ -147,6 +147,7 @@
         #studentLiveTracking,
         #studentSchedules,
         #studentAnnouncements,
+        #studentUpdates,
         #studentFeedback {
             scroll-margin-top: 96px;
         }
@@ -247,6 +248,7 @@
         #studentLiveTracking,
         #studentSchedules,
         #studentAnnouncements,
+        #studentUpdates,
         #studentFeedback {
             scroll-margin-top: 92px;
         }
@@ -501,6 +503,7 @@
             #studentLiveTracking,
             #studentSchedules,
             #studentAnnouncements,
+            #studentUpdates,
             #studentFeedback {
                 scroll-margin-top: 88px;
             }
@@ -685,119 +688,10 @@
             pointer-events: none;
         }
     </style>
+    @include('student.partials.navigation-styles')
 </head>
 <body class="bg-light student-dashboard">
-    <nav class="navbar navbar-expand-lg navbar-dark student-navbar shadow-sm d-none" aria-hidden="true">
-        <div class="container student-navbar-inner">
-            <a class="navbar-brand fw-bold d-inline-flex align-items-center gap-2 min-w-0" href="{{ route('student.dashboard') }}">
-                @include('partials.brand-logo', ['size' => 46, 'class' => 'brand-logo-inline', 'alt' => ''])
-                <span class="student-navbar-copy d-flex flex-column min-w-0">
-                    <span class="student-navbar-title text-truncate">School Service Monitoring</span>
-                    <span class="student-navbar-subtitle text-truncate">Student Dashboard</span>
-                </span>
-            </a>
-
-            <div class="student-desktop-actions ms-auto d-none d-md-flex gap-2">
-                <a href="{{ route('notifications.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 student-interactive-control">Notifications</a>
-
-                <a href="{{ route('profile.edit') }}" class="btn btn-outline-light btn-sm rounded-pill px-3 student-interactive-control">Profile</a>
-
-                <a href="{{ route('privacy.agreement') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">Privacy</a>
-
-                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
-                    @csrf
-                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 text-success fw-semibold" data-submitting-text="Logging out...">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </nav>
-
-    <header class="student-mobile-header">
-        <div class="student-header-inner">
-        <div class="d-flex align-items-center gap-3 min-w-0">
-            <button
-                class="btn student-mobile-menu-toggle p-0"
-                type="button"
-                aria-controls="studentDashboardMobileMenu"
-                aria-expanded="false"
-                aria-label="Open student menu"
-                id="studentDashboardMobileMenuToggle"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
-                </svg>
-            </button>
-            @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
-            <div class="min-w-0">
-                <div class="student-mobile-title text-truncate">School Service</div>
-                <div class="student-mobile-subtitle text-truncate">Student Dashboard</div>
-            </div>
-        </div>
-        <a href="{{ route('profile.edit') }}" class="student-mobile-avatar" aria-label="Open profile">
-            {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
-        </a>
-        </div>
-    </header>
-
-    <div
-        class="offcanvas offcanvas-start student-menu-offcanvas"
-        tabindex="-1"
-        id="studentDashboardMobileMenu"
-        aria-labelledby="studentDashboardMobileMenuLabel"
-    >
-        <div class="offcanvas-header align-items-start">
-            <div class="student-menu-brand">
-                @include('partials.brand-logo', ['size' => 52, 'class' => 'student-menu-mark', 'alt' => ''])
-                <div>
-                    <h2 class="h5 fw-bold mb-1" id="studentDashboardMobileMenuLabel">School Service</h2>
-                    <div class="student-menu-muted small">Student Dashboard</div>
-                </div>
-            </div>
-            <button type="button" class="btn-close btn-close-white" aria-label="Close" id="studentDashboardMobileMenuClose"></button>
-        </div>
-
-        <div class="offcanvas-body d-flex flex-column pt-3">
-            @if ($student)
-                <div class="student-menu-account mb-3">
-                    <div class="fw-bold text-truncate">{{ $student->full_name }}</div>
-                    <div class="student-menu-muted small">
-                        Student
-                        @if ($student->status)
-                            - {{ \Illuminate\Support\Str::title($student->status) }}
-                        @endif
-                    </div>
-                </div>
-            @endif
-
-            <nav class="d-grid gap-2" aria-label="Student dashboard navigation">
-                <div class="student-menu-section-label">Dashboard</div>
-                <a href="#studentDashboardTop" class="student-menu-link">Overview</a>
-                @if ($student && $student->status === 'approved')
-                    <a href="#studentRequestStatusCardWrapper" class="student-menu-link">Today Status</a>
-                    @if ($selectedBus && $selectedBusHasRoute)
-                        <a href="#studentLiveTracking" class="student-menu-link">Live Bus Tracking</a>
-                    @endif
-                    <a href="#studentSchedules" class="student-menu-link">Schedules</a>
-                    <a href="#studentAnnouncements" class="student-menu-link">Announcements</a>
-                    <a href="#studentFeedback" class="student-menu-link">Feedback / Reports</a>
-                @endif
-
-                <div class="student-menu-section-label">Account</div>
-                <a href="{{ route('student.qr.index', $selectedBus ? ['bus_id' => $selectedBus->id] : []) }}" class="student-menu-link student-menu-action">My QR</a>
-                <a href="{{ route('notifications.index') }}" class="student-menu-link student-menu-action">Notifications</a>
-                <a href="{{ route('profile.edit') }}" class="student-menu-link student-menu-action">Profile</a>
-                <a href="{{ route('privacy.agreement') }}" class="student-menu-link">Privacy Notice & User Agreement</a>
-            </nav>
-
-            <div class="mt-3 pt-3">
-                <hr class="border-light opacity-25">
-                <form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">
-                    @csrf
-                    <button type="submit" class="student-menu-button" data-submitting-text="Logging out...">Log Out</button>
-                </form>
-            </div>
-        </div>
-    </div>
+    @include('student.partials.navigation', ['pageLabel' => 'Student Dashboard'])
 
     <main class="container py-5" id="studentDashboardTop">
         <div class="row justify-content-center">
@@ -1371,7 +1265,7 @@
                             </div>
                         @endif
 
-                        <div class="row g-4 mb-4">
+                        <div class="row g-4 mb-4" id="studentUpdates">
                             <div class="col-lg-6 order-1" id="studentSchedules">
                                 <div class="card student-card shadow-sm border-0 h-100">
                                     <div class="card-body p-4">
@@ -1470,78 +1364,18 @@
                             </div>
                         </div>
 
-                        <div class="row mt-4 g-4 align-items-start">
-                            <div class="col-12 col-lg-7" id="studentFeedback">
+                        <div class="row mt-4 g-4 align-items-start" id="studentFeedback">
+                            <div class="col-12 col-lg-7">
                                 <div class="card student-card student-feedback-card shadow-sm border-0 mb-4">
-                                    <div class="card-body p-4">
-                                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                                            <div>
-                                                <p class="text-uppercase text-success fw-semibold small mb-1">Feedback</p>
-                                                <h2 class="h5 fw-bold mb-0">Submit Feedback / Report</h2>
-                                            </div>
-                                            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">Max 2 per day</span>
+                                    <div class="card-body p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                                        <div>
+                                            <p class="text-uppercase text-success fw-semibold small mb-1">Feedback / Reports</p>
+                                            <h2 class="h5 fw-bold mb-2">Send and review your reports</h2>
+                                            <p class="text-muted mb-0">Use the focused page to submit feedback and follow your latest status updates.</p>
                                         </div>
-
-                                        <form action="{{ route('student.feedback.store') }}" method="POST" data-submit-guard="true">
-                                            @csrf
-
-                                            <div class="mb-3">
-                                                <label for="feedback_category" class="form-label">Category</label>
-                                                <select
-                                                    name="category"
-                                                    id="feedback_category"
-                                                    class="form-select form-select-sm @error('category') is-invalid @enderror"
-                                                    required
-                                                >
-                                                    <option value="">Select Category</option>
-                                                    <option value="bus_delay" {{ old('category') === 'bus_delay' ? 'selected' : '' }}>Bus Delay</option>
-                                                    <option value="driver_behavior" {{ old('category') === 'driver_behavior' ? 'selected' : '' }}>Driver Behavior</option>
-                                                    <option value="safety_concern" {{ old('category') === 'safety_concern' ? 'selected' : '' }}>Safety Concern</option>
-                                                    <option value="service_suggestion" {{ old('category') === 'service_suggestion' ? 'selected' : '' }}>Service Suggestion</option>
-                                                    <option value="other" {{ old('category') === 'other' ? 'selected' : '' }}>Other</option>
-                                                </select>
-                                                @error('category')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <div class="mb-3">
-                                                <label for="feedback_subject" class="form-label">Subject</label>
-                                                <input
-                                                    type="text"
-                                                    name="subject"
-                                                    id="feedback_subject"
-                                                    class="form-control form-control-sm @error('subject') is-invalid @enderror"
-                                                    value="{{ old('subject') }}"
-                                                    maxlength="255"
-                                                    placeholder="Short title"
-                                                    required
-                                                >
-                                                @error('subject')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <div class="mb-3">
-                                                <label for="feedback_message" class="form-label">Details</label>
-                                                <textarea
-                                                    name="message"
-                                                    id="feedback_message"
-                                                    rows="4"
-                                                    class="form-control form-control-sm @error('message') is-invalid @enderror"
-                                                    maxlength="3000"
-                                                    placeholder="Write your feedback or report details here..."
-                                                    required
-                                                >{{ old('message') }}</textarea>
-                                                @error('message')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <button type="submit" class="btn student-btn rounded-pill px-4 student-interactive-control">
-                                                Submit Feedback
-                                            </button>
-                                        </form>
+                                        <a href="{{ route('student.feedback.index') }}" class="btn student-btn rounded-pill px-4 student-interactive-control flex-shrink-0">
+                                            Open Feedback / Reports
+                                        </a>
                                     </div>
                                 </div>
                             </div>
@@ -3719,64 +3553,6 @@
             });
         </script>
     @endif
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const mobileMenuToggle = document.getElementById('studentDashboardMobileMenuToggle');
-            const mobileMenuClose = document.getElementById('studentDashboardMobileMenuClose');
-            const offcanvasElement = document.getElementById('studentDashboardMobileMenu');
-
-            if (!offcanvasElement || typeof bootstrap === 'undefined') {
-                return;
-            }
-
-            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(offcanvasElement);
-
-            const setMenuExpanded = function (isExpanded) {
-                if (mobileMenuToggle) {
-                    mobileMenuToggle.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
-                }
-            };
-
-            offcanvasElement.addEventListener('shown.bs.offcanvas', function () {
-                setMenuExpanded(true);
-            });
-
-            offcanvasElement.addEventListener('hidden.bs.offcanvas', function () {
-                setMenuExpanded(false);
-            });
-
-            if (mobileMenuToggle) {
-                mobileMenuToggle.addEventListener('click', function () {
-                    offcanvas.show();
-                });
-            }
-
-            if (mobileMenuClose) {
-                mobileMenuClose.addEventListener('click', function () {
-                    offcanvas.hide();
-                });
-            }
-
-            const registerStudentMobileNavigation = function () {
-                if (!window.registerDashboardMobileMenuNavigation) {
-                    return false;
-                }
-
-                window.registerDashboardMobileMenuNavigation({
-                    menuSelector: '#studentDashboardMobileMenu',
-                    linkSelector: '.student-menu-link[href^="#"]',
-                    headerSelector: '.student-mobile-header',
-                    topTarget: '#studentDashboardTop',
-                });
-
-                return true;
-            };
-
-            if (!registerStudentMobileNavigation()) {
-                window.addEventListener('load', registerStudentMobileNavigation, { once: true });
-            }
-        });
-    </script>
     @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')

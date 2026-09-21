@@ -5,7 +5,7 @@
         --review-green-soft: #e8f3ec;
         --review-line: #dce7e0;
         --review-muted: #64748b;
-        max-width: 1180px;
+        max-width: 1320px;
     }
 
     .registration-review-header,

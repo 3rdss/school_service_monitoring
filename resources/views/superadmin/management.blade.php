@@ -44,35 +44,41 @@
             width: 100%;
             max-width: 1320px;
             margin: 0 auto;
-            padding-right: .75rem;
-            padding-left: .75rem;
+            padding: 0;
         }
 
-        .owner-mobile-menu-toggle {
+        .owner-mobile-menu-toggle,
+        .owner-mobile-notification {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
             color: #ffffff;
             border: 0;
             background: transparent;
         }
 
         .owner-mobile-menu-toggle:hover,
-        .owner-mobile-menu-toggle:focus {
+        .owner-mobile-menu-toggle:focus-visible,
+        .owner-mobile-notification:hover,
+        .owner-mobile-notification:focus-visible {
             color: #ffffff;
-            background: transparent;
+            background: rgba(255,255,255,.14);
             box-shadow: none;
         }
 
         .owner-mobile-title {
+            font-size: 1.05rem;
             font-weight: 800;
             line-height: 1.1;
         }
 
         .owner-mobile-subtitle {
             color: rgba(255, 255, 255, .74);
-            font-size: .82rem;
+            font-size: .8rem;
             line-height: 1.1;
         }
 
@@ -108,6 +114,11 @@
             background: transparent;
         }
 
+        .owner-menu-offcanvas .offcanvas-body {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
         .owner-menu-brand {
             display: flex;
             align-items: center;
@@ -131,8 +142,8 @@
             align-items: center;
             justify-content: space-between;
             width: 100%;
-            min-height: 48px;
-            padding: .8rem 1rem;
+            min-height: 50px;
+            padding: .85rem 1rem;
             border: 0;
             border-radius: .75rem;
             color: #ffffff;
@@ -257,6 +268,8 @@
         .owner-archive-table td:last-child { width: 330px; text-align: right; }
         .owner-archive-table td:last-child .d-flex { justify-content: flex-end; }
 
+        .owner-archive-actions form { margin: 0; }
+
         @media (hover: hover) and (pointer: fine) {
             .owner-table tbody tr:hover { background: #fffdf5; }
         }
@@ -314,9 +327,47 @@
         }
 
         @media (max-width: 767.98px) {
+            body > main#ownerManagementTop { padding-top: 1.5rem !important; }
+            .owner-mobile-title { font-size: 0; }
+            .owner-mobile-title::after { content: "School Service"; font-size: .98rem; }
+            .owner-mobile-subtitle { font-size: .72rem; }
             .company-form-section { padding: 1rem !important; }
             .company-form-actions { display: grid; grid-template-columns: 1fr; }
             .company-form-actions .btn { min-height: 44px; }
+            .owner-archive-card { padding: 1rem !important; }
+            .owner-archive-table { min-width: 0; }
+            .owner-archive-table thead { display: none; }
+            .owner-archive-table,
+            .owner-archive-table tbody,
+            .owner-archive-table tr,
+            .owner-archive-table td { display: block; width: 100% !important; }
+            .owner-archive-table tr { padding: .35rem 1rem; border-bottom: 1px solid var(--owner-line); }
+            .owner-archive-table tbody tr:last-child { border-bottom: 0; }
+            .owner-archive-table td {
+                display: grid;
+                grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr);
+                gap: .75rem;
+                align-items: start;
+                padding: .65rem 0;
+                text-align: left !important;
+                white-space: normal;
+                border: 0;
+                overflow-wrap: anywhere;
+            }
+            .owner-archive-table td::before {
+                color: #475569;
+                content: attr(data-label);
+                font-size: .76rem;
+                font-weight: 800;
+                letter-spacing: .035em;
+                text-transform: uppercase;
+            }
+            .owner-archive-table .owner-empty-state { display: block; }
+            .owner-archive-table .owner-empty-state::before { content: none; }
+            .owner-archive-actions { display: grid !important; grid-template-columns: 1fr; width: 100%; }
+            .owner-archive-actions form,
+            .owner-archive-actions .btn { width: 100%; }
+            .owner-archive-actions .btn { min-height: 44px; }
             #ownerManagementTop,
             #createRecords,
             #ownerBarangayManagement,
@@ -355,24 +406,23 @@
             </button>
             @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
             <div class="min-w-0">
-                <div class="owner-mobile-title text-truncate">School Service</div>
+                <div class="owner-mobile-title text-truncate">School Service Monitoring</div>
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <a
+        <div class="d-flex align-items-center gap-2"><a href="{{ route('notifications.index') }}" class="owner-mobile-notification text-decoration-none" aria-label="Open notifications"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a><a
             href="{{ route('profile.edit') }}"
             class="owner-mobile-avatar"
             aria-label="Open profile settings"
             title="Profile settings"
         >
             {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
-        </a>
+        </a></div>
         </div>
     </header>
 
     <div
         class="offcanvas offcanvas-start owner-menu-offcanvas"
-        data-bs-scroll="true"
         tabindex="-1"
         id="ownerManagementMobileMenu"
         aria-labelledby="ownerManagementMobileMenuLabel"
@@ -401,6 +451,7 @@
                 <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link">Contact Requests</a>
 
                 <div class="owner-menu-section-label">Account</div>
+                <a href="{{ route('notifications.index') }}" class="owner-menu-link">Notifications</a>
                 <a href="{{ route('profile.edit') }}" class="owner-menu-link">Profile</a>
                 @if (Route::has('privacy.agreement'))
                     <a href="{{ route('privacy.agreement') }}" class="owner-menu-link">Privacy Notice & User Agreement</a>
@@ -427,6 +478,12 @@
         @if (session('error'))
             <div class="alert alert-danger">
                 {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div class="alert alert-warning">
+                {{ session('warning') }}
             </div>
         @endif
 
@@ -482,7 +539,7 @@
                 @if ($activePage === 'companies')
                 <div class="col-12" id="ownerBarangayManagement">
                     <div class="border rounded-4 p-3 p-md-4 h-100">
-                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" data-submit-guard="true" data-registration-form enctype="multipart/form-data" novalidate>
+                        <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" id="companyCreateForm" data-company-create-form data-submit-guard="true" data-registration-form enctype="multipart/form-data" novalidate>
                             @csrf
                             <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="company-basic-heading">
                                 <div class="company-form-section-kicker mb-1">Company details</div>
@@ -522,9 +579,31 @@
                             </section>
 
                             <div class="company-form-actions">
-                                <button type="submit" class="btn company-primary-action rounded-pill px-4" data-submitting-text="Creating Company...">Create Company</button>
+                                <button type="submit" class="btn company-primary-action rounded-pill px-4" id="companyCreateButton" data-submitting-text="Creating Company...">Create Company</button>
                             </div>
                         </form>
+
+                        @include('superadmin.partials.create-review-modal', [
+                            'marker' => 'company-review',
+                            'modalId' => 'companyCreateReviewModal',
+                            'titleId' => 'companyCreateReviewTitle',
+                            'descriptionId' => 'companyCreateReviewDescription',
+                            'title' => 'Review Company details',
+                            'description' => 'Confirm these details before creating the Company record.',
+                            'rows' => [
+                                ['label' => 'Company Name', 'id' => 'companyReviewName'],
+                                ['label' => 'Company Code', 'id' => 'companyReviewCode'],
+                                ['label' => 'Contact Number', 'id' => 'companyReviewContactNumber'],
+                                ['label' => 'Official Address', 'id' => 'companyReviewAddress'],
+                                ['label' => 'Business Permit Number', 'id' => 'companyReviewPermitNumber'],
+                                ['label' => 'Issuing LGU', 'id' => 'companyReviewPermitIssuer'],
+                                ['label' => 'Expiry Date', 'id' => 'companyReviewPermitExpiry'],
+                                ['label' => 'Private Document', 'id' => 'companyReviewPermitFilename'],
+                            ],
+                            'conditionalRow' => ['id' => 'companyReviewTestClassification', 'text' => 'Reviewer Test Company classification selected'],
+                            'backButtonId' => 'companyReviewBackButton',
+                            'confirmButtonId' => 'companyReviewConfirmButton',
+                        ])
                     </div>
                 </div>
                 @endif
@@ -532,7 +611,7 @@
                 @if ($activePage === 'admins')
                 <div class="col-12" id="ownerBarangayAdminManagement">
                     <div class="border rounded-4 p-3 p-md-4 h-100">
-                        <form method="POST" action="{{ route('superadmin.admins.store') }}" class="company-form-shell" data-submit-guard="true" data-registration-form novalidate>
+                        <form method="POST" action="{{ route('superadmin.admins.store') }}" class="company-form-shell" id="companyAdminCreateForm" data-company-admin-create-form data-submit-guard="true" data-registration-form novalidate>
                             @csrf
 
                             <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="admin-personal-heading">
@@ -675,9 +754,26 @@
                             </section>
 
                             <div class="company-form-actions">
-                                <button type="submit" class="btn company-primary-action rounded-pill px-4" data-submitting-text="Creating Company Admin...">Create Company Admin</button>
+                                <button type="submit" class="btn company-primary-action rounded-pill px-4" id="companyAdminCreateButton" data-submitting-text="Creating Company Admin...">Create Company Admin</button>
                             </div>
                         </form>
+
+                        @include('superadmin.partials.create-review-modal', [
+                            'marker' => 'company-admin-review',
+                            'modalId' => 'companyAdminCreateReviewModal',
+                            'titleId' => 'companyAdminCreateReviewTitle',
+                            'descriptionId' => 'companyAdminCreateReviewDescription',
+                            'title' => 'Review Company Admin details',
+                            'description' => 'Confirm these details before creating the Company Admin account.',
+                            'rows' => [
+                                ['label' => 'Full Name', 'id' => 'companyAdminReviewFullName'],
+                                ['label' => 'Email', 'id' => 'companyAdminReviewEmail'],
+                                ['label' => 'Assigned Company', 'id' => 'companyAdminReviewCompany'],
+                                ['label' => 'Contact Number', 'id' => 'companyAdminReviewContactNumber'],
+                            ],
+                            'backButtonId' => 'companyAdminReviewBackButton',
+                            'confirmButtonId' => 'companyAdminReviewConfirmButton',
+                        ])
                     </div>
                 </div>
                 @endif
@@ -756,10 +852,18 @@
                                             <form method="POST" action="{{ route('superadmin.barangays.destroy', $barangay->id) }}" data-submit-guard="true">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-danger btn-sm"
-                                                    onclick="return confirm('Archive this Company? You can restore it later.')">
+                                                <span class="d-none" data-confirm-record-name>{{ $barangay->name }}</span>
+                                                <button type="button" class="btn btn-danger btn-sm"
+                                                    data-destructive-confirmation
+                                                    data-confirm-title="Archive Company?"
+                                                    data-confirm-description="This Company will leave active records and move to Archives, where it may be restored. Archiving is blocked while linked Company Admin accounts remain."
+                                                    data-confirm-record-label="Company"
+                                                    data-confirm-label="Archive Company"
+                                                    data-confirm-submitting-text="Archiving..."
+                                                    data-confirm-variant="warning">
                                                     Archive
                                                 </button>
+                                                <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Archiving..." tabindex="-1" aria-hidden="true">Archive Company</button>
                                             </form>
                                         </div>
                                     </td>
@@ -819,10 +923,18 @@
                                             <form method="POST" action="{{ route('superadmin.admins.destroy', $admin->id) }}" data-submit-guard="true">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-danger btn-sm"
-                                                    onclick="return confirm('Archive this admin? You can restore it later.')">
+                                                <span class="d-none" data-confirm-record-name>{{ $admin->formal_name }}</span>
+                                                <button type="button" class="btn btn-danger btn-sm"
+                                                    data-destructive-confirmation
+                                                    data-confirm-title="Archive Company Admin?"
+                                                    data-confirm-description="This Company Admin will leave active records and move to Archives, where the record may be restored. Existing access tokens are revoked after a successful archive."
+                                                    data-confirm-record-label="Company Admin"
+                                                    data-confirm-label="Archive Company Admin"
+                                                    data-confirm-submitting-text="Archiving..."
+                                                    data-confirm-variant="warning">
                                                     Archive
                                                 </button>
+                                                <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Archiving..." tabindex="-1" aria-hidden="true">Archive Company Admin</button>
                                             </form>
                                         </div>
                                     </td>
@@ -850,7 +962,7 @@
 
             <div class="row g-4">
                 <div class="col-12">
-                    <div class="border rounded-4 p-4 h-100">
+                    <div class="border rounded-4 p-4 h-100 owner-archive-card">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
                             <h3 class="h5 fw-bold mb-0">Archived Companies</h3>
                             <span class="badge text-bg-light border">{{ $deletedBarangays->count() }} records</span>
@@ -869,17 +981,17 @@
                                 <tbody>
                                     @forelse ($deletedBarangays as $barangay)
                                         <tr>
-                                            <td>{{ $barangay->id }}</td>
-                                            <td class="fw-semibold">{{ $barangay->name }}</td>
-                                            <td>
+                                            <td data-label="ID">{{ $barangay->id }}</td>
+                                            <td data-label="Company" class="fw-semibold">{{ $barangay->name }}</td>
+                                            <td data-label="Business Permit">
                                                 @if ($barangay->business_permit_document)
                                                     <a href="{{ route('files.company-business-permit', $barangay->id) }}" class="btn btn-outline-primary btn-sm">View Permit</a>
                                                 @else
                                                     <span class="text-muted">No document</span>
                                                 @endif
                                             </td>
-                                            <td class="owner-table-actions">
-                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <td data-label="Actions" class="owner-table-actions">
+                                                <div class="d-flex flex-wrap align-items-center gap-2 owner-archive-actions">
                                                     <form method="POST" action="{{ route('superadmin.barangays.restore', $barangay->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
@@ -890,10 +1002,17 @@
                                                     <form method="POST" action="{{ route('superadmin.barangays.forceDelete', $barangay->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn btn-danger btn-sm"
-                                                            onclick="return confirm('Are you sure you want to permanently delete this Company? This cannot be undone.')">
+                                                        <span class="d-none" data-confirm-record-name>{{ $barangay->name }}</span>
+                                                        <button type="button" class="btn btn-danger btn-sm"
+                                                            data-destructive-confirmation
+                                                            data-confirm-title="Permanently delete Company?"
+                                                            data-confirm-description="This permanently removes the archived Company record and its stored Business Permit document, if present. This action cannot be undone."
+                                                            data-confirm-record-label="Archived Company"
+                                                            data-confirm-label="Delete Permanently"
+                                                            data-confirm-submitting-text="Deleting...">
                                                             Permanently Delete
                                                         </button>
+                                                        <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Deleting..." tabindex="-1" aria-hidden="true">Delete Company Permanently</button>
                                                     </form>
                                                 </div>
                                             </td>
@@ -910,7 +1029,7 @@
                 </div>
 
                 <div class="col-12">
-                    <div class="border rounded-4 p-4 h-100">
+                    <div class="border rounded-4 p-4 h-100 owner-archive-card">
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
                             <h3 class="h5 fw-bold mb-0">Archived Company Admins</h3>
                             <span class="badge text-bg-light border">{{ $deletedAdmins->count() }} records</span>
@@ -929,11 +1048,11 @@
                                 <tbody>
                                     @forelse ($deletedAdmins as $admin)
                                         <tr>
-                                            <td>{{ $admin->id }}</td>
-                                            <td class="fw-semibold">{{ $admin->formal_name }}</td>
-                                            <td>{{ $admin->email }}</td>
-                                            <td class="owner-table-actions">
-                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <td data-label="ID">{{ $admin->id }}</td>
+                                            <td data-label="Name" class="fw-semibold">{{ $admin->formal_name }}</td>
+                                            <td data-label="Email">{{ $admin->email }}</td>
+                                            <td data-label="Actions" class="owner-table-actions">
+                                                <div class="d-flex flex-wrap align-items-center gap-2 owner-archive-actions">
                                                     <form method="POST" action="{{ route('superadmin.admins.restore', $admin->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         <button type="submit" class="btn btn-primary btn-sm">
@@ -944,10 +1063,17 @@
                                                     <form method="POST" action="{{ route('superadmin.admins.forceDelete', $admin->id) }}" data-submit-guard="true">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn btn-danger btn-sm"
-                                                            onclick="return confirm('Are you sure you want to permanently delete this admin? This cannot be undone.')">
+                                                        <span class="d-none" data-confirm-record-name>{{ $admin->formal_name }}</span>
+                                                        <button type="button" class="btn btn-danger btn-sm"
+                                                            data-destructive-confirmation
+                                                            data-confirm-title="Permanently delete Company Admin?"
+                                                            data-confirm-description="This permanently removes the archived Company Admin account record. Existing access tokens are revoked. This action cannot be undone."
+                                                            data-confirm-record-label="Archived Company Admin"
+                                                            data-confirm-label="Delete Permanently"
+                                                            data-confirm-submitting-text="Deleting...">
                                                             Permanently Delete
                                                         </button>
+                                                        <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Deleting..." tabindex="-1" aria-hidden="true">Delete Company Admin Permanently</button>
                                                     </form>
                                                 </div>
                                             </td>
@@ -1109,10 +1235,153 @@
                     button.classList.toggle('is-visible', showPassword);
                 });
             });
+
+            function registerCreateReview(options) {
+                const form = document.querySelector(options.formSelector);
+                const modalElement = document.getElementById(options.modalId);
+
+                if (!form || !modalElement || !window.bootstrap?.Modal) {
+                    return;
+                }
+
+                const reviewModal = window.bootstrap.Modal.getOrCreateInstance(modalElement);
+                const createButton = document.getElementById(options.createButtonId);
+                const confirmButton = document.getElementById(options.confirmButtonId);
+                const backButton = document.getElementById(options.backButtonId);
+                const closeButton = modalElement.querySelector('[data-create-review-close]');
+                let confirmationInProgress = false;
+
+                modalElement.addEventListener('show.bs.modal', function () {
+                    document.documentElement.classList.add('create-review-modal-open');
+                });
+
+                modalElement.addEventListener('hide.bs.modal', function (event) {
+                    if (confirmationInProgress) {
+                        event.preventDefault();
+                    }
+                });
+
+                function normalizedValue(fieldName) {
+                    return form.elements.namedItem(fieldName)?.value.trim().replace(/\s+/g, ' ') || '';
+                }
+
+                function setReviewText(elementId, value) {
+                    const output = document.getElementById(elementId);
+
+                    if (output) {
+                        output.textContent = value;
+                    }
+                }
+
+                form.addEventListener('submit', function (event) {
+                    if (event.defaultPrevented || form.dataset.reviewConfirmed === 'true') {
+                        return;
+                    }
+
+                    if (!form.checkValidity()) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    options.populate({ form, normalizedValue, setReviewText });
+                    reviewModal.show();
+                });
+
+                confirmButton?.addEventListener('click', function () {
+                    if (confirmationInProgress || form.dataset.submitting === 'true') {
+                        return;
+                    }
+
+                    confirmationInProgress = true;
+                    form.dataset.reviewConfirmed = 'true';
+                    confirmButton.disabled = true;
+                    confirmButton.setAttribute('aria-disabled', 'true');
+                    backButton?.setAttribute('disabled', 'disabled');
+                    closeButton?.setAttribute('disabled', 'disabled');
+                    closeButton?.setAttribute('aria-disabled', 'true');
+                    form.requestSubmit(createButton || undefined);
+                });
+
+                modalElement.addEventListener('hidden.bs.modal', function () {
+                    document.documentElement.classList.remove('create-review-modal-open');
+
+                    if (form.dataset.submitting !== 'true') {
+                        confirmationInProgress = false;
+                        delete form.dataset.reviewConfirmed;
+                        confirmButton?.removeAttribute('disabled');
+                        confirmButton?.removeAttribute('aria-disabled');
+                        backButton?.removeAttribute('disabled');
+                        closeButton?.removeAttribute('disabled');
+                        closeButton?.removeAttribute('aria-disabled');
+                    }
+                });
+            }
+
+            registerCreateReview({
+                formSelector: '[data-company-admin-create-form]',
+                modalId: 'companyAdminCreateReviewModal',
+                createButtonId: 'companyAdminCreateButton',
+                confirmButtonId: 'companyAdminReviewConfirmButton',
+                backButtonId: 'companyAdminReviewBackButton',
+                populate: ({ form, normalizedValue, setReviewText }) => {
+                    const fullName = [
+                        normalizedValue('first_name'),
+                        normalizedValue('middle_name'),
+                        normalizedValue('last_name'),
+                        normalizedValue('suffix'),
+                    ].filter(Boolean).join(' ');
+                    const companySelect = form.elements.namedItem('barangay_id');
+                    const assignedCompany = companySelect?.selectedOptions?.[0]?.textContent.trim() || '';
+
+                    setReviewText('companyAdminReviewFullName', fullName);
+                    setReviewText('companyAdminReviewEmail', normalizedValue('email'));
+                    setReviewText('companyAdminReviewCompany', assignedCompany);
+                    setReviewText('companyAdminReviewContactNumber', normalizedValue('contact_number') || 'Not provided');
+                },
+            });
+
+            registerCreateReview({
+                formSelector: '[data-company-create-form]',
+                modalId: 'companyCreateReviewModal',
+                createButtonId: 'companyCreateButton',
+                confirmButtonId: 'companyReviewConfirmButton',
+                backButtonId: 'companyReviewBackButton',
+                populate: ({ form, normalizedValue, setReviewText }) => {
+                    const selectedText = (fieldName) => {
+                        const select = form.elements.namedItem(fieldName);
+                        return select?.selectedOptions?.[0]?.textContent.trim() || '';
+                    };
+                    const address = [
+                        selectedText('psgc_barangay_code'),
+                        selectedText('psgc_city_municipality_code'),
+                        normalizedValue('psgc_province_code') ? selectedText('psgc_province_code') : '',
+                        selectedText('psgc_region_code'),
+                    ].filter(Boolean).join(', ');
+                    const expiryValue = normalizedValue('business_permit_expiry_date');
+                    const expiryDate = expiryValue
+                        ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(`${expiryValue}T00:00:00`))
+                        : '';
+                    const permitFile = form.elements.namedItem('business_permit_document')?.files?.[0];
+
+                    setReviewText('companyReviewName', normalizedValue('name'));
+                    setReviewText('companyReviewCode', normalizedValue('code') || 'Not provided');
+                    setReviewText('companyReviewContactNumber', normalizedValue('contact_number') || 'Not provided');
+                    setReviewText('companyReviewAddress', address);
+                    setReviewText('companyReviewPermitNumber', normalizedValue('business_permit_number'));
+                    setReviewText('companyReviewPermitIssuer', normalizedValue('business_permit_issuing_lgu'));
+                    setReviewText('companyReviewPermitExpiry', expiryDate);
+                    setReviewText('companyReviewPermitFilename', permitFile?.name || 'No file selected');
+                    document.getElementById('companyReviewTestClassification')?.classList.toggle(
+                        'd-none',
+                        !form.elements.namedItem('is_test')?.checked
+                    );
+                },
+            });
         });
     </script>
 
     @include('partials.registration-client-validation')
+    @include('partials.destructive-confirmation-modal')
     @include('partials.submit-guard')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')

@@ -308,6 +308,11 @@ it('shows only unarchived contact requests in the normal inbox', function () {
         ->get(route('superadmin.contact-requests.index'))
         ->assertOk()
         ->assertSee('Active Request')
+        ->assertSee('action="'.route('superadmin.contact-requests.archive', $active).'"', false)
+        ->assertSee('Archive Contact Request?')
+        ->assertSee('move to Archived Contact Requests and may be restored later')
+        ->assertSee('data-confirm-label="Archive Request"', false)
+        ->assertDontSee('onsubmit="return confirm(', false)
         ->assertDontSee('Archived Request');
 
     expect($active->archived_at)->toBeNull()
@@ -329,7 +334,10 @@ it('shows only archived contact requests in the archived page', function () {
         ->assertOk()
         ->assertSee('Archived Page Request')
         ->assertSee('Delete Permanently')
-        ->assertSee('Delete this archived contact request permanently? This cannot be undone.', false)
+        ->assertSee('Permanently delete Contact Request?')
+        ->assertSee('This permanently deletes the archived Contact Request. This action cannot be undone.')
+        ->assertSee('data-confirm-label="Delete Permanently"', false)
+        ->assertDontSee('onsubmit="return confirm(', false)
         ->assertDontSee('Active Page Request');
 });
 

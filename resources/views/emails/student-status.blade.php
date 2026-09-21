@@ -18,12 +18,10 @@ Student Registration Status Update
     <p>Hello {{ $student->full_name }},</p>
     <p>
         Your student registration has been approved and your account is now active.
-        You may now sign in and use the available School Service Monitoring features.
+        You may now log in and use the available School Service Monitoring features.
     </p>
 
-    <div class="email-btn-wrap">
-        <a href="{{ route('login') }}" class="email-btn">Log In to Your Account</a>
-    </div>
+    @include('emails.partials.sign-in-action', ['signInUrl' => route('login'), 'buttonLabel' => 'Log In to Your Account'])
 
 @elseif ($statusText === 'rejected')
 
@@ -55,9 +53,7 @@ Student Registration Status Update
     <p>Hello {{ $student->full_name }},</p>
     <p>Your student account has been reactivated. You may log in and use the available transport features again.</p>
 
-    <div class="email-btn-wrap">
-        <a href="{{ route('login') }}" class="email-btn">Log In to Your Account</a>
-    </div>
+    @include('emails.partials.sign-in-action', ['signInUrl' => route('login'), 'buttonLabel' => 'Log In to Your Account'])
 
 @else
 

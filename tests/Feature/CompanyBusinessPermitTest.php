@@ -62,6 +62,57 @@ it('marks core Business Permit fields as required on Company creation', function
         ]);
 });
 
+it('renders a progressive Company final-review modal with filename-only permit disclosure', function () {
+    $response = $this->actingAs(permitUser('super_admin'))
+        ->get(route('superadmin.management.companies'))
+        ->assertOk()
+        ->assertSee('id="companyCreateForm"', false)
+        ->assertSee('action="'.route('superadmin.barangays.store').'"', false)
+        ->assertSee('id="companyCreateReviewModal"', false)
+        ->assertSee('Review Company details')
+        ->assertSee('Company Name')
+        ->assertSee('Company Code')
+        ->assertSee('Official Address')
+        ->assertSee('Business Permit Number')
+        ->assertSee('Issuing LGU')
+        ->assertSee('Expiry Date')
+        ->assertSee('Private Document')
+        ->assertSee('Reviewer Test Company classification selected')
+        ->assertSee('Back to Edit')
+        ->assertSee('Confirm &amp; Create', false)
+        ->assertSee('modal-dialog-scrollable', false)
+        ->assertSee('max-width: 640px', false)
+        ->assertSee('html.create-review-modal-open', false)
+        ->assertSee("classList.add('create-review-modal-open')", false)
+        ->assertSee("classList.remove('create-review-modal-open')", false)
+        ->assertSee('form.checkValidity()', false)
+        ->assertSee('event.defaultPrevented', false)
+        ->assertSee('form.requestSubmit(createButton || undefined)', false)
+        ->assertSee('data-create-review-close', false)
+        ->assertSee("closeButton?.setAttribute('disabled', 'disabled')", false)
+        ->assertSee("form.dataset.reviewConfirmed = 'true'", false);
+
+    $html = $response->getContent();
+    $modalStart = strpos($html, '<!-- company-review:start -->');
+    $modalEnd = strpos($html, '<!-- company-review:end -->', $modalStart);
+    $modalHtml = substr($html, $modalStart, $modalEnd - $modalStart);
+    $scriptStart = strpos($html, "formSelector: '[data-company-create-form]'");
+    $scriptHtml = substr($html, $scriptStart);
+
+    expect($modalStart)->not->toBeFalse()
+        ->and($modalEnd)->not->toBeFalse()
+        ->and($modalHtml)->not->toContain('temporary')
+        ->and($modalHtml)->not->toContain('storage/')
+        ->and($modalHtml)->not->toContain('mime')
+        ->and($scriptHtml)->toContain("selectedText('psgc_barangay_code')")
+        ->and($scriptHtml)->toContain("selectedText('psgc_city_municipality_code')")
+        ->and($scriptHtml)->toContain("selectedText('psgc_region_code')")
+        ->and($scriptHtml)->toContain("form.elements.namedItem('business_permit_document')?.files?.[0]")
+        ->and($scriptHtml)->toContain("permitFile?.name")
+        ->and($scriptHtml)->not->toContain('permitFile?.path')
+        ->and($scriptHtml)->not->toContain("elements.namedItem('business_permit_document')?.value");
+});
+
 it('keeps historical Companies compatible without a Business Permit', function () {
     $company = Barangay::create(['name' => 'Historical Company', 'is_active' => true]);
 
@@ -223,6 +274,35 @@ it('preserves the permit on archive and removes its exact file after permanent d
     $company->fresh()->delete();
     $this->actingAs($owner)->delete(route('superadmin.barangays.forceDelete', $company->id))->assertSessionHasNoErrors();
     Storage::disk('local')->assertMissing('company_business_permits/lifecycle.pdf');
+});
+
+it('renders distinct shared confirmations for Company archive and permanent deletion', function () {
+    $owner = permitUser('super_admin');
+    $activeCompany = Barangay::create([
+        'name' => '<script>alert("company")</script>',
+        'is_active' => true,
+    ]);
+    $archivedCompany = permitCompany();
+    $archivedCompany->delete();
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertOk()
+        ->assertSee('action="'.route('superadmin.barangays.destroy', $activeCompany).'"', false)
+        ->assertSee('Archive Company?')
+        ->assertSee('Archiving is blocked while linked Company Admin accounts remain.')
+        ->assertSee('data-confirm-label="Archive Company"', false)
+        ->assertSee('&lt;script&gt;alert(&quot;company&quot;)&lt;/script&gt;', false)
+        ->assertDontSee('onclick="return confirm(', false);
+
+    $this->actingAs($owner)->get(route('superadmin.management.archives'))
+        ->assertOk()
+        ->assertSee('action="'.route('superadmin.barangays.forceDelete', $archivedCompany->id).'"', false)
+        ->assertSee('data-label="Company"', false)
+        ->assertSee('owner-archive-actions', false)
+        ->assertSee('Permanently delete Company?')
+        ->assertSee('stored Business Permit document, if present')
+        ->assertSee('data-confirm-label="Delete Permanently"', false)
+        ->assertDontSee('onclick="return confirm(', false);
 });
 
 function permitUser(string $role, ?int $companyId = null): User

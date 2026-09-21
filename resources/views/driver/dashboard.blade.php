@@ -101,7 +101,7 @@ body > main.py-4 {
 }
 
 .driver-desktop-header-inner {
-    max-width: 1180px;
+    max-width: 1320px;
     min-height: 56px;
 }
 
@@ -185,8 +185,8 @@ body > main.py-4 {
         align-items: center;
         justify-content: space-between;
         width: 100%;
-        min-height: 42px;
-        padding: 10px 12px;
+        min-height: 50px;
+        padding: .85rem 1rem;
         border: 0;
         border-radius: 8px;
         color: rgba(255, 255, 255, .88);
@@ -194,7 +194,7 @@ body > main.py-4 {
         text-align: left;
         text-decoration: none;
         font-weight: 700;
-        font-size: .92rem;
+        font-size: 1rem;
     }
 
     .driver-nav-link:hover,
@@ -552,12 +552,13 @@ body > main.py-4 {
 
     @media (min-width: 1200px) {
         .driver-desktop-header {
-            display: block;
+            display: none;
         }
 
         .driver-dashboard-shell {
             display: block;
-            min-height: calc(100vh - 56px);
+            min-height: 100vh;
+            padding-top: 64px;
         }
 
         .driver-sidebar {
@@ -566,7 +567,7 @@ body > main.py-4 {
 
         .driver-dashboard-main {
             width: 100%;
-            max-width: 1180px;
+            max-width: 1320px;
             margin: 0 auto;
             padding: 2rem .75rem 2.5rem;
             gap: 1.25rem;
@@ -578,7 +579,7 @@ body > main.py-4 {
     }
 
     .driver-mobile-header {
-        display: none;
+        display: flex;
         position: fixed;
         top: 0;
         left: 0;
@@ -587,9 +588,32 @@ body > main.py-4 {
         background: #075c36; /* Direct color fallback */
         background: var(--driver-green);
         color: #fff;
-        padding: 12px 16px;
+        height: 73px;
+        padding: 0 1rem;
         box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        align-items: center;
+        justify-content: space-between;
     }
+
+    .driver-header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 0;
+    }
+
+    .driver-header-avatar {
+        width:40px;
+        height:40px;
+        flex:0 0 40px;
+        font-size:1rem;
+    }
+
+    .driver-header-avatar:hover,
+    .driver-header-avatar:focus-visible { color:#013d25; transform:translateY(-1px); box-shadow:0 0 0 .25rem rgba(244,197,66,.3); }
 
     @media (max-width: 1199.98px) {
         .driver-dashboard-shell {
@@ -600,12 +624,6 @@ body > main.py-4 {
 
         .driver-sidebar {
             display: none !important;
-        }
-
-        .driver-mobile-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
         }
 
             .driver-dashboard-main {
@@ -745,8 +763,8 @@ body > main.py-4 {
 
             #driverMobileSidebar .driver-nav-link,
             #driverMobileSidebar .driver-nav-button {
-                min-height: 48px;
-                padding: .8rem 1rem;
+                min-height: 50px;
+                padding: .85rem 1rem;
                 font-size: 1rem;
                 font-weight: 600;
                 line-height: 1.35;
@@ -854,21 +872,25 @@ body > main.py-4 {
         }
     }
 </style>
+@include('driver.partials.navigation-styles')
 
 <!-- Mobile Header -->
 <header class="driver-mobile-header">
-    <div class="d-flex align-items-center gap-3 min-w-0">
-        <button class="btn btn-link text-white p-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#driverMobileSidebar" aria-controls="driverMobileSidebar">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-list" viewBox="0 0 16 16">
+    <div class="driver-header-inner">
+    <div class="driver-role-brand">
+        <button class="driver-role-menu-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#driverMobileSidebar" aria-controls="driverMobileSidebar" aria-label="Open driver menu">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-list" viewBox="0 0 16 16" aria-hidden="true">
                 <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/>
             </svg>
         </button>
         @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
-        <span class="fw-bold fs-5 text-truncate">School Service</span>
+        <div class="min-w-0"><div class="driver-role-title text-truncate">School Service Monitoring</div><div class="driver-role-subtitle text-truncate">Driver Dashboard</div></div>
     </div>
-    <a href="{{ route('profile.edit') }}" class="driver-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;" aria-label="Open profile">
-        {{ mb_strtoupper(mb_substr(auth()->user()->display_name, 0, 1)) }}
-    </a>
+    <div class="driver-role-actions">
+        <a href="{{ route('notifications.index') }}" class="driver-role-notification" aria-label="Open notifications" title="Notifications"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a>
+        <a href="{{ route('profile.edit') }}" class="driver-role-avatar" aria-label="Open profile">{{ mb_strtoupper(mb_substr(auth()->user()->display_name, 0, 1)) }}</a>
+    </div>
+    </div>
 </header>
 
 <!-- Desktop Header -->
@@ -956,7 +978,7 @@ body > main.py-4 {
     </aside>
 
     <!-- Mobile Offcanvas Sidebar -->
-    <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="driverMobileSidebar" aria-labelledby="driverMobileSidebarLabel" style="width: 280px; background: linear-gradient(180deg, var(--driver-green), var(--driver-green-dark)) !important;">
+    <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="driverMobileSidebar" aria-labelledby="driverMobileSidebarLabel" style="width: 300px; background: linear-gradient(180deg, var(--driver-green), var(--driver-green-dark)) !important;">
         <div class="offcanvas-header">
             <div class="driver-brand mb-0 pb-0">
                 @include('partials.brand-logo', ['size' => 52, 'class' => 'driver-brand-mark', 'alt' => ''])
@@ -979,9 +1001,10 @@ body > main.py-4 {
                 </a>
                 <a href="#driverQrPanel" class="driver-nav-link">QR Scanner</a>
                 <a href="#driverNonQrBoardingPanel" class="driver-nav-link">Non-QR Fallback</a>
-                <a href="#driverBoardingLogsPanel" class="driver-nav-link">Boarding Logs</a>
-                <a href="#driverSchedulesPanel" class="driver-nav-link">Schedules</a>
-                <a href="#driverAnnouncementsPanel" class="driver-nav-link">Announcements</a>
+                <a href="{{ route('driver.boarding-history.index') }}" class="driver-nav-link">Boarding History</a>
+                <a href="#driverUpdatesPanels" class="driver-nav-link d-none d-lg-flex">Schedules &amp; Announcements</a>
+                <a href="#driverSchedulesPanel" class="driver-nav-link d-flex d-lg-none">Schedules</a>
+                <a href="#driverAnnouncementsPanel" class="driver-nav-link d-flex d-lg-none">Announcements</a>
 
                 <div class="driver-nav-section-label">Account</div>
                 <a href="{{ route('notifications.index') }}" class="driver-nav-link">Notifications</a>
@@ -1822,12 +1845,14 @@ body > main.py-4 {
         </div>
     </div>
 
-    <div class="card shadow-sm mb-4 driver-boarding-panel" id="driverBoardingLogsPanel">
+    @php($dashboardBoardingLogs = collect())
+    <div class="d-none" aria-hidden="true">
+    <div class="card shadow-sm mb-4" id="driverBoardingLogsPanel">
         <div class="card-header bg-white">
             <strong>Recent Boarding Logs</strong>
         </div>
         <div class="card-body">
-            @if ($recentBoardingLogs->isEmpty())
+            @if ($dashboardBoardingLogs->isEmpty())
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle mb-0">
                         <thead class="table-light">
@@ -1861,7 +1886,7 @@ body > main.py-4 {
                             </tr>
                         </thead>
                         <tbody id="recentBoardingLogsTableBody">
-                            @foreach ($recentBoardingLogs as $log)
+                            @foreach ($dashboardBoardingLogs as $log)
                                 <tr>
                                     <td data-label="ID">{{ $log->id }}</td>
                                     <td data-label="Student">{{ $log->student?->full_name ?? '—' }}</td>
@@ -1875,6 +1900,21 @@ body > main.py-4 {
                     </table>
                 </div>
             @endif
+        </div>
+    </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4 driver-boarding-panel">
+        <div class="card-body p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div>
+                <div class="text-uppercase fw-bold small text-success mb-1">Boarding records</div>
+                <h2 class="h5 fw-bold mb-1">Boarding History</h2>
+                <p class="text-muted mb-0">
+                    {{ $recentBoardingLogs->isEmpty() ? 'No boarding records yet.' : $recentBoardingLogs->count().' recent '.\Illuminate\Support\Str::plural('record', $recentBoardingLogs->count()).' available.' }}
+                </p>
+            </div>
+            <a href="{{ route('driver.boarding-history.index') }}" class="btn btn-outline-success flex-shrink-0">View Boarding History</a>
         </div>
     </div>
 

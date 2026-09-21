@@ -90,35 +90,41 @@
             width: 100%;
             max-width: 1320px;
             margin: 0 auto;
-            padding-right: .75rem;
-            padding-left: .75rem;
+            padding: 0;
         }
 
-        .owner-mobile-menu-toggle {
+        .owner-mobile-menu-toggle,
+        .owner-mobile-notification {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 50%;
             color: #ffffff;
             border: 0;
             background: transparent;
         }
 
         .owner-mobile-menu-toggle:hover,
-        .owner-mobile-menu-toggle:focus {
+        .owner-mobile-menu-toggle:focus-visible,
+        .owner-mobile-notification:hover,
+        .owner-mobile-notification:focus-visible {
             color: #ffffff;
-            background: transparent;
+            background: rgba(255, 255, 255, .14);
             box-shadow: none;
         }
 
         .owner-mobile-title {
+            font-size: 1.05rem;
             font-weight: 800;
             line-height: 1.1;
         }
 
         .owner-mobile-subtitle {
             color: rgba(255, 255, 255, .74);
-            font-size: .82rem;
+            font-size: .8rem;
             line-height: 1.1;
         }
 
@@ -178,8 +184,8 @@
             align-items: center;
             justify-content: space-between;
             width: 100%;
-            min-height: 48px;
-            padding: .8rem 1rem;
+            min-height: 50px;
+            padding: .85rem 1rem;
             border: 0;
             border-radius: .75rem;
             color: #ffffff;
@@ -374,9 +380,13 @@
             }
 
             body > .container.py-5 {
-                padding-top: 5rem !important;
+                padding-top: 1.5rem !important;
                 padding-bottom: max(4rem, 14vh) !important;
             }
+
+            .owner-mobile-title { font-size: 0; }
+            .owner-mobile-title::after { content: "School Service"; font-size: .98rem; }
+            .owner-mobile-subtitle { font-size: .72rem; }
 
             .owner-panel {
                 border-radius: 14px;
@@ -553,19 +563,18 @@
             </button>
             @include('partials.brand-logo', ['size' => 36, 'class' => 'flex-shrink-0', 'alt' => ''])
             <div class="min-w-0">
-                <div class="owner-mobile-title text-truncate">School Service</div>
+                <div class="owner-mobile-title text-truncate">School Service Monitoring</div>
                 <div class="owner-mobile-subtitle text-truncate">Super Admin</div>
             </div>
         </div>
-        <a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open profile settings" title="Profile settings">
+        <div class="d-flex align-items-center gap-2"><a href="{{ route('notifications.index') }}" class="owner-mobile-notification text-decoration-none" aria-label="Open notifications"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a><a href="{{ route('profile.edit') }}" class="owner-mobile-avatar" aria-label="Open profile settings" title="Profile settings">
             {{ mb_strtoupper(mb_substr(auth()->user()->display_name ?? 'S', 0, 1)) }}
-        </a>
+        </a></div>
         </div>
     </header>
 
     <div
         class="offcanvas offcanvas-start owner-menu-offcanvas"
-        data-bs-scroll="true"
         tabindex="-1"
         id="ownerMobileMenu"
         aria-labelledby="ownerMobileMenuLabel"
@@ -590,8 +599,10 @@
                 <a href="#ownerBarangayOverview" class="owner-menu-link">Company Overview</a>
 
                 <div class="owner-menu-section-label">Modules</div>
-                <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link active">Dashboard</a>
-                <a href="{{ route('superadmin.management') }}" class="owner-menu-link">Management</a>
+                <a href="{{ route('superadmin.management.companies') }}" class="owner-menu-link">Companies</a>
+                <a href="{{ route('superadmin.management.admins') }}" class="owner-menu-link">Company Admins</a>
+                <a href="{{ route('superadmin.management.archives') }}" class="owner-menu-link">Archives</a>
+                <a href="{{ route('superadmin.management.maintenance') }}" class="owner-menu-link">Maintenance</a>
                 <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link">
                     <span>Contact Requests</span>
                     @if (($unreadContactRequests ?? 0) > 0)
