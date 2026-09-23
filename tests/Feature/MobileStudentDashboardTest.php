@@ -101,6 +101,7 @@ it('returns approved student dashboard summary data', function () {
         'capacity' => 20,
     ]);
     mobileStudentDashboardDriverId($barangay->id, $bus->id);
+    $student->update(['selected_bus_id' => $bus->id]);
     $pickupPoint = PickupPoint::create([
         'barangay_id' => $barangay->id,
         'route_model_id' => $route->id,
@@ -153,8 +154,11 @@ it('returns approved student dashboard summary data', function () {
         ->assertJsonPath('student.id', $student->id)
         ->assertJsonPath('student.full_name', 'Mobile Dashboard Student')
         ->assertJsonPath('dashboard.can_use_actions', true)
+        ->assertJsonPath('dashboard.can_submit_waiting_actions', false)
+        ->assertJsonPath('dashboard.waiting_actions_message', "Wait Request and I'm Here are available only while the selected Bus has an active trip.")
         ->assertJsonPath('dashboard.current_status', 'Wait Request Active')
         ->assertJsonPath('available_buses.0.id', $bus->id)
+        ->assertJsonPath('available_buses.0.has_active_trip', false)
         ->assertJsonPath('available_buses.0.route.route_name', 'API Route')
         ->assertJsonPath('available_buses.0.driver.full_name', 'Mobile Dashboard Driver')
         ->assertJsonPath('visible_schedules.0.id', $schedule->id)
@@ -348,6 +352,7 @@ it('returns current-trip closed cannot-wait state when it belongs to an active t
         'started_at' => now()->subMinutes(10),
         'ended_at' => null,
     ]);
+    $student->update(['selected_bus_id' => $bus->id]);
 
     $waitingState = StudentWaitingState::create([
         'barangay_id' => $barangay->id,
@@ -367,6 +372,8 @@ it('returns current-trip closed cannot-wait state when it belongs to an active t
     $this->withToken($token)
         ->getJson('/api/mobile/student/dashboard')
         ->assertOk()
+        ->assertJsonPath('dashboard.can_submit_waiting_actions', true)
+        ->assertJsonPath('available_buses.0.has_active_trip', true)
         ->assertJsonPath('dashboard.current_status', 'Driver Cannot Wait')
         ->assertJsonPath('latest_closed_cannot_wait_state.id', $waitingState->id)
         ->assertJsonPath('latest_closed_cannot_wait_state.pickup_point_name', 'Current Stop');

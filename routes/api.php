@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MobilePrivacyAgreementController;
 use App\Http\Controllers\Api\MobileSuperAdminDashboardController;
 use App\Http\Controllers\Api\MobileParentWaitingStateStatusController;
 use App\Http\Controllers\Api\MobileStudentDashboardController;
+use App\Http\Controllers\Api\MobileStudentBusSelectionController;
 use App\Http\Controllers\Api\MobileStudentQrController;
 use App\Http\Controllers\Api\MobileStudentRouteDetailController;
 use App\Http\Controllers\Api\MobileStudentWaitingStateStatusController;
@@ -62,6 +63,9 @@ Route::prefix('mobile')->group(function (): void {
 
                 Route::get('/student/dashboard', [MobileStudentDashboardController::class, 'show'])
                     ->name('api.mobile.student.dashboard');
+
+                Route::put('/student/selected-bus', [MobileStudentBusSelectionController::class, 'update'])
+                    ->name('api.mobile.student.selected-bus.update');
 
                 Route::get('/student/buses/{bus}/route-detail', [MobileStudentRouteDetailController::class, 'show'])
                     ->name('api.mobile.student.buses.route-detail');

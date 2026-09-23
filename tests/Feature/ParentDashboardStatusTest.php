@@ -14,6 +14,26 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+it('reports the linked students latest selected bus for parent auto refresh', function () {
+    $context = parentDashboardStatusContext();
+    $secondBus = Bus::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_id' => $context['route']->id,
+        'bus_name' => 'Parent Status Bus 2',
+        'plate_number' => 'PS2-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+    $context['student']->update(['selected_bus_id' => $secondBus->id]);
+
+    $this->actingAs($context['parentUser'])
+        ->getJson(route('parent.waiting-state.status'))
+        ->assertOk()
+        ->assertJsonPath('tracked_bus_id', $secondBus->id)
+        ->assertJsonPath('has_active_trip', false)
+        ->assertJsonPath('child_status', 'No Active Trip');
+});
+
 it('shows linked child wait request before an active trip starts', function () {
     $context = parentDashboardStatusContext();
 
@@ -34,6 +54,7 @@ it('shows linked child wait request before an active trip starts', function () {
     $this->actingAs($context['parentUser'])
         ->getJson(route('parent.waiting-state.status'))
         ->assertOk()
+        ->assertJsonPath('tracked_bus_id', $context['bus']->id)
         ->assertJsonPath('child_status', 'Waiting')
         ->assertJsonPath('child_status_class', 'bg-warning text-dark')
         ->assertJsonPath('wait_pickup_point', 'Parent Status Pickup');
@@ -65,8 +86,9 @@ it('shows linked child im here before an active trip starts', function () {
     $this->actingAs($context['parentUser'])
         ->getJson(route('parent.waiting-state.status'))
         ->assertOk()
-        ->assertJsonPath('child_status', 'Waiting')
-        ->assertJsonPath('child_status_class', 'bg-warning text-dark')
+        ->assertJsonPath('tracked_bus_id', $context['bus']->id)
+        ->assertJsonPath('child_status', 'At Pickup Point')
+        ->assertJsonPath('child_status_class', 'bg-success')
         ->assertJsonPath('wait_pickup_point', 'Parent Status Pickup');
 });
 
@@ -160,10 +182,10 @@ it('new active request replaces old cannot wait display', function () {
     $this->actingAs($context['parentUser'])
         ->getJson(route('parent.waiting-state.status'))
         ->assertOk()
-        ->assertJsonPath('child_status', 'Waiting')
-        ->assertJsonPath('child_status_class', 'bg-warning text-dark')
+        ->assertJsonPath('child_status', 'At Pickup Point')
+        ->assertJsonPath('child_status_class', 'bg-success')
         ->assertJsonPath('wait_pickup_point', 'Parent Status Pickup')
-        ->assertJsonPath('status_helper', 'Your child has an active request. Waiting for driver response.');
+        ->assertJsonPath('status_helper', 'Your child is at the pickup point.');
 });
 
 it('wait 5 and wait 10 active responses still work', function (string $driverResponse, string $expectedLabel) {

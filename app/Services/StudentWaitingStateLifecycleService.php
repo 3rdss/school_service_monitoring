@@ -10,6 +10,7 @@ class StudentWaitingStateLifecycleService
 {
     public const STATUS_PENDING = 'pending';
     public const STATUS_WAITING = 'waiting';
+    public const STATUS_ARRIVED = 'arrived';
     public const STATUS_CANNOT_WAIT = 'cannot_wait';
     public const STATUS_EXPIRED = 'expired';
     public const STATUS_CANCELLED = 'cancelled';

@@ -318,7 +318,7 @@
         <div class="d-flex gap-2 analytics-no-print">
             <a
                 href="{{ route('admin.analytics.print', request()->only(['analytics_range', 'start_date', 'end_date'])) }}"
-                class="btn btn-outline-success"
+                class="btn btn-outline-success d-inline-flex align-items-center justify-content-center text-center"
             >
                 Print Report
             </a>

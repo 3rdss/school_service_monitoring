@@ -2,7 +2,7 @@
     $studentNavigationOnDashboard = request()->routeIs('student.dashboard');
     $studentNavigationDashboardUrl = route('student.dashboard');
     $studentNavigationSelectedBus = $selectedBus ?? null;
-    $studentNavigationHasLiveTracking = (bool) ($selectedBusHasRoute ?? false) && $studentNavigationSelectedBus;
+    $studentNavigationHasSelectedBus = (bool) (($student ?? null)?->selected_bus_id);
 @endphp
 
 <header class="student-mobile-header">
@@ -46,7 +46,7 @@
         <div class="student-menu-brand">
             @include('partials.brand-logo', ['size' => 52, 'class' => 'student-menu-mark', 'alt' => ''])
             <div>
-                <h2 class="h5 fw-bold mb-1" id="studentDashboardMobileMenuLabel">School Service</h2>
+                <h2 class="h5 fw-bold mb-1" id="studentDashboardMobileMenuLabel">School Service Monitoring</h2>
                 <div class="student-menu-muted small">Student</div>
             </div>
         </div>
@@ -71,7 +71,7 @@
             <a href="{{ $studentNavigationOnDashboard ? '#studentDashboardTop' : $studentNavigationDashboardUrl }}" class="student-menu-link {{ $studentNavigationOnDashboard ? 'section-active' : '' }}">Overview</a>
             @if (($student ?? null) && $student->status === 'approved')
                 <a href="{{ $studentNavigationOnDashboard ? '#studentRequestStatusCardWrapper' : $studentNavigationDashboardUrl.'#studentRequestStatusCardWrapper' }}" class="student-menu-link">Today Status</a>
-                @if ($studentNavigationHasLiveTracking)
+                @if ($studentNavigationHasSelectedBus)
                     <a href="{{ $studentNavigationOnDashboard ? '#studentLiveTracking' : $studentNavigationDashboardUrl.'#studentLiveTracking' }}" class="student-menu-link">Live Bus Tracking</a>
                 @endif
                 <a href="{{ $studentNavigationOnDashboard ? '#studentUpdates' : $studentNavigationDashboardUrl.'#studentUpdates' }}" class="student-menu-link d-none d-lg-flex">Schedules &amp; Announcements</a>

@@ -110,10 +110,14 @@ class MobileParentDashboardController extends Controller
         $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
             ->where('barangay_id', $user->barangay_id)
-            ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
+
+        if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+            $latestClosedCannotWaitState = null;
+        }
 
         $latestBoarding = BoardingLog::with(['bus', 'route', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
@@ -275,7 +279,9 @@ class MobileParentDashboardController extends Controller
                 'longitude' => $waitingState->pickupPoint->longitude,
             ] : null,
             'driver_response' => $waitingState->driver_response,
-            'driver_response_label' => $this->driverResponseLabel($waitingState->driver_response),
+            'driver_response_label' => $waitingState->action_type === 'im_here'
+                ? 'At pickup point'
+                : $this->driverResponseLabel($waitingState->driver_response),
             'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
         ];
     }
@@ -336,6 +342,10 @@ class MobileParentDashboardController extends Controller
         ?BoardingLog $latestBoarding
     ): string {
         if ($activeWaitingState) {
+            if ($activeWaitingState->action_type === 'im_here') {
+                return 'At Pickup Point';
+            }
+
             return $activeWaitingState->driver_response
                 ? $this->driverResponseLabel($activeWaitingState->driver_response)
                 : 'Waiting';
@@ -371,6 +381,10 @@ class MobileParentDashboardController extends Controller
         ?StudentWaitingState $latestClosedCannotWaitState = null
     ): ?string {
         if ($activeWaitingState) {
+            if ($activeWaitingState->action_type === 'im_here') {
+                return 'Your child is at the pickup point.';
+            }
+
             return $activeWaitingState->driver_response
                 ? 'Your child has an active request with a driver response.'
                 : 'Your child has an active request. Waiting for driver response.';
@@ -408,6 +422,15 @@ class MobileParentDashboardController extends Controller
             return $activeWaitingState->bus;
         }
 
+        $selectedBusId = Student::whereKey($studentId)->value('selected_bus_id');
+        if ($selectedBusId) {
+            return Bus::with('route')
+                ->whereKey($selectedBusId)
+                ->where('barangay_id', $barangayId)
+                ->where('status', 'available')
+                ->first();
+        }
+
         $latestBoardingLog = BoardingLog::with('bus.route')
             ->where('student_id', $studentId)
             ->where('barangay_id', $barangayId)
@@ -418,11 +441,7 @@ class MobileParentDashboardController extends Controller
             return $latestBoardingLog->bus;
         }
 
-        return Bus::with('route')
-            ->where('barangay_id', $barangayId)
-            ->where('status', 'available')
-            ->orderBy('bus_name')
-            ->first();
+        return null;
     }
 
     private function driverResponseLabel(?string $driverResponse): string

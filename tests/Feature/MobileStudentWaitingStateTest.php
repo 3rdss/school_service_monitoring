@@ -70,7 +70,7 @@ it('requires an active trip before submitting mobile waiting state actions', fun
         ->and(NotificationEvent::query()->count())->toBe(0);
 });
 
-it('blocks waiting actions after boarding the active trip and restores them after it ends', function () {
+it('blocks waiting actions after boarding and keeps them blocked when the trip ends', function () {
     $context = mobileStudentWaitingStateContext();
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
 
@@ -120,7 +120,11 @@ it('blocks waiting actions after boarding the active trip and restores them afte
     $this->withToken($token)
         ->getJson('/api/mobile/student/waiting-state/status')
         ->assertOk()
-        ->assertJsonPath('status.can_submit_waiting_actions', true);
+        ->assertJsonPath('status.can_submit_waiting_actions', false)
+        ->assertJsonPath(
+            'status.waiting_actions_message',
+            "Wait Request and I'm Here are available only while the selected Bus has an active trip."
+        );
 });
 
 it('lets an approved student submit a mobile wait request with automatic pickup detection', function () {
@@ -419,7 +423,7 @@ it('blocks pickup points from another route or barangay on mobile manual fallbac
     expect(StudentWaitingState::query()->count())->toBe(0);
 });
 
-it('keeps latest action active while preserving the prior request history', function () {
+it('transitions a wait request to im here without replacing its history', function () {
     $context = mobileStudentWaitingStateContext();
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
 
@@ -438,23 +442,48 @@ it('keeps latest action active while preserving the prior request history', func
     $this->withToken($token)
         ->postJson('/api/mobile/student/waiting-state', mobileStudentWaitingStatePayload($context, 'im_here'))
         ->assertOk()
+        ->assertJsonPath('active_waiting_state.bus_id', $context['bus']->id)
         ->assertJsonPath('active_waiting_state.action_type', 'im_here');
 
-    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(2)
+    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(1)
         ->and(StudentWaitingState::where('student_id', $context['student']->id)->where('is_active', true)->count())->toBe(1);
 
     $this->assertDatabaseHas('student_waiting_states', [
         'student_id' => $context['student']->id,
-        'action_type' => 'wait_request',
-        'lifecycle_status' => 'cancelled',
-        'is_active' => false,
-    ]);
-
-    $this->assertDatabaseHas('student_waiting_states', [
-        'student_id' => $context['student']->id,
         'action_type' => 'im_here',
+        'lifecycle_status' => 'arrived',
         'is_active' => true,
     ]);
+});
+
+it('rejects a duplicate active wait request', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->mock(FcmService::class, function ($mock) {
+        $mock->shouldReceive('sendToUser')->once()->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $payload = mobileStudentWaitingStatePayload($context, 'wait_request');
+    $this->withToken($token)->postJson('/api/mobile/student/waiting-state', $payload)->assertOk();
+    $this->withToken($token)
+        ->postJson('/api/mobile/student/waiting-state', $payload)
+        ->assertStatus(409)
+        ->assertJsonPath('success', false);
+
+    expect(StudentWaitingState::where('student_id', $context['student']->id)->count())->toBe(1);
+});
+
+it('persists the selected bus for parent tracking', function () {
+    $context = mobileStudentWaitingStateContext();
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->putJson('/api/mobile/student/selected-bus', ['bus_id' => $context['bus']->id])
+        ->assertOk()
+        ->assertJsonPath('selected_bus_id', $context['bus']->id);
+
+    expect($context['student']->fresh()->selected_bus_id)->toBe($context['bus']->id);
 });
 
 it('clears the current mobile student waiting state', function () {

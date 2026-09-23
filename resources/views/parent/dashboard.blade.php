@@ -105,7 +105,7 @@
 
     @media (max-width: 575.98px) {
         .parent-mobile-title { font-size: 0; }
-        .parent-mobile-title::after { content: "School Service"; font-size: .98rem; }
+        .parent-mobile-title::after { content: "Service Monitor"; font-size: .95rem; }
         .parent-header-inner { padding-inline: .75rem; }
     }
 
@@ -545,7 +545,7 @@
         <div class="parent-menu-brand">
             @include('partials.brand-logo', ['size' => 52, 'class' => 'parent-menu-mark', 'alt' => ''])
             <div>
-                <h2 class="h5 fw-bold mb-1" id="parentDashboardMobileMenuLabel">School Service</h2>
+                <h2 class="h5 fw-bold mb-1" id="parentDashboardMobileMenuLabel">School Service Monitoring</h2>
                 <div class="parent-menu-muted small">Parent Dashboard</div>
             </div>
         </div>
@@ -1015,11 +1015,57 @@
             let busMarkerLastAcceptedLocationTimestampMs = null;
             let latestLocationTimestampMs = null;
             let liveMapUserMoved = false;
+            let authoritativeHasActiveTrip = @json((bool) ($trackedTrip?->trip_status === 'active' && $trackedTrip?->ended_at === null));
+            let requiresNewActiveLocation = !authoritativeHasActiveTrip;
 
             const BUS_MARKER_ANIMATION_MS = 4500;
             const LOCATION_FRESH_MS = 20000;
             const LOCATION_DELAYED_MS = 60000;
             const LOCATION_VERY_STALE_MS = 5 * 60 * 1000;
+
+            function clearParentLiveTripPresentation() {
+                latestLocationTimestampMs = null;
+                busMarkerLastPosition = null;
+                busMarkerLiveSnapshotCount = 0;
+                requiresNewActiveLocation = true;
+
+                if (busMarkerAnimationFrameId !== null) {
+                    cancelAnimationFrame(busMarkerAnimationFrameId);
+                    busMarkerAnimationFrameId = null;
+                }
+
+                if (busMarker) {
+                    busMarker.setMap(null);
+                }
+
+                parentLiveTripStatus.textContent = 'No active trip';
+                parentLiveLatitude.textContent = 'N/A';
+                parentLiveLongitude.textContent = 'N/A';
+                parentLiveSpeed.textContent = 'N/A';
+                document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for active trip...';
+                document.getElementById('parentChildStopEtaLabel').textContent = 'N/A';
+                document.getElementById('parentDestinationEtaStatus').innerHTML = '';
+                document.getElementById('parentChildStopEtaStatus').innerHTML = '';
+            }
+
+            function setParentAuthoritativeActiveTrip(hasActiveTrip) {
+                const nextValue = hasActiveTrip === true;
+                const changed = authoritativeHasActiveTrip !== nextValue;
+                authoritativeHasActiveTrip = nextValue;
+
+                if (!nextValue) {
+                    clearParentLiveTripPresentation();
+                } else if (changed) {
+                    latestLocationTimestampMs = null;
+                    parentLiveTripStatus.textContent = 'Active — waiting for current location';
+                    document.getElementById('parentDestinationEtaLabel').textContent = 'Waiting for current Bus location...';
+                    document.getElementById('parentChildStopEtaLabel').textContent = 'N/A';
+                    document.getElementById('parentDestinationEtaStatus').innerHTML = '';
+                    document.getElementById('parentChildStopEtaStatus').innerHTML = '';
+                }
+            }
+
+            window.syncParentLiveTripState = setParentAuthoritativeActiveTrip;
 
             function refreshLocationFreshness() {
                 if (latestLocationTimestampMs === null) {
@@ -1376,6 +1422,8 @@
                     return;
                 }
 
+                busMarker.setMap(map);
+
                 const previousPosition = busMarkerLastPosition || markerPositionLiteral(busMarker);
                 const distanceMeters = previousPosition
                     ? calculateBusMarkerDistanceMeters(previousPosition, position)
@@ -1656,6 +1704,16 @@
                 return null;
             }
 
+            function shouldAcceptLiveLocationSnapshot(locationTimestamp, lastAcceptedTimestampMs) {
+                if (lastAcceptedTimestampMs === null) {
+                    return true;
+                }
+
+                const incomingTimestampMs = parseBusMarkerLocationTimestampMs(locationTimestamp);
+
+                return incomingTimestampMs !== null && incomingTimestampMs >= lastAcceptedTimestampMs;
+            }
+
             function isBusMarkerRouteMovementBackward(fromPosition, toPosition, tripDirection) {
                 if (!routePolyline || !fromPosition || !toPosition) {
                     return false;
@@ -1922,9 +1980,38 @@
                         return;
                     }
 
-                    latestLocationTimestampMs = parseBusMarkerLocationTimestampMs(
-                        data.last_location_at ?? data.last_location_updated_at ?? null
-                    );
+                    const locationTimestamp = data.last_location_at ?? data.last_location_updated_at ?? null;
+                    const incomingTimestampMs = parseBusMarkerLocationTimestampMs(locationTimestamp);
+                    const snapshotTripStatus = String(data.trip_status ?? '').trim().toLowerCase();
+
+                    if (!shouldAcceptLiveLocationSnapshot(
+                        locationTimestamp,
+                        busMarkerLastAcceptedLocationTimestampMs
+                    )) {
+                        return;
+                    }
+
+                    if (
+                        snapshotTripStatus === 'active' &&
+                        requiresNewActiveLocation &&
+                        busMarkerLastAcceptedLocationTimestampMs !== null &&
+                        (incomingTimestampMs === null || incomingTimestampMs <= busMarkerLastAcceptedLocationTimestampMs)
+                    ) {
+                        return;
+                    }
+
+                    latestLocationTimestampMs = incomingTimestampMs;
+                    busMarkerLastAcceptedLocationTimestampMs = latestLocationTimestampMs;
+
+                    if (snapshotTripStatus !== 'active') {
+                        if (snapshotTripStatus === 'ended' || snapshotTripStatus === 'available') {
+                            setParentAuthoritativeActiveTrip(false);
+                        }
+                        return;
+                    }
+
+                    setParentAuthoritativeActiveTrip(true);
+                    requiresNewActiveLocation = false;
 
                     parentLiveTripStatus.textContent = data.trip_status ?? 'N/A';
                     parentLiveLatitude.textContent = data.current_latitude ?? 'N/A';
@@ -1943,7 +2030,7 @@
                             data.current_longitude,
                             data.current_speed_kmh,
                             data.trip_direction,
-                            data.last_location_at ?? data.last_location_updated_at ?? null
+                            locationTimestamp
                         );
                         calculateAndDisplayEta(googleMaps, data);
                     } else {
@@ -1997,7 +2084,9 @@
                 const currentStatusValue = document.getElementById('parentCurrentStatusValue');
                 const waitPickupPointValue = document.getElementById('parentWaitPickupPointValue');
                 const statusHelperText = document.getElementById('parentStatusHelperText');
+                const renderedTrackedBusId = @json($assignedBus?->id);
                 let waitingStatePollInFlight = false;
+                let trackedBusReloadStarted = false;
 
                 function updateStatusBadge(element, label, badgeClass) {
                     if (!element) {
@@ -2029,6 +2118,18 @@
                         }
 
                         const payload = await response.json();
+                        if (typeof window.syncParentLiveTripState === 'function') {
+                            window.syncParentLiveTripState(payload.has_active_trip === true);
+                        }
+                        const latestTrackedBusId = payload.tracked_bus_id == null
+                            ? null
+                            : Number(payload.tracked_bus_id);
+
+                        if (!trackedBusReloadStarted && latestTrackedBusId !== renderedTrackedBusId) {
+                            trackedBusReloadStarted = true;
+                            window.location.reload();
+                            return;
+                        }
                         const childStatus = payload.child_status || 'No Active Trip';
                         const badgeClass = payload.child_status_class || 'bg-secondary';
                         const waitPickupPoint = payload.wait_pickup_point || 'N/A';

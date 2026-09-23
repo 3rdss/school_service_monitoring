@@ -20,7 +20,7 @@
     .owner-menu-link.active::before { position:absolute; inset:.7rem auto .7rem .35rem; width:3px; border-radius:999px; background:var(--owner-gold); content:""; }
     .owner-menu-section-label { margin:.85rem 0 .35rem; color:rgba(255,255,255,.58); font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
     .owner-mobile-actions { display:flex; align-items:center; gap:.5rem; }
-    @media(max-width:575.98px){.owner-mobile-header{padding-inline:.25rem}.owner-header-inner{padding-inline:.75rem}.owner-mobile-title{font-size:0}.owner-mobile-title::after{content:"School Service";font-size:.98rem}.owner-mobile-subtitle{font-size:.72rem}.owner-mobile-actions{gap:.25rem}}
+    @media(max-width:575.98px){.owner-mobile-header{padding-inline:.25rem}.owner-header-inner{padding-inline:.75rem}.owner-mobile-title{font-size:0}.owner-mobile-title::after{content:"Service Monitor";font-size:.95rem}.owner-mobile-subtitle{font-size:.72rem}.owner-mobile-actions{gap:.25rem}}
 </style>
 
 <header class="owner-mobile-header">
@@ -38,7 +38,7 @@
 
 <div class="offcanvas offcanvas-start owner-menu-offcanvas" tabindex="-1" id="ownerEditMenu" aria-labelledby="ownerEditMenuLabel">
     <div class="offcanvas-header align-items-start">
-        <div class="owner-menu-brand">@include('partials.brand-logo', ['class' => 'owner-menu-mark', 'size' => 52, 'alt' => ''])<div><h2 class="h5 fw-bold mb-1" id="ownerEditMenuLabel">School Service</h2><div class="owner-menu-muted small">Super Admin Console</div></div></div>
+        <div class="owner-menu-brand">@include('partials.brand-logo', ['class' => 'owner-menu-mark', 'size' => 52, 'alt' => ''])<div><h2 class="h5 fw-bold mb-1" id="ownerEditMenuLabel">School Service Monitoring</h2><div class="owner-menu-muted small">Super Admin Console</div></div></div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
     <div class="offcanvas-body d-flex flex-column pt-3">

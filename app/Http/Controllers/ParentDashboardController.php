@@ -73,10 +73,14 @@ class ParentDashboardController extends Controller
                 $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
                     ->where('student_id', $linkedStudent->id)
                     ->where('barangay_id', $user->barangay_id)
-                    ->where('driver_response', 'cannot_wait')
                     ->where('is_active', false)
-                    ->latest('driver_responded_at')
+                    ->latest('requested_at')
+                    ->latest('id')
                     ->first();
+
+                if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+                    $latestClosedCannotWaitState = null;
+                }
 
                 $latestBoardLog = BoardingLog::with('pickupPoint')
                     ->where('student_id', $linkedStudent->id)
@@ -181,6 +185,8 @@ class ParentDashboardController extends Controller
 
         if (!$linkedStudent) {
             return response()->json([
+                'tracked_bus_id' => null,
+                'has_active_trip' => false,
                 'child_status' => 'No linked student',
                 'child_status_class' => 'bg-secondary',
                 'driver_response_label' => 'No response yet',
@@ -197,10 +203,14 @@ class ParentDashboardController extends Controller
         $latestClosedCannotWaitState = StudentWaitingState::with('pickupPoint')
             ->where('student_id', $linkedStudent->id)
             ->where('barangay_id', $user->barangay_id)
-            ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
+
+        if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+            $latestClosedCannotWaitState = null;
+        }
 
         $assignedBus = $this->resolveParentTrackedBus($linkedStudent->id, $user->barangay_id);
         $trackedTrip = null;
@@ -234,10 +244,26 @@ class ParentDashboardController extends Controller
             $latestClosedCannotWaitState = null;
         }
 
+        $hasActiveTrip = $this->isActiveTrackedTrip($trackedTrip);
+
         if ($activeWaitingState) {
+            if ($activeWaitingState->action_type === 'im_here') {
+                return response()->json([
+                    'tracked_bus_id' => $assignedBus?->id,
+                    'has_active_trip' => $hasActiveTrip,
+                    'child_status' => 'At Pickup Point',
+                    'child_status_class' => 'bg-success',
+                    'driver_response_label' => 'At pickup point',
+                    'wait_pickup_point' => $activeWaitingState->pickupPoint?->pickup_point_name ?? 'N/A',
+                    'status_helper' => 'Your child is at the pickup point.',
+                ]);
+            }
+
             $driverResponseLabel = $this->driverResponseLabel($activeWaitingState->driver_response);
 
             return response()->json([
+                'tracked_bus_id' => $assignedBus?->id,
+                'has_active_trip' => $hasActiveTrip,
                 'child_status' => $activeWaitingState->driver_response ? $driverResponseLabel : 'Waiting',
                 'child_status_class' => $this->driverResponseBadgeClass($activeWaitingState->driver_response),
                 'driver_response_label' => $driverResponseLabel,
@@ -250,6 +276,8 @@ class ParentDashboardController extends Controller
 
         if ($latestClosedCannotWaitState) {
             return response()->json([
+                'tracked_bus_id' => $assignedBus?->id,
+                'has_active_trip' => $hasActiveTrip,
                 'child_status' => 'Driver cannot wait',
                 'child_status_class' => 'bg-danger',
                 'driver_response_label' => 'Driver cannot wait',
@@ -265,6 +293,8 @@ class ParentDashboardController extends Controller
 
         if ($this->isActiveTrackedTrip($trackedTrip)) {
             return response()->json([
+                'tracked_bus_id' => $assignedBus?->id,
+                'has_active_trip' => true,
                 'child_status' => $lastBoardingMatchesTrackedTrip ? 'Boarded' : 'Bus Active',
                 'child_status_class' => $lastBoardingMatchesTrackedTrip ? 'bg-primary' : 'bg-success',
                 'driver_response_label' => 'No response yet',
@@ -275,6 +305,8 @@ class ParentDashboardController extends Controller
 
         if ($trackedTrip?->trip_status === 'ended' && $lastBoardingMatchesTrackedTrip) {
             return response()->json([
+                'tracked_bus_id' => $assignedBus?->id,
+                'has_active_trip' => false,
                 'child_status' => 'Last Trip Boarded',
                 'child_status_class' => 'bg-info text-dark',
                 'driver_response_label' => 'No response yet',
@@ -284,6 +316,8 @@ class ParentDashboardController extends Controller
         }
 
         return response()->json([
+            'tracked_bus_id' => $assignedBus?->id,
+            'has_active_trip' => false,
             'child_status' => 'No Active Trip',
             'child_status_class' => 'bg-secondary',
             'driver_response_label' => 'No response yet',
@@ -305,6 +339,15 @@ class ParentDashboardController extends Controller
             return $activeWaitingState->bus;
         }
 
+        $selectedBusId = Student::whereKey($studentId)->value('selected_bus_id');
+        if ($selectedBusId) {
+            return Bus::with('route')
+                ->whereKey($selectedBusId)
+                ->where('barangay_id', $barangayId)
+                ->where('status', 'available')
+                ->first();
+        }
+
         $latestBoardingLog = BoardingLog::with('bus.route')
             ->where('student_id', $studentId)
             ->where('barangay_id', $barangayId)
@@ -315,11 +358,7 @@ class ParentDashboardController extends Controller
             return $latestBoardingLog->bus;
         }
 
-        return Bus::with('route')
-            ->where('barangay_id', $barangayId)
-            ->where('status', 'available')
-            ->orderBy('bus_name')
-            ->first();
+        return null;
     }
 
     private function driverResponseLabel(?string $driverResponse): string

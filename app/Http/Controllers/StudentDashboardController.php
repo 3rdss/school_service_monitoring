@@ -62,9 +62,11 @@ class StudentDashboardController extends Controller
 
                 if (blank($selectedBusId)) {
                     $request->session()->forget('student.selected_bus_id');
+                    $student->forceFill(['selected_bus_id' => null])->save();
                 }
             } else {
-                $selectedBusId = $request->session()->get('student.selected_bus_id');
+                $selectedBusId = $student->selected_bus_id
+                    ?? $request->session()->get('student.selected_bus_id');
             }
 
             if ($selectedBusId) {
@@ -76,6 +78,9 @@ class StudentDashboardController extends Controller
 
                 if ($selectedBus) {
                     $request->session()->put('student.selected_bus_id', $selectedBus->id);
+                    if ((int) $student->selected_bus_id !== (int) $selectedBus->id) {
+                        $student->forceFill(['selected_bus_id' => $selectedBus->id])->save();
+                    }
 
                     if ($selectedBus->route_id) {
                         $selectedBusHasRoute = true;
@@ -109,6 +114,7 @@ class StudentDashboardController extends Controller
                         ->exists();
                 } else {
                     $request->session()->forget('student.selected_bus_id');
+                    $student->forceFill(['selected_bus_id' => null])->save();
                 }
             }
 
@@ -331,6 +337,7 @@ class StudentDashboardController extends Controller
                     : null),
             'active_waiting_state' => $activeWaitingState ? [
                 'id' => $activeWaitingState->id,
+                'bus_id' => $activeWaitingState->bus_id,
                 'action_type' => $activeWaitingState->action_type,
                 'action_label' => $activeWaitingState->action_type === 'wait_request'
                     ? 'Wait Request'

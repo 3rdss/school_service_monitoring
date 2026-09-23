@@ -30,7 +30,8 @@
         .student-header-inner { padding-inline:.75rem; }
         .student-header-brand { gap:.55rem!important; }
         .student-header-brand .brand-logo-inline { width:34px!important; height:34px!important; }
-        .student-mobile-title { max-width:10.5rem; font-size:.98rem; }
+        .student-mobile-title { max-width:10.5rem; font-size:0; white-space:nowrap; }
+        .student-mobile-title::after { content:"Service Monitor"; font-size:.95rem; }
         .student-mobile-subtitle { max-width:10.5rem; font-size:.72rem; }
         .student-header-actions { gap:.25rem; }
     }

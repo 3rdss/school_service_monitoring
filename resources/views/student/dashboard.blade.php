@@ -8,6 +8,41 @@
     @include('partials.brand-head')
     @vite('resources/js/app.js')
     <style>
+    html.student-cancel-modal-open,
+    body.modal-open {
+        overflow: hidden !important;
+        overscroll-behavior: none;
+    }
+
+    #studentCancelRequestModal .student-cancel-actions {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: stretch;
+        justify-content: stretch;
+        width: 100%;
+        gap: .5rem;
+        padding: .25rem 1.25rem 1.25rem;
+    }
+
+    #studentCancelRequestModal .student-cancel-actions > .btn {
+        width: 100%;
+        min-height: 44px;
+        margin: 0 !important;
+        font-weight: 700;
+    }
+
+    #studentCancelRequestModal .modal-header {
+        padding: 1.25rem 1.25rem .4rem;
+    }
+
+    #studentCancelRequestModal .modal-body {
+        padding: .5rem 1.25rem .75rem;
+    }
+
+    #studentRequestStatusCardWrapper > .card-body {
+        padding: 1.5rem !important;
+    }
+
         .student-dashboard {
             --student-green: #14532d;
             --student-green-mid: #1f6b43;
@@ -869,8 +904,8 @@
 
                         <div class="row g-4 mb-4">
                             <div class="col-12 col-xl-6 order-1 order-xl-1">
-                                <div class="card student-card student-status-card shadow-sm border-0 h-100" id="studentRequestStatusCardWrapper">
-                                    <div class="card-body p-4 p-lg-5">
+                                <div class="card student-card student-status-card shadow-sm border-0" id="studentRequestStatusCardWrapper">
+                                    <div class="card-body p-4">
                                         <div class="d-flex align-items-start justify-content-between gap-3 mb-4">
                                             <div class="d-flex align-items-center gap-3">
                                                 <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
@@ -949,15 +984,33 @@
                                         >
                                             @csrf
                                             <button type="submit" class="btn btn-outline-danger rounded-pill px-4">
-                                                Cancel Request
+                                                Cancel Current Request
                                             </button>
                                         </form>
+
+                                        <div class="modal fade" id="studentCancelRequestModal" tabindex="-1" aria-labelledby="studentCancelRequestTitle" aria-hidden="true">
+                                            <div class="modal-dialog modal-dialog-centered">
+                                                <div class="modal-content rounded-4 border-0 shadow">
+                                                    <div class="modal-header border-0 pb-0">
+                                                        <h2 class="modal-title h4 fw-bold" id="studentCancelRequestTitle">Cancel current request?</h2>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <p class="mb-0">The Driver will no longer see this active request. You can send a new request later while the Trip is active.</p>
+                                                    </div>
+                                                    <div class="student-cancel-actions">
+                                                        <button type="button" class="btn btn-outline-success rounded-pill w-100" data-bs-dismiss="modal">Keep Request</button>
+                                                        <button type="button" class="btn btn-danger rounded-pill w-100" id="confirmStudentCancelRequest">Cancel Request</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="col-12 col-xl-6 order-2 order-xl-2">
-                                <div class="card student-card shadow-sm border-0 h-100">
+                                <div class="card student-card shadow-sm border-0">
                                     <div class="card-body p-4">
                                         <div class="d-flex align-items-center gap-3 mb-4">
                                             <div class="student-icon rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">
@@ -1111,6 +1164,13 @@
                                     <div class="alert alert-secondary mt-3 mb-0" id="liveReadStatusMessage">
                                         Loading live tracking...
                                     </div>
+
+                                    <div class="alert alert-success-subtle border-success-subtle mt-3 mb-0 {{ $selectedBusHasActiveTrip ? 'd-none' : '' }}" id="studentRoutePreviewNotice" role="status">
+                                        <div class="fw-semibold">Route preview &mdash; No active trip</div>
+                                        <div class="small mt-1">
+                                            This map shows the saved route and pickup points. Live Bus location and ETA will appear after the Driver starts the Trip.
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="student-map-frame">
                                     <div id="studentLiveMap"></div>
@@ -1150,6 +1210,24 @@
                                                 ? "Wait Request and I'm Here will be available when the selected Bus starts a Trip."
                                                 : "You have already boarded the active trip. Wait Request and I'm Here will be available again after the trip ends." }}
                                         </div>
+
+                                        @php
+                                            $activeRequestUsesAnotherBus = $activeWaitingState
+                                                && (int) $activeWaitingState->bus_id !== (int) $selectedBus->id;
+                                            $imHereLocked = $activeRequestUsesAnotherBus
+                                                || $activeWaitingState?->action_type === 'im_here';
+                                            $waitRequestLocked = (bool) $activeWaitingState;
+                                        @endphp
+
+                                            <div id="studentActiveRequestNotice" class="alert alert-warning mb-3 {{ $activeWaitingState ? '' : 'd-none' }}">
+                                                @if ($activeWaitingState)
+                                                {{ $activeRequestUsesAnotherBus
+                                                    ? 'You already have an active request for ' . ($activeWaitingState->bus?->bus_name ?? 'another Bus') . '. Ride actions are disabled for this Bus.'
+                                                    : ($activeWaitingState->action_type === 'im_here'
+                                                        ? 'You already marked that you are at the pickup point.'
+                                                        : 'Your active Wait Request stays with this Bus. You may mark I\'m Here when you arrive.') }}
+                                                @endif
+                                            </div>
 
                                         <div id="studentWaitingActionPanels" class="row g-3 {{ (!$selectedBusHasActiveTrip || $hasBoardedActiveTrip) ? 'd-none' : '' }}">
                                             <div class="col-md-6">
@@ -1197,7 +1275,7 @@
                                                             </div>
                                                         </div>
 
-                                                        <button type="submit" class="btn student-btn rounded-pill w-100 fw-semibold action-submit-button student-interactive-control">
+                                                        <button type="submit" class="btn student-btn rounded-pill w-100 fw-semibold action-submit-button student-interactive-control" data-action-locked="{{ $imHereLocked ? 'true' : 'false' }}" @disabled($imHereLocked)>
                                                             I'm at the Pick-up Point
                                                         </button>
                                                     </form>
@@ -1249,7 +1327,7 @@
                                                             </div>
                                                         </div>
 
-                                                        <button type="submit" class="btn btn-warning rounded-pill w-100 text-white fw-semibold action-submit-button student-interactive-control">
+                                                        <button type="submit" class="btn btn-warning rounded-pill w-100 text-white fw-semibold action-submit-button student-interactive-control" data-action-locked="{{ $waitRequestLocked ? 'true' : 'false' }}" @disabled($waitRequestLocked)>
                                                             Wait Request
                                                         </button>
                                                     </form>
@@ -1518,6 +1596,8 @@
                 const driverNameSummary = document.getElementById('driverNameSummary');
                 const dismissUnifiedCannotWaitNotice = document.getElementById('dismissUnifiedCannotWaitNotice');
                 const clearCurrentRequestForm = document.getElementById('clearCurrentRequestForm');
+                const studentCancelRequestModal = document.getElementById('studentCancelRequestModal');
+                const confirmStudentCancelRequest = document.getElementById('confirmStudentCancelRequest');
                 const studentRequestNotificationPermission = document.getElementById('studentRequestNotificationPermission');
                 const studentRequestLocationPermission = document.getElementById('studentRequestLocationPermission');
                 const studentNotificationPermissionStatus = document.getElementById('studentNotificationPermissionStatus');
@@ -1535,6 +1615,7 @@
                 const liveSpeed = document.getElementById('liveSpeed');
                 const selectedPickupPointLabel = document.getElementById('selectedPickupPointLabel');
                 const liveReadStatusMessage = document.getElementById('liveReadStatusMessage');
+                const studentRoutePreviewNotice = document.getElementById('studentRoutePreviewNotice');
                 const mapContainer = document.getElementById('studentLiveMap');
                 const initialDriverNameSummary = driverNameSummary?.textContent?.trim() || '—';
                 const initialTodayEtaSummary = todayEtaSummary?.textContent?.trim() || '—';
@@ -1564,11 +1645,67 @@
                 let waitingCountdownTimerId = null;
                 let waitingServerOffsetMs = 0;
                 let activeConversationRequestId = null;
+                let authoritativeHasActiveTrip = @json((bool) $selectedBusHasActiveTrip);
+                let requiresNewActiveLocation = !authoritativeHasActiveTrip;
 
                 const BUS_MARKER_ANIMATION_MS = 4500;
                 const LOCATION_FRESH_MS = 20000;
                 const LOCATION_DELAYED_MS = 60000;
                 const LOCATION_VERY_STALE_MS = 5 * 60 * 1000;
+
+                function clearLiveTripPresentation() {
+                    lastKnownBusData = null;
+                    latestLocationTimestampMs = null;
+                    busMarkerLastPosition = null;
+                    busMarkerLiveSnapshotCount = 0;
+                    requiresNewActiveLocation = true;
+
+                    if (busMarkerAnimationFrameId !== null) {
+                        cancelAnimationFrame(busMarkerAnimationFrameId);
+                        busMarkerAnimationFrameId = null;
+                    }
+
+                    if (busMarker) {
+                        busMarker.setMap(null);
+                    }
+
+                    liveTripStatus.textContent = 'No active trip';
+                    liveLatitude.textContent = '—';
+                    liveLongitude.textContent = '—';
+                    liveSpeed.textContent = '—';
+                    document.getElementById('destinationEtaLabel').textContent = 'Waiting for active trip...';
+                    document.getElementById('destinationDistanceLabel').textContent = '—';
+                    document.getElementById('pickupEtaLabel').textContent = '—';
+                    document.getElementById('pickupDistanceLabel').textContent = '—';
+                    document.getElementById('destinationEtaStatus').innerHTML = '';
+                    document.getElementById('pickupEtaStatus').innerHTML = '';
+                    setTodayEta('—');
+                }
+
+                function setAuthoritativeActiveTrip(hasActiveTrip) {
+                    const nextValue = hasActiveTrip === true;
+                    const changed = authoritativeHasActiveTrip !== nextValue;
+                    authoritativeHasActiveTrip = nextValue;
+
+                    if (studentRoutePreviewNotice) {
+                        studentRoutePreviewNotice.classList.toggle('d-none', nextValue);
+                    }
+
+                    if (!nextValue) {
+                        clearLiveTripPresentation();
+                    } else if (changed) {
+                        lastKnownBusData = null;
+                        latestLocationTimestampMs = null;
+                        liveTripStatus.textContent = 'Active — waiting for current location';
+                        document.getElementById('destinationEtaLabel').textContent = 'Waiting for current Bus location...';
+                        document.getElementById('destinationDistanceLabel').textContent = '—';
+                        document.getElementById('pickupEtaLabel').textContent = '—';
+                        document.getElementById('pickupDistanceLabel').textContent = '—';
+                        document.getElementById('destinationEtaStatus').innerHTML = '';
+                        document.getElementById('pickupEtaStatus').innerHTML = '';
+                        setTodayEta('—');
+                    }
+                }
 
                 function refreshLocationFreshness() {
                     if (latestLocationTimestampMs === null) {
@@ -2179,7 +2316,7 @@
                             submitButton.dataset.originalHtml = submitButton.innerHTML;
                         }
 
-                        submitButton.disabled = isSubmitting;
+                        submitButton.disabled = isSubmitting || submitButton.dataset.actionLocked === 'true';
                         submitButton.innerHTML = isSubmitting && form === activeForm
                             ? 'Submitting...'
                             : submitButton.dataset.originalHtml;
@@ -2201,9 +2338,51 @@
                     studentActionForms.forEach(function (form) {
                         const submitButton = form.querySelector('.action-submit-button');
                         if (submitButton) {
-                            submitButton.disabled = !canSubmit;
+                            submitButton.disabled = !canSubmit
+                                || submitButton.dataset.actionLocked === 'true';
                         }
                     });
+                }
+
+                function syncStudentActionLocks(activeState) {
+                    const activeRequestNotice = document.getElementById('studentActiveRequestNotice');
+                    let noticeMessage = '';
+
+                    studentActionForms.forEach(function (form) {
+                        const submitButton = form.querySelector('.action-submit-button');
+                        const actionType = form.querySelector('input[name="action_type"]')?.value;
+                        const formBusId = form.querySelector('input[name="bus_id"]')?.value;
+                        const activeBusId = activeState?.bus_id == null
+                            ? null
+                            : String(activeState.bus_id);
+                        const usesAnotherBus = activeBusId !== null
+                            && String(formBusId) !== activeBusId;
+                        const locked = activeState != null && (
+                            usesAnotherBus
+                            || actionType === 'wait_request'
+                            || activeState.action_type === 'im_here'
+                        );
+
+                        if (submitButton) {
+                            submitButton.dataset.actionLocked = locked ? 'true' : 'false';
+                            submitButton.disabled = locked;
+                        }
+
+                        if (activeState != null && noticeMessage === '') {
+                            noticeMessage = usesAnotherBus
+                                ? `You already have an active request for ${activeState.bus_name || 'another Bus'}. Ride actions are disabled for this Bus.`
+                                : (activeState.action_type === 'im_here'
+                                    ? 'You already marked that you are at the pickup point.'
+                                    : 'Your active Wait Request stays with this Bus. You may mark I\'m Here when you arrive.');
+                        }
+                    });
+
+                    if (activeRequestNotice) {
+                        activeRequestNotice.classList.toggle('d-none', activeState == null);
+                        if (noticeMessage !== '') {
+                            activeRequestNotice.textContent = noticeMessage;
+                        }
+                    }
                 }
 
                 async function submitStudentActionForm(form) {
@@ -2241,6 +2420,7 @@
                         if (payload.active_waiting_state) {
                             activeWaitingStateData = payload.active_waiting_state;
                             manualTargetPickupPoint = null;
+                            syncStudentActionLocks(payload.active_waiting_state);
                             setUnifiedCardActive(payload.active_waiting_state);
                         }
 
@@ -2439,8 +2619,40 @@
                 });
 
                 if (clearCurrentRequestForm) {
+                    let clearRequestConfirmed = false;
+                    let clearRequestInFlight = false;
+
+                    if (studentCancelRequestModal) {
+                        studentCancelRequestModal.addEventListener('show.bs.modal', function () {
+                            document.documentElement.classList.add('student-cancel-modal-open');
+                        });
+                        studentCancelRequestModal.addEventListener('hidden.bs.modal', function () {
+                            document.documentElement.classList.remove('student-cancel-modal-open');
+                        });
+                    }
+
+                    if (confirmStudentCancelRequest) {
+                        confirmStudentCancelRequest.addEventListener('click', function () {
+                            clearRequestConfirmed = true;
+                            window.bootstrap?.Modal.getOrCreateInstance(studentCancelRequestModal).hide();
+                            clearCurrentRequestForm.requestSubmit();
+                        });
+                    }
+
                     clearCurrentRequestForm.addEventListener('submit', async function (event) {
                         event.preventDefault();
+
+                        if (clearRequestInFlight) {
+                            return;
+                        }
+
+                        if (!clearRequestConfirmed && studentCancelRequestModal && window.bootstrap) {
+                            window.bootstrap.Modal.getOrCreateInstance(studentCancelRequestModal).show();
+                            return;
+                        }
+
+                        clearRequestConfirmed = false;
+                        clearRequestInFlight = true;
 
                         const clearButton = clearCurrentRequestForm.querySelector('button[type="submit"]');
                         const originalButtonHtml = clearButton ? clearButton.innerHTML : '';
@@ -2448,6 +2660,9 @@
                         if (clearButton) {
                             clearButton.disabled = true;
                             clearButton.innerHTML = 'Clearing...';
+                        }
+                        if (confirmStudentCancelRequest) {
+                            confirmStudentCancelRequest.disabled = true;
                         }
 
                         try {
@@ -2474,6 +2689,7 @@
                             });
 
                             activeWaitingStateData = null;
+                            syncStudentActionLocks(null);
                             setUnifiedCardNeutral();
                             showStudentActionFeedback(
                                 payload.message ?? 'Your active waiting state was cleared successfully.',
@@ -2483,9 +2699,13 @@
                         } catch (error) {
                             showStudentActionFeedback('Unable to clear the current request right now.', 'danger');
                         } finally {
+                            clearRequestInFlight = false;
                             if (clearButton) {
                                 clearButton.disabled = false;
                                 clearButton.innerHTML = originalButtonHtml;
+                            }
+                            if (confirmStudentCancelRequest) {
+                                confirmStudentCancelRequest.disabled = false;
                             }
                         }
                     });
@@ -2513,6 +2733,8 @@
 
                         const payload = await response.json();
 
+                        setAuthoritativeActiveTrip(payload.has_active_trip === true);
+
                         setWaitingActionsAvailability(
                             payload.can_submit_waiting_actions !== false,
                             payload.waiting_actions_message ?? null
@@ -2520,19 +2742,23 @@
 
                         if (payload.active_waiting_state) {
                             activeWaitingStateData = payload.active_waiting_state;
+                            syncStudentActionLocks(payload.active_waiting_state);
                             setUnifiedCardActive(payload.active_waiting_state);
                         } else if (payload.latest_closed_cannot_wait_state) {
                             activeWaitingStateData = null;
+                            syncStudentActionLocks(null);
                             setUnifiedCardCannotWait(payload.latest_closed_cannot_wait_state);
                         } else if (payload.latest_closed_expired_state) {
                             activeWaitingStateData = null;
+                            syncStudentActionLocks(null);
                             setUnifiedCardExpired(payload.latest_closed_expired_state);
                         } else {
                             activeWaitingStateData = null;
+                            syncStudentActionLocks(null);
                             setUnifiedCardNeutral();
                         }
 
-                        if (typeof google !== 'undefined' && google.maps && lastKnownBusData) {
+                        if (authoritativeHasActiveTrip && typeof google !== 'undefined' && google.maps && lastKnownBusData) {
                             calculateAndDisplayEta(google.maps, lastKnownBusData);
                         }
                     } catch (error) {
@@ -2925,6 +3151,8 @@
                         return;
                     }
 
+                    busMarker.setMap(map);
+
                     const previousPosition = busMarkerLastPosition || markerPositionLiteral(busMarker);
                     const distanceMeters = previousPosition
                         ? calculateBusMarkerDistanceMeters(previousPosition, position)
@@ -3203,6 +3431,16 @@
                     }
 
                     return null;
+                }
+
+                function shouldAcceptLiveLocationSnapshot(locationTimestamp, lastAcceptedTimestampMs) {
+                    if (lastAcceptedTimestampMs === null) {
+                        return true;
+                    }
+
+                    const incomingTimestampMs = parseBusMarkerLocationTimestampMs(locationTimestamp);
+
+                    return incomingTimestampMs !== null && incomingTimestampMs >= lastAcceptedTimestampMs;
                 }
 
                 function isBusMarkerRouteMovementBackward(fromPosition, toPosition, tripDirection) {
@@ -3502,9 +3740,38 @@
                         const data = snapshot.data();
                         if (!data) return;
 
-                        latestLocationTimestampMs = parseBusMarkerLocationTimestampMs(
-                            data.last_location_at ?? data.last_location_updated_at ?? null
-                        );
+                        const locationTimestamp = data.last_location_at ?? data.last_location_updated_at ?? null;
+                        const incomingTimestampMs = parseBusMarkerLocationTimestampMs(locationTimestamp);
+                        const snapshotTripStatus = String(data.trip_status ?? '').trim().toLowerCase();
+
+                        if (!shouldAcceptLiveLocationSnapshot(
+                            locationTimestamp,
+                            busMarkerLastAcceptedLocationTimestampMs
+                        )) {
+                            return;
+                        }
+
+                        if (
+                            snapshotTripStatus === 'active' &&
+                            requiresNewActiveLocation &&
+                            busMarkerLastAcceptedLocationTimestampMs !== null &&
+                            (incomingTimestampMs === null || incomingTimestampMs <= busMarkerLastAcceptedLocationTimestampMs)
+                        ) {
+                            return;
+                        }
+
+                        latestLocationTimestampMs = incomingTimestampMs;
+                        busMarkerLastAcceptedLocationTimestampMs = latestLocationTimestampMs;
+
+                        if (snapshotTripStatus !== 'active') {
+                            if (snapshotTripStatus === 'ended' || snapshotTripStatus === 'available') {
+                                setAuthoritativeActiveTrip(false);
+                            }
+                            return;
+                        }
+
+                        setAuthoritativeActiveTrip(true);
+                        requiresNewActiveLocation = false;
 
                         lastKnownBusData = data;
                         liveTripStatus.textContent = data.trip_status ?? '—';
@@ -3530,7 +3797,7 @@
                                 data.current_longitude,
                                 data.current_speed_kmh,
                                 data.trip_direction,
-                                data.last_location_at ?? data.last_location_updated_at ?? null
+                                locationTimestamp
                             );
                             calculateAndDisplayEta(googleMaps, data);
                         } else {

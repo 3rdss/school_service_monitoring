@@ -9,6 +9,7 @@ use App\Models\Bus;
 use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -70,6 +71,13 @@ class MobileStudentDashboardController extends Controller
             ->orderBy('bus_name')
             ->get();
 
+        $activeTripBusIds = Trip::where('barangay_id', $user->barangay_id)
+            ->where('trip_status', 'active')
+            ->whereNull('ended_at')
+            ->pluck('bus_id')
+            ->map(fn ($busId): int => (int) $busId)
+            ->all();
+
         $visibleSchedules = Schedule::with('route')
             ->where('barangay_id', $user->barangay_id)
             ->orderBy('departure_time')
@@ -89,10 +97,14 @@ class MobileStudentDashboardController extends Controller
 
         $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $student->id)
-            ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
+
+        if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+            $latestClosedCannotWaitState = null;
+        }
 
         if ($activeWaitingState) {
             $latestClosedCannotWaitState = null;
@@ -112,14 +124,23 @@ class MobileStudentDashboardController extends Controller
             })
             ->exists();
 
+        $selectedBusHasActiveTrip = $student->selected_bus_id !== null
+            && Trip::where('barangay_id', $user->barangay_id)
+                ->where('bus_id', $student->selected_bus_id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->exists();
+
         $nextScheduleCandidate = $this->resolveNextScheduleCandidate($visibleSchedules);
 
         $payload['dashboard'] = [
             'can_use_actions' => true,
-            'can_submit_waiting_actions' => !$hasBoardedActiveTrip,
-            'waiting_actions_message' => $hasBoardedActiveTrip
-                ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
-                : null,
+            'can_submit_waiting_actions' => $selectedBusHasActiveTrip && !$hasBoardedActiveTrip,
+            'waiting_actions_message' => !$selectedBusHasActiveTrip
+                ? 'Wait Request and I\'m Here are available only while the selected Bus has an active trip.'
+                : ($hasBoardedActiveTrip
+                    ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+                    : null),
             'approval_status' => $student->status,
             'current_status' => $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState),
             'status_message' => 'Student mobile dashboard data is available.',
@@ -129,7 +150,13 @@ class MobileStudentDashboardController extends Controller
         $payload['active_waiting_state'] = $this->waitingStatePayload($activeWaitingState);
         $payload['latest_closed_cannot_wait_state'] = $this->closedCannotWaitPayload($latestClosedCannotWaitState);
         $payload['latest_boarding'] = $this->boardingPayload($latestBoarding);
-        $payload['available_buses'] = $availableBuses->map(fn (Bus $bus): array => $this->busPayload($bus))->values()->all();
+        $payload['available_buses'] = $availableBuses
+            ->map(fn (Bus $bus): array => $this->busPayload(
+                $bus,
+                in_array((int) $bus->id, $activeTripBusIds, true)
+            ))
+            ->values()
+            ->all();
         $payload['visible_schedules'] = $visibleSchedules->map(fn (Schedule $schedule): array => $this->schedulePayload($schedule))->values()->all();
         $payload['next_schedule'] = isset($nextScheduleCandidate['schedule'])
             ? array_merge(
@@ -154,18 +181,20 @@ class MobileStudentDashboardController extends Controller
             'email' => $student->email,
             'contact_number' => $student->contact_number,
             'barangay_id' => $student->barangay_id,
+            'selected_bus_id' => $student->selected_bus_id,
             'approval_status' => $student->status,
             'is_approved' => (bool) $student->is_approved,
         ];
     }
 
-    private function busPayload(Bus $bus): array
+    private function busPayload(Bus $bus, bool $hasActiveTrip): array
     {
         return [
             'id' => $bus->id,
             'bus_name' => $bus->bus_name,
             'plate_number' => $bus->plate_number,
             'status' => $bus->status,
+            'has_active_trip' => $hasActiveTrip,
             'route' => $bus->route ? [
                 'id' => $bus->route->id,
                 'route_name' => $bus->route->route_name,
@@ -230,7 +259,9 @@ class MobileStudentDashboardController extends Controller
                 'longitude' => $waitingState->pickupPoint->longitude,
             ] : null,
             'driver_response' => $waitingState->driver_response,
-            'driver_response_label' => $this->driverResponseLabel($waitingState->driver_response),
+            'driver_response_label' => $waitingState->action_type === 'im_here'
+                ? 'At pickup point'
+                : $this->driverResponseLabel($waitingState->driver_response),
             'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
         ];
     }

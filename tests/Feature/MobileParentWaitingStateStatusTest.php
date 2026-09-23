@@ -145,6 +145,7 @@ it('returns active child waiting state for an approved parent', function () {
         ->getJson('/api/mobile/parent/waiting-state/status')
         ->assertOk()
         ->assertJsonPath('status.can_monitor', true)
+        ->assertJsonPath('status.tracked_bus_id', $context['bus']->id)
         ->assertJsonPath('status.current_status', 'Driver will wait 5 minutes')
         ->assertJsonPath('status.wait_pickup_point', 'Mobile Parent Waiting Pickup')
         ->assertJsonPath('active_waiting_state.id', $waitingState->id)
@@ -200,7 +201,7 @@ it('returns linked child im here state even when there is no active trip', funct
     $this->withToken($token)
         ->getJson('/api/mobile/parent/waiting-state/status')
         ->assertOk()
-        ->assertJsonPath('status.current_status', 'Waiting')
+        ->assertJsonPath('status.current_status', 'At Pickup Point')
         ->assertJsonPath('active_waiting_state.id', $waitingState->id)
         ->assertJsonPath('active_waiting_state.action_type', 'im_here')
         ->assertJsonPath('active_waiting_state.action_label', "I'm at the Pick-up Point");
@@ -341,6 +342,7 @@ it('returns boarded status when the latest boarding belongs to the active tracke
         ->getJson('/api/mobile/parent/waiting-state/status')
         ->assertOk()
         ->assertJsonPath('status.current_status', 'Boarded')
+        ->assertJsonPath('status.has_active_trip', true)
         ->assertJsonPath('latest_boarding.id', $boardingLog->id)
         ->assertJsonPath('latest_boarding.pickup_point_name', 'Mobile Parent Waiting Pickup');
 });

@@ -58,6 +58,10 @@ class StudentWaitingStateController extends Controller
             ->where('status', 'available')
             ->firstOrFail();
 
+        if ((int) $student->selected_bus_id !== (int) $bus->id) {
+            $student->forceFill(['selected_bus_id' => $bus->id])->save();
+        }
+
         if (!$bus->route_id) {
             return $this->errorResponse(
                 $request,
@@ -216,8 +220,79 @@ class StudentWaitingStateController extends Controller
         }
 
         $waitingLifecycle = app(StudentWaitingStateLifecycleService::class);
+        $transitionedToArrived = false;
 
-        if (!$waitingLifecycle->isAvailable()) {
+        $activeExistingState = StudentWaitingState::query()
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->latest('requested_at')
+            ->first();
+
+        if ($activeExistingState) {
+            if ((int) $activeExistingState->bus_id !== (int) $bus->id) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'You already have an active request for another bus. Finish or cancel it before using ride actions for this bus.',
+                    409,
+                    ['active_request_bus_id' => $activeExistingState->bus_id]
+                );
+            }
+
+            if ($validated['action_type'] === 'wait_request') {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'You already have an active Wait Request for this bus.',
+                    409,
+                    ['active_request_bus_id' => $activeExistingState->bus_id]
+                );
+            }
+
+            if ($activeExistingState->action_type === 'im_here') {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'You already marked that you are at the pickup point.',
+                    409,
+                    ['active_request_bus_id' => $activeExistingState->bus_id]
+                );
+            }
+
+            if ((int) $activeExistingState->pickup_point_id !== (int) $resolvedPickupPoint->id) {
+                return $this->errorResponse(
+                    $request,
+                    $bus->id,
+                    'Your active request belongs to another pickup point. Cancel it before changing pickup points.',
+                    409,
+                    ['active_request_bus_id' => $activeExistingState->bus_id]
+                );
+            }
+
+            $existingState = DB::transaction(function () use ($activeExistingState): StudentWaitingState {
+                $lockedState = StudentWaitingState::query()
+                    ->whereKey($activeExistingState->id)
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $updateData = [
+                    'action_type' => 'im_here',
+                    'completed_at' => null,
+                ];
+                if (app(StudentWaitingStateLifecycleService::class)->isAvailable()) {
+                    $updateData['expires_at'] = null;
+                    $updateData['lifecycle_status'] = StudentWaitingStateLifecycleService::STATUS_ARRIVED;
+                }
+
+                $lockedState->update($updateData);
+
+                return $lockedState->fresh();
+            }, 3);
+            $transitionedToArrived = true;
+        }
+
+        if (!$transitionedToArrived && !$waitingLifecycle->isAvailable()) {
             $existingState = StudentWaitingState::where('student_id', $student->id)->first();
 
             $waitingStateData = [
@@ -241,7 +316,7 @@ class StudentWaitingStateController extends Controller
                     'student_id' => $student->id,
                 ]);
             }
-        } else {
+        } elseif (!$transitionedToArrived) {
             $existingState = DB::transaction(function () use (
             $student,
             $user,
@@ -259,11 +334,8 @@ class StudentWaitingStateController extends Controller
                 ->lockForUpdate()
                 ->get();
 
-            foreach ($activeStates as $activeState) {
-                app(StudentWaitingStateLifecycleService::class)->close(
-                    $activeState,
-                    StudentWaitingStateLifecycleService::STATUS_CANCELLED
-                );
+            if ($activeStates->isNotEmpty()) {
+                abort(409, 'You already have an active ride request.');
             }
 
             return StudentWaitingState::create([
@@ -355,6 +427,7 @@ class StudentWaitingStateController extends Controller
                 ],
                 'active_waiting_state' => [
                     'id' => $existingState->id,
+                    'bus_id' => $existingState->bus_id,
                     'action_type' => $existingState->action_type,
                     'action_label' => $existingState->action_type === 'wait_request'
                         ? 'Wait Request'

@@ -13,6 +13,27 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
+it('keeps the persisted bus authoritative over a stale web session', function () {
+    $context = studentDashboardStatusContext();
+    $secondBus = Bus::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_id' => $context['route']->id,
+        'bus_name' => 'Persisted Cross Device Bus',
+        'plate_number' => 'SYNC-202',
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+    $context['student']->update(['selected_bus_id' => $secondBus->id]);
+
+    $this->actingAs($context['studentUser'])
+        ->withSession(['student.selected_bus_id' => $context['bus']->id])
+        ->get(route('student.dashboard'))
+        ->assertOk();
+
+    expect(session('student.selected_bus_id'))->toBe($secondBus->id)
+        ->and($context['student']->fresh()->selected_bus_id)->toBe($secondBus->id);
+});
+
 it('shows only available same-Company buses in the Student selector', function () {
     $context = studentDashboardStatusContext();
     $otherCompany = Barangay::create(['name' => 'Other Bus Company', 'is_active' => true]);
@@ -46,6 +67,8 @@ it('shows only available same-Company buses in the Student selector', function (
     $this->actingAs($context['studentUser'])
         ->get(route('student.dashboard', ['bus_id' => $context['bus']->id]))
         ->assertOk()
+        ->assertSee('Route preview &mdash; No active trip', false)
+        ->assertSee('This map shows the saved route and pickup points.')
         ->assertDontSee('Select a Bus to view pickup and live tracking details.');
 });
 
@@ -85,6 +108,7 @@ it('keeps active waiting state priority over closed cannot wait notices', functi
     $this->actingAs($context['studentUser'])
         ->getJson(route('student.waiting-states.status'))
         ->assertOk()
+        ->assertJsonPath('active_waiting_state.bus_id', $context['bus']->id)
         ->assertJsonPath('active_waiting_state.action_type', 'wait_request')
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
@@ -206,6 +230,11 @@ it('allows Student waiting actions when the selected Bus has an active Trip and 
         ->assertJsonPath('has_active_trip', true)
         ->assertJsonPath('can_submit_waiting_actions', true)
         ->assertJsonPath('waiting_actions_message', null);
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.dashboard', ['bus_id' => $context['bus']->id]))
+        ->assertOk()
+        ->assertSee('d-none" id="studentRoutePreviewNotice"', false);
 });
 
 it('closes an expired Wait Request without boarding the Student and permits another request during the active Trip', function () {

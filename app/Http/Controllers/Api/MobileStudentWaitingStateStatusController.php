@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BoardingLog;
 use App\Models\Student;
 use App\Models\StudentWaitingState;
+use App\Models\Trip;
 use App\Services\StudentWaitingStateLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class MobileStudentWaitingStateStatusController extends Controller
             'status' => [
                 'can_use_actions' => $isApproved,
                 'can_submit_waiting_actions' => $isApproved,
+                'selected_bus_has_active_trip' => false,
                 'waiting_actions_message' => null,
                 'current_status' => $isApproved ? 'No Active Request' : 'Approval Required',
                 'status_message' => $isApproved
@@ -69,10 +71,14 @@ class MobileStudentWaitingStateStatusController extends Controller
 
         $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $student->id)
-            ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
+
+        if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+            $latestClosedCannotWaitState = null;
+        }
 
         if ($activeWaitingState) {
             $latestClosedCannotWaitState = null;
@@ -86,11 +92,21 @@ class MobileStudentWaitingStateStatusController extends Controller
             })
             ->exists();
 
+        $selectedBusHasActiveTrip = $student->selected_bus_id !== null
+            && Trip::where('barangay_id', $user->barangay_id)
+                ->where('bus_id', $student->selected_bus_id)
+                ->where('trip_status', 'active')
+                ->whereNull('ended_at')
+                ->exists();
+
         $payload['status']['current_status'] = $this->currentStatusLabel($activeWaitingState, $latestClosedCannotWaitState);
-        $payload['status']['can_submit_waiting_actions'] = !$hasBoardedActiveTrip;
-        $payload['status']['waiting_actions_message'] = $hasBoardedActiveTrip
-            ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
-            : null;
+        $payload['status']['can_submit_waiting_actions'] = $selectedBusHasActiveTrip && !$hasBoardedActiveTrip;
+        $payload['status']['selected_bus_has_active_trip'] = $selectedBusHasActiveTrip;
+        $payload['status']['waiting_actions_message'] = !$selectedBusHasActiveTrip
+            ? 'Wait Request and I\'m Here are available only while the selected Bus has an active trip.'
+            : ($hasBoardedActiveTrip
+                ? 'You have already boarded the active trip. Wait Request and I\'m Here will be available again after the trip ends.'
+                : null);
         $payload['active_waiting_state'] = $this->activeWaitingStatePayload($activeWaitingState);
         $payload['latest_closed_cannot_wait_state'] = $this->closedCannotWaitPayload($latestClosedCannotWaitState);
 
@@ -120,7 +136,9 @@ class MobileStudentWaitingStateStatusController extends Controller
                 'longitude' => $waitingState->pickupPoint->longitude !== null ? (float) $waitingState->pickupPoint->longitude : null,
             ] : null,
             'driver_response' => $waitingState->driver_response,
-            'driver_response_label' => $this->driverResponseLabel($waitingState->driver_response),
+            'driver_response_label' => $waitingState->action_type === 'im_here'
+                ? 'At pickup point'
+                : $this->driverResponseLabel($waitingState->driver_response),
             'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
             ...app(StudentWaitingStateLifecycleService::class)->payload($waitingState),
             'unread_message_count' => (int) ($waitingState->unread_message_count ?? 0),

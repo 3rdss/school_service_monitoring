@@ -3115,3 +3115,308 @@ PRE-STEP-9 CREATE-PASSWORD CLIENT-VALIDATION ALIGNMENT (2026-09-21)
 - Validation runs before review-modal and submit/loading handlers. Invalid client values therefore do not open the Company Admin review, activate a loading state, or send a request. Laravel `Password::defaults()` and `confirmed` remain authoritative, including for no-JavaScript or forged requests.
 - No controller, route, server password policy, hashing, account behavior, authorization, schema, email, API, Firebase, Flutter, or persistent data changed. Effective runtime was proven as `testing`, SQLite `:memory:`, with the safety guard active. Registration, Company Admin, Reviewer, and Driver rendering/client-validation checks passed (31 tests across successful runs). Six broader Driver private-upload cases were blocked only by sandbox permission to create the fake test-storage directory. PHP syntax, Blade compilation, and `git diff --check` passed. Actual browser typing/focus behavior remains UNVERIFIED. Stop before Step 9.
 - Screenshot follow-up corrected the shared invalid-state presentation: password fields with visibility toggles suppress Bootstrap's overlapping background error icon, reserve space for the eye control, and temporarily hide the repeated neutral password helper while the specific red strength error is shown. This applies through the same shared partial to Student, Parent, Company Admin, Driver, and Reviewer forms. Focused verification passed 4 tests / 77 assertions plus PHP syntax, Blade compilation, and diff check; browser rendering remains UNVERIFIED.
+STEP 9 FLUTTER MIRRORING AUTHORIZATION / BATCH 1 CHECKPOINT (2026-09-21)
+- The owner explicitly deferred every remaining Step 8 real-browser/device check while requiring all unperformed checks to remain UNVERIFIED. This is not a pass claim and Step 8 history was not rewritten. The completed clean Laravel Step 8 commit is `0f03f395db3cf1c492ee1ed80f2f1904fae03b2a` (`step 8 done, before step 9 fluter mirroirng.`).
+- The separate Flutter repository started clean at commit `0c6ce7373ae32dd3d37e0690a9ba26c6d1f7c2b1`. Its new canonical `docs/project-context/canonical-step-9-flutter-plan.md` records the fixed 14-batch order, exact checkpoint, exclusions, verification state, and next-chat instructions.
+- Flutter Batch 1 locally implements only the Student-native five-destination navigation foundation with Home, Tracking, QR, Alerts/Notifications, and More. It lazily creates destinations, preserves opened destination state, ignores repeated selected-tab taps, returns secondary-tab Android Back to Home, keeps pending/rejected Students out of Tracking/QR, and keeps Log Out outside the bottom bar. More uses existing authorized behavior for approved-only Feedback / Reports, Privacy, confirmed Log Out, and a read-only identity summary with historical fallback.
+- No Laravel/API/database/Firebase code, migration, persistent record, production configuration, or non-Student Flutter role changed. Student Home redesign, Wait lifecycle/conversation, tracking redesign/calculations, QR contract changes, and Parent/Driver/Admin work remain excluded.
+- `student_live_tracking_screen.dart` was not changed because no exact line-level diagnostic was reproduced. Focused Dart analysis and Flutter test attempts repeatedly produced zero output and did not complete within bounded attempts; formatting passed, but automated analysis/tests/build and all emulator/real-device checks remain BLOCKED or UNVERIFIED. Do not describe Batch 1 as fully verified.
+- Stop before Batch 2. First diagnose the local Dart/Flutter runner stall and complete Batch 1 verification; Student concise status-first Home requires separate owner authorization afterward.
+STEP 9 FLUTTER BATCH 2 - CONCISE STATUS-FIRST STUDENT HOME (2026-09-21)
+- The owner authorized Batch 2 and chose a combined Android manual check after Batches 1-2. No prior UNVERIFIED result was promoted to passed.
+- Flutter shell-hosted Student Home now omits its duplicate live Firestore/map preview and offers `Open Live Tracking` after Bus selection to switch to the persistent Tracking tab. Status/request, Today's Ride actions, Next Schedule, and Latest Boarding remain primary; complete Schedules and Announcements remain available in one collapsed counted section.
+- No Laravel/API/database/Firebase source, schema, record, environment, deployment, QR behavior, Wait Request behavior, tracking algorithm, Parent behavior, or other role changed. `student_live_tracking_screen.dart` remains untouched.
+- Formatting and diff checks passed. Focused analysis and focused navigation/Home tests each stalled with zero output for bounded 60-second attempts, so automated tests, Android build, emulator, and real-device verification remain BLOCKED or UNVERIFIED. Stop before separately authorized Batch 3 (Student Wait Request lifecycle/countdown).
+- Follow-up owner IDE evidence exposed the exact Flutter compile issue previously hidden by the stalled runner: `_StatusBanner` requires a `MaterialColor` swatch for shade variants, while the stale branch returned the ordinary `Color` `Colors.orange.shade800`. Flutter now explicitly types the exhaustive switch as `MaterialColor` and uses the `Colors.orange` swatch. The shared Student/Parent tracking file remains active and was not deleted or rewritten; no tracking behavior changed. Agent-side format/build retries again stalled silently, so post-fix Android verification remains UNVERIFIED pending the owner's rerun.
+- Android screenshot follow-up then corrected one proven 56px Tracking Bus-dropdown overflow and strengthened only the Student mint/green presentation, selected-navigation state, compact `Notifs` label/full tooltip, and responsive Home welcome/status banner. Generic neutral API availability copy is no longer shown as user-facing Home guidance. No unread badge, API, Firebase/tracking behavior, or other role theme changed. Formatting passed; analyzer/device acceptance remains UNVERIFIED due to the continuing silent analyzer stall.
+STEP 9 FLUTTER BATCH 3 - STUDENT WAIT REQUEST LIFECYCLE/COUNTDOWN (2026-09-21)
+- Owner explicitly authorized Flutter Batch 3. Flutter now consumes the existing scoped Student waiting-status lifecycle fields and shows pending/timed-response states with a server-authoritative countdown, zero-time server recheck, app-resume refresh, and the existing light polling. Laravel/API/database/Firebase source was not modified.
+- Flutter does not locally declare expiry. The current Student status contract does not return a general latest closed lifecycle record, so dedicated expired/cancelled/boarded/completed/Trip-ended/deactivated post-closure labels remain a documented API gap; no fake client history was created.
+- Focused coverage was authored and formatting/diff checks passed. Focused analysis/tests again stalled silently and were stopped; automated, Android build, emulator, and real-device results remain UNVERIFIED. Stop before Batch 4 unless separately authorized. Step 8 manual checks remain deferred and UNVERIFIED.
+- 2026-09-22 screenshot follow-up: Flutter Home and Tracking now share one shell-owned selected-Bus value, selected Home route wording uses loaded route detail when available, and same-expiry countdown polling no longer refills the progress bar. No Laravel/API/database/Firebase source changed. Formatting/diff passed; automated and corrected-device verification remain UNVERIFIED because focused Flutter analysis/tests continued to stall silently.
+STEP 9 FLUTTER BATCH 4 - STUDENT WAIT REQUEST CONVERSATION (2026-09-22)
+- Owner authorized Batch 4. Flutter now uses the existing authenticated Student request-scoped message endpoints for a focused active-Wait-Request Messages screen with request context, eight-second/foreground refresh, pull-to-refresh, plain-text rendering, loading/empty/error/retry states, 1,000-character keyboard-safe composition, and server-controlled read-only closure. `I'm Here`, general chat, attachments, HTML rendering, and direct Firestore writes remain excluded.
+- No Laravel/API/database/Firebase source changed. Existing participant authorization, rate limiting, lifecycle reconciliation, notification behavior, and `is_writable` remain authoritative. Read-only inspection documented a separate existing behavior: repeat/cross-Bus/action-change submissions cancel the active request and create a new row, even after Driver response. That cross-client lifecycle-policy gap was not changed inside Flutter Batch 4.
+- Student app-bar wording is now `Student Dashboard`. Formatting/diff checks passed; focused Flutter analysis/tests again stalled silently for bounded 30-second attempts, so automated, build, emulator, and real-device results remain UNVERIFIED. Stop before Batch 5 unless separately authorized. Step 8 manual checks remain deferred and UNVERIFIED.
+STEP 9 FLUTTER BATCH 5 - STUDENT FOCUSED LIVE TRACKING STATES (2026-09-22)
+- Owner authorized Batch 5. Flutter preserves the existing Firebase Auth/Firestore reads, Google Map, marker animation, route geometry, ETA/freshness calculations, shared selected-Bus context, and Parent preview behavior. Student Tracking removes its duplicate in-body title and adds explicit context-load, Firebase-connect, stream-error, and no-location recovery actions.
+- A server-reported ended Trip now clearly says the map shows the last received location rather than claiming the Bus is still updating. No Laravel/API/database/Firebase source, configuration/rule/write, map calculation, new permission, or connectivity dependency changed. Student device-location permission denial is intentionally not represented because this read-only map does not request device location.
+- Focused Trip-ended parsing coverage was added. Formatting and diff checks passed, but focused analysis/tests again stalled silently for bounded 30-second attempts. Automated tests, Android build, emulator, and Batch 5 real-device state verification remain UNVERIFIED. Step 8 manual checks remain deferred and UNVERIFIED. Stop before Batch 6 unless separately authorized.
+- Android screenshot follow-up removed redundant successful/fresh-location banners from the focused Student Tracking page, replaced generic Selected Bus inventory status with the existing API-provided Driver name, and presents ended-without-location as `No location recorded` / `Trip Summary`. The compact shared Parent/legacy preview and tracking calculations remain unchanged.
+STEP 9 FLUTTER BATCH 6 - STUDENT QR CONTRACT AND PRESENTATION (2026-09-22)
+- Owner authorized Batch 6. Flutter preserves the existing Dynamic/Reusable QR endpoints and rules, including the two-minute Dynamic lifetime, Reusable connectivity-backup behavior, Driver validation, and one boarding per Student per active Trip.
+- Flutter now uses `My Boarding QR`, compact Student identity, responsive narrow-phone QR sizing, an expired-Dynamic state that hides the unusable code, confirmation before replacing a still-active Dynamic QR, and no printed raw credential below the visual QR. Reusable replacement retains its existing confirmation.
+- No Laravel/API/database/Firebase source, token lifetime, credential payload, Driver validation, or boarding rule changed. Focused assigned-Driver parsing and 320px QR/raw-token presentation coverage was added. Formatting and diff checks passed; focused analysis/tests stalled silently during bounded attempts. Android build, emulator, and real-device Dynamic/Reusable generation, scan, expiry, replacement, offline screenshot/print, and Driver validation remain UNVERIFIED. Step 8 manual checks remain deferred and UNVERIFIED. Stop before Batch 7 unless separately authorized.
+- QR screenshot follow-up changed Dynamic replacement confirmation to stacked full-width actions and simplified details to local `Valid Until` time plus standard `m:ss` `Time Remaining`. Redundant active status and long date/time/seconds display were removed; contracts remain unchanged.
+STEP 9 FLUTTER BATCH 7 - STUDENT NOTIFICATIONS, FEEDBACK, AND PROFILE (2026-09-22)
+- Owner authorized Batch 7. Notifications preserves the recipient-scoped API list, actual type labels/icons, refresh/states, and confirmed dismissal while removing its duplicate in-body heading and applying Student green icon treatment. No unsupported grouping or unread badge/count was invented.
+- Feedback / Reports preserves categories, validation, two-per-day guidance, submission/history/status/dismiss behavior while removing its duplicate heading. The More Profile summary now opens a focused read-only Student Profile from authenticated session fields when available.
+- No mobile profile-edit API exists, so no fake editor or Laravel write was added. No Laravel/API/database/Firebase/notification contract changed. Focused Profile navigation/details coverage was added. Formatting and diff checks passed; focused analysis/tests stalled silently during bounded attempts. Android build, emulator, Notification dismissal, Feedback submit/history, Profile width/text-scale rendering, and real-device checks remain UNVERIFIED. Step 8 manual checks remain deferred and UNVERIFIED. Stop before Batch 8 unless separately authorized.
+- Tracking screenshot follow-up removed the duplicate Selected Bus summary. The selector now carries Bus/Route plus assigned Driver; the live summary keeps Today Status and Last Updated, with Route/Driver/technical fields in details. No-active-Trip hides the live map; ended Trips show a last-known map only with coordinates, otherwise one no-location state. Firebase reads/calculations remain unchanged.
+STEP 9 FLUTTER BATCH 8 - PARENT NAVIGATION AND LINKED-STUDENT WORKFLOWS (2026-09-22)
+- Owner authorized Batch 8. Parent now uses one five-destination shell—Home, Child, Tracking, Notifs, and More—over one shared dashboard/status-polling state. Home prioritizes status/request/boarding/announcements; Child focuses linked-Student and Bus/Trip context; Tracking reuses the read-only preview and authoritative gate; Notifications embeds the inbox; More contains Parent identity, Privacy, and confirmed Log Out.
+- Android Back returns secondary destinations to Home and repeated selected-tab taps do not push routes. Existing pending/rejected registration correction remains. No Parent write action, linked-Student mutation, new API, or Laravel/database/Firebase source changed.
+- Focused Parent destination/Child/More coverage was added. Formatting and diff checks passed; focused analysis and Parent widget test stalled silently during bounded attempts. Android build, emulator, target widths/text scales, approval/linked-Student/tracking states, Back behavior, notification-state preservation, and real-device checks remain UNVERIFIED. Step 8 manual checks remain deferred and UNVERIFIED. Stop before Batch 9 unless separately authorized.
+LOCAL XAMPP MYSQL RECOVERY (2026-09-22)
+- XAMPP MariaDB initially failed before accepting connections with `InnoDB: Missing MLOG_CHECKPOINT`; there was no port-3306 conflict. Recovery modes 1-5 could not start InnoDB. Temporary `innodb_force_recovery=6` started read-only without changing `my.ini`, allowing a fresh logical export of the current `school_service_monitoring` database.
+- Before repair, the complete 226,353,420-byte `C:\xampp\mysql\data` directory (489 files) was copied to `storage/app/recovery/incident-20260922/mysql-data-cold-before-repair-20260922-1430`; source/target byte and critical InnoDB-file hashes matched. Damaged redo logs and every rejected/interim datadir/system-table candidate were preserved rather than deleted. The former active damaged datadir remains at `C:\xampp\mysql\data-corrupt-preserved-20260922-1429`; later rejected/interim copies also remain under distinct `C:\xampp\mysql\data-*-preserved-*` names.
+- The current-data recovery dump is `storage/app/recovery/incident-20260922/current-db-from-force-recovery6-20260922-142210.sql`, 5,090,091 bytes, SHA-256 `8E5666133E8E8F8191DBA80D6EB70C437BC7A606758BE4FEB35C98BF13AC1D51`, with a completed-dump marker. Four pre-existing recovery/testing databases were also exported individually with completed markers and checksums. The owner-supplied `C:\Users\thirdee\Downloads\school_service_monitoring (3).sql` was verified structurally but not imported because it predates the recovered current records; its size is 5,513,436 bytes and SHA-256 is `20C901096CEB188D5AD06EBD39E1A2AEA89AE7E2838F941B736B8F8CBFAA292F`.
+- Direct redo-log regeneration and partial system-table reconciliation were rejected after verification exposed future-LSN or Aria/system-table problems. The final active datadir was instead built from the complete coherent XAMPP backup baseline as one matched system-table/Aria/InnoDB set, then populated only from the fresh current logical dump. It passed all `mysql` system-table checks, all 35 `school_service_monitoring` table checks, exact record-count comparison, a tracked normal shutdown, clean restart, repeated checks, and a second tracked normal shutdown before activation.
+- Final active XAMPP MariaDB runs normally on port 3306 with `innodb_force_recovery=0` and the normal 5 MiB redo-log size. Verified counts: Users 18, Companies 5, Drivers 4, Students 6, Parents 3, Buses 4, Trips 154, Boarding Logs 52, Waiting States 13, Audit Logs 680, Notification Events 685, and PSGC Places 43,766. Migration history remains through Step 7 batch 51. Laravel resolves the normal MySQL driver; `APP_DEBUG` is OFF. No Laravel migration, seeder, automated test, production deployment, Firebase, Flutter, or application-source change was performed during recovery.
+- Final post-repair backup: `storage/app/recovery/incident-20260922/post-repair-verified-school_service_monitoring-20260922-1454.sql`, 5,090,563 bytes, SHA-256 `DE3B814CDA80AD5D38275CE306064AC98E0693AD24711F673E656AB3CDA07482`, completed on 2026-09-22 14:54:24. Do not delete any incident dump, rejected datadir, preserved XAMPP data folder, or evidence copy until the owner explicitly authorizes cleanup after continued normal use.
+
+
+Yes, plan muna. Ito ang recommended final behavior para consistent ang Student, Parent, mobile, at web.
+
+## Plan A — Shared Student Bus selection
+
+### Kapag walang active request
+
+- Kapag pumili ang Student ng Bus #2 sa Home o Tracking:
+  - Same selection sa dalawang Student pages.
+  - Isi-save sa server ang `selected_bus_id`.
+  - Makikita ng Parent ang Bus #2 sa Child at Tracking pages.
+  - Lalabas ang route, pickup points, radius, Driver, live location, at ETA ng Bus #2.
+- Magpapatuloy ito kahit:
+  - lumipat ng Student tab,
+  - isara at buksan ulit ang app,
+  - gumamit ng ibang phone,
+  - buksan ng Parent ang web dashboard.
+
+### Kapag nagpalit ulit ang Student
+
+- Bus #1 → Bus #2 updates Parent automatically sa next poll/refresh.
+- Only available Bus from the same barangay can be selected.
+- Kapag naging unavailable ang selected Bus:
+  - hindi ito silently papalitan ng random Bus;
+  - Student sees “Selected Bus is currently unavailable”;
+  - Parent sees the same honest unavailable state;
+  - Student must select another available Bus.
+
+### Initial/default selection
+
+- Existing saved selection first.
+- Kapag walang saved selection:
+  - no Bus selected initially, or use current valid legacy context once for migration.
+- Hindi automatic na Bus #1 dahil lang iyon ang alphabetically first.
+
+## Plan B — Active request and Bus ownership
+
+Kapag may active Wait Request, ang request Bus ang authoritative request context.
+
+Example: may Wait Request sa Bus #2.
+
+- Parent tracks Bus #2 while that request is active.
+- Student can still browse another Bus’s public live location if allowed, but:
+  - clearly labeled na `Viewing Bus #1`;
+  - active-request card says `Your request is with Bus #2`;
+  - request actions for Bus #1 are disabled.
+- Hindi malilipat ang existing request dahil lang nagpalit ng viewed Bus.
+
+This prevents:
+
+- Parent tracking the wrong Bus;
+- Driver receiving a request that silently moved;
+- messages/countdown becoming attached to another Bus.
+
+## Plan C — Request replacement rules
+
+### Duplicate Wait Request
+
+If the Student presses Wait Request again for the same active request:
+
+- No new database record.
+- Server returns:
+  - `You already have an active Wait Request for Bus #2.`
+- Existing countdown/messages remain intact.
+
+### Different Bus while request is active
+
+If the request is for Bus #2 but Student tries to request Bus #1:
+
+- Block the new request.
+- Message:
+  - `Finish or cancel your current request for Bus #2 before requesting another Bus.`
+
+### When Driver has already responded
+
+If Driver selected Wait 5 or Wait 10 minutes:
+
+- Request becomes locked to that Bus and pickup point.
+- Student cannot replace it with another Wait Request.
+- Student cannot silently switch it to another Bus.
+- Countdown, messages, and Parent status remain connected to the same request.
+
+### “I’m Here” during an active Wait Request
+
+Recommended behavior:
+
+- “I’m Here” updates the same request as an arrival transition.
+- It does not cancel the old request and create an unrelated record.
+- Countdown stops.
+- Driver receives the updated arrival status.
+- Request Bus, pickup point, messages, and audit history remain connected.
+
+This part needs careful Laravel lifecycle changes and tests because it affects Driver, notifications, web, and mobile.
+
+### Cancellation
+
+Recommended:
+
+- Before Driver response:
+  - Student may cancel with confirmation.
+- After Driver responds with Wait 5/10:
+  - avoid accidental cancellation;
+  - either lock cancellation or require a stronger confirmation.
+- After expiry, boarded, trip ended, or Driver Cannot Wait:
+  - request closes server-side;
+  - Student may create a new request.
+
+## Plan D — Fix stale “Driver Cannot Wait”
+
+Current bug: Parent searches for the latest historical record whose response was `cannot_wait`, even when a newer request/response already exists.
+
+Correct rule:
+
+1. Check active request first.
+2. Otherwise retrieve the actual latest closed request.
+3. Show Cannot Wait only if that latest closed request has `driver_response = cannot_wait`.
+4. If a newer request has Wait 5, Wait 10, completed, cancelled, expired, boarded, or trip-ended state, do not resurrect the older Cannot Wait.
+5. Parent web and mobile use the same rule.
+
+Optional UX safeguard:
+
+- Closed Cannot Wait appears as a recent result, not as an everlasting current warning.
+- Once a newer request/trip exists, it disappears automatically.
+
+## Plan E — Parent final behavior
+
+### Home
+
+Order:
+
+1. Current child request/Driver response
+2. Latest Boarding
+3. Announcements
+
+Only one authoritative request/status card—no duplicate warning.
+
+### Child
+
+Show:
+
+- linked Student details;
+- selected/request Bus;
+- route;
+- Driver;
+- current trip status.
+
+No fixed/random Bus #1.
+
+### Tracking
+
+- Same `380px` map height as Student.
+- If active request exists: request Bus.
+- Otherwise: Student’s persisted selected Bus.
+- Map does not require a Wait Request.
+- If selected Bus has an active Trip and location: live map.
+- If Trip ended with coordinates: last-known map.
+- If no active Trip: clear no-active-trip state.
+- If no coordinates: no misleading blank map.
+
+### Driver response visibility
+
+Parent will see:
+
+- Waiting for Driver
+- Driver will wait 5 minutes
+- Driver will wait 10 minutes
+- Driver cannot wait
+- I’m Here/arrival state
+- expired/completed/boarded/ended where supported by the finalized lifecycle
+
+## Technical implementation
+
+1. Database
+
+- Add nullable `students.selected_bus_id`.
+- Foreign key to `buses`, `nullOnDelete`.
+
+2. Laravel API
+
+- Authenticated endpoint to update/clear Student selected Bus.
+- Validate role, approval, barangay ownership, and Bus availability.
+- Return `selected_bus_id` in Student dashboard payload.
+- Parent API resolves:
+  1. active request Bus;
+  2. persisted selected Bus;
+  3. valid legacy boarding fallback only when needed.
+- Correct latest-closed-request query.
+
+3. Laravel web
+
+- Student web Bus selection also updates `selected_bus_id`.
+- Parent web uses the same resolver and stale-response rule.
+
+4. Flutter Student
+
+- Sync selection to server.
+- Restore server selection.
+- Keep Home/Tracking synchronized.
+- Show request Bus separately if viewing another Bus.
+- Prevent invalid request replacement.
+
+5. Flutter Parent
+
+- Refresh when selected/request Bus changes.
+- Display consistent Bus/route/Driver/map/ETA.
+- Remove stale Cannot Wait presentation.
+
+6. Tests
+
+- Student cannot select another barangay’s Bus.
+- Unavailable Bus cannot be selected.
+- Parent follows persisted selection without a request.
+- Active request Bus overrides browsing selection.
+- Latest closed Wait 5/10 prevents an older Cannot Wait from resurfacing.
+- Duplicate/different-Bus requests are blocked.
+- “I’m Here” transitions the same request.
+- Web/mobile payload parity.
+- Migration rollback test/check.
+
+## Recommended execution split
+
+- Phase 1: persisted Bus selection + Parent map + stale Cannot Wait fix.
+- Phase 2: strict request replacement rules and same-request “I’m Here” transition.
+- Phase 3: regression tests and real-device/web verification.
+
+I recommend authorizing both phases together so the final behavior is consistent, but implementation should still be done and verified phase by phase. No Batch 9 Driver redesign will be started; only the Driver-facing request behavior required by this lifecycle correction will be touched.
+PERSISTED STUDENT BUS + PARENT PARITY + REQUEST LIFECYCLE CORRECTION - 2026-09-22:
+- Owner explicitly authorized the database/API/web/mobile correction. Additive nullable `students.selected_bus_id` migration `2026_09_22_000002` is applied locally. Authenticated `PUT /api/mobile/student/selected-bus` validates approved Student, same barangay, and available Bus.
+- Student web and Flutter persist the selection. Parent web/mobile resolves active-request Bus first, then persisted Student selection, then legacy boarding only when there is no explicit selection; random first-available fallback was removed.
+- Parent/Student status queries now inspect the actual newest closed request before showing Cannot Wait. Active I'm Here is presented as `At Pickup Point`.
+- Server lifecycle rejects duplicate Wait Request and cross-Bus replacement. Wait Request to I'm Here updates the same row to `arrived`, clears expiry, preserves request/messages identity, and notifies/audits through the existing flow. Flutter mirrors these guards by disabling invalid actions, but the server remains authoritative.
+- PHP syntax checks passed. Focused Laravel verification passed: 53 tests, 276 assertions. Flutter formatting passed; focused Flutter tests stalled silently and remain UNVERIFIED. No unrelated Driver navigation redesign was started.
+
+FOLLOW-UP WEB/PARENT POLLING CHECKPOINT - 2026-09-22:
+- Student web action buttons now render locked when an active request makes that action invalid, including when browsing another Bus. The page polling/submission JavaScript preserves that lock instead of re-enabling the button. Server-side lifecycle validation remains authoritative.
+- Mobile Parent waiting-state status now returns status.tracked_bus_id, enabling Flutter Parent to detect a Student Bus change during its normal poll and refresh the complete dashboard/map.
+- Focused Laravel verification after this follow-up passed: 41 tests, 209 assertions. Diff checks passed. The web Bus marker was intentionally not changed because the reported marker issue was the Flutter custom marker.
+
+STUDENT AJAX/DRIVER CLOSE UX FOLLOW-UP - 2026-09-22:
+- Web Student action responses/status now include the active request Bus ID. AJAX success, polling, and cancel immediately synchronize action locks and the helper notice, so Wait locks after submission and both actions lock after I'm Here without requiring a reload.
+- Driver web displays `At pickup point` for an active I'm Here state instead of presenting the historical 5/10-minute response as the current response. The original response remains preserved in the request/audit history.
+- Driver web/mobile use `Close Request` with a confirmation explaining that this closes only the request and does not board the Student. QR boarding remains authoritative.
+- Focused Laravel verification passed: 61 tests / 303 assertions, followed by 28 contract tests / 146 assertions after adding Bus-ID regression checks.
+
+MOBILE ACTIVE-TRIP GATE + DRIVER MODAL FOLLOW-UP - 2026-09-22:
+- Mobile Student dashboard and waiting-status endpoints now gate actions against the persisted selected Bus having an active Trip, matching web behavior. Existing requests remain visible while new actions are disabled when no active Trip exists.
+- Driver web native confirm was replaced with one reusable Bootstrap Close Request modal. It disables controls during AJAX, stays open with an inline error on failure, and closes only after success. It explicitly states that closing does not board the Student.
+- Driver Wait Messages and Close Request modals were added to the existing explicit wheel/touch background-scroll lock list alongside QR/non-QR modals.
+- Focused verification passed: 51 tests, 284 assertions.
+DRIVER STEP 11 REQUEST/QR PARITY CHECKPOINT - 2026-09-23:
+- Removed the visible Close Request control and its modal/client binding from the Driver web dashboard. The protected route/controller remain for compatibility, but current web/mobile Driver UIs no longer expose a manual close that can surprise the Student without boarding.
+- Existing Wait Request Messages remain the communication path. Flutter Driver now mirrors them through the existing mobile message API while preventing simultaneous dashboard and conversation polling.
+- Added a centered Bootstrap QR failure modal for invalid, expired, reused, already-boarded, and other rejected QR submissions; the existing inline status remains as supporting context. Camera QR scans remain direct boarding, while manual QR token and non-QR Student ID flows retain confirmation.
+- Existing server direction-correction rules were confirmed: any request/I'm Here created after Trip start or any boarding log prevents correction. Flutter now hides its correction control from the next existing snapshot using the same activity evidence.
+- No migration, new route, new endpoint, Firebase change, or database behavior change. Isolated SQLite focused suites passed: 40 tests, 319 assertions. Blade/PHP syntax and diff checks passed. Flutter focused widget execution remains stalled/unverified; see the mobile handoff.

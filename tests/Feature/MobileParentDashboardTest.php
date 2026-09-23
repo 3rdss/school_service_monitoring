@@ -209,10 +209,45 @@ it('returns linked child active im here state even when there is no active trip'
     $this->withToken($token)
         ->getJson('/api/mobile/parent/dashboard')
         ->assertOk()
-        ->assertJsonPath('dashboard.current_status', 'Waiting')
+        ->assertJsonPath('dashboard.current_status', 'At Pickup Point')
         ->assertJsonPath('active_waiting_state.id', $waitingState->id)
         ->assertJsonPath('active_waiting_state.action_type', 'im_here')
         ->assertJsonPath('active_waiting_state.action_label', "I'm at the Pick-up Point");
+});
+
+it('does not resurrect an older cannot-wait response after a newer closed request', function () {
+    $context = mobileParentDashboardContext();
+
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'cannot_wait',
+        'requested_at' => now()->subHour(),
+        'driver_responded_at' => now()->subMinutes(55),
+        'is_active' => false,
+    ]);
+    StudentWaitingState::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'action_type' => 'wait_request',
+        'driver_response' => 'wait_5_minutes',
+        'requested_at' => now()->subMinutes(20),
+        'driver_responded_at' => now()->subMinutes(18),
+        'is_active' => false,
+    ]);
+
+    $token = $context['parentUser']->createToken('parent-phone', ['mobile:parent'])->plainTextToken;
+    $this->withToken($token)
+        ->getJson('/api/mobile/parent/dashboard')
+        ->assertOk()
+        ->assertJsonPath('latest_closed_cannot_wait_state', null);
 });
 
 it('returns linked child closed cannot-wait state even when there is no active trip', function () {

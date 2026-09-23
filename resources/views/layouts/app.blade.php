@@ -97,6 +97,18 @@
             line-height: 1.1;
         }
 
+        @media (max-width: 575.98px) {
+            .admin-mobile-title {
+                font-size: 0;
+                white-space: nowrap;
+            }
+
+            .admin-mobile-title::after {
+                content: "Service Monitor";
+                font-size: .95rem;
+            }
+        }
+
         .admin-mobile-subtitle {
             color: rgba(255, 255, 255, .74);
             font-size: .8rem;
@@ -462,7 +474,7 @@
                 <div class="admin-menu-brand">
                     @include('partials.brand-logo', ['size' => 52, 'class' => 'brand-logo-inline', 'alt' => ''])
                     <div>
-                        <h2 class="h5 fw-bold mb-1" id="adminMobileMenuLabel">School Service</h2>
+                        <h2 class="h5 fw-bold mb-1" id="adminMobileMenuLabel">School Service Monitoring</h2>
                         <div class="admin-menu-muted small">Company Admin</div>
                     </div>
                 </div>

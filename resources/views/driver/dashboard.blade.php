@@ -983,7 +983,7 @@ body > main.py-4 {
             <div class="driver-brand mb-0 pb-0">
                 @include('partials.brand-logo', ['size' => 52, 'class' => 'driver-brand-mark', 'alt' => ''])
                 <div>
-                    <div class="driver-sidebar-title">School Service</div>
+                    <div class="driver-sidebar-title">School Service Monitoring</div>
                     <div class="driver-sidebar-subtitle text-white-50">Driver workspace</div>
                 </div>
             </div>
@@ -1517,7 +1517,9 @@ body > main.py-4 {
                                 <td data-label="Pickup Point">{{ $waitingState->pickupPoint?->pickup_point_name ?? '—' }}</td>
                                 <td data-label="Requested At">{{ $waitingState->requested_at?->format('Y-m-d h:i A') ?? '—' }}</td>
                                 <td data-label="Response" id="waitingStateResponseCell{{ $waitingState->id }}">
-                                    @if ($waitingState->driver_response === 'wait_5_minutes')
+                                    @if ($waitingState->action_type === 'im_here')
+                                        At pickup point
+                                    @elseif ($waitingState->driver_response === 'wait_5_minutes')
                                         Wait 5 minutes
                                     @elseif ($waitingState->driver_response === 'wait_10_minutes')
                                         Wait 10 minutes
@@ -1544,12 +1546,6 @@ body > main.py-4 {
                                             </form>
                                         @endif
 
-                                        <form action="{{ route('driver.waiting-states.done', $waitingState) }}" method="POST" class="driverWaitingDoneForm {{ ($waitingState->action_type === 'wait_request' && empty($waitingState->driver_response)) ? 'd-none' : '' }}" data-waiting-state-id="{{ $waitingState->id }}">
-                                            @csrf
-                                            <button type="submit" class="btn btn-sm btn-success">
-                                                Mark as Done
-                                            </button>
-                                        </form>
                                         @if ($waitingState->action_type === 'wait_request')
                                             <button type="button" class="btn btn-sm btn-outline-primary driverWaitMessagesButton" data-waiting-state-id="{{ $waitingState->id }}" data-student-name="{{ $waitingState->student?->full_name ?? 'Student' }}">Messages{{ ($waitingState->unread_message_count ?? 0) > 0 ? ' ('.$waitingState->unread_message_count.' unread)' : '' }}</button>
                                         @endif
@@ -1721,6 +1717,23 @@ body > main.py-4 {
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="qrConfirmationCancelButton">Cancel</button>
                     <button type="button" class="btn btn-success flex-grow-1" id="qrConfirmBoardingButton">Confirm Boarding</button>
                     <button type="button" class="btn btn-success w-100 d-none" data-bs-dismiss="modal" id="qrConfirmationDoneButton">Scan Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="qrBoardingErrorModal" tabindex="-1" aria-labelledby="qrBoardingErrorTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold text-danger" id="qrBoardingErrorTitle">QR boarding failed</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0" id="qrBoardingErrorMessage">The QR could not be validated.</p>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-danger w-100" data-bs-dismiss="modal" id="qrScanAgainButton">Scan Again</button>
                 </div>
             </div>
         </div>
@@ -2146,7 +2159,9 @@ body > main.py-4 {
     document.addEventListener('DOMContentLoaded', function () {
         const lockedModalSelectors = [
             '#qrBoardingConfirmationModal',
-            '#nonQrBoardingReviewModal'
+            '#qrBoardingErrorModal',
+            '#nonQrBoardingReviewModal',
+            '#driverWaitMessagesModal'
         ];
         const lockedModals = lockedModalSelectors
             .map(function (selector) {
@@ -2572,6 +2587,9 @@ body > main.py-4 {
         const driverQrValidationForm = document.getElementById('driverQrValidationForm');
         const qrScanSourceInput = document.getElementById('qr_scan_source');
         const qrBoardingConfirmationModal = document.getElementById('qrBoardingConfirmationModal');
+        const qrBoardingErrorModal = document.getElementById('qrBoardingErrorModal');
+        const qrBoardingErrorMessage = document.getElementById('qrBoardingErrorMessage');
+        const qrScanAgainButton = document.getElementById('qrScanAgainButton');
         const qrConfirmationEyebrow = document.getElementById('qrConfirmationEyebrow');
         const qrConfirmationStudentName = document.getElementById('qrConfirmationStudentName');
         const qrConfirmationStudentId = document.getElementById('qrConfirmationStudentId');
@@ -2605,6 +2623,7 @@ body > main.py-4 {
 
         let html5QrCode = null;
         let scannerRunning = false;
+        let restartScannerAfterError = false;
         let submittingQrValidation = false;
         let pendingQrBoarding = null;
         let driverAutoSendIntervalId = null;
@@ -4285,7 +4304,11 @@ body > main.py-4 {
             }
         }
 
-        function formatDriverResponseText(driverResponse) {
+        function formatDriverResponseText(driverResponse, actionType = null) {
+            if (actionType === 'im_here') {
+                return 'At pickup point';
+            }
+
             switch (driverResponse) {
                 case 'wait_5_minutes':
                     return 'Wait 5 minutes';
@@ -4303,7 +4326,7 @@ body > main.py-4 {
             const actionsContainer = document.getElementById(`waitingStateActionsCell${waitingStateId}`);
 
             if (responseCell) {
-                responseCell.textContent = formatDriverResponseText(driverResponse);
+                responseCell.textContent = formatDriverResponseText(driverResponse, actionType);
             }
 
             if (!actionsContainer) {
@@ -4316,18 +4339,6 @@ body > main.py-4 {
                     respondForm.remove();
                 }
                 
-                // Business Logic: Show 'Mark as Done' only after response
-                const doneForm = actionsContainer.querySelector('.driverWaitingDoneForm');
-                if (doneForm) {
-                    doneForm.classList.remove('d-none');
-                }
-            }
-
-            if (isActive === false) {
-                const doneForm = actionsContainer.querySelector('.driverWaitingDoneForm');
-                if (doneForm) {
-                    doneForm.remove();
-                }
             }
         }
 
@@ -4338,6 +4349,33 @@ body > main.py-4 {
 
             const normalizedValue = value === null || value === undefined || value === '' ? fallback : value;
             element.textContent = normalizedValue;
+        }
+
+        function showQrBoardingError(message) {
+            if (qrBoardingErrorMessage) {
+                qrBoardingErrorMessage.textContent = message || 'The QR could not be validated.';
+            }
+
+            if (qrBoardingErrorModal && window.bootstrap) {
+                window.bootstrap.Modal.getOrCreateInstance(qrBoardingErrorModal).show();
+            }
+        }
+
+        if (qrScanAgainButton && qrBoardingErrorModal) {
+            qrScanAgainButton.addEventListener('click', function () {
+                restartScannerAfterError = true;
+            });
+
+            qrBoardingErrorModal.addEventListener('hidden.bs.modal', function () {
+                if (!restartScannerAfterError) {
+                    return;
+                }
+
+                restartScannerAfterError = false;
+                if (startQrScanner && !scannerRunning) {
+                    startQrScanner.click();
+                }
+            });
         }
 
         function showQrBoardingConfirmation(confirmation, mode = 'confirmed') {
@@ -4499,7 +4537,9 @@ body > main.py-4 {
             })
             .catch(function (error) {
                 console.error('Driver QR confirmation AJAX error:', error);
-                setScanStatus(error.message || 'QR boarding confirmation failed.', 'danger');
+                const message = error.message || 'QR boarding confirmation failed.';
+                setScanStatus(message, 'danger');
+                showQrBoardingError(message);
                 submittingQrValidation = false;
                 if (qrConfirmBoardingButton) {
                     restoreButton(qrConfirmBoardingButton);
@@ -4554,10 +4594,6 @@ body > main.py-4 {
                 Number(waitingState.bus_id) === Number(driverBusId) &&
                 !hasExistingDriverResponse;
 
-            const showDoneButton = 
-                waitingState.action_type !== 'wait_request' || 
-                hasExistingDriverResponse;
-
             return `
                 <tr id="waitingStateRow${waitingState.id}">
                     <td data-label="ID">${waitingState.id}</td>
@@ -4566,7 +4602,7 @@ body > main.py-4 {
                     <td data-label="Pickup Point">${waitingState.pickup_point_name ?? '—'}</td>
                     <td data-label="Requested At">${waitingState.requested_at ?? '—'}</td>
                     <td data-label="Response" id="waitingStateResponseCell${waitingState.id}">
-                        ${formatDriverResponseText(waitingState.driver_response)}
+                        ${formatDriverResponseText(waitingState.driver_response, waitingState.action_type)}
                         ${waitingState.expires_at ? `<div class="small fw-semibold text-success driver-wait-countdown mt-1" data-expires-at="${waitingState.expires_at}" data-server-time="${waitingState.server_time}"></div>` : ''}
                     </td>
                     <td>
@@ -4589,12 +4625,6 @@ body > main.py-4 {
                                     `
                                     : ''
                             }
-                            <form action="/driver/waiting-states/${waitingState.id}/done" method="POST" class="driverWaitingDoneForm w-100 ${showDoneButton ? '' : 'd-none'}" data-waiting-state-id="${waitingState.id}">
-                                <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-success w-100">
-                                    Mark as Done
-                                </button>
-                                </form>
                             ${waitingState.action_type === 'wait_request' ? `<button type="button" class="btn btn-outline-primary w-100 driverWaitMessagesButton" data-waiting-state-id="${waitingState.id}">Messages${Number(waitingState.unread_message_count || 0) > 0 ? ` (${waitingState.unread_message_count} unread)` : ''}</button>` : ''}
                             </div>
                         </td>
@@ -4832,6 +4862,7 @@ body > main.py-4 {
             }
         });
 
+
         function bindDriverWaitingStateAjaxForms() {
             document.querySelectorAll('.driverWaitingRespondForm').forEach(function (form) {
                 form.addEventListener('submit', function (event) {
@@ -4914,75 +4945,6 @@ body > main.py-4 {
                 });
             });
 
-            document.querySelectorAll('.driverWaitingDoneForm').forEach(function (form) {
-                form.addEventListener('submit', function (event) {
-                    event.preventDefault();
-
-                    const submitButton = form.querySelector('button[type="submit"]');
-
-                    if (submitButton) {
-                        setButtonPending(submitButton, 'Marking...');
-                    }
-
-                    fetch(form.action, {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
-                            'Accept': 'application/json'
-                        }
-                    })
-                    .then(async function (response) {
-                        const payload = await response.json();
-
-                        if (!response.ok) {
-                            throw new Error(payload.message || 'Mark as done failed.');
-                        }
-
-                        return payload;
-                    })
-                    .then(function (payload) {
-                        setDriverWaitingActionStatus(payload.message || 'Waiting state marked as done successfully.', 'success');
-
-                        if (payload.data && payload.data.waiting_state_id) {
-                            if (payload.data.is_active === false) {
-                                removeWaitingStateRow(payload.data.waiting_state_id);
-                            } else {
-                                updateWaitingStateResponseUI(
-                                    payload.data.waiting_state_id,
-                                    payload.data.driver_response,
-                                    payload.data.is_active,
-                                    payload.data.action_type
-                                );
-                            }
-                        }
-
-                        return Promise.all([
-                            refreshPickupPointSummariesFromBackend(),
-                            refreshWaitingStateSnapshotFromBackend()
-                        ]).finally(function () {
-                            if (window.driverBusMarker) {
-                                const currentPosition = window.driverBusMarker.getPosition();
-
-                                if (currentPosition) {
-                                    refreshPickupPointInfoWindowsForDriver(
-                                        currentPosition.lat(),
-                                        currentPosition.lng()
-                                    );
-                                }
-                            }
-                        });
-                    })
-                    .catch(function (error) {
-                        console.error('Driver waiting done AJAX error:', error);
-                        setDriverWaitingActionStatus(error.message || 'Mark as done failed.', 'danger');
-                    })
-                    .finally(function () {
-                        if (submitButton) {
-                            restoreButton(submitButton);
-                        }
-                    });
-                });
-            });
         }
 
         function bindDriverQrValidationAjaxForm() {
@@ -5064,6 +5026,7 @@ body > main.py-4 {
                         : (error.message || 'QR validation failed.');
 
                     setScanStatus(message, 'danger');
+                    showQrBoardingError(message);
                     submittingQrValidation = false;
                 })
                 .finally(function () {
@@ -5111,10 +5074,10 @@ body > main.py-4 {
                         qrScanSourceInput.value = 'manual';
                     }
 
-                    setScanStatus('Ready for next QR scan. Start the camera scanner or upload/paste the next QR token.', 'info');
+                    setScanStatus('Ready for the next QR scan.', 'info');
 
                     if (startQrScanner && !scannerRunning) {
-                        startQrScanner.focus();
+                        startQrScanner.click();
                     }
                 });
             }
@@ -5442,7 +5405,12 @@ body > main.py-4 {
                         { facingMode: 'environment' },
                         {
                             fps: 10,
-                            qrbox: 220
+                            qrbox: function (viewfinderWidth, viewfinderHeight) {
+                                const shortestSide = Math.min(viewfinderWidth, viewfinderHeight);
+                                const scanSize = Math.max(180, Math.min(260, Math.floor(shortestSide * 0.72)));
+                                return { width: scanSize, height: scanSize };
+                            },
+                            aspectRatio: 1
                         },
                         async function (decodedText) {
                             handleScannedToken(decodedText, 'qr');

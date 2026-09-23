@@ -385,7 +385,7 @@
             }
 
             .owner-mobile-title { font-size: 0; }
-            .owner-mobile-title::after { content: "School Service"; font-size: .98rem; }
+            .owner-mobile-title::after { content: "Service Monitor"; font-size: .95rem; }
             .owner-mobile-subtitle { font-size: .72rem; }
 
             .owner-panel {
@@ -583,7 +583,7 @@
             <div class="owner-menu-brand">
                 @include('partials.brand-logo', ['size' => 52, 'class' => 'owner-menu-mark', 'alt' => ''])
                 <div>
-                    <h2 class="h5 fw-bold mb-1" id="ownerMobileMenuLabel">School Service</h2>
+                    <h2 class="h5 fw-bold mb-1" id="ownerMobileMenuLabel">School Service Monitoring</h2>
                     <div class="owner-menu-muted small">Super Admin Console</div>
                 </div>
             </div>

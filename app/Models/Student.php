@@ -24,6 +24,7 @@ class Student extends Model
         'status',
         'is_approved',
         'rejection_reason',
+        'selected_bus_id',
     ];
 
     protected $casts = [
@@ -38,6 +39,11 @@ class Student extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function selectedBus(): BelongsTo
+    {
+        return $this->belongsTo(Bus::class, 'selected_bus_id');
     }
 
     public function reusableQrCredential(): HasOne

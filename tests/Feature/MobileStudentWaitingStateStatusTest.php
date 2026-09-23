@@ -64,6 +64,7 @@ it('returns limited waiting-state status for a pending student', function () {
 
 it('returns no active request for an approved student with no waiting state', function () {
     $context = mobileStudentWaitingStatusContext();
+    $context['student']->update(['selected_bus_id' => $context['bus']->id]);
     $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
 
     $this->withToken($token)
@@ -71,9 +72,35 @@ it('returns no active request for an approved student with no waiting state', fu
         ->assertOk()
         ->assertJsonPath('student.id', $context['student']->id)
         ->assertJsonPath('status.can_use_actions', true)
+        ->assertJsonPath('status.can_submit_waiting_actions', false)
+        ->assertJsonPath('status.selected_bus_has_active_trip', false)
+        ->assertJsonPath('status.waiting_actions_message', "Wait Request and I'm Here are available only while the selected Bus has an active trip.")
         ->assertJsonPath('status.current_status', 'No Active Request')
         ->assertJsonPath('active_waiting_state', null)
         ->assertJsonPath('latest_closed_cannot_wait_state', null);
+});
+
+it('enables actions when the selected bus has an active trip', function () {
+    $context = mobileStudentWaitingStatusContext();
+    $context['student']->update(['selected_bus_id' => $context['bus']->id]);
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => mobileStudentWaitingStatusDriverId($context['barangay']->id, $context['bus']->id),
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now(),
+        'ended_at' => null,
+    ]);
+    $token = $context['studentUser']->createToken('student-phone', ['mobile:student'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/student/waiting-state/status')
+        ->assertOk()
+        ->assertJsonPath('status.can_submit_waiting_actions', true)
+        ->assertJsonPath('status.selected_bus_has_active_trip', true)
+        ->assertJsonPath('status.waiting_actions_message', null);
 });
 
 it('returns the active waiting state for an approved student', function () {

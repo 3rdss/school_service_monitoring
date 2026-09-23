@@ -18,7 +18,7 @@
     </div>
 </header>
 <div class="offcanvas offcanvas-start driver-role-offcanvas" tabindex="-1" id="driverRoleMenu" aria-labelledby="driverRoleMenuLabel">
-    <div class="offcanvas-header align-items-start"><div class="d-flex align-items-center gap-3">@include('partials.brand-logo',['size'=>52,'alt'=>''])<div><h2 class="h5 fw-bold mb-1" id="driverRoleMenuLabel">School Service</h2><div class="driver-role-muted small">Driver</div></div></div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button></div>
+    <div class="offcanvas-header align-items-start"><div class="d-flex align-items-center gap-3">@include('partials.brand-logo',['size'=>52,'alt'=>''])<div><h2 class="h5 fw-bold mb-1" id="driverRoleMenuLabel">School Service Monitoring</h2><div class="driver-role-muted small">Driver</div></div></div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button></div>
     <div class="offcanvas-body d-flex flex-column pt-3">
         @if($driver ?? null)<div class="driver-role-account mb-3"><div class="fw-bold text-truncate">{{ $driver->full_name }}</div><div class="driver-role-muted small">Driver</div></div>@endif
         <nav class="d-grid gap-2" aria-label="Driver navigation">

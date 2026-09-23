@@ -329,7 +329,7 @@
         @media (max-width: 767.98px) {
             body > main#ownerManagementTop { padding-top: 1.5rem !important; }
             .owner-mobile-title { font-size: 0; }
-            .owner-mobile-title::after { content: "School Service"; font-size: .98rem; }
+            .owner-mobile-title::after { content: "Service Monitor"; font-size: .95rem; }
             .owner-mobile-subtitle { font-size: .72rem; }
             .company-form-section { padding: 1rem !important; }
             .company-form-actions { display: grid; grid-template-columns: 1fr; }
@@ -431,7 +431,7 @@
             <div class="owner-menu-brand">
                 @include('partials.brand-logo', ['size' => 52, 'class' => 'owner-menu-mark', 'alt' => ''])
                 <div>
-                    <h2 class="h5 fw-bold mb-1" id="ownerManagementMobileMenuLabel">School Service</h2>
+                    <h2 class="h5 fw-bold mb-1" id="ownerManagementMobileMenuLabel">School Service Monitoring</h2>
                     <div class="owner-menu-muted small">Super Admin Console</div>
                 </div>
             </div>

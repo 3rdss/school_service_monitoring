@@ -103,10 +103,14 @@ class MobileParentWaitingStateStatusController extends Controller
         $latestClosedCannotWaitState = StudentWaitingState::with(['bus', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
             ->where('barangay_id', $user->barangay_id)
-            ->where('driver_response', 'cannot_wait')
             ->where('is_active', false)
-            ->latest('driver_responded_at')
+            ->latest('requested_at')
+            ->latest('id')
             ->first();
+
+        if ($latestClosedCannotWaitState?->driver_response !== 'cannot_wait') {
+            $latestClosedCannotWaitState = null;
+        }
 
         $latestBoarding = BoardingLog::with(['bus', 'route', 'pickupPoint'])
             ->where('student_id', $linkedStudent->id)
@@ -134,10 +138,14 @@ class MobileParentWaitingStateStatusController extends Controller
 
         $payload['status'] = [
             'can_monitor' => true,
+            'tracked_bus_id' => $assignedBus?->id,
+            'has_active_trip' => $this->isActiveTrackedTrip($trackedTrip),
             'current_status' => $currentStatus,
             'status_message' => $this->statusMessage($assignedBus, $trackedTrip, $activeWaitingState, $latestClosedCannotWaitState),
             'driver_response_label' => $activeWaitingState
-                ? $this->driverResponseLabel($activeWaitingState->driver_response)
+                ? ($activeWaitingState->action_type === 'im_here'
+                    ? 'At pickup point'
+                    : $this->driverResponseLabel($activeWaitingState->driver_response))
                 : ($latestClosedCannotWaitState ? 'Driver cannot wait' : 'No response yet'),
             'wait_pickup_point' => $activeWaitingState?->pickupPoint?->pickup_point_name
                 ?? $latestClosedCannotWaitState?->pickupPoint?->pickup_point_name,
@@ -183,7 +191,9 @@ class MobileParentWaitingStateStatusController extends Controller
                 'longitude' => $waitingState->pickupPoint->longitude !== null ? (float) $waitingState->pickupPoint->longitude : null,
             ] : null,
             'driver_response' => $waitingState->driver_response,
-            'driver_response_label' => $this->driverResponseLabel($waitingState->driver_response),
+            'driver_response_label' => $waitingState->action_type === 'im_here'
+                ? 'At pickup point'
+                : $this->driverResponseLabel($waitingState->driver_response),
             'requested_at' => optional($waitingState->requested_at)?->toIso8601String(),
         ];
     }
@@ -228,6 +238,10 @@ class MobileParentWaitingStateStatusController extends Controller
         ?BoardingLog $latestBoarding
     ): string {
         if ($activeWaitingState) {
+            if ($activeWaitingState->action_type === 'im_here') {
+                return 'At Pickup Point';
+            }
+
             return $activeWaitingState->driver_response
                 ? $this->driverResponseLabel($activeWaitingState->driver_response)
                 : 'Waiting';
@@ -302,6 +316,15 @@ class MobileParentWaitingStateStatusController extends Controller
             return $activeWaitingState->bus;
         }
 
+        $selectedBusId = Student::whereKey($studentId)->value('selected_bus_id');
+        if ($selectedBusId) {
+            return Bus::with('route')
+                ->whereKey($selectedBusId)
+                ->where('barangay_id', $barangayId)
+                ->where('status', 'available')
+                ->first();
+        }
+
         $latestBoardingLog = BoardingLog::with('bus.route')
             ->where('student_id', $studentId)
             ->where('barangay_id', $barangayId)
@@ -312,11 +335,7 @@ class MobileParentWaitingStateStatusController extends Controller
             return $latestBoardingLog->bus;
         }
 
-        return Bus::with('route')
-            ->where('barangay_id', $barangayId)
-            ->where('status', 'available')
-            ->orderBy('bus_name')
-            ->first();
+        return null;
     }
 
     private function driverResponseLabel(?string $driverResponse): string
