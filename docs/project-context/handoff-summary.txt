@@ -3454,3 +3454,9 @@ EMAIL LIVE-CORRECTION UX FIX - 2026-09-24:
 - The shared validator remains quiet during initial typing and first validates on blur or Submit. Once validation has been attempted, email format is recomputed on every correction so stale red feedback disappears immediately and green feedback appears as soon as the complete format is valid.
 - Server-returned email errors also clear visually on the first edit while Laravel/database validation remains authoritative on resubmission. No live duplicate lookup was added.
 - No server rule, schema, database, auth, API, Flutter, or production change. After proving isolated `testing` SQLite `:memory:`, seven relevant form suites passed: 98 tests, 752 assertions. Blade compilation and diff checks passed.
+
+VISIBLE WEB/FLUTTER LOGIN EMAIL NORMALIZATION - 2026-09-24:
+- Web Login now visibly trims and lowercases its email field on blur and Submit; `LoginRequest` still repeats normalization server-side before validation, throttling, and authentication.
+- Flutter Login now visibly trims/lowercases on focus exit and Submit. `AuthSession` also sends `trim().toLowerCase()`, while Laravel `MobileAuthController` remains the authoritative final normalization boundary.
+- No green Login indicator, credential rule, token, role, approval, inactive-account, rate-limit, API response, schema, database, or production behavior changed. Git history was not rewritten and no commit was created.
+- Laravel isolated verification passed: 26 tests, 190 assertions; Blade compilation and diff check passed. Flutter formatting passed, targeted Dart analysis found no issues, and the focused normalization widget test passed.

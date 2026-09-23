@@ -5,7 +5,9 @@ use App\Models\User;
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
 
-    $response->assertStatus(200);
+    $response->assertStatus(200)
+        ->assertSee("emailInput.value = emailInput.value.trim().toLowerCase();", false)
+        ->assertSee("emailInput?.addEventListener('blur', normalizeEmail);", false);
 });
 
 test('login screen is not cached by the browser', function () {

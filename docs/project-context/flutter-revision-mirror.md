@@ -404,3 +404,9 @@ I recommend authorizing both phases together so the final behavior is consistent
 
 - Laravel's existing `POST /api/mobile/login` endpoint now trims and lowercases email before validation and account lookup, matching web Login normalization.
 - No token, role, approval, inactive-account, rate-limit, response-contract, or Flutter UI behavior changed. No Flutter source edit is required because normalization is authoritative at the API boundary.
+
+# Visible Flutter/Web login normalization - 2026-09-24
+
+- Flutter Login now visibly trims/lowercases the field on focus exit and Submit, and `AuthSession` sends the same normalized value. Laravel still normalizes at the API boundary.
+- Web Login now visibly performs the same normalization on blur/Submit while retaining server-side normalization.
+- No green Login feedback, auth policy, API contract, token, role, approval, inactive-account, or rate-limit behavior changed. Focused Flutter widget verification passed and targeted Dart analysis reported no issues.

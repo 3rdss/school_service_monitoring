@@ -356,6 +356,7 @@
         /* Prevent repeated mobile taps from submitting the same login twice. */
         (function () {
             var form = document.getElementById('login-form');
+            var emailInput = document.getElementById('email');
             var submitBtn = document.getElementById('login-submit-btn');
             var isSubmitting = false;
 
@@ -363,7 +364,17 @@
                 return;
             }
 
+            function normalizeEmail() {
+                if (emailInput) {
+                    emailInput.value = emailInput.value.trim().toLowerCase();
+                }
+            }
+
+            emailInput?.addEventListener('blur', normalizeEmail);
+
             form.addEventListener('submit', function (event) {
+                normalizeEmail();
+
                 if (isSubmitting) {
                     event.preventDefault();
                     return;
