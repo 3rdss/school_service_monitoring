@@ -33,6 +33,19 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
+test('login trims and lowercases email before authentication', function () {
+    $user = User::factory()->create([
+        'email' => 'normalized.login@example.com',
+    ]);
+
+    $this->post('/login', [
+        'email' => '  NORMALIZED.LOGIN@EXAMPLE.COM  ',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+});
+
 test('inactive users cannot authenticate using the login screen', function () {
     $user = User::factory()->create([
         'is_active' => false,

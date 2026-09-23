@@ -419,11 +419,17 @@
                                     type="email"
                                     name="email"
                                     id="email"
-                                    class="form-control form-control-lg"
+                                    class="form-control form-control-lg @error('email') is-invalid @enderror"
                                     value="{{ old('email') }}"
                                     placeholder="juan@example.com"
+                                    maxlength="255"
+                                    autocomplete="email"
+                                    aria-describedby="email_error"
                                     required
                                 >
+                                @error('email')
+                                    <div id="email_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="col-md-6">

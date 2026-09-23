@@ -171,7 +171,33 @@ it('uses field-specific client validation on the Driver create form', function (
         ->assertSee("document.querySelectorAll('[data-registration-form]')", false)
         ->assertSee('name="license_document"', false)
         ->assertSee('id="license_document"', false)
+        ->assertSee("emailInput?.addEventListener('blur'", false)
+        ->assertSee('Email format is valid.')
         ->assertSee('required', false);
+});
+
+it('normalizes Driver email on create and edit', function () {
+    $context = driverManagementContext();
+
+    $this->actingAs($context['admin'])
+        ->post(route('admin.drivers.store'), driverCreatePayload([
+            'email' => '  Structured.Driver@Example.Test  ',
+        ]))
+        ->assertRedirect(route('admin.drivers.index'))
+        ->assertSessionHasNoErrors();
+
+    $driver = Driver::where('email', 'structured.driver@example.test')->firstOrFail();
+    expect($driver->user->email)->toBe('structured.driver@example.test');
+
+    $this->actingAs($context['admin'])
+        ->put(route('admin.drivers.update', $driver), driverStructuredUpdatePayload($driver, [
+            'email' => '  Updated.Driver@Example.Test  ',
+        ]))
+        ->assertRedirect(route('admin.drivers.index'))
+        ->assertSessionHasNoErrors();
+
+    expect($driver->fresh()->email)->toBe('updated.driver@example.test')
+        ->and($driver->user->fresh()->email)->toBe('updated.driver@example.test');
 });
 
 it('shows a legacy Driver name without splitting it', function () {

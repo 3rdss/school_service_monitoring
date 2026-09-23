@@ -62,8 +62,9 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="email" class="form-label fw-semibold">Reviewer login email</label>
-                        <input id="email" type="email" name="email" class="form-control" value="{{ old('email') }}" maxlength="255" required>
-                        <div class="form-text">Use an address or plus alias controlled by the system owner.</div>
+                        <input id="email" type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" maxlength="255" autocomplete="email" aria-describedby="email_help email_error" required>
+                        @error('email')<div id="email_error" class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div id="email_help" class="form-text">Use an address or plus alias controlled by the system owner.</div>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="contact_number" class="form-label fw-semibold">Test contact number</label>

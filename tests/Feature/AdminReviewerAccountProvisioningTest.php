@@ -73,6 +73,26 @@ it('creates an approved reviewer student without proof email or privacy acceptan
     Notification::assertNothingSent();
 });
 
+it('normalizes Reviewer email and renders inline email feedback', function () {
+    $admin = reviewerProvisioningAdmin(true, 'email-admin');
+
+    $this->actingAs($admin)->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
+        'email' => '  Reviewer+Normalized@Example.Test  ',
+    ]))->assertRedirect(route('admin.reviewer-accounts.create'))
+        ->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'reviewer+normalized@example.test')->exists())->toBeTrue();
+
+    $this->actingAs($admin)
+        ->get(route('admin.reviewer-accounts.create'))
+        ->assertOk()
+        ->assertSee('Email format is valid.');
+
+    expect(file_get_contents(resource_path('views/admin/reviewer-accounts/create.blade.php')))
+        ->toContain("@error('email')")
+        ->toContain('id="email_error"');
+});
+
 it('creates an approved reviewer parent linked to an approved test student', function () {
     $admin = reviewerProvisioningAdmin(true, 'parent-admin');
     $student = reviewerProvisioningStudent($admin, '202600001');

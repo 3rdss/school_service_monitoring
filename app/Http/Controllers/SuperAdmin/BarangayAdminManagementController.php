@@ -316,12 +316,13 @@ class BarangayAdminManagementController extends Controller
         $this->normalizeAdminInput($request);
         $validated = $request->validate([
             ...PersonalName::validationRules(),
-            'email' => 'required|string|email|max:255|unique:users,email',
+            'email' => 'required|string|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'barangay_id' => 'required|exists:barangays,id',
             'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
         ], [
             'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
         ]);
 
@@ -388,12 +389,13 @@ class BarangayAdminManagementController extends Controller
         $this->normalizeAdminInput($request);
         $validated = $request->validate([
             ...PersonalName::validationRules(),
-            'email' => 'required|string|email|max:255|unique:users,email,' . $admin->id,
+            'email' => 'required|string|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $admin->id,
             'barangay_id' => 'required|exists:barangays,id',
             'contact_number' => ['nullable', 'regex:/^09\d{9}$/'],
             'is_active' => 'required|boolean',
         ], [
             'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
         ]);
 

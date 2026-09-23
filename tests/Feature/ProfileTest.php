@@ -211,6 +211,10 @@ test('profile page uses responsive structured name inputs with field-specific fe
         ->assertSee('col-12 col-md-8 col-xl-3', false)
         ->assertSee('col-12 col-md-4 col-xl-2', false)
         ->assertSee('<strong>Name guidance:</strong>', false)
+        ->assertSee("emailInput?.addEventListener('blur'", false)
+        ->assertSee("normalizeAndValidateEmail(true);", false)
+        ->assertSee("successIcon.textContent = '\\u2713'", false)
+        ->assertSee('Email format is valid.')
         ->assertSee('profile-password-content', false)
         ->assertSee('Update Password')
         ->assertDontSee('name="name"', false);

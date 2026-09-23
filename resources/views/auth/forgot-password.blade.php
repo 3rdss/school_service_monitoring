@@ -81,7 +81,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('password.email', $isMobileSource ? ['source' => 'mobile'] : []) }}" data-submit-guard="true">
+                        <form method="POST" action="{{ route('password.email', $isMobileSource ? ['source' => 'mobile'] : []) }}" data-submit-guard="true" data-registration-form novalidate>
                             @csrf
 
                             <div class="mb-4">
@@ -90,11 +90,17 @@
                                     id="email"
                                     type="email"
                                     name="email"
-                                    class="form-control"
+                                    class="form-control @error('email') is-invalid @enderror"
                                     value="{{ old('email') }}"
+                                    maxlength="255"
+                                    autocomplete="email"
+                                    aria-describedby="email_error"
                                     required
                                     autofocus
                                 >
+                                @error('email')
+                                    <div id="email_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="d-grid gap-2 mb-3">
@@ -122,5 +128,6 @@
       </div>
     </main>
     @include('partials.submit-guard')
+    @include('partials.registration-client-validation')
 </body>
 </html>

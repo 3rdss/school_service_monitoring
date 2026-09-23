@@ -386,3 +386,21 @@ I recommend authorizing both phases together so the final behavior is consistent
 - Flutter hides direction correction after request/boarding activity from its existing snapshot. Web already enforced and rendered this server-side rule.
 - Web and Flutter show prominent QR failure feedback; camera dynamic/reusable QR scans board directly, while manual token and non-QR Student ID entry retain confirmation.
 - No migration, new endpoint, new Firebase behavior, or duplicate dashboard/conversation polling was added.
+
+# Email validation consistency checkpoint - 2026-09-23
+
+- Laravel web Student, Parent, Driver, Reviewer, Company Admin, and Profile account forms now consistently require a complete `name@domain.tld`-style email where their scoped account validation applies; the shared forms trim/lowercase email and present syntax/duplicate errors beside the field.
+- This changes web form UX and server normalization only. It does not change the mobile API contract, authentication, approval, email ownership verification, or SMTP behavior.
+- No Flutter file was changed. Flutter/API parity work is not required for this scoped web presentation patch; Laravel remains authoritative for validation received by existing server endpoints.
+
+# Web auth email normalization follow-up - 2026-09-23
+
+- Web Login and Forgot Password now normalize email before their existing Laravel flows; Forgot Password uses a neutral response that does not reveal whether an account exists.
+- Reset Password compatibility behavior was preserved, and Shared Profile's existing common web feedback was verified.
+- No mobile API or Flutter authentication code changed in this follow-up. Mobile behavior remains separately governed by the existing API and was not claimed as updated.
+- The web Forgot Password page (including when opened with `source=mobile`) now rejects incomplete domain suffixes and shows shared red/green format feedback. This is a hosted web-flow change only; no Flutter source was modified.
+
+# Mobile login email normalization follow-up - 2026-09-23
+
+- Laravel's existing `POST /api/mobile/login` endpoint now trims and lowercases email before validation and account lookup, matching web Login normalization.
+- No token, role, approval, inactive-account, rate-limit, response-contract, or Flutter UI behavior changed. No Flutter source edit is required because normalization is authoritative at the API boundary.

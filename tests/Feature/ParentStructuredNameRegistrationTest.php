@@ -56,6 +56,24 @@ it('stores normalized structured and compatibility names for parent registration
     ])->and($parent->full_name)->toBe($user->name);
 });
 
+it('normalizes parent email and renders inline server feedback', function () {
+    $context = structuredParentStudentContext();
+
+    $this->post(route('parent.register.store'), structuredParentRegistrationPayload($context, [
+        'email' => '  Structured.Parent@Example.Test  ',
+    ]))->assertRedirect(route('login'))->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'structured.parent@example.test')->exists())->toBeTrue();
+
+    $this->get(route('parent.register.create'))
+        ->assertOk()
+        ->assertSee('Email format is valid.');
+
+    expect(file_get_contents(resource_path('views/parent-registration/create.blade.php')))
+        ->toContain("@error('email')")
+        ->toContain('id="email_error"');
+});
+
 it('accepts optional parent name components', function (?string $middleName, ?string $suffix, string $expected): void {
     $context = structuredParentStudentContext();
 

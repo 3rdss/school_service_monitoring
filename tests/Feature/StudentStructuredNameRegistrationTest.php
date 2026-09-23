@@ -60,6 +60,49 @@ it('stores normalized structured and compatibility names for public student regi
     ])->and($student->full_name)->toBe($user->name);
 });
 
+it('normalizes student email and renders inline format and duplicate feedback', function () {
+    $barangay = structuredStudentBarangay();
+
+    $this->post(route('student.register.store'), structuredStudentRegistrationPayload($barangay, [
+        'email' => '  Structured.Student@Example.Test  ',
+    ]))->assertRedirect(route('login'))->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'structured.student@example.test')->exists())->toBeTrue();
+
+    $this->get(route('student.register.create'))
+        ->assertOk()
+        ->assertSee("emailInput?.addEventListener('blur'", false)
+        ->assertSee('Email format is valid.');
+
+    expect(file_get_contents(resource_path('views/student-registration/create.blade.php')))
+        ->toContain("@error('email')")
+        ->toContain('id="email_error"');
+
+    $this->from(route('student.register.create'))
+        ->post(route('student.register.store'), structuredStudentRegistrationPayload($barangay, [
+            'email' => ' STRUCTURED.STUDENT@EXAMPLE.TEST ',
+            'student_id_number' => '209876543',
+        ]))
+        ->assertRedirect(route('student.register.create'))
+        ->assertSessionHasErrors(['email' => 'An account with this email address already exists.']);
+});
+
+it('rejects an email without a complete domain suffix', function (string $email) {
+    $barangay = structuredStudentBarangay();
+
+    $this->from(route('student.register.create'))
+        ->post(route('student.register.store'), structuredStudentRegistrationPayload($barangay, [
+            'email' => $email,
+        ]))
+        ->assertRedirect(route('student.register.create'))
+        ->assertSessionHasErrors(['email' => 'Enter a valid email address, such as name@example.com.']);
+
+    expect(User::query()->where('email', $email)->exists())->toBeFalse();
+})->with([
+    'missing suffix' => 'viper@gmail',
+    'one-letter suffix' => 'viper@gmail.c',
+]);
+
 it('accepts omitted optional student name components', function (?string $middleName, ?string $suffix, ?string $expectedMiddleName, ?string $expectedSuffix, string $expected): void {
     $barangay = structuredStudentBarangay();
 

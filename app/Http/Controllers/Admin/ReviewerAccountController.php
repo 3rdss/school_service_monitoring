@@ -43,6 +43,7 @@ class ReviewerAccountController extends Controller
             'email' => [
                 'required',
                 'email',
+                'regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/',
                 'max:255',
                 Rule::unique('users', 'email'),
                 Rule::unique('students', 'email'),
@@ -62,6 +63,8 @@ class ReviewerAccountController extends Controller
             'year_level' => [Rule::requiredIf($request->input('account_type') === 'student'), 'nullable', 'string', 'max:50'],
             'relationship' => [Rule::requiredIf($request->input('account_type') === 'parent'), 'nullable', 'string', 'max:255'],
         ], [
+            'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
         ]);
@@ -194,6 +197,7 @@ class ReviewerAccountController extends Controller
             'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
         ]);
     }
 }

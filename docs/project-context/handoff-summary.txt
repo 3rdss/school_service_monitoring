@@ -3420,3 +3420,37 @@ DRIVER STEP 11 REQUEST/QR PARITY CHECKPOINT - 2026-09-23:
 - Added a centered Bootstrap QR failure modal for invalid, expired, reused, already-boarded, and other rejected QR submissions; the existing inline status remains as supporting context. Camera QR scans remain direct boarding, while manual QR token and non-QR Student ID flows retain confirmation.
 - Existing server direction-correction rules were confirmed: any request/I'm Here created after Trip start or any boarding log prevents correction. Flutter now hides its correction control from the next existing snapshot using the same activity evidence.
 - No migration, new route, new endpoint, Firebase change, or database behavior change. Isolated SQLite focused suites passed: 40 tests, 319 assertions. Blade/PHP syntax and diff checks passed. Flutter focused widget execution remains stalled/unverified; see the mobile handoff.
+
+EMAIL VALIDATION CONSISTENCY CHECKPOINT - 2026-09-23:
+- Student, Parent, Driver create/edit, and Reviewer account creation now explicitly trim and lowercase email before Laravel validation and persistence. Existing Company Admin/Profile normalization was preserved.
+- The shared Bootstrap/Blade validator normalizes email on blur/submit, requires a complete `name@domain.tld`-style address, shows red malformed-format feedback, and shows green `Email format is valid.` feedback only for valid syntax. One-character or missing domain suffixes such as `viper@gmail.c` and `viper@gmail` are rejected. It performs no live database lookup and makes no mailbox-ownership claim.
+- Duplicate checks remain authoritative on submit. Student, Parent, Driver, and Reviewer flows use `An account with this email address already exists.` and expose the server error beside the email field.
+- Student/Parent/Driver edit forms now reuse the same shared feedback. Approval, authentication, `MustVerifyEmail`, SMTP, schema, API, Flutter, and production behavior were intentionally unchanged.
+- No migration was created or applied. PHP syntax and diff checks passed. After proving `APP_ENV=testing`, SQLite, and `DB_DATABASE=:memory:`, the expanded focused suite passed: 85 tests, 703 assertions. The first sandboxed run failed only because disposable fake-upload/result-cache directories were not writable; the same isolated suite passed with the required filesystem permission.
+
+AUTH EMAIL NORMALIZATION FOLLOW-UP - 2026-09-23:
+- Web Login now trims and lowercases email in `LoginRequest` before validation, throttling, and authentication. Existing generic invalid-credentials behavior, cooldown rules, role checks, and inactive-account handling were preserved.
+- Forgot Password now trims/lowercases email and always returns the neutral confirmation `If an account exists for that email address, a password reset link has been sent.` for valid-format submissions, including unknown or throttled addresses. This prevents account-existence disclosure; Laravel still sends only when the account is eligible.
+- Reset Password token/email matching and validation were intentionally left unchanged to preserve signed-link and legacy-account compatibility.
+- Shared Profile was verified to already use the common blur red/green format validator and strict server validation, so no duplicate Profile UI implementation was added.
+- No schema, migration, mail-provider, mobile API, Flutter, or production change. After proving isolated `testing` SQLite `:memory:`, focused Authentication, Password Reset, and Profile suites passed: 35 tests, 215 assertions. PHP syntax and diff checks passed.
+
+EMAIL SUCCESS ICON FOLLOW-UP - 2026-09-23:
+- The shared email-format success message now includes an explicit accessible green check mark. This keeps the check visible on Company Admin and other forms even when browser autofill styling hides Bootstrap's input background icon.
+- Validation rules and account behavior were unchanged. After proving isolated `testing` SQLite `:memory:`, the six relevant form suites passed: 85 tests, 706 assertions. Blade compilation passed.
+
+FORGOT PASSWORD EMAIL UX FOLLOW-UP - 2026-09-23:
+- Forgot Password now uses the shared email blur feedback and the same complete `name@domain.tld` syntax rule. Inputs such as `viper@gmail` and `viper@gmail.c` are rejected before Laravel attempts password-reset delivery.
+- Its neutral confirmation was clarified to `If this email is registered, check your inbox and spam folder for password reset instructions.` Existing/unknown/throttled valid-format submissions retain the same public response to avoid account enumeration.
+- The existing responsive card design, mobile-source return guidance, Laravel reset token flow, and Profile/Login behavior were preserved. No Flutter source, mobile API, schema, or production change.
+- After proving isolated `testing` SQLite `:memory:`, Password Reset, Profile, and Authentication suites passed: 38 tests, 230 assertions. Blade compilation, PHP syntax, and diff checks passed.
+
+MOBILE LOGIN EMAIL NORMALIZATION - 2026-09-23:
+- `POST /api/mobile/login` now trims surrounding whitespace and lowercases email before its existing validation and lookup. Flutter users can therefore authenticate with inputs such as `  USER@GMAIL.COM  ` when the stored account email is `user@gmail.com`.
+- Token creation, credentials errors, roles, approval state, inactive-account handling, rate limits, response payload, and Flutter UI were unchanged.
+- No migration, database data, or production change. After proving isolated `testing` SQLite `:memory:`, MobileAuth plus web Authentication suites passed: 26 tests, 188 assertions. PHP syntax and diff checks passed.
+
+EMAIL LIVE-CORRECTION UX FIX - 2026-09-24:
+- The shared validator remains quiet during initial typing and first validates on blur or Submit. Once validation has been attempted, email format is recomputed on every correction so stale red feedback disappears immediately and green feedback appears as soon as the complete format is valid.
+- Server-returned email errors also clear visually on the first edit while Laravel/database validation remains authoritative on resubmission. No live duplicate lookup was added.
+- No server rule, schema, database, auth, API, Flutter, or production change. After proving isolated `testing` SQLite `:memory:`, seven relevant form suites passed: 98 tests, 752 assertions. Blade compilation and diff checks passed.

@@ -15,7 +15,7 @@
 
     <div class="driver-management-panel card">
         <div class="card-body p-4">
-            <form action="{{ route('admin.drivers.update', $driver) }}" method="POST" enctype="multipart/form-data" data-submit-guard="true">
+            <form action="{{ route('admin.drivers.update', $driver) }}" method="POST" enctype="multipart/form-data" data-submit-guard="true" data-registration-form novalidate>
                 @csrf
                 @method('PUT')
 
@@ -268,4 +268,5 @@
 </div>
 
 @include('partials.admin-driver-form-behavior')
+@include('partials.registration-client-validation')
 @endsection

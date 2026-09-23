@@ -41,6 +41,24 @@ it('allows an active user to login and receive a mobile api token', function () 
         ->and(PersonalAccessToken::query()->count())->toBe(1);
 });
 
+it('trims and lowercases email before mobile authentication', function () {
+    $barangay = mobileAuthBarangay();
+    $user = mobileAuthUser('student', $barangay->id, [
+        'email' => 'normalized.mobile@example.test',
+    ]);
+
+    $this->postJson('/api/mobile/login', [
+        'email' => '  NORMALIZED.MOBILE@EXAMPLE.TEST  ',
+        'password' => 'password',
+        'device_name' => 'Normalization Test Phone',
+    ])->assertOk()
+        ->assertJsonPath('user.id', $user->id)
+        ->assertJsonPath('user.email', 'normalized.mobile@example.test')
+        ->assertJsonPath('token_type', 'Bearer');
+
+    expect(PersonalAccessToken::query()->count())->toBe(1);
+});
+
 it('rejects mobile login with a wrong password', function () {
     $barangay = mobileAuthBarangay();
     mobileAuthUser('student', $barangay->id, [

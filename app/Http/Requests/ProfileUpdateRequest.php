@@ -39,6 +39,7 @@ class ProfileUpdateRequest extends FormRequest
                 'required',
                 'string',
                 'email',
+                'regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/',
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
@@ -49,6 +50,7 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
         ];
     }
 }

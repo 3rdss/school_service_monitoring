@@ -61,7 +61,7 @@ class DriverManagementController extends Controller
 
         $validated = $request->validate([
             ...PersonalName::validationRules(),
-            'email' => 'required|email|max:255|unique:users,email|unique:drivers,email',
+            'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email|unique:drivers,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
@@ -75,6 +75,8 @@ class DriverManagementController extends Controller
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
+            'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
@@ -199,7 +201,7 @@ class DriverManagementController extends Controller
 
         $validated = $request->validate([
             ...PersonalName::validationRules(),
-            'email' => 'required|email|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
+            'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
@@ -213,6 +215,8 @@ class DriverManagementController extends Controller
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'required|boolean',
         ], [
+            'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
@@ -501,6 +505,7 @@ class DriverManagementController extends Controller
             'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
         ]);
     }
 }

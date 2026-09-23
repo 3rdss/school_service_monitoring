@@ -43,7 +43,7 @@ class StudentRegistrationController extends Controller
                     ->whereNull('deleted_at')),
             ],
             ...PersonalName::validationRules(),
-            'email' => 'required|email|max:255|unique:users,email|unique:students,email',
+            'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email|unique:students,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number'],
@@ -52,6 +52,8 @@ class StudentRegistrationController extends Controller
             'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'privacy_terms_agreed' => 'accepted',
         ], [
+            'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
@@ -165,13 +167,15 @@ class StudentRegistrationController extends Controller
                     ->whereNull('deleted_at')),
             ],
             ...PersonalName::validationRules(),
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
+            'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number,' . $student->id],
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
             'student_id_photo' => $studentIdPhotoRule,
         ], [
+            'email.unique' => 'An account with this email address already exists.',
+            'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
@@ -250,6 +254,7 @@ class StudentRegistrationController extends Controller
             'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
+            'email' => mb_strtolower(trim((string) $request->input('email'))),
         ]);
     }
 

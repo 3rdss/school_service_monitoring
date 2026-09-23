@@ -43,7 +43,7 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('parent.registration.update') }}" enctype="multipart/form-data" data-submit-guard="true">
+                        <form method="POST" action="{{ route('parent.registration.update') }}" enctype="multipart/form-data" data-submit-guard="true" data-registration-form novalidate>
                             @csrf
                             @method('PUT')
 
@@ -108,10 +108,16 @@
                                     type="email"
                                     name="email"
                                     id="email"
-                                    class="form-control"
+                                    class="form-control @error('email') is-invalid @enderror"
                                     value="{{ old('email', $parent->email) }}"
+                                    maxlength="255"
+                                    autocomplete="email"
+                                    aria-describedby="email_error"
                                     required
                                 >
+                                @error('email')
+                                    <div id="email_error" class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="mb-3">
@@ -212,6 +218,7 @@
     </div>
 
     @include('partials.submit-guard')
+    @include('partials.registration-client-validation')
     @include('partials.toast-notifications')
     @include('partials.fcm-init')
 </body>
