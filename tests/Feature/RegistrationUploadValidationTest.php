@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-it('accepts a student id school proof upload under 5mb', function () {
+it('accepts a student id school proof upload under 10mb', function () {
     Storage::fake('local');
 
     $barangay = registrationUploadBarangay();
@@ -70,7 +70,8 @@ it('explains the minimal student id or cropped cor school proof requirement', fu
         ->assertSee('Student ID or Cropped COR')
         ->assertSee('Student General Information/header section')
         ->assertSee('grades, subjects, units, schedules, payment details')
-        ->assertSee('<strong>5MB</strong>', false);
+        ->assertSee('data-private-file-label="school proof document"', false)
+        ->assertSee('<strong>10MB</strong>', false);
 });
 
 it('explains the minimal linked student school proof for parent registration', function () {
@@ -78,6 +79,7 @@ it('explains the minimal linked student school proof for parent registration', f
         ->assertOk()
         ->assertSee("Child's Student ID or Cropped COR", false)
         ->assertSee('Student General Information/header section')
+        ->assertSee('data-private-file-label="linked Student school proof"', false)
         ->assertSee('<strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong>', false);
 });
 
@@ -147,14 +149,14 @@ it('notifies only active approved same barangay admins when a student registers'
     }
 });
 
-it('rejects a student registration id upload over 5mb', function () {
+it('rejects a student registration id upload over 10mb', function () {
     Storage::fake('local');
 
     $barangay = registrationUploadBarangay();
 
     $this->from(route('student.register.create'))
         ->post(route('student.register.store'), studentRegistrationPayload($barangay, [
-            'student_id_photo' => UploadedFile::fake()->create('student-id.jpg', 5121, 'image/jpeg'),
+            'student_id_photo' => UploadedFile::fake()->create('student-id.jpg', 10241, 'image/jpeg'),
         ]))
         ->assertRedirect(route('student.register.create'))
         ->assertSessionHasErrors('student_id_photo');
@@ -173,7 +175,7 @@ it('rejects disallowed student registration id upload file types', function () {
         ->assertSessionHasErrors('student_id_photo');
 });
 
-it('accepts a parent registration proof document under 5mb with allowed pdf type', function () {
+it('accepts a parent registration proof document under 10mb with allowed pdf type', function () {
     Storage::fake('local');
 
     $context = parentRegistrationUploadContext();
@@ -257,14 +259,14 @@ it('notifies only active approved same barangay admins when a parent registers',
     }
 });
 
-it('rejects a parent registration proof document over 5mb', function () {
+it('rejects a parent registration proof document over 10mb', function () {
     Storage::fake('local');
 
     $context = parentRegistrationUploadContext();
 
     $this->from(route('parent.register.create'))
         ->post(route('parent.register.store'), parentRegistrationPayload($context['barangay'], $context['student'], [
-            'proof_document' => UploadedFile::fake()->create('proof-document.pdf', 5121, 'application/pdf'),
+            'proof_document' => UploadedFile::fake()->create('proof-document.pdf', 10241, 'application/pdf'),
         ]))
         ->assertRedirect(route('parent.register.create'))
         ->assertSessionHasErrors('proof_document');

@@ -36,7 +36,11 @@ it('shows protected cascading Company address controls and filtered endpoints', 
     $this->actingAs($owner)->get(route('superadmin.management.companies'))->assertOk()
         ->assertSee('Basic Company Information')->assertSee('company-form-shell', false)
         ->assertSee('psgc_region_code')->assertSee('Official Company Address')
-        ->assertSee('City / Municipality')->assertSee('Address will be formatted automatically')
+        ->assertSee('City / Municipality')->assertSee('Company Location')
+        ->assertSee('Choose each location in order.')
+        ->assertSee('Address will be formatted automatically from your selected location.')
+        ->assertSee('Province is skipped automatically where it does not apply.')
+        ->assertDontSee('official PSA PSGC records')
         ->assertSee('records.length === 0', false)
         ->assertSee('This Region has no Province step.', false);
     $this->actingAs($owner)->get(route('superadmin.management.companies'))

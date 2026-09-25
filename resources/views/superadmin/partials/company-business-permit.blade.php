@@ -61,8 +61,9 @@
         <div class="col-12">
             <label for="business_permit_document" class="form-label">Private Permit Document @if($isCompanyCreate)<span class="text-danger" aria-hidden="true">*</span>@elseif($hasPermitDocument)<span class="text-muted fw-normal">(Upload only to replace)</span>@endif</label>
             <input type="file" name="business_permit_document" id="business_permit_document" accept=".jpg,.jpeg,.png,.pdf"
-                class="form-control company-permit-file @error('business_permit_document') is-invalid @enderror" @required($isCompanyCreate)>
-            @error('business_permit_document')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">JPG, JPEG, PNG, or PDF only; maximum 5MB. File inputs cannot be retained after validation errors.</div>@enderror
+                class="form-control company-permit-file @error('business_permit_document') is-invalid @enderror"
+                data-private-file-preview data-private-file-label="Business Permit document" data-private-file-theme="owner" @required($isCompanyCreate)>
+            @error('business_permit_document')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>. File inputs cannot be retained after validation errors.</div>@enderror
         </div>
     </div>
 
@@ -81,31 +82,6 @@
 </section>
 
 @once
-<style>
-    .company-permit-file.form-control {
-        min-height: 48px;
-        padding-top: 0;
-        padding-bottom: 0;
-        line-height: 46px;
-        background: #f3f4f6;
-        cursor: pointer;
-    }
-    .company-permit-file.form-control::file-selector-button {
-        height: 46px;
-        margin: 0 .75rem 0 -.75rem;
-        padding: 0 .9rem;
-        color: #1f2937;
-        background: #d1d5db;
-        border: 0;
-        border-right: 1px solid #9ca3af;
-        cursor: pointer;
-    }
-    .company-permit-file.form-control:hover:not(:disabled):not([readonly])::file-selector-button,
-    .company-permit-file.form-control:focus::file-selector-button {
-        color: #111827;
-        background: #c4c9d1;
-    }
-</style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-business-permit-section]').forEach((section) => {
@@ -133,8 +109,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!file) return;
 
-            if (file.size > 5 * 1024 * 1024) {
-                documentInput.setCustomValidity('The Business Permit must not exceed 5MB.');
+            if (file.size > 10 * 1024 * 1024) {
+                documentInput.setCustomValidity('The Business Permit must not exceed 10MB.');
                 return;
             }
 

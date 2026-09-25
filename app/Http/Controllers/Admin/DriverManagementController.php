@@ -65,7 +65,7 @@ class DriverManagementController extends Controller
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
-            'license_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'license_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
                 Rule::exists('buses', 'id')->where(fn ($query) => $query
@@ -83,7 +83,7 @@ class DriverManagementController extends Controller
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
             'license_document.required' => 'A Driver license image or PDF is required.',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
-            'license_document.max' => 'The Driver license must not exceed 5MB.',
+            'license_document.max' => 'The Driver license must not exceed 10MB.',
             'bus_id.exists' => 'The selected Bus is not available for your Company.',
         ]);
 
@@ -205,7 +205,7 @@ class DriverManagementController extends Controller
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
-            'license_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'license_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
                 Rule::exists('buses', 'id')->where(fn ($query) => $query
@@ -222,7 +222,7 @@ class DriverManagementController extends Controller
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
-            'license_document.max' => 'The Driver license must not exceed 5MB.',
+            'license_document.max' => 'The Driver license must not exceed 10MB.',
             'bus_id.exists' => 'The selected Bus is not available for your Company.',
         ]);
 

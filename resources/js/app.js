@@ -4,6 +4,147 @@ import '../css/app.css';
 
 window.bootstrap = window.bootstrap || bootstrap;
 
+const privateFilePreviewModal = (() => {
+    let modalElement = null;
+
+    return () => {
+        if (modalElement) return modalElement;
+
+        modalElement = document.createElement('div');
+        modalElement.className = 'modal fade';
+        modalElement.tabIndex = -1;
+        modalElement.setAttribute('aria-hidden', 'true');
+        modalElement.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+                <div class="modal-content private-file-preview-modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" data-private-file-preview-title>Selected Document Preview</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close preview"></button>
+                    </div>
+                    <div class="modal-body private-file-preview-body">
+                        <img class="private-file-preview-image" data-private-file-preview-image alt="">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn private-file-preview-close" data-bs-dismiss="modal">Close Preview</button>
+                    </div>
+                </div>
+            </div>`;
+        document.body.appendChild(modalElement);
+
+        modalElement.addEventListener('show.bs.modal', () => {
+            document.documentElement.classList.add('private-file-preview-open');
+            document.body.classList.add('private-file-preview-open');
+        });
+
+        modalElement.addEventListener('hidden.bs.modal', () => {
+            const image = modalElement.querySelector('[data-private-file-preview-image]');
+            image.removeAttribute('src');
+            image.alt = '';
+            document.documentElement.classList.remove('private-file-preview-open');
+            document.body.classList.remove('private-file-preview-open');
+        });
+
+        return modalElement;
+    };
+})();
+
+const initializePrivateFileControls = () => {
+    document.querySelectorAll('input[type="file"][data-private-file-preview]').forEach((input) => {
+        if (input.dataset.privateFileInitialized === 'true') return;
+        input.dataset.privateFileInitialized = 'true';
+
+        const documentLabel = input.dataset.privateFileLabel || 'document';
+        const theme = input.dataset.privateFileTheme || 'success';
+        const actions = document.createElement('div');
+        const feedback = document.createElement('div');
+        const previewButton = document.createElement('button');
+        const clearButton = document.createElement('button');
+
+        actions.className = 'private-file-actions';
+        feedback.className = 'form-text private-file-selection-feedback';
+        feedback.setAttribute('aria-live', 'polite');
+
+        previewButton.type = 'button';
+        previewButton.className = `btn btn-sm private-file-preview-button private-file-theme-${theme}`;
+        previewButton.textContent = 'Preview Selected';
+        previewButton.disabled = true;
+        previewButton.setAttribute('aria-label', `Preview selected ${documentLabel}`);
+
+        clearButton.type = 'button';
+        clearButton.className = 'btn btn-sm btn-outline-secondary';
+        clearButton.textContent = 'Clear Selection';
+        clearButton.disabled = true;
+        clearButton.setAttribute('aria-label', `Clear selected ${documentLabel}`);
+
+        actions.append(previewButton, clearButton);
+        input.insertAdjacentElement('afterend', actions);
+        actions.insertAdjacentElement('afterend', feedback);
+
+        const selectedFile = () => input.files?.[0] || null;
+        const isPdf = (file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const isImage = (file) => file.type.startsWith('image/') || /\.(jpe?g|png)$/i.test(file.name);
+
+        const syncControls = () => {
+            const file = selectedFile();
+            const previewable = Boolean(file && (isImage(file) || isPdf(file)));
+
+            previewButton.disabled = !previewable;
+            clearButton.disabled = !file;
+            feedback.textContent = file ? `${file.name} is selected for upload.` : '';
+        };
+
+        previewButton.addEventListener('click', () => {
+            const file = selectedFile();
+            if (!file) return;
+
+            if (isPdf(file)) {
+                const objectUrl = URL.createObjectURL(file);
+                const previewWindow = window.open(objectUrl, '_blank');
+                if (previewWindow) previewWindow.opener = null;
+                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+                feedback.textContent = previewWindow
+                    ? `${file.name} opened in a temporary preview tab.`
+                    : 'The PDF preview was blocked. Allow pop-ups for this page and try again.';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.addEventListener('load', () => {
+                const modalElement = privateFilePreviewModal();
+                const image = modalElement.querySelector('[data-private-file-preview-image]');
+                const title = modalElement.querySelector('[data-private-file-preview-title]');
+                modalElement.dataset.privateFileTheme = theme;
+                image.src = reader.result;
+                image.alt = `Preview of ${file.name}`;
+                title.textContent = file.name;
+                bootstrap.Modal.getOrCreateInstance(modalElement).show();
+            }, { once: true });
+            reader.readAsDataURL(file);
+        });
+
+        clearButton.addEventListener('click', () => {
+            input.value = '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            feedback.textContent = `Selected ${documentLabel} cleared. Any current saved document is unchanged.`;
+            input.focus();
+        });
+
+        input.addEventListener('change', syncControls);
+        syncControls();
+    });
+};
+
+document.addEventListener('DOMContentLoaded', initializePrivateFileControls);
+const synchronizePrivateFileControls = () => {
+    document.querySelectorAll('input[type="file"][data-private-file-preview][data-private-file-initialized="true"]')
+        .forEach((input) => input.dispatchEvent(new Event('change', { bubbles: true })));
+};
+window.addEventListener('pageshow', synchronizePrivateFileControls);
+window.addEventListener('focus', synchronizePrivateFileControls);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') synchronizePrivateFileControls();
+});
+
 const dashboardOffcanvasSelector = [
     '.student-menu-offcanvas',
     '.parent-menu-offcanvas',

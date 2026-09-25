@@ -35,3 +35,158 @@ html {
 .owner-menu-offcanvas .offcanvas-body > .mt-auto {
     margin-top: 1.5rem !important;
 }
+/* Browser-only preview and clear controls for private document selections. */
+.private-file-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .65rem;
+}
+
+.private-file-actions .btn {
+    min-height: 38px;
+}
+
+input[type='file'][data-private-file-preview] {
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    color: #212529;
+    background-color: #fff;
+    font-size: 1rem;
+    line-height: 44px;
+}
+
+input[type='file'][data-private-file-preview]::file-selector-button {
+    height: 44px;
+    min-height: 44px;
+    margin: 0 .75rem 0 0;
+    padding: 0 .9rem;
+    color: #212529;
+    background-color: #d1d5db;
+    border: 0;
+    border-right: 1px solid #9ca3af;
+}
+
+input.form-control-lg[type='file'][data-private-file-preview] {
+    height: 46px;
+    min-height: 46px;
+}
+
+input.form-control-lg[type='file'][data-private-file-preview]::file-selector-button {
+    height: 44px;
+    min-height: 44px;
+}
+
+.private-file-preview-button {
+    color: #198754;
+    border-color: #198754;
+    background: transparent;
+}
+
+.private-file-preview-button:hover,
+.private-file-preview-button:focus-visible {
+    color: #fff;
+    border-color: #198754;
+    background: #198754;
+}
+
+.private-file-theme-owner {
+    color: #172033;
+    border-color: #172033;
+}
+
+.private-file-theme-owner:hover,
+.private-file-theme-owner:focus-visible {
+    color: #fff;
+    border-color: #172033;
+    background: #172033;
+}
+
+.private-file-actions .btn:disabled {
+    color: #6c757d;
+    border-color: #adb5bd;
+    background: transparent;
+    opacity: .48;
+    box-shadow: none;
+    cursor: not-allowed;
+    filter: grayscale(1);
+}
+
+.private-file-preview-modal-content {
+    overflow: hidden;
+    border: 0;
+    border-radius: 1rem;
+}
+
+.private-file-preview-close {
+    color: #fff;
+    background: #198754;
+}
+
+.private-file-preview-close:hover,
+.private-file-preview-close:focus-visible {
+    color: #fff;
+    background: #146c43;
+}
+
+.modal[data-private-file-theme='owner'] .modal-header {
+    border-bottom-color: rgba(23, 32, 51, .15);
+}
+
+.modal[data-private-file-theme='owner'] .private-file-preview-close {
+    color: #fff;
+    background: #172033;
+}
+
+.modal[data-private-file-theme='owner'] .private-file-preview-close:hover,
+.modal[data-private-file-theme='owner'] .private-file-preview-close:focus-visible {
+    background: #0b1220;
+}
+
+html.private-file-preview-open,
+body.private-file-preview-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+body.private-file-preview-open {
+    width: 100%;
+    padding-right: 0 !important;
+}
+
+.private-file-preview-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    padding: 1rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: #f5f7f6;
+}
+
+.private-file-preview-image {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+}
+
+@media (max-width: 575.98px) {
+    input.form-control-lg[type='file'][data-private-file-preview] {
+        font-size: 1rem;
+    }
+
+    .private-file-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .private-file-actions .btn {
+        width: 100%;
+        min-height: 44px;
+    }
+}

@@ -505,7 +505,7 @@ class BarangayAdminManagementController extends Controller
             'business_permit_issue_date' => ['nullable', 'date'],
             'business_permit_valid_from' => ['nullable', 'date'],
             'business_permit_expiry_date' => [...$requiredCore, 'date', 'after_or_equal:business_permit_issue_date', 'after_or_equal:business_permit_valid_from'],
-            'business_permit_document' => [$requireCompletePermit ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'business_permit_document' => [$requireCompletePermit ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
         ];
     }
 
@@ -522,7 +522,7 @@ class BarangayAdminManagementController extends Controller
             'business_permit_expiry_date.after_or_equal' => 'The expiry date must not be earlier than the recorded issue or validity date.',
             'business_permit_document.required' => 'Upload the private Business Permit document.',
             'business_permit_document.mimes' => 'The Business Permit must be a JPG, JPEG, PNG, or PDF file.',
-            'business_permit_document.max' => 'The Business Permit must not exceed 5MB.',
+            'business_permit_document.max' => 'The Business Permit must not exceed 10MB.',
         ];
     }
 

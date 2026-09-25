@@ -242,6 +242,7 @@
         .company-form-section { border: 1px solid var(--owner-line); border-radius: 1rem; background: #fff; }
         .company-form-section-title { color: var(--owner-navy); font-weight: 800; }
         .company-form-section-kicker { color: #8a6810; font-size: .76rem; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+        .company-geography-kicker { margin-top: -.55rem; }
         .company-form-shell .form-label { font-weight: 700; }
         .company-form-shell .form-control,
         .company-form-shell .form-select { min-height: 46px; border-color: #cbd5e1; border-radius: .7rem; }
@@ -332,6 +333,7 @@
             .owner-mobile-title::after { content: "Service Monitor"; font-size: .95rem; }
             .owner-mobile-subtitle { font-size: .72rem; }
             .company-form-section { padding: 1rem !important; }
+            .company-geography-kicker { margin-top: -.25rem; }
             .company-form-actions { display: grid; grid-template-columns: 1fr; }
             .company-form-actions .btn { min-height: 44px; }
             .owner-archive-card { padding: 1rem !important; }

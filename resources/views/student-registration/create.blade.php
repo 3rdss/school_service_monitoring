@@ -206,12 +206,6 @@
                 min-width: 50px;
             }
 
-            input[type="file"].form-control-lg {
-                font-size: .95rem;
-                padding-top: .65rem;
-                padding-bottom: .65rem;
-            }
-
             .form-text,
             .form-label {
                 overflow-wrap: anywhere;
@@ -551,10 +545,11 @@
                             id="student_id_photo"
                             class="form-control form-control-lg"
                             accept=".jpg,.jpeg,.png,.pdf"
+                            data-private-file-preview data-private-file-label="school proof document" data-private-file-theme="success"
                             required
                         >
                         <div class="form-text">
-                            Upload <strong>one school-issued proof</strong>: the side of your <strong>Student ID</strong> where your <strong>full name and Student ID number</strong> are visible, or only the <strong>Student General Information/header section of your COR</strong>. Please <strong>crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information</strong>. Allowed: <strong>JPG, JPEG, PNG, PDF</strong>. Maximum: <strong>5MB</strong>.
+                            Upload <strong>one school-issued proof</strong>: the side of your <strong>Student ID</strong> where your <strong>full name and Student ID number</strong> are visible, or only the <strong>Student General Information/header section of your COR</strong>. Please <strong>crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information</strong>. Allowed: <strong>JPG, JPEG, PNG, PDF</strong>. Maximum: <strong>10MB</strong>.
                         </div>
                     </section>
 

@@ -3,7 +3,7 @@
 @section('content')
 @include('partials.admin-driver-management-styles')
 
-<div class="driver-management container py-4 py-lg-5">
+<div class="driver-management driver-management-form-wide container py-4 py-lg-5">
     <div class="driver-management-header card mb-4">
         <div class="card-body p-4">
             <div class="d-flex align-items-start gap-3">
@@ -104,11 +104,11 @@
 
                     <div class="col-md-6">
                         <label for="license_document" class="form-label">Driver License Document</label>
-                        <input type="file" name="license_document" id="license_document" class="form-control @error('license_document') is-invalid @enderror" accept=".jpg,.jpeg,.png,.pdf" required>
+                        <input type="file" name="license_document" id="license_document" class="form-control @error('license_document') is-invalid @enderror" accept=".jpg,.jpeg,.png,.pdf" data-private-file-preview data-private-file-label="Driver License document" data-private-file-theme="success" required>
                         @error('license_document')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @else
-                            <div class="form-text">Upload a clear Driver license image or PDF. Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB. Stored privately.</div>
+                            <div class="form-text">Upload a clear Driver license image or PDF. Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>. Stored privately.</div>
                         @enderror
                     </div>
 

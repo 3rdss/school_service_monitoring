@@ -21,6 +21,8 @@ it('shows structured Driver fields, private license upload guidance, and accessi
     $this->actingAs($context['admin'])
         ->get(route('admin.drivers.create'))
         ->assertOk()
+        ->assertSee('driver-management-form-wide', false)
+        ->assertSee('data-private-file-label="Driver License document"', false)
         ->assertSee('col-12 col-md-6 col-xl-4', false)
         ->assertSee('col-12 col-md-8 col-xl-3', false)
         ->assertSee('col-12 col-md-4 col-xl-2', false)
@@ -35,6 +37,8 @@ it('shows structured Driver fields, private license upload guidance, and accessi
     $this->actingAs($context['admin'])
         ->get(route('admin.drivers.edit', $driver))
         ->assertOk()
+        ->assertSee('driver-management-form-wide', false)
+        ->assertSee('data-private-file-label="Driver License replacement"', false)
         ->assertSee('Save Driver Changes')
         ->assertSee('>Deactivated</option>', false)
         ->assertSeeInOrder(['License Number', 'Driver License Document', 'Reset Password', 'Confirm Reset Password'])
@@ -157,6 +161,9 @@ it('validates Driver name and license document fields', function (array $overrid
     'missing license document' => [['license_document' => null], 'license_document'],
     'invalid license document type' => [[
         'license_document' => fn () => UploadedFile::fake()->create('license.txt', 100, 'text/plain'),
+    ], 'license_document'],
+    'license document over 10MB' => [[
+        'license_document' => fn () => UploadedFile::fake()->create('license.pdf', 10241, 'application/pdf'),
     ], 'license_document'],
 ]);
 

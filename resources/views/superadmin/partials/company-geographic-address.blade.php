@@ -22,7 +22,7 @@
      data-selected-locality="{{ $selectedLocality }}"
      data-selected-barangay="{{ $selectedBarangay }}">
     <legend class="float-none w-auto px-2 mb-1 company-form-section-title h5">Official Company Address</legend>
-    <div class="company-form-section-kicker mb-1">PSA geographic record</div>
+    <div class="company-form-section-kicker company-geography-kicker mb-1">Company Location</div>
     <p class="text-muted small mb-4">Choose each location in order. Province is skipped automatically where it does not apply.</p>
     <div class="row g-3 mb-3">
         <div class="col-12 col-md-6">
@@ -58,7 +58,7 @@
         </div>
     </div>
     <div class="form-text d-flex align-items-center gap-2" data-geography-status aria-live="polite" aria-atomic="true">
-        Address will be formatted automatically from official PSA PSGC records.
+        Address will be formatted automatically from your selected location.
     </div>
 </fieldset>
 
@@ -81,6 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const reset = (select, message) => {
             select.innerHTML = `<option value="">${message}</option>`;
             select.disabled = true;
+        };
+        const showIncompleteStatus = (message = 'Address will be formatted automatically from your selected location.') => {
+            status.classList.remove('text-danger', 'text-success');
+            status.textContent = message;
         };
         const fill = (select, records, placeholder, value = '') => {
             select.innerHTML = `<option value="">${placeholder}</option>`;
@@ -151,11 +155,19 @@ document.addEventListener('DOMContentLoaded', () => {
         permitIssuer?.addEventListener('input', (event) => {
             if (event.isTrusted) permitIssuer.dataset.autoFilled = 'false';
         });
-        region.addEventListener('change', () => safely(async () => region.value ? loadProvinces() : (reset(province, 'Select a Region first'), reset(locality, 'Select a Province option first'), reset(barangay, 'Select a City or Municipality first'))));
+        region.addEventListener('change', () => safely(async () => {
+            if (region.value) return loadProvinces();
+            reset(province, 'Select a Region first');
+            reset(locality, 'Select a Province option first');
+            reset(barangay, 'Select a City or Municipality first');
+            showIncompleteStatus();
+        }));
         province.addEventListener('change', () => safely(() => loadLocalities()));
         locality.addEventListener('change', () => safely(async () => {
             syncPermitIssuer();
-            return locality.value ? loadBarangays() : reset(barangay, 'Select a City or Municipality first');
+            if (locality.value) return loadBarangays();
+            reset(barangay, 'Select a City or Municipality first');
+            showIncompleteStatus('Select a City or Municipality to continue.');
         }));
         barangay.addEventListener('change', () => {
             status.classList.toggle('text-success', Boolean(barangay.value));

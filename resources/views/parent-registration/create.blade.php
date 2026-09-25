@@ -218,12 +218,6 @@
                 min-width: 50px;
             }
 
-            input[type="file"].form-control-lg {
-                font-size: .95rem;
-                padding-top: .65rem;
-                padding-bottom: .65rem;
-            }
-
             .form-text,
             .form-label,
             .guidance-panel {
@@ -560,10 +554,11 @@
                             id="proof_document"
                             class="form-control form-control-lg"
                             accept=".jpg,.jpeg,.png,.pdf"
+                            data-private-file-preview data-private-file-label="linked Student school proof" data-private-file-theme="success"
                             required
                         >
                         <div class="form-text fs-6 lh-base">
-                            Upload the child's <strong>Student ID</strong> or the <strong>Student General Information/header section of the COR</strong> showing the child's name and Student ID number. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB.
+                            Upload the child's <strong>Student ID</strong> or the <strong>Student General Information/header section of the COR</strong> showing the child's name and Student ID number. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Allowed: JPG, JPEG, PNG, PDF. Maximum: 10MB.
                         </div>
                     </section>
 

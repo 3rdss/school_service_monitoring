@@ -49,7 +49,7 @@ class StudentRegistrationController extends Controller
             'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number'],
             'course' => 'required|string|max:255',
             'year_level' => 'required|string|max:50',
-            'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'privacy_terms_agreed' => 'accepted',
         ], [
             'email.unique' => 'An account with this email address already exists.',
@@ -59,7 +59,7 @@ class StudentRegistrationController extends Controller
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
             'student_id_photo.required' => 'A Student ID or cropped COR school proof is required.',
             'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'The school proof must not exceed 5MB.',
+            'student_id_photo.max' => 'The school proof must not exceed 10MB.',
             'privacy_terms_agreed.accepted' => 'You must agree to the Privacy Notice & User Agreement before submitting registration.',
         ]);
 
@@ -153,8 +153,8 @@ class StudentRegistrationController extends Controller
         }
 
         $studentIdPhotoRule = $student->student_id_photo
-            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120'
-            : 'required|file|mimes:jpg,jpeg,png,pdf|max:5120';
+            ? 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240'
+            : 'required|file|mimes:jpg,jpeg,png,pdf|max:10240';
 
         $this->normalizePersonalNameInput($request);
 
@@ -181,7 +181,7 @@ class StudentRegistrationController extends Controller
             'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
             'student_id_photo.required' => 'A Student ID or cropped COR school proof is required because no current file exists.',
             'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
-            'student_id_photo.max' => 'The school proof must not exceed 5MB.',
+            'student_id_photo.max' => 'The school proof must not exceed 10MB.',
         ]);
 
         $personalName = PersonalName::from(

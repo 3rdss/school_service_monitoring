@@ -194,10 +194,11 @@
                                     id="proof_document"
                                     class="form-control"
                                     accept=".jpg,.jpeg,.png,.pdf"
+                                    data-private-file-preview data-private-file-label="linked Student school proof replacement" data-private-file-theme="success"
                                     @if (! $parent->proof_document) required @endif
                                 >
                                 <div class="form-text fs-6 lh-base">
-                                    Upload the child's <strong>Student ID</strong> or cropped <strong>COR Student General Information/header section</strong>. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Upload only when replacing the current file. Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB.
+                                    Upload the child's <strong>Student ID</strong> or cropped <strong>COR Student General Information/header section</strong>. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Upload only when replacing the current file. Allowed: JPG, JPEG, PNG, PDF. Maximum: 10MB.
                                 </div>
                             </div>
 

@@ -3,7 +3,7 @@
 @section('content')
 @include('partials.admin-driver-management-styles')
 
-<div class="driver-management container py-4 py-lg-5">
+<div class="driver-management driver-management-form-wide container py-4 py-lg-5">
     <div class="driver-management-header card mb-4">
         <div class="card-body p-4">
             <div class="d-flex align-items-start gap-3">
@@ -112,11 +112,11 @@
                         @if ($driver->license_document)
                             <div class="mb-2"><a href="{{ route('files.driver-license', $driver) }}?v={{ urlencode($driver->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm"><svg class="driver-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View License</a></div>
                         @endif
-                        <input type="file" name="license_document" id="license_document" class="form-control @error('license_document') is-invalid @enderror" accept=".jpg,.jpeg,.png,.pdf">
+                        <input type="file" name="license_document" id="license_document" class="form-control @error('license_document') is-invalid @enderror" accept=".jpg,.jpeg,.png,.pdf" data-private-file-preview data-private-file-label="Driver License replacement" data-private-file-theme="success">
                         @error('license_document')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @else
-                            <div class="form-text">{{ $driver->license_document ? 'Upload only to replace the current private file.' : 'No license document is stored yet. Upload a clear image or PDF when available.' }} Allowed: JPG, JPEG, PNG, PDF. Maximum: 5MB.</div>
+                            <div class="form-text">{{ $driver->license_document ? 'Upload only to replace the current private file.' : 'No license document is stored yet. Upload a clear image or PDF when available.' }} Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>.</div>
                         @enderror
                     </div>
 

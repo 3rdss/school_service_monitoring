@@ -36,12 +36,14 @@ it('marks core Business Permit fields as required on Company creation', function
         ->assertSee('id="business_permit_number"', false)
         ->assertSee('id="business_permit_expiry_date"', false)
         ->assertSee('id="business_permit_document"', false)
+        ->assertSee('data-private-file-preview', false)
+        ->assertSee('data-private-file-label="Business Permit document"', false)
         ->assertSee('data-business-permit-section', false)
         ->assertSee('syncRequiredFields', false)
         ->assertSee('validatePermitNumber', false)
         ->assertSee("number.setCustomValidity('Enter a valid Permit Number", false)
-        ->assertSee("file.size > 5 * 1024 * 1024", false)
-        ->assertSee('The Business Permit must not exceed 5MB.')
+        ->assertSee("file.size > 10 * 1024 * 1024", false)
+        ->assertSee('The Business Permit must not exceed 10MB.')
         ->assertSee('documentInput.required = required && !hasStoredDocument', false)
         ->assertSee('Core permit details and the private document are required');
 
@@ -177,6 +179,18 @@ it('validates Business Permit dates and private file type', function () {
         ]))
         ->assertRedirect(route('superadmin.management.companies'))
         ->assertSessionHasErrors(['business_permit_expiry_date', 'business_permit_document']);
+
+    $this->assertDatabaseMissing('barangays', ['name' => 'Permit Company']);
+});
+
+it('rejects a Business Permit document over 10MB', function () {
+    $this->actingAs(permitUser('super_admin'))
+        ->from(route('superadmin.management.companies'))
+        ->post(route('superadmin.barangays.store'), companyPayload([
+            'business_permit_document' => UploadedFile::fake()->create('permit.pdf', 10241, 'application/pdf'),
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'))
+        ->assertSessionHasErrors('business_permit_document');
 
     $this->assertDatabaseMissing('barangays', ['name' => 'Permit Company']);
 });

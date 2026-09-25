@@ -159,9 +159,9 @@
                                 <label for="student_id_photo" class="form-label">
                                     {{ $student->student_id_photo ? 'Replace School Proof File (Optional)' : 'Student ID or Cropped COR' }}
                                 </label>
-                                <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf" @if (! $student->student_id_photo) required @endif>
+                                <input type="file" name="student_id_photo" id="student_id_photo" class="form-control" accept=".jpg,.jpeg,.png,.pdf" data-private-file-preview data-private-file-label="school proof replacement" data-private-file-theme="success" @if (! $student->student_id_photo) required @endif>
                                 <div class="form-text">
-                                    Upload a new file only to replace the current one. Use the <strong>Student ID side showing your full name and Student ID number</strong>, or only the <strong>Student General Information/header section of your COR</strong>. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Required if no current file exists. Allowed: <strong>JPG, JPEG, PNG, PDF</strong>. Maximum: <strong>5MB</strong>.
+                                    Upload a new file only to replace the current one. Use the <strong>Student ID side showing your full name and Student ID number</strong>, or only the <strong>Student General Information/header section of your COR</strong>. <strong>Crop or cover grades, subjects, units, schedules, payment details, and other unnecessary information.</strong> Required if no current file exists. Allowed: <strong>JPG, JPEG, PNG, PDF</strong>. Maximum: <strong>10MB</strong>.
                                 </div>
                             </div>
 
