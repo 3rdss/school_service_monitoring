@@ -1,4 +1,15 @@
 {
+  "_index-Cslfv-Rw.js": {
+    "file": "assets/index-Cslfv-Rw.js",
+    "name": "index",
+    "isDynamicEntry": true
+  },
+  "node_modules/pdfjs-dist/build/pdf.mjs": {
+    "file": "assets/pdf-YYBQA8p7.js",
+    "name": "pdf",
+    "src": "node_modules/pdfjs-dist/build/pdf.mjs",
+    "isDynamicEntry": true
+  },
   "resources/css/app.css": {
     "file": "assets/app-OPe2azsc.css",
     "src": "resources/css/app.css",
@@ -15,6 +26,16 @@
     "isEntry": true,
     "css": [
       "assets/app-OPe2azsc.css"
+    ]
+  },
+  "resources/js/business-permit-ocr.js": {
+    "file": "assets/business-permit-ocr-Bdf4lOZI.js",
+    "name": "business-permit-ocr",
+    "src": "resources/js/business-permit-ocr.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "node_modules/pdfjs-dist/build/pdf.mjs",
+      "_index-Cslfv-Rw.js"
     ]
   }
 }

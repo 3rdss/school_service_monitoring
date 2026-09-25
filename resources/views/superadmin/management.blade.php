@@ -252,7 +252,7 @@
         .company-form-actions { display: flex; flex-wrap: wrap; gap: .65rem; padding-top: 1.25rem; border-top: 1px solid var(--owner-line); }
         .company-primary-action { min-height: 46px; color: #fff; background: var(--owner-navy); border-color: var(--owner-navy); font-weight: 700; }
         .company-primary-action:hover,
-        .company-primary-action:focus-visible { color: #fff; background: #1e293b; border-color: #1e293b; box-shadow: 0 0 0 .22rem rgba(244, 197, 66, .28); }
+        .company-primary-action:focus-visible { color: #fff; background: #1e293b; border-color: var(--owner-gold); box-shadow: inset 0 0 0 1px var(--owner-gold), 0 0 0 .22rem rgba(244, 197, 66, .28); }
         .company-address-cell { min-width: 280px; max-width: 430px; white-space: normal; overflow-wrap: anywhere; }
         .company-table-actions { min-width: 170px; }
         .owner-panel .table-responsive { border: 1px solid var(--owner-line); border-radius: .85rem; }
@@ -271,8 +271,47 @@
 
         .owner-archive-actions form { margin: 0; }
 
+        /* Match the established Company Admin/Student interaction language. */
+        .owner-mobile-menu-toggle,
+        .owner-mobile-notification,
+        .owner-mobile-avatar,
+        .owner-menu-link,
+        .owner-menu-button,
+        #ownerManagementTop .btn:not(.owner-password-toggle) {
+            transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
+        }
+
+        .owner-mobile-menu-toggle:hover,
+        .owner-mobile-menu-toggle:focus-visible,
+        .owner-mobile-notification:hover,
+        .owner-mobile-notification:focus-visible {
+            box-shadow: 0 0 0 .18rem rgba(244, 197, 66, .18);
+            transform: translateY(-1px);
+        }
+
+        .owner-mobile-menu-toggle:active,
+        .owner-mobile-notification:active,
+        .owner-mobile-avatar:active { transform: scale(.94); }
+
+        .owner-mobile-avatar:hover,
+        .owner-mobile-avatar:focus-visible { transform: translateY(-1px); }
+
+        .owner-menu-link:hover,
+        .owner-menu-link:focus,
+        .owner-menu-button:hover,
+        .owner-menu-button:focus { transform: translateX(.2rem); }
+
+        .owner-menu-link:active,
+        .owner-menu-button:active { transform: translateX(.2rem) scale(.98); }
+
         @media (hover: hover) and (pointer: fine) {
-            .owner-table tbody tr:hover { background: #fffdf5; }
+            #ownerManagementTop .btn:not(:disabled):not(.owner-password-toggle):hover { transform: translateY(-2px); box-shadow: 0 7px 15px rgba(15, 23, 42, .14); }
+        }
+
+        #ownerManagementTop .btn:not(:disabled):not(.owner-password-toggle):active { transform: scale(.97); box-shadow: none; filter: brightness(.96); }
+
+        @media (hover: hover) and (pointer: fine) {
+            .owner-table tbody tr:hover { background: #fffdf5; box-shadow: inset 4px 0 0 rgba(244, 197, 66, .8); }
         }
 
         code {
@@ -382,6 +421,12 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
+            .owner-mobile-menu-toggle,
+            .owner-mobile-notification,
+            .owner-mobile-avatar,
+            .owner-menu-link,
+            .owner-menu-button,
+            #ownerManagementTop .btn,
             .company-form-shell .btn,
             .company-form-shell .form-control,
             .company-form-shell .form-select,

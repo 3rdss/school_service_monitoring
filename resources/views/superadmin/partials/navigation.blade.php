@@ -3,23 +3,27 @@
     body { padding-top: 73px; }
     .owner-mobile-header { display:flex; position:fixed; inset:0 0 auto; z-index:1030; height:73px; align-items:center; justify-content:center; padding:0 1rem; color:#fff; background:linear-gradient(135deg,#0f172a,#172033); box-shadow:0 .75rem 1.5rem rgba(15,23,42,.22); }
     .owner-header-inner { display:flex; align-items:center; justify-content:space-between; width:100%; max-width:1320px; margin:0 auto; padding:0; }
-    .owner-mobile-menu-toggle,.owner-mobile-notification { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:0 0 40px; color:#fff; border:0; border-radius:50%; background:transparent; text-decoration:none; }
-    .owner-mobile-menu-toggle:hover,.owner-mobile-menu-toggle:focus-visible,.owner-mobile-notification:hover,.owner-mobile-notification:focus-visible,.owner-mobile-notification.active { color:#fff; background:rgba(255,255,255,.14); box-shadow:none; }
+    .owner-mobile-menu-toggle,.owner-mobile-notification { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:0 0 40px; color:#fff; border:0; border-radius:50%; background:transparent; text-decoration:none; transition:transform .16s ease,background-color .16s ease,box-shadow .16s ease; }
+    .owner-mobile-menu-toggle:hover,.owner-mobile-menu-toggle:focus-visible,.owner-mobile-notification:hover,.owner-mobile-notification:focus-visible,.owner-mobile-notification.active { color:#fff; background:rgba(255,255,255,.14); box-shadow:0 0 0 .18rem rgba(244,197,66,.18); transform:translateY(-1px); }
+    .owner-mobile-menu-toggle:active,.owner-mobile-notification:active { transform:scale(.94); }
     .owner-mobile-title { font-size:1.05rem; font-weight:800; line-height:1.1; }
     .owner-mobile-subtitle { color:rgba(255,255,255,.74); font-size:.8rem; line-height:1.1; }
-    .owner-mobile-avatar { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:0 0 40px; border-radius:50%; color:#111827; background:var(--owner-gold); font-weight:800; text-decoration:none; }
-    .owner-mobile-avatar:hover,.owner-mobile-avatar:focus-visible { color:#111827; box-shadow:0 0 0 .25rem rgba(244,197,66,.3); }
+    .owner-mobile-avatar { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:0 0 40px; border-radius:50%; color:#111827; background:var(--owner-gold); font-weight:800; text-decoration:none; transition:transform .14s ease,box-shadow .14s ease; }
+    .owner-mobile-avatar:hover,.owner-mobile-avatar:focus-visible { color:#111827; box-shadow:0 0 0 .25rem rgba(244,197,66,.3); transform:translateY(-1px); }
+    .owner-mobile-avatar:active { transform:scale(.94); }
     .owner-menu-offcanvas { width:300px !important; max-width:calc(100vw - 1rem); color:#fff; background:linear-gradient(180deg,#0f172a,#172033); }
     .owner-menu-offcanvas .offcanvas-body { overflow-y:auto; overscroll-behavior:contain; }
     .owner-menu-brand { display:flex; align-items:center; gap:.85rem; }
     .owner-menu-mark { width:52px; height:52px; flex:0 0 52px; }
     .owner-menu-muted { color:rgba(255,255,255,.72); }
-    .owner-menu-link,.owner-menu-button { position:relative; display:flex; align-items:center; justify-content:space-between; width:100%; min-height:50px; padding:.85rem 1rem; border:0; border-radius:.75rem; color:#fff; background:transparent; font-size:1rem; font-weight:600; text-align:left; text-decoration:none; }
-    .owner-menu-link:hover,.owner-menu-link:focus,.owner-menu-button:hover,.owner-menu-button:focus { color:#fff; background:rgba(255,255,255,.12); }
+    .owner-menu-link,.owner-menu-button { position:relative; display:flex; align-items:center; justify-content:space-between; width:100%; min-height:50px; padding:.85rem 1rem; border:0; border-radius:.75rem; color:#fff; background:transparent; font-size:1rem; font-weight:600; text-align:left; text-decoration:none; transition:transform .16s ease,background-color .16s ease,color .16s ease; }
+    .owner-menu-link:hover,.owner-menu-link:focus,.owner-menu-button:hover,.owner-menu-button:focus { color:#fff; background:rgba(255,255,255,.12); transform:translateX(.2rem); }
+    .owner-menu-link:active,.owner-menu-button:active { transform:translateX(.2rem) scale(.98); }
     .owner-menu-link.active { color:#fff; background:rgba(244,197,66,.16); }
     .owner-menu-link.active::before { position:absolute; inset:.7rem auto .7rem .35rem; width:3px; border-radius:999px; background:var(--owner-gold); content:""; }
     .owner-menu-section-label { margin:.85rem 0 .35rem; color:rgba(255,255,255,.58); font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
     .owner-mobile-actions { display:flex; align-items:center; gap:.5rem; }
+    @media(prefers-reduced-motion:reduce){.owner-mobile-menu-toggle,.owner-mobile-notification,.owner-mobile-avatar,.owner-menu-link,.owner-menu-button{transition:none!important}}
     @media(max-width:575.98px){.owner-mobile-header{padding-inline:.25rem}.owner-header-inner{padding-inline:.75rem}.owner-mobile-title{font-size:0}.owner-mobile-title::after{content:"Service Monitor";font-size:.95rem}.owner-mobile-subtitle{font-size:.72rem}.owner-mobile-actions{gap:.25rem}}
 </style>
 

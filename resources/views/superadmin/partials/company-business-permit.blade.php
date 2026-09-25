@@ -5,6 +5,31 @@
     $hasPermitRecord = $isCompanyCreate || $hasPermitDocument || filled($company?->business_permit_number);
 @endphp
 
+@once
+    <style>
+        [data-business-permit-ocr] {
+            padding: .75rem;
+            border: 1px solid #d7dee8;
+            border-radius: .65rem;
+            background: #f8fafc;
+        }
+
+        [data-business-permit-ocr].permit-ocr-success {
+            border-color: #9fc7af;
+            background: #f3faf6;
+        }
+
+        [data-business-permit-ocr].permit-ocr-warning {
+            border-color: #e3c778;
+            background: #fffaf0;
+        }
+    </style>
+@endonce
+
+@once
+    @vite('resources/js/business-permit-ocr.js')
+@endonce
+
 <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="company-business-permit-heading" data-business-permit-section data-has-stored-document="{{ $hasPermitDocument ? 'true' : 'false' }}">
     <div class="company-form-section-kicker mb-1">Operating authorization</div>
     <h3 class="company-form-section-title h5 mb-1" id="company-business-permit-heading">Company Business Permit</h3>
@@ -24,6 +49,7 @@
                 pattern="(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9./-]*" autocapitalize="characters" style="text-transform: uppercase;"
                 class="form-control @error('business_permit_number') is-invalid @enderror" @required($hasPermitRecord)>
             @error('business_permit_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text">You remain responsible for verifying this number before saving.</div>
         </div>
 
         <div class="col-12 col-md-6">
@@ -64,6 +90,13 @@
                 class="form-control company-permit-file @error('business_permit_document') is-invalid @enderror"
                 data-private-file-preview data-private-file-label="Business Permit document" data-private-file-theme="owner" @required($isCompanyCreate)>
             @error('business_permit_document')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>. File inputs cannot be retained after validation errors.</div>@enderror
+            <div class="permit-ocr-assistant mt-2" data-business-permit-ocr hidden>
+                <div class="small" data-permit-ocr-status role="status" aria-live="polite"></div>
+                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-use-detected-permit-number hidden></button>
+                <div class="small mt-2" data-permit-expiry-ocr-status role="status" aria-live="polite"></div>
+                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-use-detected-permit-expiry hidden></button>
+                <div class="small text-muted mt-1">Reading happens in this browser. The result is only a suggestion and does not replace manual verification.</div>
+            </div>
         </div>
     </div>
 

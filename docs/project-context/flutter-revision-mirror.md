@@ -4,6 +4,11 @@ Status: Authoritative mobile handoff; Flutter project not present in this worksp
 Updated: 2026-09-20
 Primary requirements: `signed-major-revision-system-scope.md`  
 
+## Web-only Business Permit OCR note - 2026-09-25
+
+- The optional OCR helper is limited to the Laravel Super Admin Company create/edit Business Permit field and runs locally in that web browser. It adds no API, database, authentication, storage, Driver License, Student proof, or Parent proof contract.
+- No Flutter source change or parity task is required. Flutter must not independently add document OCR or upload sensitive documents to a third-party service without a separately approved requirement and privacy review.
+
 ## Purpose
 
 This file prevents Laravel web/API revisions from being forgotten when work moves to the separate Flutter project. Every signed revision with a mobile impact must be recorded here when the Laravel side changes.

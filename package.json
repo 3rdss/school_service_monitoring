@@ -5,6 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
+        "test:permit-ocr": "node --test tests/js/business-permit-ocr.test.mjs",
         "test:firestore-rules": "firebase emulators:exec --project demo-school-service-monitoring --only firestore \"node --test tests/firestore/firestore.rules.test.mjs\""
     },
     "devDependencies": {
@@ -14,10 +15,14 @@
         "firebase": "^12.17.0",
         "firebase-tools": "^15.25.1",
         "laravel-vite-plugin": "^2.0.0",
-        "vite": "^7.0.7"
+        "vite": "^7.0.7",
+        "vite-plugin-static-copy": "^4.1.1"
     },
     "dependencies": {
         "@popperjs/core": "^2.11.8",
-        "bootstrap": "^5.3.8"
+        "@tesseract.js-data/eng": "^1.0.0",
+        "bootstrap": "^5.3.8",
+        "pdfjs-dist": "^6.3.289",
+        "tesseract.js": "^7.0.0"
     }
 }

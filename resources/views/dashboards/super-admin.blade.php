@@ -281,6 +281,8 @@
             font-weight: 800;
         }
 
+        .owner-icon svg { width: 22px; height: 22px; }
+
         .owner-stat {
             border: 1px solid var(--owner-line);
             border-radius: .9rem;
@@ -325,6 +327,73 @@
             color: #ffffff;
             border-color: #15803d;
             background: #15803d;
+        }
+
+        /* Match the established Company Admin/Student interaction language. */
+        .owner-mobile-menu-toggle,
+        .owner-mobile-notification,
+        .owner-menu-link,
+        .owner-menu-button,
+        .owner-action,
+        .owner-stat,
+        .owner-dashboard .btn,
+        .owner-table tbody tr {
+            transition: transform .16s ease, box-shadow .16s ease, filter .16s ease, background-color .16s ease, border-color .16s ease;
+        }
+
+        .owner-mobile-menu-toggle:hover,
+        .owner-mobile-menu-toggle:focus-visible,
+        .owner-mobile-notification:hover,
+        .owner-mobile-notification:focus-visible {
+            box-shadow: 0 0 0 .18rem rgba(244, 197, 66, .18);
+            transform: translateY(-1px);
+        }
+
+        .owner-mobile-menu-toggle:active,
+        .owner-mobile-notification:active,
+        .owner-mobile-avatar:active { transform: scale(.94); }
+
+        .owner-mobile-avatar:hover { transform: translateY(-1px); box-shadow: 0 0 0 .25rem rgba(244, 197, 66, .3); }
+
+        .owner-menu-link:hover,
+        .owner-menu-link:focus,
+        .owner-menu-button:hover,
+        .owner-menu-button:focus { transform: translateX(.2rem); }
+
+        .owner-menu-link:active,
+        .owner-menu-button:active { transform: translateX(.2rem) scale(.98); }
+
+        .owner-action:focus-within { border-color: rgba(244, 197, 66, .8); box-shadow: 0 0 0 .22rem rgba(244, 197, 66, .2); }
+
+        @media (hover: hover) and (pointer: fine) {
+            .owner-dashboard .btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 7px 15px rgba(15, 23, 42, .14); }
+            .owner-action:hover { border-color: rgba(244, 197, 66, .62); }
+            .owner-stat:hover { transform: translateY(-2px); border-color: rgba(244, 197, 66, .5); box-shadow: 0 10px 22px rgba(15, 23, 42, .09); }
+            .owner-table tbody tr:hover { background-color: #fffdf5; box-shadow: inset 4px 0 0 rgba(244, 197, 66, .8); }
+        }
+
+        .owner-dashboard .btn:not(:disabled):active { transform: scale(.97); box-shadow: none; filter: brightness(.96); }
+
+        .owner-shortcut-primary:hover,
+        .owner-shortcut-primary:focus-visible {
+            color: var(--owner-navy);
+            background: #e8edf4;
+            border-color: var(--owner-navy);
+        }
+
+        .owner-shortcut-secondary:hover,
+        .owner-shortcut-secondary:focus-visible { color: #fff; background: var(--owner-navy); border-color: var(--owner-navy); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .owner-mobile-menu-toggle,
+            .owner-mobile-notification,
+            .owner-mobile-avatar,
+            .owner-menu-link,
+            .owner-menu-button,
+            .owner-action,
+            .owner-stat,
+            .owner-dashboard .btn,
+            .owner-table tbody tr { transition: none !important; }
         }
 
         @media (max-width: 767.98px) {
@@ -544,7 +613,7 @@
         }
     </style>
 </head>
-<body>
+<body class="owner-dashboard">
 
     <header class="owner-mobile-header">
         <div class="owner-header-inner">
@@ -724,7 +793,11 @@
                         <div class="col-md-6">
                             <div class="owner-action h-100 p-4">
                                 <div class="d-flex gap-3 align-items-start mb-3">
-                                    <div class="owner-icon d-inline-flex align-items-center justify-content-center">MG</div>
+                                    <div class="owner-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M3 21h18"/><path d="M6 21V7l6-4 6 4v14"/><path d="M9 10h1"/><path d="M14 10h1"/><path d="M9 14h1"/><path d="M14 14h1"/><path d="M10 21v-3h4v3"/>
+                                        </svg>
+                                    </div>
                                     <div>
                                         <h3 class="h5 fw-bold mb-1">Company Management</h3>
                                         <p class="text-muted mb-0">
@@ -732,7 +805,7 @@
                                         </p>
                                     </div>
                                 </div>
-                                <a href="{{ route('superadmin.management') }}" class="btn btn-dark rounded-pill px-4">
+                                <a href="{{ route('superadmin.management') }}" class="btn btn-dark owner-shortcut-btn owner-shortcut-primary rounded-pill px-4">
                                     Open Management
                                 </a>
                             </div>
@@ -741,7 +814,11 @@
                         <div class="col-md-6">
                             <div class="owner-action h-100 p-4">
                                 <div class="d-flex gap-3 align-items-start mb-3">
-                                    <div class="owner-icon d-inline-flex align-items-center justify-content-center">IN</div>
+                                    <div class="owner-icon d-inline-flex align-items-center justify-content-center" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M4 5h16v14H4z"/><path d="m4 8 8 6 8-6"/>
+                                        </svg>
+                                    </div>
                                     <div>
                                         <h3 class="h5 fw-bold mb-1">Contact Requests</h3>
                                         <p class="text-muted mb-0">
@@ -749,7 +826,7 @@
                                         </p>
                                     </div>
                                 </div>
-                                <a href="{{ route('superadmin.contact-requests.index') }}" class="btn btn-outline-dark rounded-pill px-4">
+                                <a href="{{ route('superadmin.contact-requests.index') }}" class="btn btn-outline-dark owner-shortcut-btn owner-shortcut-secondary rounded-pill px-4">
                                     Open Inbox
                                     @if (($unreadContactRequests ?? 0) > 0)
                                         <span class="badge text-bg-warning ms-1">{{ $unreadContactRequests }}</span>
