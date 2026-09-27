@@ -1,5 +1,11 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Driver QR camera-permission UX - 2026-09-26
+
+- Laravel web preserves the local-only QR image upload under `@env('local')`; production now requests camera access from Start Scanner and uses permission/device-specific recovery text that references only Manual Token Fallback.
+- Flutter Driver QR uses an explicit Enable Camera & Start Scanner action with `autoStart: false`, permission-denied retry/App-settings recovery, and preserved manual token input. No API, database, Firebase, authorization, active-Trip, boarding, or scan-source contract changed.
+- Automated status: Flutter formatting passed, targeted analysis found no issues, and focused permission/navigation tests passed 5 tests. Laravel isolated QR/Driver suites passed 18 tests / 231 assertions. Browser and real-Android permission acceptance remain unverified; no APK/AAB deployment was performed.
+
 Status: Authoritative mobile handoff; Flutter project not present in this workspace  
 Updated: 2026-09-20
 Primary requirements: `signed-major-revision-system-scope.md`  
@@ -422,3 +428,22 @@ I recommend authorizing both phases together so the final behavior is consistent
 - Laravel raises the private Company Business Permit, Driver license, Student school proof, and Parent proof limits consistently from 5MB to 10MB while preserving allowed types, private storage, authorization, ownership, and file lifecycle rules.
 - Flutter has no native management or registration document-upload workflow and receives no source/API change. Existing secured web handoffs use Laravel's updated validation.
 - Permit-number OCR remains a separately gated follow-up. Hostinger Business supports the upload size, but its restricted shared-hosting shell does not guarantee the OCR/PDF binaries; do not add an external OCR provider or expose a sensitive permit without explicit privacy/deployment approval.
+
+# Driver camera permission/retry follow-up - 2026-09-27
+
+- Laravel web camera-start errors now open the existing centered Driver QR error modal so phone-width users do not need to scroll to discover a blocked camera. Production text mentions Manual Token Fallback only; the unchanged image-upload scanner remains local-only behind `@env('local')`.
+- Flutter retains explicit `Enable Camera & Start Scanner`, existing `mobile_scanner`, manual tokens, API contracts, and active-Trip checks. After invalid/already-boarded/other Laravel QR failures, the dialog's `Scan Again` action now clears failed state and restarts the camera controller.
+- Web Trip activation and Flutter GPS activation remain deliberately separate: the active Trip is server state, while Flutter live location requires its own device permission and explicit in-app activation. No background/implicit tracking was added.
+- Verified: targeted Flutter analysis passed and focused QR/navigation tests passed 6/6. APK/AAB build, publication, and production mobile release remain excluded; real-device Allow/Deny/settings recovery and error-retry scanning remain manual.
+
+# Android v1.0.6+9 release preparation - 2026-09-27
+
+- Flutter version metadata is prepared as `1.0.6+9`; Laravel Welcome and its new QR SVG are prepared for the versioned official filename `school-service-monitoring-v1.0.6.apk`.
+- Full Flutter analysis passed and focused Driver QR/navigation verification remains green. Full-suite release verification exposed four deterministic pre-existing/stale navigation-test expectations outside the Driver QR scope. No unrelated product behavior was changed to satisfy them, and an incomplete test-only adjustment was fully reverted.
+- APK build, Hostinger upload, Welcome deployment, and old-artifact cleanup remain paused until the full-test gate is reconciled or the owner explicitly authorizes a separate stale-navigation-test maintenance step. Existing v1.0.5 hosted download remains the safe live release.
+
+# Android v1.0.6+9 verified build - 2026-09-27
+
+- Owner authorized test-only maintenance. Three stale navigation tests were aligned with existing destination indices, PopScope Back handling, and lazy viewport behavior; no production screen or behavior changed. The complete Flutter suite passed 46/46 and full analysis found no issues.
+- Verified signed APK: `school-service-monitoring-v1.0.6.apk`, 77,376,046 bytes, SHA-256 `B782C3750B05025CE55DEE167304CCC2375BE870F89FBA5F8DE0E0D07412BA1D`, package `ph.schoolservicemonitoring.app`, version `1.0.6` (9), min SDK 24, target SDK 36, valid v2 signature, same signing certificate as v1.0.5.
+- Official production HTTPS API/web URLs are embedded; no ngrok/localhost/127.0.0.1 match was found. Hostinger upload and hosted smoke testing remain pending; do not activate the prepared Welcome/QR references before the v1.0.6 APK is uploaded.

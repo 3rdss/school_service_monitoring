@@ -28,7 +28,17 @@ it('submits camera QR scans directly while retaining review for manual fallback'
         ->toContain("if (scanSource === 'qr')")
         ->toContain('finalizeQrBoarding(scannedToken, scanSource)')
         ->toContain('Review Manual Token')
-        ->toContain('driverQrPreviewUrl');
+        ->toContain('driverQrPreviewUrl')
+        ->toContain("@env('local')")
+        ->toContain('id="qrImageFile"')
+        ->toContain("setScanStatus('Waiting for camera permission...', 'info')")
+        ->toContain('await html5QrCode.start(')
+        ->toContain("errorName === 'NotAllowedError'")
+        ->toContain("set Camera to Allow")
+        ->toContain('You may also use Manual Token Fallback.')
+        ->toContain("showQrBoardingError(message, 'Camera unavailable', false)")
+        ->toContain("qrScanAgainButton.textContent = allowScannerRestart ? 'Scan Again' : 'Close'")
+        ->not->toContain('Check camera permission or use image/manual fallback.');
 });
 
 it('requires a bearer token for the mobile student qr token endpoint', function () {

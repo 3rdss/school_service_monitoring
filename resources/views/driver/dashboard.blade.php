@@ -2588,6 +2588,7 @@ body > main.py-4 {
         const qrScanSourceInput = document.getElementById('qr_scan_source');
         const qrBoardingConfirmationModal = document.getElementById('qrBoardingConfirmationModal');
         const qrBoardingErrorModal = document.getElementById('qrBoardingErrorModal');
+        const qrBoardingErrorTitle = document.getElementById('qrBoardingErrorTitle');
         const qrBoardingErrorMessage = document.getElementById('qrBoardingErrorMessage');
         const qrScanAgainButton = document.getElementById('qrScanAgainButton');
         const qrConfirmationEyebrow = document.getElementById('qrConfirmationEyebrow');
@@ -2623,7 +2624,9 @@ body > main.py-4 {
 
         let html5QrCode = null;
         let scannerRunning = false;
+        let scannerStartPending = false;
         let restartScannerAfterError = false;
+        let qrErrorAllowsScannerRestart = true;
         let submittingQrValidation = false;
         let pendingQrBoarding = null;
         let driverAutoSendIntervalId = null;
@@ -2829,6 +2832,33 @@ body > main.py-4 {
 
             qrScanStatus.className = `alert alert-${type} mt-3 mb-0`;
             qrScanStatus.textContent = message;
+        }
+
+        function cameraStartFailureMessage(error) {
+            const errorName = String(error?.name || '');
+            const errorText = String(error?.message || error || '').toLowerCase();
+
+            if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+                return 'Camera access is blocked. Open this site\'s settings from the browser address bar, set Camera to Allow, reload the page, then select Start Scanner again. You may also use Manual Token Fallback.';
+            }
+
+            if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+                return 'No usable camera was found on this device. Connect or enable a camera, then try again. You may also use Manual Token Fallback.';
+            }
+
+            if (
+                errorName === 'NotReadableError' ||
+                errorName === 'TrackStartError' ||
+                errorText.includes('could not start video source')
+            ) {
+                return 'The camera is unavailable or being used by another app or browser tab. Close the other camera use, then try again. You may also use Manual Token Fallback.';
+            }
+
+            if (errorName === 'SecurityError' || errorName === 'UnsupportedError') {
+                return 'Camera scanning is unavailable in this browser. Use this HTTPS site in a supported browser, or use Manual Token Fallback.';
+            }
+
+            return 'Unable to start the camera scanner. Check camera access and try again, or use Manual Token Fallback.';
         }
 
         function setDriverLocationStatus(message, type = 'secondary') {
@@ -4351,9 +4381,19 @@ body > main.py-4 {
             element.textContent = normalizedValue;
         }
 
-        function showQrBoardingError(message) {
+        function showQrBoardingError(message, title = 'QR boarding failed', allowScannerRestart = true) {
+            if (qrBoardingErrorTitle) {
+                qrBoardingErrorTitle.textContent = title;
+            }
+
             if (qrBoardingErrorMessage) {
                 qrBoardingErrorMessage.textContent = message || 'The QR could not be validated.';
+            }
+
+            restartScannerAfterError = false;
+            qrErrorAllowsScannerRestart = allowScannerRestart;
+            if (qrScanAgainButton) {
+                qrScanAgainButton.textContent = allowScannerRestart ? 'Scan Again' : 'Close';
             }
 
             if (qrBoardingErrorModal && window.bootstrap) {
@@ -4363,7 +4403,7 @@ body > main.py-4 {
 
         if (qrScanAgainButton && qrBoardingErrorModal) {
             qrScanAgainButton.addEventListener('click', function () {
-                restartScannerAfterError = true;
+                restartScannerAfterError = qrErrorAllowsScannerRestart;
             });
 
             qrBoardingErrorModal.addEventListener('hidden.bs.modal', function () {
@@ -5398,7 +5438,28 @@ body > main.py-4 {
                     return;
                 }
 
+                if (scannerStartPending) {
+                    return;
+                }
+
                 try {
+                    scannerStartPending = true;
+                    startQrScanner.disabled = true;
+                    startQrScanner.textContent = 'Requesting Camera...';
+                    setScanStatus('Waiting for camera permission...', 'info');
+
+                    if (!window.isSecureContext) {
+                        const error = new Error('Camera access requires a secure browser context.');
+                        error.name = 'SecurityError';
+                        throw error;
+                    }
+
+                    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                        const error = new Error('Camera access is not supported by this browser.');
+                        error.name = 'UnsupportedError';
+                        throw error;
+                    }
+
                     html5QrCode = new Html5Qrcode('qr-reader');
 
                     await html5QrCode.start(
@@ -5424,7 +5485,13 @@ body > main.py-4 {
                     setScanStatus('Camera scanner started. Point the camera at the student QR code.', 'info');
                 } catch (error) {
                     console.error('[QR] Camera start failed:', error);
-                    setScanStatus('Unable to start camera scanner. Check camera permission or use image/manual fallback.', 'danger');
+                    const message = cameraStartFailureMessage(error);
+                    setScanStatus(message, 'danger');
+                    showQrBoardingError(message, 'Camera unavailable', false);
+                } finally {
+                    scannerStartPending = false;
+                    startQrScanner.disabled = false;
+                    startQrScanner.textContent = 'Start Scanner';
                 }
             });
 

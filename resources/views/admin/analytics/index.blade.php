@@ -59,12 +59,22 @@
         background: #f5f9ff;
     }
 
-    .analytics-metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
-    .analytics-metric-card { min-width:0; padding:1rem; border:1px solid var(--analytics-line); border-radius:.8rem; background:#fff; }
-    .analytics-metric-total { color:var(--analytics-green); font-size:1.65rem; font-weight:800; line-height:1; }
-    .analytics-metric-label { margin-top:.55rem; font-weight:750; }
-    .analytics-metric-definition { margin-top:.35rem; color:#64748b; font-size:.875rem; line-height:1.45; }
-    .analytics-outcome-note { padding:.8rem 1rem; border-left:4px solid var(--analytics-green); border-radius:.45rem; background:#f3f8f5; }
+    .analytics-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.9rem; }
+    .analytics-summary-card { min-width:0; padding:1rem; border:1px solid var(--analytics-line); border-radius:.85rem; background:#fff; }
+    .analytics-summary-title { margin-bottom:.75rem; color:var(--analytics-ink); font-size:1rem; font-weight:800; }
+    .analytics-summary-stat { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.48rem 0; border-top:1px solid #edf2ef; }
+    .analytics-summary-stat:first-of-type { padding-top:0; border-top:0; }
+    .analytics-summary-label { min-width:0; color:#52645a; font-size:.875rem; line-height:1.3; }
+    .analytics-summary-value { flex:0 0 auto; min-width:2.15rem; color:var(--analytics-green); font-size:1.15rem; font-weight:800; text-align:right; }
+    .analytics-summary-value.is-success { color:#087f48; }
+    .analytics-summary-value.is-danger { color:#b42318; }
+    .analytics-summary-value.is-warning { color:#9a6700; }
+    .analytics-counting-details { border:1px solid var(--analytics-line); border-radius:.75rem; background:#f8fbf9; }
+    .analytics-counting-details summary { padding:.8rem 1rem; color:#315442; cursor:pointer; font-weight:700; }
+    .analytics-counting-details[open] summary { border-bottom:1px solid var(--analytics-line); }
+    .analytics-counting-body { padding:.9rem 1rem; }
+    .analytics-counting-list { margin:0; padding-left:1.1rem; color:#64748b; font-size:.875rem; }
+    .analytics-counting-list li + li { margin-top:.45rem; }
 
     .analytics-donut-layout {
         display: grid;
@@ -275,7 +285,7 @@
             width: 140px;
         }
 
-        .analytics-metric-grid { grid-template-columns:1fr; }
+        .analytics-summary-grid { grid-template-columns:1fr; }
         .analytics-operational-table,
         .analytics-operational-table thead,
         .analytics-operational-table tbody,
@@ -291,7 +301,7 @@
     }
 
     @media (min-width: 576px) and (max-width: 1199.98px) {
-        .analytics-metric-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+        .analytics-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     }
 
     @media (hover:hover) and (pointer:fine) {
@@ -392,45 +402,97 @@
         </div>
     </div>
 
+    @php
+        $operationalMetricTotals = $operationalMetricRows->pluck('total', 'label');
+        $analyticsSummaryGroups = [
+            [
+                'title' => 'Trips',
+                'stats' => [
+                    ['label' => 'Started', 'value' => $operationalMetricTotals->get('Trips / tracking sessions', 0)],
+                    ['label' => 'Completed', 'value' => $operationalMetricTotals->get('Completed tracking sessions', 0), 'tone' => 'success'],
+                ],
+            ],
+            [
+                'title' => 'QR Boarding',
+                'stats' => [
+                    ['label' => 'Successful', 'value' => $operationalMetricTotals->get('QR boarding successes', 0), 'tone' => 'success'],
+                    ['label' => 'Failed', 'value' => $operationalMetricTotals->get('QR boarding failures', 0), 'tone' => 'danger'],
+                ],
+            ],
+            [
+                'title' => 'Notifications',
+                'stats' => [
+                    ['label' => 'Delivered', 'value' => $operationalMetricTotals->get('Notifications delivered', 0), 'tone' => 'success'],
+                    ['label' => 'Failed or partial', 'value' => $operationalMetricTotals->get('Notification failures', 0), 'tone' => 'danger'],
+                    ['label' => 'Pending', 'value' => $operationalMetricTotals->get('Notifications pending', 0), 'tone' => 'warning'],
+                ],
+            ],
+            [
+                'title' => 'Safety & Requests',
+                'stats' => [
+                    ['label' => 'Wait requests', 'value' => $operationalMetricTotals->get('Wait Requests', 0)],
+                    ['label' => 'Overspeed events', 'value' => $operationalMetricTotals->get('Overspeed events', 0), 'tone' => 'danger'],
+                    ['label' => 'Trips with delayed updates', 'value' => $operationalMetricTotals->get('Stale-location incidents', 0), 'tone' => 'warning'],
+                ],
+            ],
+        ];
+    @endphp
+
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-2 mb-3 analytics-print-section-heading">
         <div>
-            <h2 class="h4 fw-bold mb-1">Operational Analytics</h2>
-            <p class="text-muted mb-0">Filtered by the selected date range.</p>
+            <h2 class="h4 fw-bold mb-1">Activity Summary</h2>
+            <p class="text-muted mb-0">{{ $analyticsRangeLabel }}</p>
         </div>
-        <span class="badge bg-success-subtle text-success border border-success-subtle align-self-start align-self-lg-center">
-            MySQL source of truth
-        </span>
     </div>
 
     <div class="card analytics-chart-card shadow-sm mb-4">
         <div class="card-body p-4">
             <div class="d-flex flex-column flex-lg-row justify-content-between gap-2 mb-3">
                 <div>
-                    <h3 class="h5 fw-bold mb-1">Operational Metrics Overview</h3>
-                    <p class="text-muted small mb-0">Required Company activity and delivery results for the selected date range.</p>
+                    <h3 class="h5 fw-bold mb-1">Key Activity</h3>
+                    <p class="text-muted small mb-0">A quick view of trips, boarding, notifications, and safety records for this period.</p>
                 </div>
             </div>
-            <div class="analytics-metric-grid">
-                @foreach ($operationalMetricRows as $metric)
-                    <div class="analytics-metric-card">
-                        <div class="analytics-metric-total">{{ number_format($metric['total']) }}</div>
-                        <div class="analytics-metric-label">{{ $metric['label'] }}</div>
-                        <div class="analytics-metric-definition">{{ $metric['definition'] }}</div>
-                    </div>
+            <div class="analytics-summary-grid">
+                @foreach ($analyticsSummaryGroups as $group)
+                    <section class="analytics-summary-card" aria-labelledby="analytics-summary-{{ $loop->index }}">
+                        <h4 class="analytics-summary-title" id="analytics-summary-{{ $loop->index }}">{{ $group['title'] }}</h4>
+                        @foreach ($group['stats'] as $stat)
+                            <div class="analytics-summary-stat">
+                                <span class="analytics-summary-label">{{ $stat['label'] }}</span>
+                                <span class="analytics-summary-value {{ isset($stat['tone']) ? 'is-'.$stat['tone'] : '' }}">{{ number_format($stat['value']) }}</span>
+                            </div>
+                        @endforeach
+                    </section>
                 @endforeach
             </div>
-            <div class="analytics-outcome-note small mt-3">
-                <strong>Recorded QR and notification outcomes:</strong>
-                {{ number_format($measuredSuccessfulTransactionCount) }} successful and {{ number_format($measuredFailedTransactionCount) }} failed or partially failed.
-                These totals do not represent every action performed in the system.
-            </div>
+
+            <details class="analytics-counting-details mt-3">
+                <summary>How these numbers are counted</summary>
+                <div class="analytics-counting-body">
+                    <ul class="analytics-counting-list">
+                        @foreach ($operationalMetricRows as $metric)
+                            @if ($metric['label'] === 'Stale-location incidents')
+                                <li><strong>Trips with delayed updates:</strong> Distinct active Trips that had no new bus location for at least 10 minutes and generated a bus-delay notice.</li>
+                            @else
+                                <li><strong>{{ $metric['label'] }}:</strong> {{ $metric['definition'] }}</li>
+                            @endif
+                        @endforeach
+                    </ul>
+                    <div class="small mt-3">
+                        <strong>Recorded QR and notification outcomes:</strong>
+                        {{ number_format($measuredSuccessfulTransactionCount) }} successful and {{ number_format($measuredFailedTransactionCount) }} failed or partially failed.
+                        These totals do not represent every action performed in the system.
+                    </div>
+                </div>
+            </details>
         </div>
     </div>
 
     <div class="card analytics-chart-card shadow-sm mb-4">
         <div class="card-body p-4">
-            <h3 class="h5 fw-bold mb-1">Recent Operational Records</h3>
-            <p class="text-muted small mb-3">Up to 20 newest records per category within the selected date range. Full Trip, Audit, and Overspeed pages retain their existing detailed workflows.</p>
+            <h3 class="h5 fw-bold mb-1">View Detailed Records</h3>
+            <p class="text-muted small mb-3">Open a category to view up to 20 of its newest records for this period.</p>
             <div class="accordion" id="operationalRecordsAccordion">
                 @foreach ([
                     ['id' => 'tracking', 'title' => 'Trips / Tracking Sessions', 'rows' => $latestTrackingSessions],
@@ -442,7 +504,7 @@
                     <div class="accordion-item">
                         <h4 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#operational-{{ $section['id'] }}" aria-expanded="false" aria-controls="operational-{{ $section['id'] }}">
-                                {{ $section['title'] }} <span class="badge text-bg-light border ms-2">{{ $section['rows']->count() }} shown</span>
+                                {{ $section['title'] }} <span class="badge text-bg-light border ms-2">{{ $section['rows']->count() }} {{ Str::plural('record', $section['rows']->count()) }}</span>
                             </button>
                         </h4>
                         <div id="operational-{{ $section['id'] }}" class="accordion-collapse collapse" data-bs-parent="#operationalRecordsAccordion">
