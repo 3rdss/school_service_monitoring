@@ -1760,8 +1760,8 @@
                     const normalizedDirection = tripDirection ? String(tripDirection).toLowerCase() : null;
                     const normalizedContext = statusContext ? String(statusContext).trim().toLowerCase() : null;
                     const arrivedLabel = normalizedDirection === 'return' || normalizedContext === 'school'
-                        ? 'At School'
-                        : 'At Pickup';
+                        ? 'Arrived at School'
+                        : 'Arrived at Pickup';
                     const statusMap = {
                         available: {
                             label: 'Available',

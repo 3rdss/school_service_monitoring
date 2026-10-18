@@ -448,7 +448,7 @@
                                 <strong>New Student or Parent?</strong> Create your account on this website first. After registration, log in to the Android app to check your approval status. Transport features become available once your account is approved.
                             </p>
                             <a
-                                href="{{ url('/downloads/school-service-monitoring-v1.0.6.apk') }}"
+                                href="{{ url('/downloads/school-service-monitoring-v1.0.7.apk') }}"
                                 class="btn btn-system-green btn-lg rounded-pill px-4 hero-action-btn"
                                 download="school-service-monitoring-android.apk"
                             >
@@ -461,12 +461,12 @@
                         <div class="col-lg-5">
                             <div class="d-flex flex-column flex-sm-row flex-lg-row align-items-center justify-content-lg-end gap-3">
                                 <a
-                                    href="{{ url('/downloads/school-service-monitoring-v1.0.6.apk') }}"
+                                    href="{{ url('/downloads/school-service-monitoring-v1.0.7.apk') }}"
                                     class="app-download-qr-wrap"
                                     aria-label="Download the Android app"
                                 >
                                     <img
-                                        src="{{ asset('images/android-app-download-v1.0.6-qr.svg') }}"
+                                        src="{{ asset('images/android-app-download-v1.0.7-qr.svg') }}"
                                         alt="QR code for the Android app download"
                                         width="132"
                                         height="132"
