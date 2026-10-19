@@ -409,6 +409,13 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::get('/trip-history', [AdminTripHistoryController::class, 'index'])
             ->name('admin.trip-history.index');
 
+        Route::get('/trip-history/print', [AdminTripHistoryController::class, 'print'])
+            ->name('admin.trip-history.print');
+
+        Route::get('/trip-history/daily/{date}', [AdminTripHistoryController::class, 'daily'])
+            ->where('date', '\\d{4}-\\d{2}-\\d{2}')
+            ->name('admin.trip-history.daily');
+
         Route::get('/trip-history/{id}', [AdminTripHistoryController::class, 'show'])
             ->name('admin.trip-history.show');
                 
@@ -511,6 +518,9 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
 
         Route::post('/driver/trips/depart-for-barangay-route', [DriverTripController::class, 'departForBarangayRoute'])
             ->name('driver.trips.depart-for-barangay-route');
+
+        Route::post('/driver/trips/depart-for-school', [DriverTripController::class, 'departForSchool'])
+            ->name('driver.trips.depart-for-school');
 
         Route::post('/driver/trips/end', [DriverTripController::class, 'end'])
             ->name('driver.trips.end');

@@ -440,6 +440,83 @@ it('lets a web driver mark a return trip departed for the barangay route once', 
         ->assertDontSee('Depart for Barangay Route</button>', false);
 });
 
+it('lets a mobile driver record outbound departure for school once and notifies the same company audience', function () {
+    $context = mobileDriverTripContext();
+    $trip = mobileDriverTripActiveTrip($context, 'outbound');
+    $studentUser = mobileDriverTripUser('student', $context['barangay']->id);
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'barangay_id' => $context['barangay']->id,
+        'student_id_number' => 'MDT-STU-' . fake()->unique()->numberBetween(10000, 99999),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Mobile Driver Trip Student',
+        'email' => 'mobile-driver-trip-student-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09173333333',
+        'student_id_photo' => 'private/student-id.jpg',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($trip): void {
+        $mock->shouldReceive('syncTripDeparted')
+            ->once()
+            ->withArgs(fn ($syncedTrip) => $syncedTrip->id === $trip->id)
+            ->andReturnNull();
+    });
+    $this->mock(FcmService::class, function ($mock) use ($studentUser, $context): void {
+        $mock->shouldReceive('sendToUser')
+            ->once()
+            ->withArgs(fn ($userId, $title, $body, $data) =>
+                $userId === $studentUser->id
+                && $title === $context['bus']->bus_name . ' has departed for school'
+                && $body === 'The bus has completed its pickup stops and is now traveling to school.'
+                && $data['type'] === NotificationEventService::TYPE_BUS_DEPARTED_FOR_SCHOOL
+                && $data['click_action'] === '/student/dashboard'
+            )
+            ->andReturn(['sent' => 1, 'failed' => 0]);
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/trips/depart-for-school')
+        ->assertOk()
+        ->assertJsonPath('message', 'Bus departure for school recorded and notification sent.');
+    $this->assertDatabaseHas('audit_logs', [
+        'trip_id' => $trip->id,
+        'action_type' => 'trip_departed_for_school',
+    ]);
+    $departureLog = AuditLog::where('trip_id', $trip->id)
+        ->where('action_type', 'trip_departed_for_school')
+        ->firstOrFail();
+    expect($departureLog->performed_by_label)->toBe('Driver: ' . $context['driver']->full_name)
+        ->and($departureLog->action_taken_label)->toBe('Departed for School');
+    $this->assertDatabaseHas('notification_events', [
+        'trip_id' => $trip->id,
+        'student_id' => $student->id,
+        'user_id' => $studentUser->id,
+        'type' => NotificationEventService::TYPE_BUS_DEPARTED_FOR_SCHOOL,
+        'dedupe_key' => "trip:{$trip->id}:user:{$studentUser->id}:type:bus_departed_for_school",
+    ]);
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/trips/depart-for-school')
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Departure for school has already been recorded for this morning trip.');
+    expect(AuditLog::where('trip_id', $trip->id)->where('action_type', 'trip_departed_for_school')->count())->toBe(1);
+});
+
+it('shows the school departure control only for an active outbound web trip', function () {
+    $context = mobileDriverTripContext();
+    mobileDriverTripActiveTrip($context, 'outbound');
+
+    $this->actingAs($context['driverUser'])
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('Depart for School')
+        ->assertSee('after pickup stops, when the bus actually leaves for school.');
+});
+
 function mobileDriverTripContext(): array
 {
     $barangay = mobileDriverTripBarangay();

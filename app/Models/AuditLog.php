@@ -81,6 +81,8 @@ class AuditLog extends Model
                 . ' corrected the active trip direction on ' . $this->busName() . '.',
             'trip_departed_barangay_route' => $this->description ?: $this->driverName()
                 . ' marked ' . $this->busName() . ' departed for the barangay route.',
+            'trip_departed_for_school' => $this->description ?: $this->driverName()
+                . ' marked ' . $this->busName() . ' departed for school.',
             'manual_boarding_logged' => $this->studentName() . ' boarded ' . $this->busName()
                 . ' after manual validation by ' . $this->driverName() . '.',
             'qr_boarding_validated' => $this->studentName() . ' boarded ' . $this->busName()
@@ -106,6 +108,95 @@ class AuditLog extends Model
         };
     }
 
+    /**
+     * The audit row's student_id identifies the subject, not necessarily the actor.
+     * Only infer an actor when the event type and its linked record support it.
+     */
+    public function getPerformedByLabelAttribute(): string
+    {
+        if (in_array($this->action_type, [
+            'wait_request',
+            'im_here',
+            'waiting_state_cleared',
+            'student_reusable_qr_generated',
+            'student_reusable_qr_replaced',
+        ], true)) {
+            return $this->student?->full_name
+                ? 'Student: ' . $this->student->full_name
+                : 'Not recorded';
+        }
+
+        if (in_array($this->action_type, [
+            'trip_started',
+            'trip_ended',
+            'trip_direction_corrected',
+            'trip_departed_barangay_route',
+            'trip_departed_for_school',
+            'manual_boarding_logged',
+            'qr_boarding_validated',
+            'qr_boarding_failed',
+            'driver_wait_response',
+            'waiting_state_auto_closed_cannot_wait',
+            'waiting_state_done',
+            'overspeed_detected',
+        ], true)) {
+            return $this->driver?->full_name
+                ? 'Driver: ' . $this->driver->full_name
+                : 'Not recorded';
+        }
+
+        $adminActionMarkers = [
+            'student_registration_approved' => ' approved Student ',
+            'student_registration_rejected' => ' rejected Student ',
+            'student_account_deactivated' => ' deactivated Student ',
+            'student_account_reactivated' => ' reactivated Student ',
+            'reviewer_student_account_created' => ' created an approved reviewer Student account for ',
+        ];
+        $marker = $adminActionMarkers[$this->action_type] ?? null;
+
+        if ($marker && is_string($this->description)) {
+            $markerPosition = strpos($this->description, $marker);
+            $actorName = $markerPosition === false
+                ? ''
+                : trim(substr($this->description, 0, $markerPosition));
+
+            if ($actorName !== '') {
+                return 'Administrator: ' . $actorName;
+            }
+        }
+
+        return 'Not recorded';
+    }
+
+    public function getActionTakenLabelAttribute(): string
+    {
+        return match ($this->action_type) {
+            'student_registration_approved' => 'Approved registration',
+            'student_registration_rejected' => 'Rejected registration',
+            'student_account_deactivated' => 'Deactivated account',
+            'student_account_reactivated' => 'Reactivated account',
+            'reviewer_student_account_created' => 'Created reviewer account',
+            'student_reusable_qr_generated' => 'Generated reusable QR',
+            'student_reusable_qr_replaced' => 'Replaced reusable QR',
+            'wait_request' => 'Requested Driver wait',
+            'im_here' => 'Reported at pickup point',
+            'waiting_state_cleared' => 'Cleared waiting status',
+            'manual_boarding_logged' => 'Recorded manual boarding',
+            'qr_boarding_validated' => 'Validated QR boarding',
+            'qr_boarding_failed' => 'Rejected QR boarding',
+            'driver_wait_response' => 'Responded to Wait Request: ' . $this->driverResponseLabel(),
+            'waiting_state_auto_closed_cannot_wait' => 'Closed Wait Request: Driver cannot wait',
+            'waiting_state_done' => 'Marked waiting status done',
+            'trip_started' => 'Started' . $this->tripPeriodActionSuffix(),
+            'trip_ended' => 'Ended' . $this->tripPeriodActionSuffix(),
+            'trip_direction_corrected' => 'Corrected Trip direction',
+            'trip_departed_barangay_route' => 'Departed for Barangay route',
+            'trip_departed_for_school' => 'Departed for School',
+            'overspeed_detected' => 'Triggered overspeed alert',
+            default => self::labelForActionType($this->action_type),
+        };
+    }
+
     public static function labelForActionType(?string $actionType): string
     {
         return match ($actionType) {
@@ -113,6 +204,7 @@ class AuditLog extends Model
             'trip_ended' => 'Trip Ended',
             'trip_direction_corrected' => 'Trip Direction Corrected',
             'trip_departed_barangay_route' => 'Departed for Barangay Route',
+            'trip_departed_for_school' => 'Departed for School',
             'manual_boarding_logged' => 'Manual Boarding Logged',
             'qr_boarding_validated' => 'QR Boarding Validated',
             'qr_boarding_failed' => 'QR Boarding Rejected',
@@ -196,6 +288,15 @@ class AuditLog extends Model
             'outbound' => 'outbound ',
             'return' => 'return ',
             default => '',
+        };
+    }
+
+    private function tripPeriodActionSuffix(): string
+    {
+        return match ($this->trip?->trip_direction) {
+            'outbound' => ' Morning Trip',
+            'return' => ' Afternoon Trip',
+            default => ' Trip',
         };
     }
 }

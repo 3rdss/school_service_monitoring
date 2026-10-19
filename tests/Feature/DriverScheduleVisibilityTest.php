@@ -46,6 +46,39 @@ test('web driver keeps seeing the active trip route schedule if the bus assignme
         ->assertDontSee('09:22 AM');
 });
 
+test('web driver direction suggestion uses the opposite of the most recently started assigned-bus trip', function () {
+    [$user, $driver, $assignedRoute] = driverScheduleVisibilityContext();
+    $today = strtolower(now()->englishDayOfWeek);
+
+    Schedule::create([
+        'barangay_id' => $driver->barangay_id,
+        'route_model_id' => $assignedRoute->id,
+        'schedule_name' => 'Conflicting Afternoon Schedule',
+        'trip_direction' => 'return',
+        $today => true,
+        'departure_time' => now()->copy()->addHour()->format('H:i:s'),
+        'arrival_time' => now()->copy()->addHours(2)->format('H:i:s'),
+    ]);
+
+    Trip::create([
+        'barangay_id' => $driver->barangay_id,
+        'driver_id' => $driver->id,
+        'bus_id' => $driver->bus_id,
+        'route_model_id' => $assignedRoute->id,
+        'trip_status' => 'completed',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(20),
+        'ended_at' => now()->subMinutes(10),
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('driver.dashboard'))
+        ->assertOk()
+        ->assertSee('value="return" selected', false)
+        ->assertSee('Suggested: <span class="fw-semibold">Afternoon Return / School to Barangay</span>.', false)
+        ->assertSee('Suggested based on your most recently started Trip. Please confirm before starting.');
+});
+
 function driverScheduleVisibilityContext(): array
 {
     $barangay = Barangay::create([

@@ -119,9 +119,13 @@ class DriverLocationController extends Controller
             && AuditLog::where('trip_id', $activeTrip->id)
                 ->where('action_type', 'trip_departed_barangay_route')
                 ->exists();
+        $hasDepartedForSchool = $activeTrip->trip_direction === 'outbound'
+            && AuditLog::where('trip_id', $activeTrip->id)
+                ->where('action_type', 'trip_departed_for_school')
+                ->exists();
         $operationalStatus = $activeTrip->trip_direction === 'return'
             ? ($hasDepartedForBarangayRoute ? 'departed' : 'arrived')
-            : ($confirmedArrivedPickupPoint ? 'arrived' : 'on_the_way');
+            : ($hasDepartedForSchool ? 'departed' : ($confirmedArrivedPickupPoint ? 'arrived' : 'on_the_way'));
         $operationalStatusContext = $operationalStatus === 'arrived'
             ? ($activeTrip->trip_direction === 'return' ? 'School' : $confirmedArrivedPickupPoint?->pickup_point_name)
             : ($operationalStatus === 'departed' ? 'School' : null);

@@ -288,6 +288,93 @@ class DriverTripController extends Controller
         );
     }
 
+    public function departForSchool(Request $request): RedirectResponse|JsonResponse
+    {
+        $user = $request->user() ?? Auth::user();
+
+        if ($user->role !== 'driver') {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json(['message' => 'Only driver accounts can access this mobile endpoint.'], 403);
+            }
+
+            abort(403, 'Unauthorized action.');
+        }
+
+        $driver = Driver::where('user_id', $user->id)->first();
+        if (!$driver) {
+            if ($this->shouldReturnJson($request)) {
+                return response()->json(['message' => 'No driver profile was found for this account.'], 404);
+            }
+
+            abort(404);
+        }
+
+        $trip = Trip::with('bus')
+            ->where('driver_id', $driver->id)
+            ->where('trip_status', 'active')
+            ->where('trip_direction', 'outbound')
+            ->whereNull('ended_at')
+            ->latest('id')
+            ->first();
+
+        if (!$trip) {
+            return $this->tripErrorResponse($request, 'No active morning trip was found.');
+        }
+
+        $departed = DB::transaction(function () use ($trip, $driver): bool {
+            $lockedTrip = Trip::with('bus')
+                ->whereKey($trip->id)
+                ->where('driver_id', $driver->id)
+                ->where('trip_status', 'active')
+                ->where('trip_direction', 'outbound')
+                ->whereNull('ended_at')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$lockedTrip || $this->hasDepartedForSchool($lockedTrip)) {
+                return false;
+            }
+
+            AuditLog::create([
+                'barangay_id' => $lockedTrip->barangay_id,
+                'driver_id' => $lockedTrip->driver_id,
+                'bus_id' => $lockedTrip->bus_id,
+                'route_model_id' => $lockedTrip->route_model_id,
+                'trip_id' => $lockedTrip->id,
+                'action_type' => 'trip_departed_for_school',
+                'description' => 'Driver ' . $driver->full_name . ' marked '
+                    . ($lockedTrip->bus?->bus_name ?: 'the assigned bus')
+                    . ' as departed for school.',
+                'logged_at' => now(),
+            ]);
+
+            return true;
+        }, 3);
+
+        if (!$departed) {
+            return $this->tripErrorResponse($request, 'Departure for school has already been recorded for this morning trip.');
+        }
+
+        try {
+            $this->liveTrackingFirestoreService->syncTripDeparted($trip->fresh());
+        } catch (Throwable $exception) {
+            Log::error('Firestore school departure status sync failed.', [
+                'trip_id' => $trip->id,
+                'driver_id' => $trip->driver_id,
+                'bus_id' => $trip->bus_id,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+
+        $this->notifyBusDepartedForSchool($trip->fresh());
+
+        return $this->tripSuccessResponse(
+            $request,
+            'Bus departure for school recorded and notification sent.',
+            $trip->fresh()
+        );
+    }
+
     private function notifyBusOnTheWay(Trip $trip): void
     {
         foreach ($this->approvedTripAudienceStudents($trip) as $student) {
@@ -388,6 +475,73 @@ class DriverTripController extends Controller
         return AuditLog::where('trip_id', $trip->id)
             ->where('action_type', 'trip_departed_barangay_route')
             ->exists();
+    }
+
+    private function hasDepartedForSchool(Trip $trip): bool
+    {
+        return AuditLog::where('trip_id', $trip->id)
+            ->where('action_type', 'trip_departed_for_school')
+            ->exists();
+    }
+
+    private function notifyBusDepartedForSchool(Trip $trip): void
+    {
+        foreach ($this->approvedTripAudienceStudents($trip) as $student) {
+            $this->sendBusDepartedForSchoolNotification(
+                trip: $trip,
+                userId: (int) $student->user_id,
+                clickAction: '/student/dashboard',
+                studentId: $student->id,
+            );
+
+            foreach ($this->approvedLinkedParentsForStudent($trip, $student) as $parent) {
+                $this->sendBusDepartedForSchoolNotification(
+                    trip: $trip,
+                    userId: (int) $parent->user_id,
+                    clickAction: '/parent/dashboard',
+                    studentId: $student->id,
+                    parentId: $parent->id,
+                );
+            }
+        }
+    }
+
+    private function sendBusDepartedForSchoolNotification(
+        Trip $trip,
+        int $userId,
+        string $clickAction,
+        ?int $studentId = null,
+        ?int $parentId = null,
+    ): void {
+        try {
+            $busName = $trip->bus?->bus_name ?: 'Your school service';
+
+            $this->notificationEventService->sendOnce(
+                barangayId: $trip->barangay_id,
+                userId: $userId,
+                type: NotificationEventService::TYPE_BUS_DEPARTED_FOR_SCHOOL,
+                title: "{$busName} has departed for school",
+                body: 'The bus has completed its pickup stops and is now traveling to school.',
+                data: [
+                    'type' => NotificationEventService::TYPE_BUS_DEPARTED_FOR_SCHOOL,
+                    'trip_id' => (string) $trip->id,
+                    'bus_id' => (string) $trip->bus_id,
+                    'route_model_id' => (string) $trip->route_model_id,
+                    'click_action' => $clickAction,
+                ],
+                tripId: $trip->id,
+                studentId: $studentId,
+                parentId: $parentId,
+            );
+        } catch (Throwable $exception) {
+            Log::error('Bus departed for school notification failed unexpectedly.', [
+                'trip_id' => $trip->id,
+                'user_id' => $userId,
+                'student_id' => $studentId,
+                'parent_id' => $parentId,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function notifyBusDepartedForBarangayRoute(Trip $trip): void

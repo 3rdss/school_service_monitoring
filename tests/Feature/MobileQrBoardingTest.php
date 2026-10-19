@@ -38,7 +38,132 @@ it('submits camera QR scans directly while retaining review for manual fallback'
         ->toContain('You may also use Manual Token Fallback.')
         ->toContain("showQrBoardingError(message, 'Camera unavailable', false)")
         ->toContain("qrScanAgainButton.textContent = allowScannerRestart ? 'Scan Again' : 'Close'")
+        ->toContain('Scan the Student\'s current QR or enter the token manually.')
+        ->toContain('maxlength="64"')
+        ->not->toContain('Must be exactly 64 characters.')
         ->not->toContain('Check camera permission or use image/manual fallback.');
+});
+
+it('uses the generic wording only for malformed or unknown qr values', function () {
+    $context = mobileQrBoardingContext();
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $invalidMessage = 'QR is invalid or not registered.';
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => 'random-google-qr',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $invalidMessage);
+
+    $unknownToken = str_repeat('X', 64);
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => $unknownToken,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $invalidMessage);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $unknownToken,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $invalidMessage);
+
+    $this->assertDatabaseMissing('boarding_logs', [
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'scan_source' => 'qr',
+    ]);
+});
+
+it('uses separate wording for a valid qr registered under another company', function () {
+    $context = mobileQrBoardingContext();
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $otherCompany = mobileQrBoardingBarangay();
+    $otherStudentUser = mobileQrBoardingUser('student', $otherCompany->id);
+    $otherStudent = Student::create([
+        'user_id' => $otherStudentUser->id,
+        'barangay_id' => $otherCompany->id,
+        'student_id_number' => fake()->unique()->numerify('#########'),
+        'course' => 'BSIT',
+        'year_level' => '1st Year',
+        'full_name' => 'Other Company QR Student',
+        'email' => 'other-company-qr-' . fake()->unique()->numberBetween(10000, 99999) . '@example.test',
+        'contact_number' => '09174444444',
+        'status' => 'approved',
+        'is_approved' => true,
+    ]);
+    $otherCompanyToken = mobileQrBoardingToken($otherCompany->id, $otherStudent->id);
+    $companyMessage = 'No Student in this Company is registered with this QR.';
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => $otherCompanyToken->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $companyMessage);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $otherCompanyToken->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $companyMessage);
+});
+
+it('uses generic invalid wording for malformed web manual qr input', function () {
+    $context = mobileQrBoardingContext();
+    $invalidMessage = 'QR is invalid or not registered.';
+
+    $this->actingAs($context['driverUser'])
+        ->from(route('driver.dashboard'))
+        ->post(route('driver.qr.validate.store'), [
+            'qr_token' => 'random-google-qr',
+            'scan_source' => 'manual',
+        ])
+        ->assertRedirect(route('driver.dashboard'))
+        ->assertSessionHasErrors(['qr_token' => $invalidMessage]);
+});
+
+it('asks the Student to show their current qr only when the qr expired or is inactive', function () {
+    $context = mobileQrBoardingContext();
+    $driverToken = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $expiredMessage = 'QR has expired. Ask the Student to show their current QR.';
+    $inactiveMessage = 'QR is inactive. Ask the Student to show their current QR.';
+    $expiredQr = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $expiredQr->update(['expires_at' => now()->subMinute()]);
+    $inactiveQr = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);
+    $inactiveQr->update(['is_active' => false]);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => $expiredQr->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $expiredMessage);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.preview'), [
+            'qr_token' => $inactiveQr->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $inactiveMessage);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $expiredQr->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $expiredMessage);
+
+    $this->withToken($driverToken)
+        ->postJson(route('api.mobile.driver.qr-validation.store'), [
+            'qr_token' => $inactiveQr->token,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', $inactiveMessage);
 });
 
 it('requires a bearer token for the mobile student qr token endpoint', function () {

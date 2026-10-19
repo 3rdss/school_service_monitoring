@@ -29,6 +29,31 @@ it('shows same-Company Student activity Wait Request history and a distinct Stud
         'logged_at' => $recordedAt,
     ]);
 
+    AuditLog::create([
+        'barangay_id' => $context['company']->id,
+        'student_id' => $context['student']->id,
+        'action_type' => 'wait_request',
+        'description' => 'Student Activity Test Student asked the driver to wait.',
+        'logged_at' => $recordedAt->copy()->subMinute(),
+    ]);
+
+    AuditLog::create([
+        'barangay_id' => $context['company']->id,
+        'student_id' => $context['student']->id,
+        'driver_id' => $context['driver']->id,
+        'action_type' => 'driver_wait_response',
+        'description' => 'Driver Activity Test Driver responded to the wait request: wait 5 minutes.',
+        'logged_at' => $recordedAt->copy()->subMinutes(2),
+    ]);
+
+    AuditLog::create([
+        'barangay_id' => $context['company']->id,
+        'student_id' => $context['student']->id,
+        'action_type' => 'student_registration_approved',
+        'description' => 'Activity Test Administrator approved Student Activity Test Student\'s registration.',
+        'logged_at' => $recordedAt->copy()->subMinutes(3),
+    ]);
+
     StudentWaitingState::create([
         'barangay_id' => $context['company']->id,
         'student_id' => $context['student']->id,
@@ -66,7 +91,16 @@ it('shows same-Company Student activity Wait Request history and a distinct Stud
         ->assertSee('Activity History')
         ->assertSee('Wait Request History')
         ->assertSee('Student Trips')
-        ->assertSee('QR Boarding Validated')
+        ->assertSee('Performed By')
+        ->assertSee('Action Taken')
+        ->assertSee('Student: Activity Test Student')
+        ->assertSee('Driver: Activity Test Driver')
+        ->assertSee('Administrator: Activity Test Administrator')
+        ->assertSee('Validated QR boarding')
+        ->assertSee('Requested Driver wait')
+        ->assertSee('Approved registration')
+        ->assertSee('Not recorded')
+        ->assertDontSee('Activity Test Administrator approved Student Activity Test Student\'s registration.')
         ->assertSee('Expired')
         ->assertSee('Dynamic QR')
         ->assertSee($recordedAt->format('M d, Y'))

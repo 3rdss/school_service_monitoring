@@ -183,7 +183,16 @@ class MobileDriverDashboardController extends Controller
             'bus_name' => $trip->bus?->bus_name,
             'route_name' => $trip->route?->route_name,
             'departed_for_barangay_route' => $this->hasDepartedForBarangayRoute($trip),
+            'departed_for_school' => $this->hasDepartedForSchool($trip),
         ];
+    }
+
+    private function hasDepartedForSchool(Trip $trip): bool
+    {
+        return $trip->trip_direction === 'outbound'
+            && AuditLog::where('trip_id', $trip->id)
+                ->where('action_type', 'trip_departed_for_school')
+                ->exists();
     }
 
     private function hasDepartedForBarangayRoute(Trip $trip): bool
@@ -339,6 +348,29 @@ class MobileDriverDashboardController extends Controller
                 'label' => null,
                 'highlight' => null,
                 'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $lastTrip = Trip::query()
+            ->where('barangay_id', $barangayId)
+            ->where('driver_id', $driver->id)
+            ->where('bus_id', $driver->bus_id)
+            ->whereIn('trip_direction', ['outbound', 'return'])
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lastTrip) {
+            $direction = $lastTrip->trip_direction === 'outbound' ? 'return' : 'outbound';
+            $label = $direction === 'outbound'
+                ? 'Morning Pickup / Barangay to School'
+                : 'Afternoon Return / School to Barangay';
+
+            return [
+                'direction' => $direction,
+                'label' => $label,
+                'message' => 'Suggested based on your most recently started Trip. Please confirm before starting.',
+                'highlight' => $label,
             ];
         }
 

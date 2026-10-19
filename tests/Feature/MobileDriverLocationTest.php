@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barangay;
+use App\Models\AuditLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
@@ -105,6 +106,42 @@ it('accepts a valid mobile driver location update and updates the active trip ti
         ->assertJsonPath('data.overspeed_event_logged', false);
 
     expect($context['trip']->fresh()->last_location_at)->not->toBeNull();
+});
+
+it('keeps an outbound trip departed after later driver location updates', function () {
+    $context = mobileDriverLocationContext();
+    AuditLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_id' => $context['trip']->id,
+        'action_type' => 'trip_departed_for_school',
+        'description' => 'Driver marked the bus departed for school.',
+        'logged_at' => now(),
+    ]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->mock(LiveTrackingFirestoreService::class, function ($mock) use ($context): void {
+        $mock->shouldReceive('syncDriverLocation')
+            ->once()
+            ->withArgs(fn ($trip, $latitude, $longitude, $speedKmh, $operationalStatus, $statusContext) =>
+                $trip->id === $context['trip']->id
+                && $operationalStatus === 'departed'
+                && $statusContext === 'School'
+            )
+            ->andReturnNull();
+    });
+
+    $this->withToken($token)
+        ->postJson('/api/mobile/driver/location/update', [
+            'latitude' => 14.6100000,
+            'longitude' => 121.0100000,
+            'location_accuracy_meters' => 12,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.operational_status', 'departed')
+        ->assertJsonPath('data.operational_status_context', 'School');
 });
 
 it('publishes an overall arrived status for an accurate sample inside any route pickup radius', function () {

@@ -42,6 +42,7 @@ class DriverDashboardController extends Controller
         $activeTripDirectionCorrectionAllowed = false;
         $activeTripDirectionCorrectionMessage = null;
         $activeTripDepartedForBarangay = false;
+        $activeTripDepartedForSchool = false;
         $suggestedTripDirection = null;
         $suggestedTripDirectionLabel = null;
         $suggestedTripDirectionHighlight = null;
@@ -75,6 +76,10 @@ class DriverDashboardController extends Controller
                 $activeTripDepartedForBarangay = $activeTrip->trip_direction === 'return'
                     && AuditLog::where('trip_id', $activeTrip->id)
                         ->where('action_type', 'trip_departed_barangay_route')
+                        ->exists();
+                $activeTripDepartedForSchool = $activeTrip->trip_direction === 'outbound'
+                    && AuditLog::where('trip_id', $activeTrip->id)
+                        ->where('action_type', 'trip_departed_for_school')
                         ->exists();
             }
 
@@ -147,6 +152,7 @@ class DriverDashboardController extends Controller
             'activeTripDirectionCorrectionAllowed',
             'activeTripDirectionCorrectionMessage',
             'activeTripDepartedForBarangay',
+            'activeTripDepartedForSchool',
             'suggestedTripDirection',
             'suggestedTripDirectionLabel',
             'suggestedTripDirectionHighlight',
@@ -163,6 +169,29 @@ class DriverDashboardController extends Controller
                 'label' => null,
                 'highlight' => null,
                 'message' => 'No matching schedule found today. Please choose manually.',
+            ];
+        }
+
+        $lastTrip = Trip::query()
+            ->where('barangay_id', $barangayId)
+            ->where('driver_id', $driver->id)
+            ->where('bus_id', $driver->bus_id)
+            ->whereIn('trip_direction', ['outbound', 'return'])
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lastTrip) {
+            $direction = $lastTrip->trip_direction === 'outbound' ? 'return' : 'outbound';
+            $label = $direction === 'outbound'
+                ? 'Morning Pickup / Barangay to School'
+                : 'Afternoon Return / School to Barangay';
+
+            return [
+                'direction' => $direction,
+                'label' => $label,
+                'message' => 'Suggested based on your most recently started Trip. Please confirm before starting.',
+                'highlight' => $label,
             ];
         }
 

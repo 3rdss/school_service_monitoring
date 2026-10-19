@@ -1235,6 +1235,24 @@ body > main.py-4 {
                                 @endif
                             @endif
 
+                            @if ($activeTrip->trip_direction === 'outbound')
+                                @if ($activeTripDepartedForSchool)
+                                    <div class="alert alert-success mb-3">
+                                        Departure for school has already been recorded for this morning trip.
+                                    </div>
+                                @else
+                                    <form action="{{ route('driver.trips.depart-for-school') }}" method="POST" class="mb-3" data-submit-guard="true">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success w-100" data-submitting-text="Recording departure...">
+                                            Depart for School
+                                        </button>
+                                        <div class="form-text text-muted">
+                                            Use this after pickup stops, when the bus actually leaves for school.
+                                        </div>
+                                    </form>
+                                @endif
+                            @endif
+
                             <form action="{{ route('driver.trips.end') }}" method="POST" id="driverEndTripForm" data-submit-guard="true">
                                 @csrf
                                 <button type="submit" class="btn btn-danger w-100" data-submitting-text="Ending...">
@@ -1628,7 +1646,7 @@ body > main.py-4 {
                                         id="qr_token"
                                         class="form-control @error('qr_token') is-invalid @enderror"
                                         value="{{ old('qr_token') }}"
-                                        placeholder="Scanned token will appear here"
+                                        placeholder="Enter or scan the Student's QR token"
                                         maxlength="64"
                                         autocomplete="off"
                                         required
@@ -1636,7 +1654,7 @@ body > main.py-4 {
                                     @error('qr_token')
                                         <div class="invalid-feedback d-block">{{ $message }}</div>
                                     @else
-                                        <div class="form-text">Must be exactly 64 characters.</div>
+                                        <div class="form-text">Scan the Student's current QR or enter the token manually.</div>
                                     @enderror
                                 </div>
 

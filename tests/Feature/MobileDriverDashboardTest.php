@@ -161,7 +161,80 @@ it('returns driver dashboard summary data for the assigned bus and active trip',
         ->assertJsonCount(1, 'visible_schedules')
         ->assertJsonMissing(['schedule_name' => 'Unassigned Route Schedule'])
         ->assertJsonPath('announcements.0.title', 'Driver Advisory')
-        ->assertJsonPath('trip_direction_suggestion.direction', 'outbound');
+        ->assertJsonPath('trip_direction_suggestion.direction', 'return')
+        ->assertJsonPath('trip_direction_suggestion.label', 'Afternoon Return / School to Barangay')
+        ->assertJsonPath('trip_direction_suggestion.message', 'Suggested based on your most recently started Trip. Please confirm before starting.');
+});
+
+it('suggests the opposite of the latest started trip for the assigned bus and falls back to schedule when there is no trip history', function () {
+    $context = mobileDriverDashboardContext();
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+    $today = strtolower(now()->englishDayOfWeek);
+
+    Schedule::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_model_id' => $context['route']->id,
+        'schedule_name' => 'Fallback Afternoon Schedule',
+        'trip_direction' => 'return',
+        $today => true,
+        'departure_time' => now()->copy()->addHour()->format('H:i:s'),
+        'arrival_time' => now()->copy()->addHours(2)->format('H:i:s'),
+    ]);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('trip_direction_suggestion.direction', 'return')
+        ->assertJsonPath('trip_direction_suggestion.message', 'Please confirm before starting.');
+
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'completed',
+        'trip_direction' => 'return',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => now()->subMinutes(5),
+    ]);
+
+    // Inserted later, but started earlier: latest start time must win over the larger ID.
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'completed',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subHour(),
+        'ended_at' => now()->subMinutes(50),
+    ]);
+
+    $otherBus = Bus::create([
+        'barangay_id' => $context['barangay']->id,
+        'route_id' => $context['route']->id,
+        'bus_name' => 'Other Driver Dashboard Bus',
+        'plate_number' => 'ODD-' . fake()->unique()->numberBetween(10000, 99999),
+        'status' => 'available',
+        'capacity' => 30,
+    ]);
+    Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $otherBus->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'completed',
+        'trip_direction' => 'outbound',
+        'started_at' => now(),
+        'ended_at' => now(),
+    ]);
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('trip_direction_suggestion.direction', 'outbound')
+        ->assertJsonPath('trip_direction_suggestion.label', 'Morning Pickup / Barangay to School')
+        ->assertJsonPath('trip_direction_suggestion.message', 'Suggested based on your most recently started Trip. Please confirm before starting.');
 });
 
 it('returns false for active return trips that have not departed for the barangay route', function () {
@@ -221,6 +294,39 @@ it('returns true for active return trips already departed for the barangay route
         ->assertJsonPath('active_trip.id', $activeTrip->id)
         ->assertJsonPath('active_trip.trip_direction', 'return')
         ->assertJsonPath('active_trip.departed_for_barangay_route', true);
+});
+
+it('exposes outbound school departure state in the mobile dashboard payload', function () {
+    $context = mobileDriverDashboardContext();
+    $activeTrip = Trip::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_status' => 'active',
+        'trip_direction' => 'outbound',
+        'started_at' => now()->subMinutes(10),
+        'ended_at' => null,
+    ]);
+    AuditLog::create([
+        'barangay_id' => $context['barangay']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'trip_id' => $activeTrip->id,
+        'action_type' => 'trip_departed_for_school',
+        'description' => 'Driver marked the bus departed for school.',
+        'logged_at' => now(),
+    ]);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/mobile/driver/dashboard')
+        ->assertOk()
+        ->assertJsonPath('active_trip.id', $activeTrip->id)
+        ->assertJsonPath('active_trip.trip_direction', 'outbound')
+        ->assertJsonPath('active_trip.departed_for_school', true)
+        ->assertJsonPath('active_trip.departed_for_barangay_route', false);
 });
 
 it('marks the mobile driver dashboard unavailable when the assigned bus cannot start trips', function () {

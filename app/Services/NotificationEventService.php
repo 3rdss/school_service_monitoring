@@ -13,6 +13,7 @@ class NotificationEventService
     public const TYPE_BUS_ARRIVED_PICKUP = 'bus_arrived_pickup';
     public const TYPE_BUS_ARRIVED_DESTINATION = 'bus_arrived_destination';
     public const TYPE_BUS_DEPARTED_ROUTE = 'bus_departed_route';
+    public const TYPE_BUS_DEPARTED_FOR_SCHOOL = 'bus_departed_for_school';
     public const TYPE_BUS_DELAYED = 'bus_delayed';
     public const TYPE_STUDENT_WAITING_STATE = 'student_waiting_state';
     public const TYPE_DRIVER_RESPONSE = 'driver_response';
@@ -38,6 +39,7 @@ class NotificationEventService
         self::TYPE_BUS_ARRIVED_PICKUP,
         self::TYPE_BUS_ARRIVED_DESTINATION,
         self::TYPE_BUS_DEPARTED_ROUTE,
+        self::TYPE_BUS_DEPARTED_FOR_SCHOOL,
         self::TYPE_BUS_DELAYED,
     ];
 
@@ -165,6 +167,7 @@ class NotificationEventService
             self::TYPE_BUS_ARRIVED_PICKUP => $this->buildBusArrivedPickupDedupeKey($tripId, $pickupPointId, $userId),
             self::TYPE_BUS_ARRIVED_DESTINATION => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_ARRIVED_DESTINATION,
             self::TYPE_BUS_DEPARTED_ROUTE => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DEPARTED_ROUTE,
+            self::TYPE_BUS_DEPARTED_FOR_SCHOOL => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DEPARTED_FOR_SCHOOL,
             self::TYPE_BUS_DELAYED => "trip:{$tripId}:user:{$userId}:type:" . self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE => $this->buildStudentWaitingStateDedupeKey($data, $userId),
             self::TYPE_DRIVER_RESPONSE => $this->buildDriverResponseDedupeKey($data, $userId),
@@ -193,6 +196,7 @@ class NotificationEventService
             self::TYPE_BUS_ARRIVED_PICKUP,
             self::TYPE_BUS_ARRIVED_DESTINATION,
             self::TYPE_BUS_DEPARTED_ROUTE,
+            self::TYPE_BUS_DEPARTED_FOR_SCHOOL,
             self::TYPE_BUS_DELAYED,
             self::TYPE_STUDENT_WAITING_STATE,
             self::TYPE_DRIVER_RESPONSE,

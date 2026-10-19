@@ -2,6 +2,44 @@
     .trip-history { --th-green:#1f6a43; --th-line:#dbe6df; --th-muted:#607066; --th-soft:#f5f8f6; color:#17211b; }
     .trip-history-header,.trip-history-panel { border:1px solid var(--th-line); border-radius:14px; box-shadow:0 7px 20px rgba(31,95,59,.055); }
     .trip-history-header { border-left:5px solid var(--th-green); }
+    .trip-period-section { overflow:hidden; border:1px solid var(--th-line); border-left:4px solid var(--th-green); border-radius:14px; background:#fff; }
+    .trip-period--afternoon { border-left-color:#2c6a98; }
+    .trip-period-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.8rem 1.25rem; padding:1rem 1.15rem; background:#f2f7f4; }
+    .trip-period--afternoon .trip-period-heading { background:#f1f6fa; }
+    .trip-period-heading h2 { color:#174f32; }
+    .trip-period--afternoon .trip-period-heading h2 { color:#245a82; }
+    .trip-period-counts { display:flex; flex-wrap:wrap; gap:.45rem; }
+    .trip-period-count { display:inline-flex; align-items:center; min-height:30px; padding:.3rem .65rem; border:1px solid var(--th-line); border-radius:999px; color:#35483c; background:#fff; font-size:.76rem; font-weight:700; }
+    .trip-period-body { padding:1rem; }
+    .daily-trip-card { padding:1.1rem; border:1px solid var(--th-line); border-radius:12px; background:#fff; }
+    .daily-trip-card-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:.75rem 1rem; margin-bottom:1rem; }
+    .daily-trip-facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; margin-bottom:1.15rem; }
+    .daily-trip-fact { display:flex; min-width:0; flex-direction:column; gap:.2rem; padding:.65rem .75rem; border:1px solid #e2eae5; border-radius:9px; background:#f9fbfa; }
+    .trip-history-fact-label { color:var(--th-muted); font-size:.7rem; font-weight:800; letter-spacing:.025em; text-transform:uppercase; }
+    .trip-history-record-section + .trip-history-record-section { margin-top:1.15rem; }
+    .trip-history-record-title { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:.55rem; font-size:.9rem; font-weight:800; }
+    .trip-history-empty { padding:.8rem .9rem; border:1px solid #e2eae5; border-radius:9px; color:var(--th-muted); background:#f8faf9; font-size:.875rem; }
+    .boarding-summary-table { table-layout:fixed; }
+    .boarding-summary-table--both th:nth-child(1) { width:20%; }
+    .boarding-summary-table--both th:nth-child(2) { width:13%; }
+    .boarding-summary-table--both th:nth-child(3) { width:19%; }
+    .boarding-summary-table--both th:nth-child(4),.boarding-summary-table--both th:nth-child(5) { width:17%; }
+    .boarding-summary-table--both th:nth-child(6) { width:14%; }
+    .boarding-summary-table--outbound th:first-child,.boarding-summary-table--return th:first-child { width:24%; }
+    .boarding-summary-table--outbound th:nth-child(2),.boarding-summary-table--return th:nth-child(2) { width:14%; }
+    .boarding-summary-table--outbound th:nth-child(3),.boarding-summary-table--return th:nth-child(3) { width:23%; }
+    .boarding-summary-table--outbound th:nth-child(4),.boarding-summary-table--return th:nth-child(4) { width:39%; }
+    .boarding-summary-entry { display:flex; min-width:0; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem .8rem; padding:.55rem .7rem; border:1px solid #e2eae5; border-left:3px solid var(--th-green); border-radius:8px; background:#f8fbf9; }
+    .boarding-summary-entry + .boarding-summary-entry { margin-top:.4rem; }
+    .boarding-summary-entry--afternoon { border-left-color:#2c6a98; background:#f5f8fb; }
+    .boarding-summary-trip { font-weight:700; }
+    .boarding-summary-time { color:var(--th-muted); font-size:.875rem; white-space:nowrap; }
+    .boarding-summary-time-entry { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; padding:.42rem .55rem; border:1px solid #e2eae5; border-radius:8px; background:#f8fbf9; }
+    .boarding-summary-time-entry + .boarding-summary-time-entry { margin-top:.4rem; }
+    .boarding-summary-time-entry--afternoon { background:#f5f8fb; }
+    .boarding-summary-empty { display:inline-flex; padding:.35rem .6rem; border:1px solid #e2eae5; border-radius:999px; color:var(--th-muted); background:#f8faf9; font-size:.8rem; }
+    .trip-history-actor { display:inline-flex; align-items:center; max-width:100%; padding:.3rem .55rem; border:1px solid #e2eae5; border-radius:999px; color:#35483c; background:#f8fbf9; font-size:.82rem; }
+    .trip-history-action { font-weight:700; }
     .trip-history-icon { display:inline-flex; width:52px; height:52px; flex:0 0 52px; align-items:center; justify-content:center; border-radius:13px; color:var(--th-green); background:#e6f3eb; }
     .trip-history-icon svg { width:27px; height:27px; }
     .trip-history-filter { border:1px solid var(--th-line); border-radius:12px; background:#fbfdfc; }
@@ -34,6 +72,11 @@
         .trip-history { padding:1rem .65rem 1.5rem!important; }
         .trip-history-header .card-body,.trip-history-panel .card-body { padding:1rem!important; }
         .trip-history-filter { padding:1rem!important; }
+        .trip-period-heading { align-items:flex-start; flex-direction:column; padding:.9rem; }
+        .trip-period-body { padding:.7rem; }
+        .daily-trip-card { padding:.85rem; }
+        .daily-trip-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+        .daily-trip-card-heading .btn { width:100%; }
         .trip-history-table-wrap { overflow:visible; border:0; }
         .trip-history-table,.trip-history-table tbody,.trip-history-table tr,.trip-history-table td { display:block; width:100%; }
         .trip-history-table thead { display:none; } .trip-history-table tbody { display:grid; gap:.85rem; }

@@ -60,9 +60,9 @@
             @if ($activityLogs->isEmpty())
                 <div class="text-center text-muted py-4">No activity history has been recorded for this Student.</div>
             @else
-                <div class="trip-history-table-wrap"><table class="trip-history-table table align-middle"><thead><tr><th>Date</th><th>Time</th><th>Activity</th><th>Details</th></tr></thead><tbody>
+                <div class="trip-history-table-wrap"><table class="trip-history-table table align-middle"><thead><tr><th>Date</th><th>Time</th><th>Performed By</th><th>Action Taken</th></tr></thead><tbody>
                     @foreach ($activityLogs as $activity)
-                        <tr><td data-label="Date">{{ $activity->logged_at?->format('M d, Y') ?? 'Not recorded' }}</td><td data-label="Time">{{ $activity->logged_at?->format('g:i A') ?? 'Not recorded' }}</td><td data-label="Activity"><span class="fw-semibold">{{ $activity->action_type_label }}</span></td><td data-label="Details">{{ $activity->human_readable_description }}</td></tr>
+                        <tr><td data-label="Date">{{ $activity->logged_at?->format('M d, Y') ?? 'Not recorded' }}</td><td data-label="Time">{{ $activity->logged_at?->format('g:i A') ?? 'Not recorded' }}</td><td data-label="Performed By">{{ $activity->performed_by_label }}</td><td data-label="Action Taken"><span class="fw-semibold">{{ $activity->action_taken_label }}</span></td></tr>
                     @endforeach
                 </tbody></table></div>
                 <div class="mt-3">{{ $activityLogs->links() }}</div>

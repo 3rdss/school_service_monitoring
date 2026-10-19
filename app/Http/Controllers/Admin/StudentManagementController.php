@@ -44,7 +44,7 @@ class StudentManagementController extends Controller
 
         $student->load('user');
 
-        $activityLogs = AuditLog::with(['bus', 'driver', 'pickupPoint', 'trip'])
+        $activityLogs = AuditLog::with(['student', 'driver', 'bus', 'pickupPoint', 'trip'])
             ->where('barangay_id', $user->barangay_id)
             ->where('student_id', $student->id)
             ->latest('logged_at')

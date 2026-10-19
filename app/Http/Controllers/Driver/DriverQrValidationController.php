@@ -23,6 +23,14 @@ use Illuminate\Support\Facades\Log;
 
 class DriverQrValidationController extends Controller
 {
+    private const INVALID_QR_MESSAGE = 'QR is invalid or not registered.';
+
+    private const EXPIRED_QR_MESSAGE = 'QR has expired. Ask the Student to show their current QR.';
+
+    private const INACTIVE_QR_MESSAGE = 'QR is inactive. Ask the Student to show their current QR.';
+
+    private const QR_NOT_IN_COMPANY_MESSAGE = 'No Student in this Company is registered with this QR.';
+
     public function preview(Request $request): JsonResponse
     {
         $user = Auth::user();
@@ -51,6 +59,8 @@ class DriverQrValidationController extends Controller
         $validated = $request->validate([
             'qr_token' => 'required|string|size:64',
             'scan_source' => 'nullable|in:qr,manual',
+        ], [
+            'qr_token.size' => self::INVALID_QR_MESSAGE,
         ]);
 
         $qrToken = StudentQrToken::with('student')
@@ -65,7 +75,7 @@ class DriverQrValidationController extends Controller
         if (! $qrToken && ! $reusableQrCredential) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR is invalid or no longer active. Ask the Student to show their current QR.',
+                'message' => self::INVALID_QR_MESSAGE,
             ], 422);
         }
 
@@ -79,23 +89,30 @@ class DriverQrValidationController extends Controller
         if ($qrToken && ! $qrToken->is_active) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR token is inactive.',
+                'message' => self::INACTIVE_QR_MESSAGE,
             ], 422);
         }
 
         if ($qrToken && $qrToken->expires_at <= now()) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR token has expired.',
+                'message' => self::EXPIRED_QR_MESSAGE,
             ], 422);
         }
 
         $student = $qrToken?->student ?? $reusableQrCredential?->student;
 
-        if (!$student || $student->barangay_id !== $driver->barangay_id) {
+        if (! $student) {
             return response()->json([
                 'success' => false,
-                'message' => 'QR token does not belong to a valid student in your Company.',
+                'message' => self::INVALID_QR_MESSAGE,
+            ], 422);
+        }
+
+        if ($student->barangay_id !== $driver->barangay_id) {
+            return response()->json([
+                'success' => false,
+                'message' => self::QR_NOT_IN_COMPANY_MESSAGE,
             ], 422);
         }
 
@@ -178,6 +195,8 @@ class DriverQrValidationController extends Controller
         $validated = $request->validate([
             'qr_token' => 'required|string|size:64',
             'scan_source' => 'nullable|in:qr,manual',
+        ], [
+            'qr_token.size' => self::INVALID_QR_MESSAGE,
         ]);
 
         // This endpoint accepts a verified QR credential. How the token reached
@@ -196,7 +215,7 @@ class DriverQrValidationController extends Controller
         $student = $qrToken?->student ?? $reusableQrCredential?->student;
 
         if (! $qrToken && ! $reusableQrCredential) {
-            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'invalid_credential', 'QR is invalid or no longer active. Ask the Student to show their current QR.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'invalid_credential', self::INVALID_QR_MESSAGE);
         }
 
         if ($qrToken && $qrToken->used_at !== null) {
@@ -204,7 +223,7 @@ class DriverQrValidationController extends Controller
         }
 
         if ($qrToken && ! $qrToken->is_active) {
-            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_inactive', 'QR token is inactive.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_inactive', self::INACTIVE_QR_MESSAGE);
         }
 
         if ($qrToken && $qrToken->expires_at <= now()) {
@@ -212,11 +231,15 @@ class DriverQrValidationController extends Controller
                 'is_active' => false,
             ]);
 
-            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_expired', 'QR token has expired.');
+            return $this->qrFailureResponse($request, $driver, $activeTrip, $student, 'token_expired', self::EXPIRED_QR_MESSAGE);
         }
 
-        if (!$student || $student->barangay_id !== $driver->barangay_id) {
-            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'wrong_company_or_student', 'QR token does not belong to a valid student in your Company.');
+        if (! $student) {
+            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'invalid_credential', self::INVALID_QR_MESSAGE);
+        }
+
+        if ($student->barangay_id !== $driver->barangay_id) {
+            return $this->qrFailureResponse($request, $driver, $activeTrip, null, 'wrong_company_or_student', self::QR_NOT_IN_COMPANY_MESSAGE);
         }
 
         if ($student->status !== 'approved' || ! $student->is_approved || ! $student->user?->is_active) {
