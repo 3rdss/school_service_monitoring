@@ -591,21 +591,21 @@
                             <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="company-basic-heading">
                                 <div class="company-form-section-kicker mb-1">Company details</div>
                                 <h3 class="company-form-section-title h5 mb-1" id="company-basic-heading">Basic Company Information</h3>
-                                <p class="text-muted small mb-4">Enter the provider name and its primary contact details.</p>
+                                <p class="text-muted small mb-4">Enter the provider name, its owner, and its primary contact number.</p>
                                 <div class="row g-3">
                                     <div class="col-12">
                                         <label for="name" class="form-label">Company Name <span class="text-danger" aria-hidden="true">*</span></label>
                                         <input type="text" name="name" id="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" required>
                                         @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     </div>
-                                    <div class="col-12 col-md-5">
-                                        <label for="code" class="form-label">Code <span class="text-muted fw-normal">(Optional)</span></label>
-                                        <input type="text" name="code" id="code" class="form-control @error('code') is-invalid @enderror" value="{{ old('code') }}">
-                                        @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                    </div>
+                                </div>
+
+                                @include('superadmin.partials.company-owner-fields')
+
+                                <div class="row g-3">
                                     <div class="col-12 col-md-7">
-                                        <label for="contact_number" class="form-label">Contact Number <span class="text-muted fw-normal">(Optional)</span></label>
-                                        <input type="text" name="contact_number" id="contact_number" class="form-control @error('contact_number') is-invalid @enderror" value="{{ old('contact_number') }}" placeholder="Example: 09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" autocomplete="tel">
+                                        <label for="contact_number" class="form-label">Contact Number <span class="text-danger" aria-hidden="true">*</span></label>
+                                        <input type="text" name="contact_number" id="contact_number" class="form-control @error('contact_number') is-invalid @enderror" value="{{ old('contact_number') }}" placeholder="Example: 09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" autocomplete="tel" required>
                                         @error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Use an 11-digit Philippine mobile number beginning with 09.</div>@enderror
                                     </div>
                                 </div>
@@ -639,7 +639,7 @@
                             'description' => 'Confirm these details before creating the Company record.',
                             'rows' => [
                                 ['label' => 'Company Name', 'id' => 'companyReviewName'],
-                                ['label' => 'Company Code', 'id' => 'companyReviewCode'],
+                                ['label' => 'Owner Name', 'id' => 'companyReviewOwnerName'],
                                 ['label' => 'Contact Number', 'id' => 'companyReviewContactNumber'],
                                 ['label' => 'Official Address', 'id' => 'companyReviewAddress'],
                                 ['label' => 'Business Permit Number', 'id' => 'companyReviewPermitNumber'],
@@ -849,7 +849,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Company</th>
-                                <th>Code</th>
+                                <th>Owner</th>
                                 <th>Contact</th>
                                 <th>Address</th>
                                 <th>Business Permit</th>
@@ -867,7 +867,13 @@
                                             <span class="badge bg-warning text-dark ms-1">TEST</span>
                                         @endif
                                     </td>
-                                    <td>{{ $barangay->code ?? 'N/A' }}</td>
+                                    <td>
+                                        @if ($barangay->owner_full_name)
+                                            {{ $barangay->owner_full_name }}
+                                        @else
+                                            <span class="text-muted">Not recorded</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $barangay->contact_number ?? 'N/A' }}</td>
                                     <td class="company-address-cell">{{ $barangay->address ?? 'N/A' }}</td>
                                     <td>
@@ -1410,9 +1416,16 @@
                         : '';
                     const permitFile = form.elements.namedItem('business_permit_document')?.files?.[0];
 
+                    const ownerName = [
+                        normalizedValue('owner_first_name'),
+                        normalizedValue('owner_middle_name'),
+                        normalizedValue('owner_last_name'),
+                        normalizedValue('owner_suffix'),
+                    ].filter(Boolean).join(' ');
+
                     setReviewText('companyReviewName', normalizedValue('name'));
-                    setReviewText('companyReviewCode', normalizedValue('code') || 'Not provided');
-                    setReviewText('companyReviewContactNumber', normalizedValue('contact_number') || 'Not provided');
+                    setReviewText('companyReviewOwnerName', ownerName);
+                    setReviewText('companyReviewContactNumber', normalizedValue('contact_number'));
                     setReviewText('companyReviewAddress', address);
                     setReviewText('companyReviewPermitNumber', normalizedValue('business_permit_number'));
                     setReviewText('companyReviewPermitIssuer', normalizedValue('business_permit_issuing_lgu'));

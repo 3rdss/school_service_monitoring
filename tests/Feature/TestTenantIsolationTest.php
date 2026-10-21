@@ -87,12 +87,12 @@ it('lets an authorized super admin classify and see a test barangay', function (
     $this->actingAs($superAdmin)
         ->post(route('superadmin.barangays.store'), array_merge($geography, testTenantPermitPayload(), [
             'name' => 'Google Play Review',
-            'code' => 'GPR',
+            ...testTenantCompanyDetails(),
             'is_test' => '1',
         ]))
         ->assertRedirect(route('superadmin.management.companies'));
 
-    $barangay = Barangay::where('code', 'GPR')->firstOrFail();
+    $barangay = Barangay::where('name', 'Google Play Review')->firstOrFail();
     expect($barangay->is_test)->toBeTrue();
     $this->assertDatabaseHas('audit_logs', [
         'barangay_id' => $barangay->id,
@@ -126,7 +126,7 @@ it('allows only one active reviewer test barangay through super admin management
         ->from(route('superadmin.management.companies'))
         ->post(route('superadmin.barangays.store'), array_merge($geography, testTenantPermitPayload(), [
             'name' => 'Duplicate Reviewer Tenant',
-            'code' => 'DRT',
+            ...testTenantCompanyDetails(),
             'is_test' => '1',
         ]))
         ->assertRedirect(route('superadmin.management.companies'))
@@ -134,7 +134,7 @@ it('allows only one active reviewer test barangay through super admin management
 
     expect(Barangay::where('is_test', true)->where('is_active', true)->count())->toBe(1)
         ->and(Barangay::whereKey($existing->id)->exists())->toBeTrue();
-    $this->assertDatabaseMissing('barangays', ['code' => 'DRT']);
+    $this->assertDatabaseMissing('barangays', ['name' => 'Duplicate Reviewer Tenant']);
 });
 
 it('blocks classifying another active barangay as reviewer test and allows editing the current one', function () {
@@ -146,7 +146,7 @@ it('blocks classifying another active barangay as reviewer test and allows editi
         ->from(route('superadmin.barangays.edit', $official))
         ->put(route('superadmin.barangays.update', $official), [
             'name' => $official->name,
-            'code' => $official->code,
+            ...testTenantCompanyDetails(),
             'is_active' => '1',
             'is_test' => '1',
         ])
@@ -157,7 +157,7 @@ it('blocks classifying another active barangay as reviewer test and allows editi
     $this->actingAs($superAdmin)
         ->put(route('superadmin.barangays.update', $existing), [
             'name' => $existing->name,
-            'code' => $existing->code,
+            ...testTenantCompanyDetails(),
             'is_active' => '1',
             'is_test' => '1',
         ])
@@ -172,7 +172,7 @@ it('audits reviewer test classification changes', function () {
     $this->actingAs($superAdmin)
         ->put(route('superadmin.barangays.update', $barangay), [
             'name' => $barangay->name,
-            'code' => $barangay->code,
+            ...testTenantCompanyDetails(),
             'is_active' => '1',
             'is_test' => '1',
         ])
@@ -186,7 +186,7 @@ it('audits reviewer test classification changes', function () {
     $this->actingAs($superAdmin)
         ->put(route('superadmin.barangays.update', $barangay), [
             'name' => $barangay->name,
-            'code' => $barangay->code,
+            ...testTenantCompanyDetails(),
             'is_active' => '1',
             'is_test' => '0',
         ])
@@ -275,7 +275,16 @@ function testTenantPermitPayload(): array
     return [
         'business_permit_number' => 'TEST-BP-2026',
         'business_permit_issuing_lgu' => 'Test Municipality',
-        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_expiry_date' => now()->addYear()->toDateString(),
         'business_permit_document' => UploadedFile::fake()->create('business-permit.pdf', 100, 'application/pdf'),
+    ];
+}
+
+function testTenantCompanyDetails(): array
+{
+    return [
+        'owner_first_name' => 'Rosa',
+        'owner_last_name' => 'Dela Cruz',
+        'contact_number' => '09171234567',
     ];
 }

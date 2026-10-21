@@ -41,6 +41,10 @@
         <div class="alert alert-info py-2 mb-4">No permit is recorded yet. Complete the required permit details and upload the private document when adding one.</div>
     @endif
 
+    @if ($company?->hasExpiredBusinessPermit())
+        <div class="alert alert-danger py-2 mb-4" role="alert">The recorded Business Permit expired on {{ $company->business_permit_expiry_date->format('M d, Y') }}. Upload the renewed permit and enter its new expiry date. Other Company details can still be saved without changing the permit.</div>
+    @endif
+
     <div class="row g-3">
         <div class="col-12 col-md-6">
             <label for="business_permit_number" class="form-label">Permit Number @if($hasPermitRecord)<span class="text-danger" aria-hidden="true">*</span>@endif</label>
@@ -80,6 +84,7 @@
             <label for="business_permit_expiry_date" class="form-label">Expiry Date @if($hasPermitRecord)<span class="text-danger" aria-hidden="true">*</span>@endif</label>
             <input type="date" name="business_permit_expiry_date" id="business_permit_expiry_date"
                 value="{{ old('business_permit_expiry_date', $company?->business_permit_expiry_date?->format('Y-m-d')) }}"
+                data-stored-expiry="{{ $company?->business_permit_expiry_date?->format('Y-m-d') }}"
                 class="form-control @error('business_permit_expiry_date') is-invalid @enderror" @required($hasPermitRecord)>
             @error('business_permit_expiry_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
@@ -136,6 +141,19 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
+        // Mirrors the server rule: a new or changed expiry date, or a new document, must not be expired.
+        const validateExpiry = () => {
+            expiry.setCustomValidity('');
+            const now = new Date();
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const storedExpiry = expiry.dataset.storedExpiry || '';
+            const isNewPermitValue = !storedExpiry || expiry.value !== storedExpiry || documentInput.files?.length > 0;
+
+            if (expiry.value && expiry.value < today && isNewPermitValue) {
+                expiry.setCustomValidity('The Business Permit is expired. Expired permits cannot be registered in the system.');
+            }
+        };
+
         const validateDocument = () => {
             const file = documentInput.files?.[0];
             documentInput.setCustomValidity('');
@@ -178,7 +196,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }));
         });
 
-        documentInput.addEventListener('change', validateDocument);
+        documentInput.addEventListener('change', () => {
+            validateDocument();
+            validateExpiry();
+        });
+        ['input', 'change'].forEach((eventName) => expiry.addEventListener(eventName, validateExpiry));
 
         number?.addEventListener('input', () => {
             const start = number.selectionStart;
@@ -191,9 +213,11 @@ document.addEventListener('DOMContentLoaded', () => {
         form?.addEventListener('submit', () => {
             validatePermitNumber();
             validateDocument();
+            validateExpiry();
             syncRequiredFields();
         }, { capture: true });
         syncRequiredFields();
+        validateExpiry();
     });
 });
 </script>

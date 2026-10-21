@@ -10,7 +10,9 @@ use App\Models\PsgcPlace;
 use App\Models\User;
 use App\Support\CompanyGeographicAddress;
 use App\Support\PersonalName;
+use Closure;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -77,14 +79,16 @@ class BarangayAdminManagementController extends Controller
 
     public function storeBarangay(Request $request): RedirectResponse
     {
+        $this->normalizeCompanyDetailsInput($request);
         $this->normalizeBusinessPermitInput($request);
+        $permitRules = $this->businessPermitRules(requireCompletePermit: true);
+        $permitRules['business_permit_expiry_date'][] = $this->currentPermitExpiryRule();
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:barangays,name',
-            'code' => 'nullable|string|max:255|unique:barangays,code',
-            'contact_number' => 'nullable|string|max:255',
+            ...$this->companyDetailsRules(),
             'is_test' => 'nullable|boolean',
-            ...$this->businessPermitRules(requireCompletePermit: true),
-        ], $this->businessPermitMessages());
+            ...$permitRules,
+        ], [...$this->companyDetailsMessages(), ...$this->businessPermitMessages()]);
         $geography = CompanyGeographicAddress::validate($request);
 
         if ($request->boolean('is_test') && $this->activeReviewerTestBarangayExists()) {
@@ -101,8 +105,8 @@ class BarangayAdminManagementController extends Controller
             $barangay = DB::transaction(function () use ($validated, $geography, $request, $permitDocumentPath): Barangay {
                 $barangay = Barangay::create([
                     'name' => $validated['name'],
-                    'code' => $validated['code'] ?? null,
-                    'contact_number' => $validated['contact_number'] ?? null,
+                    ...$this->companyOwnerValues($validated),
+                    'contact_number' => $validated['contact_number'],
                     'address' => $geography['address'],
                     'psgc_region_code' => $geography['psgc_region_code'],
                     'psgc_province_code' => $geography['psgc_province_code'] ?? null,
@@ -151,15 +155,21 @@ class BarangayAdminManagementController extends Controller
 
     public function updateBarangay(Request $request, Barangay $barangay): RedirectResponse
     {
+        $this->normalizeCompanyDetailsInput($request);
         $this->normalizeBusinessPermitInput($request);
+        $permitRules = $this->businessPermitRules();
+        // An unchanged historical expiry stays editable; a new date or new document must be current.
+        if ($request->hasFile('business_permit_document')
+            || $request->input('business_permit_expiry_date') !== $barangay->business_permit_expiry_date?->format('Y-m-d')) {
+            $permitRules['business_permit_expiry_date'][] = $this->currentPermitExpiryRule();
+        }
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:barangays,name,' . $barangay->id,
-            'code' => 'nullable|string|max:255|unique:barangays,code,' . $barangay->id,
-            'contact_number' => 'nullable|string|max:255',
+            ...$this->companyDetailsRules(),
             'is_active' => 'required|boolean',
             'is_test' => 'nullable|boolean',
-            ...$this->businessPermitRules(),
-        ], $this->businessPermitMessages());
+            ...$permitRules,
+        ], [...$this->companyDetailsMessages(), ...$this->businessPermitMessages()]);
 
         $requestedIsTest = $request->boolean('is_test');
         $requestedIsActive = (bool) $validated['is_active'];
@@ -186,8 +196,8 @@ class BarangayAdminManagementController extends Controller
 
         $updates = [
             'name' => $validated['name'],
-            'code' => $validated['code'] ?? null,
-            'contact_number' => $validated['contact_number'] ?? null,
+            ...$this->companyOwnerValues($validated),
+            'contact_number' => $validated['contact_number'],
             'is_active' => $validated['is_active'],
             'is_test' => $requestedIsTest,
         ];
@@ -524,6 +534,79 @@ class BarangayAdminManagementController extends Controller
             'business_permit_document.mimes' => 'The Business Permit must be a JPG, JPEG, PNG, or PDF file.',
             'business_permit_document.max' => 'The Business Permit must not exceed 10MB.',
         ];
+    }
+
+    private function currentPermitExpiryRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            try {
+                $expiryDate = Carbon::parse((string) $value)->startOfDay();
+            } catch (Throwable) {
+                return; // The existing `date` rule reports an unreadable value.
+            }
+
+            if ($expiryDate->lt(today())) {
+                $fail('The Business Permit is expired. Expired permits cannot be registered in the system.');
+            }
+        };
+    }
+
+    private function companyDetailsRules(): array
+    {
+        $ownerRules = [];
+        foreach (PersonalName::validationRules() as $field => $rules) {
+            $ownerRules["owner_{$field}"] = $rules;
+        }
+
+        return [
+            ...$ownerRules,
+            'contact_number' => ['required', 'regex:/^09\d{9}$/'],
+        ];
+    }
+
+    private function companyDetailsMessages(): array
+    {
+        $nameFormat = 'may contain letters, spaces, periods, apostrophes, and hyphens only.';
+
+        return [
+            'owner_first_name.required' => "Enter the Company owner's first name.",
+            'owner_last_name.required' => "Enter the Company owner's last name.",
+            'owner_first_name.regex' => "The owner's first name {$nameFormat}",
+            'owner_middle_name.regex' => "The owner's middle name {$nameFormat}",
+            'owner_last_name.regex' => "The owner's last name {$nameFormat}",
+            'owner_suffix.regex' => "The owner's suffix {$nameFormat}",
+            'contact_number.required' => 'Enter the Company contact number.',
+            'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
+        ];
+    }
+
+    private function companyOwnerValues(array $validated): array
+    {
+        $owner = PersonalName::from(
+            $validated['owner_first_name'],
+            $validated['owner_middle_name'] ?? null,
+            $validated['owner_last_name'],
+            $validated['owner_suffix'] ?? null,
+        );
+
+        return [
+            'owner_first_name' => $owner->firstName,
+            'owner_middle_name' => $owner->middleName,
+            'owner_last_name' => $owner->lastName,
+            'owner_suffix' => $owner->suffix,
+        ];
+    }
+
+    private function normalizeCompanyDetailsInput(Request $request): void
+    {
+        $contactNumber = preg_replace('/\D+/', '', (string) $request->input('contact_number'));
+        $request->merge([
+            'owner_first_name' => PersonalName::normalizeInput($request->input('owner_first_name')),
+            'owner_middle_name' => PersonalName::normalizeInput($request->input('owner_middle_name')),
+            'owner_last_name' => PersonalName::normalizeInput($request->input('owner_last_name')),
+            'owner_suffix' => PersonalName::normalizeInput($request->input('owner_suffix')),
+            'contact_number' => $contactNumber === '' ? null : $contactNumber,
+        ]);
     }
 
     private function businessPermitValues(array $validated, ?string $documentPath): array

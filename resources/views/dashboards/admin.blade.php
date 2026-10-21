@@ -530,6 +530,13 @@
 </style>
 
 <div class="admin-dashboard container py-4 py-lg-5">
+    @if ($expiredPermitDate)
+        <div class="alert alert-danger rounded-4 shadow-sm mb-4" role="alert" data-expired-permit-alert>
+            <div class="fw-bold mb-1">Business Permit expired</div>
+            Your Company's recorded Business Permit expired on {{ $expiredPermitDate->format('M d, Y') }}. Please submit the renewed permit to the Super Admin so the Company record can be updated.
+        </div>
+    @endif
+
     <div class="admin-hero rounded-4 shadow-sm mb-5 overflow-hidden">
         <div class="p-4 p-lg-5">
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">

@@ -289,6 +289,10 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
         $barangayId = $user->barangay_id;
+        $company = Barangay::find($barangayId);
+        $expiredPermitDate = $company?->hasExpiredBusinessPermit()
+            ? $company->business_permit_expiry_date
+            : null;
 
         $totalStudents = Student::where('barangay_id', $barangayId)->count();
         $totalParents = ParentModel::where('barangay_id', $barangayId)->count();
@@ -413,7 +417,8 @@ class DashboardController extends Controller
             'overspeedEvents',
             'recentActivities',
             'recentAnnouncements',
-            'recentFeedback'
+            'recentFeedback',
+            'expiredPermitDate'
         ));
     }
 

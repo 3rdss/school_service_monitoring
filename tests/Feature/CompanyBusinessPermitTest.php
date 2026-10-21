@@ -78,7 +78,8 @@ it('renders a progressive Company final-review modal with filename-only permit d
         ->assertSee('id="companyCreateReviewModal"', false)
         ->assertSee('Review Company details')
         ->assertSee('Company Name')
-        ->assertSee('Company Code')
+        ->assertSee('Owner Name')
+        ->assertDontSee('Company Code')
         ->assertSee('Official Address')
         ->assertSee('Business Permit Number')
         ->assertSee('Issuing LGU')
@@ -115,6 +116,8 @@ it('renders a progressive Company final-review modal with filename-only permit d
         ->and($scriptHtml)->toContain("selectedText('psgc_city_municipality_code')")
         ->and($scriptHtml)->toContain("selectedText('psgc_region_code')")
         ->and($scriptHtml)->toContain("form.elements.namedItem('business_permit_document')?.files?.[0]")
+        ->and($scriptHtml)->toContain("setReviewText('companyReviewOwnerName', ownerName)")
+        ->and($scriptHtml)->not->toContain('companyReviewCode')
         ->and($scriptHtml)->toContain("permitFile?.name")
         ->and($scriptHtml)->not->toContain('permitFile?.path')
         ->and($scriptHtml)->not->toContain("elements.namedItem('business_permit_document')?.value");
@@ -155,7 +158,7 @@ it('lets only a Super Admin create a Company with a private Business Permit', fu
         'business_permit_issuing_lgu' => 'City of Manila',
         'business_permit_issue_date' => '2026-01-02',
         'business_permit_valid_from' => '2026-01-02',
-        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_expiry_date' => now()->addYear()->toDateString(),
         'business_permit_document' => UploadedFile::fake()->create('permit.pdf', 100, 'application/pdf'),
     ]);
 
@@ -213,14 +216,13 @@ it('accepts common LGU permit identifiers and rejects values without any digit',
     $this->actingAs($owner)
         ->post(route('superadmin.barangays.store'), companyPayload([
             'name' => 'Formatted Permit Number Company',
-            'code' => 'FPNC',
             'business_permit_number' => 'bp-2026/001.2',
         ]))
         ->assertRedirect(route('superadmin.management.companies'))
         ->assertSessionHasNoErrors();
 
     $this->assertDatabaseHas('barangays', [
-        'code' => 'FPNC',
+        'name' => 'Formatted Permit Number Company',
         'business_permit_number' => 'BP-2026/001.2',
     ]);
 });
@@ -324,6 +326,181 @@ it('renders distinct shared confirmations for Company archive and permanent dele
         ->assertDontSee('onclick="return confirm(', false);
 });
 
+it('rejects an expired Business Permit on Company creation and accepts one expiring today', function () {
+    $owner = permitUser('super_admin');
+    $expiredMessage = 'The Business Permit is expired. Expired permits cannot be registered in the system.';
+
+    $this->actingAs($owner)
+        ->from(route('superadmin.management.companies'))
+        ->post(route('superadmin.barangays.store'), companyPayload([
+            'business_permit_expiry_date' => now()->subDay()->toDateString(),
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'))
+        ->assertSessionHasErrors(['business_permit_expiry_date' => $expiredMessage]);
+    $this->assertDatabaseMissing('barangays', ['name' => 'Permit Company']);
+
+    $this->actingAs($owner)
+        ->post(route('superadmin.barangays.store'), companyPayload([
+            'business_permit_expiry_date' => today()->toDateString(),
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'))
+        ->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('barangays', ['name' => 'Permit Company']);
+});
+
+it('keeps an unchanged expired permit editable but rejects a new expired permit on edit', function () {
+    $company = permitCompany('company_business_permits/old.pdf', now()->subMonth()->toDateString());
+    Storage::disk('local')->put($company->business_permit_document, 'old permit');
+    $owner = permitUser('super_admin');
+    $expiredMessage = 'The Business Permit is expired. Expired permits cannot be registered in the system.';
+
+    $this->actingAs($owner)->get(route('superadmin.barangays.edit', $company))
+        ->assertOk()
+        ->assertSee('The recorded Business Permit expired on')
+        ->assertSee('data-stored-expiry="'.$company->business_permit_expiry_date->format('Y-m-d').'"', false)
+        ->assertSee('const validateExpiry', false);
+
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), updatePayload($company, [
+        'name' => 'Renamed Expired Permit Company',
+    ]))->assertSessionHasNoErrors();
+    expect($company->fresh()->name)->toBe('Renamed Expired Permit Company');
+
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), updatePayload($company->fresh(), [
+        'business_permit_expiry_date' => now()->subDay()->toDateString(),
+    ]))->assertSessionHasErrors(['business_permit_expiry_date' => $expiredMessage]);
+
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), updatePayload($company->fresh(), [
+        'business_permit_document' => UploadedFile::fake()->create('still-expired.pdf', 100, 'application/pdf'),
+    ]))->assertSessionHasErrors(['business_permit_expiry_date' => $expiredMessage]);
+    expect($company->fresh()->business_permit_document)->toBe('company_business_permits/old.pdf');
+
+    $renewedExpiry = now()->addYear()->toDateString();
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), updatePayload($company->fresh(), [
+        'business_permit_expiry_date' => $renewedExpiry,
+        'business_permit_document' => UploadedFile::fake()->create('renewed.pdf', 100, 'application/pdf'),
+    ]))->assertSessionHasNoErrors();
+    expect($company->fresh()->business_permit_expiry_date->toDateString())->toBe($renewedExpiry)
+        ->and($company->fresh()->hasExpiredBusinessPermit())->toBeFalse();
+});
+
+it('shows the expired-permit alert only to Company Admins of an expired Company', function () {
+    $expiredCompany = permitCompany(null, now()->subWeek()->toDateString());
+    $currentCompany = permitCompany();
+
+    $expiredAdmin = permitUser('admin', $expiredCompany->id);
+    $this->actingAs($expiredAdmin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('data-expired-permit-alert', false)
+        ->assertSee('Business Permit expired')
+        ->assertSee($expiredCompany->business_permit_expiry_date->format('M d, Y'));
+
+    $this->withToken($expiredAdmin->createToken('admin-phone', ['mobile:admin'])->plainTextToken)
+        ->getJson(route('api.mobile.admin.dashboard'))
+        ->assertOk()
+        ->assertJsonPath('dashboard.barangay.business_permit_expired', true)
+        ->assertJsonPath('dashboard.barangay.business_permit_expiry_date', $expiredCompany->business_permit_expiry_date->toDateString());
+
+    $this->actingAs(permitUser('admin', $currentCompany->id))
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertDontSee('data-expired-permit-alert', false);
+});
+
+it('requires structured owner name and contact number and no longer accepts a Company code', function () {
+    $owner = permitUser('super_admin');
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertOk()
+        ->assertSee('Owner Information')
+        ->assertSee('name="owner_first_name"', false)
+        ->assertSee('name="owner_middle_name"', false)
+        ->assertSee('name="owner_last_name"', false)
+        ->assertSee('name="owner_suffix"', false)
+        ->assertDontSee('name="code"', false)
+        ->assertSee('<th>Owner</th>', false)
+        ->assertDontSee('<th>Code</th>', false);
+
+    $this->actingAs($owner)
+        ->from(route('superadmin.management.companies'))
+        ->post(route('superadmin.barangays.store'), companyPayload([
+            'owner_first_name' => null,
+            'owner_last_name' => '  ',
+            'contact_number' => null,
+        ]))
+        ->assertSessionHasErrors([
+            'owner_first_name' => "Enter the Company owner's first name.",
+            'owner_last_name' => "Enter the Company owner's last name.",
+            'contact_number' => 'Enter the Company contact number.',
+        ]);
+
+    $this->actingAs($owner)
+        ->post(route('superadmin.barangays.store'), companyPayload(['contact_number' => '0451234567']))
+        ->assertSessionHasErrors(['contact_number' => 'Contact number must start with 09 and be exactly 11 digits.']);
+
+    $this->actingAs($owner)
+        ->post(route('superadmin.barangays.store'), companyPayload([
+            'owner_first_name' => '  Rosa  ',
+            'owner_middle_name' => ' Lim ',
+            'owner_last_name' => 'Dela   Cruz',
+            'owner_suffix' => 'Jr.',
+            'contact_number' => '0917-123-4567',
+            'code' => 'IGNORED-CODE',
+        ]))
+        ->assertRedirect(route('superadmin.management.companies'))
+        ->assertSessionHasNoErrors();
+
+    $company = Barangay::where('name', 'Permit Company')->firstOrFail();
+    expect($company->owner_first_name)->toBe('Rosa')
+        ->and($company->owner_middle_name)->toBe('Lim')
+        ->and($company->owner_last_name)->toBe('Dela Cruz')
+        ->and($company->owner_suffix)->toBe('Jr.')
+        ->and($company->owner_full_name)->toBe('Rosa Lim Dela Cruz Jr.')
+        ->and($company->contact_number)->toBe('09171234567')
+        ->and($company->code)->toBeNull();
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertSee('Rosa Lim Dela Cruz Jr.');
+});
+
+it('asks historical Companies for owner details on edit and preserves their stored code', function () {
+    $legacy = Barangay::create(['name' => 'Legacy Coded Company', 'code' => 'LEGACY-01', 'is_active' => true]);
+    $owner = permitUser('super_admin');
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertSee('Legacy Coded Company')
+        ->assertSee('Not recorded');
+
+    $this->actingAs($owner)->get(route('superadmin.barangays.edit', $legacy))
+        ->assertOk()
+        ->assertSee('Owner Information')
+        ->assertDontSee('name="code"', false);
+
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $legacy), [
+        'name' => 'Legacy Coded Company', 'is_active' => 1, 'is_test' => 0,
+    ])->assertSessionHasErrors(['owner_first_name', 'owner_last_name', 'contact_number']);
+
+    $this->actingAs($owner)->put(route('superadmin.barangays.update', $legacy), [
+        'name' => 'Legacy Coded Company', 'is_active' => 1, 'is_test' => 0,
+        'owner_first_name' => 'Ana', 'owner_last_name' => 'Reyes', 'contact_number' => '09181234567',
+    ])->assertSessionHasNoErrors();
+
+    expect($legacy->fresh()->owner_full_name)->toBe('Ana Reyes')
+        ->and($legacy->fresh()->code)->toBe('LEGACY-01');
+});
+
+it('can roll the additive owner name columns down and back up on isolated SQLite', function () {
+    $migration = require database_path('migrations/2026_10_22_000001_add_owner_name_fields_to_barangays_table.php');
+    $columns = ['owner_first_name', 'owner_middle_name', 'owner_last_name', 'owner_suffix'];
+
+    $migration->down();
+    expect(Schema::hasColumns('barangays', $columns))->toBeFalse()
+        ->and(Schema::hasColumn('barangays', 'code'))->toBeTrue();
+
+    $migration->up();
+    expect(Schema::hasColumns('barangays', $columns))->toBeTrue();
+});
+
 function permitUser(string $role, ?int $companyId = null): User
 {
     return User::factory()->create([
@@ -337,14 +514,17 @@ function permitUser(string $role, ?int $companyId = null): User
     ]);
 }
 
-function permitCompany(?string $document = null): Barangay
+function permitCompany(?string $document = null, ?string $expiryDate = null): Barangay
 {
     return Barangay::create([
         'name' => 'Permit Company '.fake()->unique()->numberBetween(10000, 99999),
+        'owner_first_name' => 'Rosa',
+        'owner_last_name' => 'Dela Cruz',
+        'contact_number' => '09171234567',
         'is_active' => true,
         'business_permit_number' => 'BP-2026-001',
         'business_permit_issuing_lgu' => 'Sample City',
-        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_expiry_date' => $expiryDate ?? now()->addYear()->toDateString(),
         'business_permit_status' => 'recorded',
         'business_permit_document' => $document,
     ]);
@@ -354,7 +534,10 @@ function companyPayload(array $overrides = []): array
 {
     return array_merge([
         'name' => 'Permit Company',
-        'code' => 'PC-01',
+        'owner_first_name' => 'Rosa',
+        'owner_middle_name' => 'Lim',
+        'owner_last_name' => 'Dela Cruz',
+        'owner_suffix' => null,
         'contact_number' => '09171234567',
         'is_test' => 0,
         'psgc_region_code' => '1300000000',
@@ -363,7 +546,7 @@ function companyPayload(array $overrides = []): array
         'psgc_barangay_code' => '1380100001',
         'business_permit_number' => 'BP-2026-001',
         'business_permit_issuing_lgu' => 'City of Caloocan',
-        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_expiry_date' => now()->addYear()->toDateString(),
         'business_permit_document' => UploadedFile::fake()->create('business-permit.pdf', 100, 'application/pdf'),
     ], $overrides);
 }
@@ -372,8 +555,11 @@ function updatePayload(Barangay $company, array $overrides = []): array
 {
     return array_merge([
         'name' => $company->name,
-        'code' => $company->code,
-        'contact_number' => $company->contact_number,
+        'owner_first_name' => $company->owner_first_name ?? 'Rosa',
+        'owner_middle_name' => $company->owner_middle_name,
+        'owner_last_name' => $company->owner_last_name ?? 'Dela Cruz',
+        'owner_suffix' => $company->owner_suffix,
+        'contact_number' => $company->contact_number ?? '09171234567',
         'is_active' => 1,
         'is_test' => 0,
         'business_permit_number' => $company->business_permit_number,

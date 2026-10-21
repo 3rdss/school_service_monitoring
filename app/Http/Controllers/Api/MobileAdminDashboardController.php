@@ -164,6 +164,8 @@ class MobileAdminDashboardController extends Controller
                 'barangay' => [
                     'id' => $barangay->id,
                     'name' => $barangay->name,
+                    'business_permit_expiry_date' => $barangay->business_permit_expiry_date?->toDateString(),
+                    'business_permit_expired' => $barangay->hasExpiredBusinessPermit(),
                 ],
             ],
             'summary' => [

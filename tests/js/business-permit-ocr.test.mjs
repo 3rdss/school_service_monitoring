@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findPermitExpiryDateCandidate, findPermitNumberCandidate } from '../../resources/js/business-permit-ocr.js';
+import { findPermitExpiryDateCandidate, findPermitNumberCandidate, isPermitDateExpired } from '../../resources/js/business-permit-ocr.js';
 
 test('extracts a permit number beside a labeled permit field', () => {
     assert.deepEqual(
@@ -43,4 +43,12 @@ test('keeps an ambiguous numeric expiry suggestion-only', () => {
 test('ignores unrelated and invalid dates', () => {
     assert.equal(findPermitExpiryDateCandidate('Issue Date 2026-01-01\nPayment Date 2026-02-01'), null);
     assert.equal(findPermitExpiryDateCandidate('Expiry Date 2027-02-30'), null);
+});
+
+test('flags only expiry dates before today as expired', () => {
+    assert.equal(isPermitDateExpired('2026-10-21', '2026-10-22'), true);
+    assert.equal(isPermitDateExpired('2026-10-22', '2026-10-22'), false);
+    assert.equal(isPermitDateExpired('2027-01-01', '2026-10-22'), false);
+    assert.equal(isPermitDateExpired(null, '2026-10-22'), false);
+    assert.equal(isPermitDateExpired('', '2026-10-22'), false);
 });

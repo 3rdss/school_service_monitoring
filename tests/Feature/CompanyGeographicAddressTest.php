@@ -96,12 +96,14 @@ it('preserves a historical legacy address until a valid hierarchy is explicitly 
         ->assertSee('Classification and status')->assertSee('Current legacy address:')
         ->assertSee('Old free-text address')->assertDontSee('name="address"', false);
     $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), [
-        'name' => 'Legacy Company Updated', 'code' => null, 'contact_number' => null, 'is_active' => 1, 'is_test' => 0,
+        'name' => 'Legacy Company Updated', 'owner_first_name' => 'Ana', 'owner_last_name' => 'Reyes',
+        'contact_number' => '09171234567', 'is_active' => 1, 'is_test' => 0,
     ])->assertSessionHasNoErrors();
     expect($company->fresh()->address)->toBe('Old free-text address')->and($company->fresh()->psgc_barangay_code)->toBeNull();
 
     $this->actingAs($owner)->put(route('superadmin.barangays.update', $company), [
-        'name' => 'Legacy Company Updated', 'is_active' => 1, 'is_test' => 0,
+        'name' => 'Legacy Company Updated', 'owner_first_name' => 'Ana', 'owner_last_name' => 'Reyes',
+        'contact_number' => '09171234567', 'is_active' => 1, 'is_test' => 0,
         'psgc_region_code' => '0100000000',
     ])->assertSessionHasErrors(['psgc_city_municipality_code', 'psgc_barangay_code']);
     expect($company->fresh()->address)->toBe('Old free-text address')->and($company->fresh()->psgc_barangay_code)->toBeNull();
@@ -121,12 +123,13 @@ it('keeps geography routes and Company writes forbidden to non Super Admin users
 function geoPayload(array $overrides = []): array
 {
     return array_merge([
-        'name' => 'Geographic Company', 'code' => 'GEO', 'contact_number' => '09171234567', 'is_test' => 0,
+        'name' => 'Geographic Company', 'owner_first_name' => 'Rosa', 'owner_last_name' => 'Dela Cruz',
+        'contact_number' => '09171234567', 'is_test' => 0,
         'psgc_region_code' => '0100000000', 'psgc_province_code' => '0102800000',
         'psgc_city_municipality_code' => '0102805000', 'psgc_barangay_code' => '0102805001',
         'business_permit_number' => 'GEO-BP-2026',
         'business_permit_issuing_lgu' => 'Sample Municipality',
-        'business_permit_expiry_date' => '2026-12-31',
+        'business_permit_expiry_date' => now()->addYear()->toDateString(),
         'business_permit_document' => UploadedFile::fake()->create('business-permit.pdf', 100, 'application/pdf'),
     ], $overrides);
 }

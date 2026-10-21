@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PersonalName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,10 @@ class Barangay extends Model
 
     protected $fillable = [
         'name',
+        'owner_first_name',
+        'owner_middle_name',
+        'owner_last_name',
+        'owner_suffix',
         'code',
         'contact_number',
         'business_permit_number',
@@ -40,6 +45,25 @@ class Barangay extends Model
         'business_permit_valid_from' => 'date',
         'business_permit_expiry_date' => 'date',
     ];
+
+    public function getOwnerFullNameAttribute(): ?string
+    {
+        if (blank($this->owner_first_name) || blank($this->owner_last_name)) {
+            return null;
+        }
+
+        return PersonalName::from(
+            $this->owner_first_name,
+            $this->owner_middle_name,
+            $this->owner_last_name,
+            $this->owner_suffix,
+        )->normal();
+    }
+
+    public function hasExpiredBusinessPermit(): bool
+    {
+        return (bool) $this->business_permit_expiry_date?->lt(today());
+    }
 
     public function scopeOfficial(Builder $query): Builder
     {

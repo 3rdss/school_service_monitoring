@@ -1,5 +1,12 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Steps A and A.1 checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
+
+- **Step A (expired Business Permit):** Laravel web Company Admin dashboard now shows a danger alert while the Company's recorded Business Permit expiry date is past. The mobile admin dashboard response gained two additive fields under `dashboard.barangay`: `business_permit_expiry_date` (`Y-m-d` or null) and `business_permit_expired` (bool). Existing keys are unchanged.
+- **Required Flutter work:** on the Company Admin mobile dashboard, show a clear, non-dismissable-for-the-session warning card when `business_permit_expired` is true ("Business Permit expired on <date>. Please submit the renewed permit to the Super Admin."). Treat a missing field as false for older servers. No Flutter write path exists for permits; Company create/edit, owner name, contact number, and permit validation remain Super Admin web-only.
+- **Step A.1 (owner name/contact/Code):** web-only Super Admin Company forms; no mobile API or Flutter change required.
+- Verification state: Flutter project and SDK were not available on this PC; nothing in Flutter was changed or tested.
+
 ## Morning Depart for School checkpoint - 2026-10-19 (implemented locally; build/device acceptance pending)
 
 - Flutter Driver Trip Controls now show `Depart for School` only for an active outbound Trip. The action posts to Laravel `/driver/trips/depart-for-school`, records busy/success/already-recorded state, and refreshes the dashboard. It consumes additive `active_trip.departed_for_school`; the existing return departure action and parser remain unchanged.

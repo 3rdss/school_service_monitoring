@@ -21,6 +21,23 @@ This queue records the owner's clarified panel follow-ups. The Daily Trip report
 - Current owner-approved order for the panel follow-ups: Daily Trip report; Student Activity actor/action; Driver QR wording; automatic next Trip direction; Morning Depart for School (promoted and implemented locally); Wait Request radius/departure behavior only after a separate design/test window. The owner moved direction ahead of Wait Request on 2026-10-19 after identifying the latter's GPS/lifecycle uncertainty, then separately promoted Morning Depart. Treat direction as a suggested/default choice for a new Trip, never a silent change to a running Trip; retain schedule/manual fallback if there is no prior Trip. Morning Depart remains distinct from Start Trip and does not change Wait Requests.
 - Update this plan, Laravel handoff, and Flutter revision mirror after each cross-client checkpoint. Update the separate Flutter handoff when Flutter work is implemented; Laravel-only reporting/activity changes do not imply a Flutter change.
 
+## Panel revision queue (2026-10-22)
+
+Source: the panel's new revision comments, confirmed by the owner on 2026-10-22 as panel requirements (not optional backlog). The owner's working plan is `D:\panel_revisions_implementation_plan.md`; it was corrected against the code on 2026-10-22 (corrections marked **(Corrected)**, original text kept as an appendix). This queue is the authoritative order and status. The earlier Oct 19 item 6 (Wait Request radius/departure lifecycle) remains deferred and is not part of this queue.
+
+| Step | Requirement | Status | Key decisions / blockers |
+| --- | --- | --- | --- |
+| A | Reject expired Business Permit | Implemented locally 2026-10-22; manual browser and Flutter alert pending | Create requires expiry today or later. Edit enforces it only when the expiry date changes or a new permit document is uploaded, so unchanged historical expired records stay editable. Companies-list Expired badge already existed. OCR warns on a past detected expiry and does not auto-fill it. Company Admin sees a computed dashboard alert while their permit is expired. No automatic deactivation. |
+| A.1 | Company owner name, required contact number, remove Code field | Implemented locally 2026-10-22 (local migration applied; production not migrated); manual browser pending | Additive migration: `owner_first_name`, `owner_middle_name`, `owner_last_name`, `owner_suffix` (nullable). Uses `PersonalName`. Contact Number required with the existing `09` + 9 digits rule. `barangays.code` column stays; removed from forms/validation only and preserved on edit. |
+| B | Email and phone validation | Pending — owner decision | Original `email:rfc,dns` breaks `@example.test` fixtures and depends on DNS; a narrow telecom prefix whitelist conflicts with number portability. Confirm the corrected approach before implementing. |
+| C | High School support + flexible Student ID | Pending — owner decision | Decide global vs per-Company Student ID uniqueness. Also update Driver Non-QR fallback rules/pattern, Parent edit, Student edit, Reviewer form, and additive mobile API fields + Flutter mirror. |
+| D | Company Admin email verification | Pending | Must include a one-time verified backfill for existing Company Admins (including production), the same block in `MobileAuthController`, Profile email-change handling, and a Super Admin resend action. |
+| E | Dedicated create pages + sidebar sub-links | Pending | Focused list pages already exist; keep the `company-admins` URL; move only the create forms. |
+| F | Trip History direct summary + quick filters | Pending | Reuse existing Overspeed and Analytics definitions; avoid a third full overspeed log. |
+| G | Driver license client-side OCR | Pending — owner decision | `drivers` has no address or license-expiry columns; add them additively or limit OCR to License Number and Name. |
+
+Rules for this queue: follow the order above unless a verified dependency requires otherwise; each step needs focused tests, a backup before any migration, and handoff/Flutter-mirror updates; owner decisions marked above must be recorded before that step starts.
+
 ## How to use this plan
 
 - Follow the numbered order. Do not jump to a later module merely because it is smaller or visually nearby.

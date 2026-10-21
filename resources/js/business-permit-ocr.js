@@ -95,6 +95,11 @@ export const findPermitExpiryDateCandidate = (rawText) => {
     return candidates[0];
 };
 
+const localIsoDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+// ISO dates compare correctly as strings; an expiry of today is still valid.
+export const isPermitDateExpired = (isoDate, todayIso = localIsoDate(new Date())) => Boolean(isoDate) && isoDate < todayIso;
+
 const OCR_ASSET_ROOT = typeof window === 'undefined'
     ? '/build/ocr/'
     : new URL('/build/ocr/', window.location.origin).href;
@@ -204,6 +209,7 @@ export const initializeBusinessPermitOcr = () => {
             useButton.hidden = true;
             useButton.disabled = false;
             expiryStatus.textContent = '';
+            expiryStatus.classList.remove('text-danger', 'fw-semibold');
             useExpiryButton.hidden = true;
             useExpiryButton.disabled = false;
         };
@@ -220,13 +226,25 @@ export const initializeBusinessPermitOcr = () => {
                 : `Detected “${candidate}”. Your current Permit Number was not overwritten.`;
         };
 
+        const expiredWarning = (value) => `Detected expiry ${value} has already passed. Expired permits cannot be registered in the system. Upload the current permit or correct the date if it was misread.`;
+
         const offerExpiryCandidate = (candidate, autoFilled) => {
             detectedExpiryCandidate = candidate.value;
             assistant.hidden = false;
-            assistant.classList.remove('permit-ocr-warning');
-            assistant.classList.add('permit-ocr-success');
             useExpiryButton.textContent = `Use detected expiry: ${candidate.value}`;
             useExpiryButton.hidden = autoFilled;
+            expiryStatus.classList.remove('text-danger', 'fw-semibold');
+
+            if (isPermitDateExpired(candidate.value)) {
+                assistant.classList.remove('permit-ocr-success');
+                assistant.classList.add('permit-ocr-warning');
+                expiryStatus.classList.add('text-danger', 'fw-semibold');
+                expiryStatus.textContent = expiredWarning(candidate.value);
+                return;
+            }
+
+            assistant.classList.remove('permit-ocr-warning');
+            assistant.classList.add('permit-ocr-success');
             expiryStatus.textContent = autoFilled
                 ? `Expiry Date was filled as ${candidate.value}. Verify it before saving.`
                 : `Detected expiry ${candidate.value}. Your current Expiry Date was not overwritten.`;
@@ -243,6 +261,7 @@ export const initializeBusinessPermitOcr = () => {
             useButton.hidden = true;
             useExpiryButton.hidden = true;
             expiryStatus.textContent = '';
+            expiryStatus.classList.remove('text-danger', 'fw-semibold');
             status.textContent = 'Preparing private on-device reading…';
 
             let worker = null;
@@ -304,7 +323,7 @@ export const initializeBusinessPermitOcr = () => {
                 }
 
                 if (bestExpiry) {
-                    const canAutoFillExpiry = !expiryInput.value && !expiryManuallyEditedDuringScan && !bestExpiry.ambiguous && bestExpiry.score >= 75 && bestExpiryConfidence >= 45;
+                    const canAutoFillExpiry = !expiryInput.value && !expiryManuallyEditedDuringScan && !bestExpiry.ambiguous && !isPermitDateExpired(bestExpiry.value) && bestExpiry.score >= 75 && bestExpiryConfidence >= 45;
                     if (canAutoFillExpiry) {
                         expiryInput.value = bestExpiry.value;
                         expiryInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -350,7 +369,9 @@ export const initializeBusinessPermitOcr = () => {
             expiryInput.value = detectedExpiryCandidate;
             expiryInput.dispatchEvent(new Event('input', { bubbles: true }));
             useExpiryButton.hidden = true;
-            expiryStatus.textContent = `Detected Expiry Date ${detectedExpiryCandidate} was applied. Verify it before saving.`;
+            expiryStatus.textContent = isPermitDateExpired(detectedExpiryCandidate)
+                ? expiredWarning(detectedExpiryCandidate)
+                : `Detected Expiry Date ${detectedExpiryCandidate} was applied. Verify it before saving.`;
             expiryInput.focus();
         });
 
