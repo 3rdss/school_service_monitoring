@@ -19,7 +19,8 @@ it('renders the public Welcome page with current user-facing routes and terminol
         ->assertDontSee('Sign In')
         ->assertSee('Get the Android App')
         ->assertSee('Download Android App')
-        ->assertSee('/downloads/school-service-monitoring-v1.0.6.apk', false)
+        ->assertSee('/downloads/school-service-monitoring-v1.0.7.apk', false)
+        ->assertDontSee('/downloads/school-service-monitoring-v1.0.6.apk', false)
         ->assertDontSee('/downloads/school-service-monitoring-v1.0.5.apk', false)
         ->assertDontSee('/downloads/school-service-monitoring-v1.0.4.apk', false)
         ->assertDontSee('/downloads/school-service-monitoring-1.0.3-build5.apk', false)
@@ -27,7 +28,8 @@ it('renders the public Welcome page with current user-facing routes and terminol
         ->assertDontSee('Pilot')
         ->assertDontSee('authorized mobile testing')
         ->assertSee('href="#android-app"', false)
-        ->assertSee('images/android-app-download-v1.0.6-qr.svg', false)
+        ->assertSee('images/android-app-download-v1.0.7-qr.svg', false)
+        ->assertDontSee('images/android-app-download-v1.0.6-qr.svg', false)
         ->assertDontSee('images/android-pilot-download-qr.svg', false);
 });
 
