@@ -374,8 +374,8 @@
                                     value="{{ old('contact_number') }}"
                                     placeholder="09XXXXXXXXX"
                                     pattern="09[0-9]{9}"
-                                    maxlength="11"
-                                    inputmode="numeric"
+                                    maxlength="20"
+                                    inputmode="tel"
                                     required
                                 >
                                 <div class="form-text">Must start with 09 and be exactly 11 digits.</div>

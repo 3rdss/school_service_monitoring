@@ -31,7 +31,8 @@ it('renders reviewer input safeguards and password visibility controls', functio
     $this->actingAs($admin)
         ->get(route('admin.reviewer-accounts.create'))
         ->assertOk()
-        ->assertSee('maxlength="11"', false)
+        ->assertSee('maxlength="20"', false)
+        ->assertSee('inputmode="tel"', false)
         ->assertSee('maxlength="10"', false)
         ->assertSee('col-12 col-md-6 col-xl-4', false)
         ->assertSee('col-12 col-md-6 col-xl-3', false)
@@ -209,3 +210,15 @@ function reviewerProvisioningPayload(array $overrides = []): array
         'student_id_number' => '202600001', 'course' => 'TEST', 'year_level' => 'TEST', 'relationship' => null,
     ], $overrides);
 }
+
+it('stores a +63 Reviewer contact number as 09XXXXXXXXX', function () {
+    $admin = reviewerProvisioningAdmin(true, 'mobile-format-admin');
+
+    $this->actingAs($admin)->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
+        'contact_number' => '+63 912 345 6789',
+    ]))->assertRedirect(route('admin.reviewer-accounts.create'))->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'reviewer+student@example.test')->firstOrFail();
+    expect($user->contact_number)->toBe('09123456789')
+        ->and(Student::where('user_id', $user->id)->value('contact_number'))->toBe('09123456789');
+});

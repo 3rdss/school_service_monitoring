@@ -569,3 +569,12 @@ function updatePayload(Barangay $company, array $overrides = []): array
         'business_permit_expiry_date' => $company->business_permit_expiry_date?->format('Y-m-d'),
     ], $overrides);
 }
+
+it('stores a +63 Company contact number as 09XXXXXXXXX', function () {
+    $this->actingAs(permitUser('super_admin'))
+        ->post(route('superadmin.barangays.store'), companyPayload(['contact_number' => '+63 917 123 4567']))
+        ->assertRedirect(route('superadmin.management.companies'))
+        ->assertSessionHasNoErrors();
+
+    expect(Barangay::where('name', 'Permit Company')->value('contact_number'))->toBe('09171234567');
+});

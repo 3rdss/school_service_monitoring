@@ -8,6 +8,7 @@ use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
 use App\Support\PersonalName;
+use App\Support\PhilippineMobileNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -506,6 +507,7 @@ class DriverManagementController extends Controller
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
         ]);
     }
 }

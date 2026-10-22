@@ -222,3 +222,32 @@ function accountMailPayload(Barangay $company, array $overrides = []): array
         'contact_number' => '09171234567',
     ], $overrides);
 }
+
+it('stores a +63 Company Admin contact number as 09XXXXXXXXX and keeps the field optional', function () {
+    Mail::fake();
+    $company = accountMailCompany();
+
+    $this->actingAs(accountMailOwner())
+        ->post(route('superadmin.admins.store'), accountMailPayload($company, ['contact_number' => '+63 917 123 4567']))
+        ->assertRedirect(route('superadmin.management.admins'))
+        ->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'new-company-admin@example.test')->value('contact_number'))->toBe('09171234567');
+
+    $this->actingAs(accountMailOwner())
+        ->post(route('superadmin.admins.store'), accountMailPayload($company, [
+            'email' => 'no-phone-company-admin@example.test',
+            'contact_number' => '   ',
+        ]))
+        ->assertRedirect(route('superadmin.management.admins'))
+        ->assertSessionHasNoErrors();
+
+    expect(User::where('email', 'no-phone-company-admin@example.test')->value('contact_number'))->toBeNull();
+
+    $this->actingAs(accountMailOwner())
+        ->post(route('superadmin.admins.store'), accountMailPayload($company, [
+            'email' => 'bad-phone-company-admin@example.test',
+            'contact_number' => '+1 917 123 4567',
+        ]))
+        ->assertSessionHasErrors(['contact_number' => 'Contact number must start with 09 and be exactly 11 digits.']);
+});

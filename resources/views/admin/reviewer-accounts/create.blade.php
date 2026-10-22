@@ -68,7 +68,7 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="contact_number" class="form-label fw-semibold">Test contact number</label>
-                        <input id="contact_number" name="contact_number" class="form-control" value="{{ old('contact_number') }}" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="11" data-digits-only required>
+                        <input id="contact_number" name="contact_number" class="form-control" value="{{ old('contact_number') }}" inputmode="tel" pattern="09[0-9]{9}" minlength="11" maxlength="20" required>
                         <div class="form-text">Enter an 11-digit number beginning with 09.</div>
                     </div>
                     <div class="col-12 col-md-6">

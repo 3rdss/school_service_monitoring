@@ -352,3 +352,21 @@ function structuredStudentUpdatePayload(array $context, array $overrides = []): 
         'year_level' => $context['student']->year_level,
     ], $overrides);
 }
+
+it('stores common Philippine mobile formats as 09XXXXXXXXX and rejects non-mobile numbers', function () {
+    $barangay = structuredStudentBarangay();
+
+    $this->post(route('student.register.store'), structuredStudentRegistrationPayload($barangay, [
+        'contact_number' => '+63 917 123 4567',
+    ]))->assertRedirect(route('login'))->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'structured-student@example.test')->firstOrFail();
+    expect($user->contact_number)->toBe('09171234567')
+        ->and(Student::where('user_id', $user->id)->value('contact_number'))->toBe('09171234567');
+
+    $this->post(route('student.register.store'), structuredStudentRegistrationPayload($barangay, [
+        'email' => 'landline-student@example.test',
+        'student_id_number' => '201234568',
+        'contact_number' => '+63 45 123 4567',
+    ]))->assertSessionHasErrors(['contact_number' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.']);
+});

@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\NotificationEventService;
 use App\Support\PersonalName;
+use App\Support\PhilippineMobileNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -305,6 +306,7 @@ class ParentRegistrationController extends Controller
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
+            'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
         ]);
     }
 

@@ -10,6 +10,7 @@ use App\Models\PsgcPlace;
 use App\Models\User;
 use App\Support\CompanyGeographicAddress;
 use App\Support\PersonalName;
+use App\Support\PhilippineMobileNumber;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
@@ -599,13 +600,12 @@ class BarangayAdminManagementController extends Controller
 
     private function normalizeCompanyDetailsInput(Request $request): void
     {
-        $contactNumber = preg_replace('/\D+/', '', (string) $request->input('contact_number'));
         $request->merge([
             'owner_first_name' => PersonalName::normalizeInput($request->input('owner_first_name')),
             'owner_middle_name' => PersonalName::normalizeInput($request->input('owner_middle_name')),
             'owner_last_name' => PersonalName::normalizeInput($request->input('owner_last_name')),
             'owner_suffix' => PersonalName::normalizeInput($request->input('owner_suffix')),
-            'contact_number' => $contactNumber === '' ? null : $contactNumber,
+            'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
         ]);
     }
 
@@ -683,14 +683,13 @@ class BarangayAdminManagementController extends Controller
 
     private function normalizeAdminInput(Request $request): void
     {
-        $contactNumber = preg_replace('/\D+/', '', (string) $request->input('contact_number'));
         $request->merge([
             'first_name' => PersonalName::normalizeInput($request->input('first_name')),
             'middle_name' => PersonalName::normalizeInput($request->input('middle_name')),
             'last_name' => PersonalName::normalizeInput($request->input('last_name')),
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
-            'contact_number' => $contactNumber === '' ? null : $contactNumber,
+            'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
         ]);
     }
 

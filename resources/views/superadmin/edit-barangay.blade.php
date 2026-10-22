@@ -76,7 +76,7 @@
                                 @include('superadmin.partials.company-owner-fields', ['company' => $barangay])
 
                                 <div class="row g-3">
-                                    <div class="col-12 col-md-7"><label for="contact_number" class="form-label">Contact Number <span class="text-danger" aria-hidden="true">*</span></label><input type="text" name="contact_number" id="contact_number" value="{{ old('contact_number', $barangay->contact_number) }}" class="form-control @error('contact_number') is-invalid @enderror" placeholder="Example: 09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" autocomplete="tel" required>@error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Use an 11-digit Philippine mobile number beginning with 09.</div>@enderror</div>
+                                    <div class="col-12 col-md-7"><label for="contact_number" class="form-label">Contact Number <span class="text-danger" aria-hidden="true">*</span></label><input type="text" name="contact_number" id="contact_number" value="{{ old('contact_number', $barangay->contact_number) }}" class="form-control @error('contact_number') is-invalid @enderror" placeholder="Example: 09XXXXXXXXX" inputmode="tel" maxlength="20" pattern="09[0-9]{9}" autocomplete="tel" required>@error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Use an 11-digit Philippine mobile number beginning with 09.</div>@enderror</div>
                                 </div>
                             </section>
 

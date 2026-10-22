@@ -605,7 +605,7 @@
                                 <div class="row g-3">
                                     <div class="col-12 col-md-7">
                                         <label for="contact_number" class="form-label">Contact Number <span class="text-danger" aria-hidden="true">*</span></label>
-                                        <input type="text" name="contact_number" id="contact_number" class="form-control @error('contact_number') is-invalid @enderror" value="{{ old('contact_number') }}" placeholder="Example: 09XXXXXXXXX" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" autocomplete="tel" required>
+                                        <input type="text" name="contact_number" id="contact_number" class="form-control @error('contact_number') is-invalid @enderror" value="{{ old('contact_number') }}" placeholder="Example: 09XXXXXXXXX" inputmode="tel" maxlength="20" pattern="09[0-9]{9}" autocomplete="tel" required>
                                         @error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@else<div class="form-text">Use an 11-digit Philippine mobile number beginning with 09.</div>@enderror
                                     </div>
                                 </div>
@@ -710,8 +710,8 @@
                                     class="form-control @error('contact_number') is-invalid @enderror"
                                     value="{{ old('contact_number') }}"
                                     placeholder="Example: 09XXXXXXXXX"
-                                    inputmode="numeric"
-                                    maxlength="11"
+                                    inputmode="tel"
+                                    maxlength="20"
                                     pattern="09[0-9]{9}"
                                     autocomplete="tel"
                                 >
@@ -1260,19 +1260,6 @@
                     topTarget: '#ownerManagementTop',
                 });
             }
-
-            document.querySelectorAll('#contact_number, #admin_contact_number').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    this.value = this.value.replace(/\D/g, '').slice(0, 11);
-                });
-
-                input.addEventListener('paste', function (event) {
-                    event.preventDefault();
-
-                    const pastedText = (event.clipboardData || window.clipboardData).getData('text');
-                    this.value = pastedText.replace(/\D/g, '').slice(0, 11);
-                });
-            });
 
             document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
                 const input = document.getElementById(button.getAttribute('data-password-toggle'));

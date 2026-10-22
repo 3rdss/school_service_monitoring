@@ -350,3 +350,15 @@ function structuredParentUpdatePayload(array $context, array $overrides = []): a
         'relationship' => $context['parent']->relationship,
     ], $overrides);
 }
+
+it('stores a spaced Philippine mobile number as 09XXXXXXXXX for parent registration', function () {
+    $context = structuredParentStudentContext();
+
+    $this->post(route('parent.register.store'), structuredParentRegistrationPayload($context, [
+        'contact_number' => '0918 123 4567',
+    ]))->assertRedirect(route('login'))->assertSessionHasNoErrors();
+
+    $user = User::where('email', 'structured-parent@example.test')->firstOrFail();
+    expect($user->contact_number)->toBe('09181234567')
+        ->and(ParentModel::where('user_id', $user->id)->value('contact_number'))->toBe('09181234567');
+});

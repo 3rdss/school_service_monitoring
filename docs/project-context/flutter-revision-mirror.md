@@ -1,5 +1,11 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step B checkpoint - 2026-10-22 (Laravel implemented locally; no Flutter change required)
+
+- Laravel now accepts common Philippine mobile formats (`0917 123 4567`, `0917-123-4567`, `+63 917 123 4567`, `639171234567`) and stores `09XXXXXXXXX`. Email rules are unchanged.
+- No mobile API accepts a contact number (mobile responses only return the stored `09XXXXXXXXX` value), so no Flutter work is required. If a future Flutter form submits a contact number, Laravel remains the authoritative normalizer; the app may mirror the same display normalization.
+- Verification state: no Flutter file was changed or tested.
+
 ## Panel Steps A and A.1 checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
 
 - **Step A (expired Business Permit):** Laravel web Company Admin dashboard now shows a danger alert while the Company's recorded Business Permit expiry date is past. The mobile admin dashboard response gained two additive fields under `dashboard.barangay`: `business_permit_expiry_date` (`Y-m-d` or null) and `business_permit_expired` (bool). Existing keys are unchanged.

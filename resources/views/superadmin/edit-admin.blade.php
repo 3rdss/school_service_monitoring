@@ -54,7 +54,7 @@
 
                             <div class="col-12 col-md-5">
                                 <label for="contact_number" class="form-label">Contact Number</label>
-                                <input type="text" name="contact_number" id="contact_number" value="{{ old('contact_number', $admin->contact_number) }}" class="form-control @error('contact_number') is-invalid @enderror" inputmode="numeric" maxlength="11" placeholder="Example: 09XXXXXXXXX">@error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <input type="text" name="contact_number" id="contact_number" value="{{ old('contact_number', $admin->contact_number) }}" class="form-control @error('contact_number') is-invalid @enderror" inputmode="tel" maxlength="20" placeholder="Example: 09XXXXXXXXX">@error('contact_number')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
                             <div class="col-12">

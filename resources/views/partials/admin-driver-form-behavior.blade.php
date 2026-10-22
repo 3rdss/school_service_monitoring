@@ -1,19 +1,8 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const contactNumberInput = document.getElementById('contact_number');
         const licenseNumberInput = document.getElementById('license_number');
 
-        if (contactNumberInput) {
-            contactNumberInput.addEventListener('input', function () {
-                this.value = this.value.replace(/\D/g, '').slice(0, 11);
-            });
-            contactNumberInput.addEventListener('paste', function (event) {
-                event.preventDefault();
-                const pastedText = (event.clipboardData || window.clipboardData).getData('text');
-                this.value = pastedText.replace(/\D/g, '').slice(0, 11);
-            });
-        }
-
+        // Contact Number formatting is handled by partials.registration-client-validation.
         if (licenseNumberInput) {
             licenseNumberInput.addEventListener('input', function () {
                 this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);

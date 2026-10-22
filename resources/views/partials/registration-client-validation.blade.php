@@ -19,6 +19,30 @@
         var emailEditedAfterServerError = false;
         var passwordPolicyMessage = 'Use 12 or more characters with uppercase, lowercase, a number, and a symbol.';
         var passwordMatchMessage = 'Passwords do not match.';
+        var contactInputs = Array.from(form.querySelectorAll('input[name="contact_number"]'));
+
+        // Accept common PH formats (0917 123 4567, +63 917 123 4567) and show the stored 09XXXXXXXXX form.
+        // Laravel repeats this normalization with App\Support\PhilippineMobileNumber before validation.
+        function normalizeContactNumber(input) {
+            var allowed = input.value.replace(/[^\d+\s().\/-]/g, '');
+            var compact = allowed.trim().replace(/[\s().\/-]+/g, '');
+            var international = compact.match(/^\+?63(9\d{9})$/);
+            var normalized = international ? '0' + international[1] : compact;
+            var nextValue = /^09\d{9}$/.test(normalized) ? normalized : allowed;
+
+            if (nextValue !== input.value) {
+                input.value = nextValue;
+            }
+        }
+
+        contactInputs.forEach(function (input) {
+            input.addEventListener('input', function () {
+                normalizeContactNumber(input);
+            });
+            input.addEventListener('blur', function () {
+                normalizeContactNumber(input);
+            });
+        });
 
         passwordInput?.classList.add('password-validation-control');
         passwordConfirmationInput?.classList.add('password-validation-control');
@@ -192,6 +216,7 @@
         });
 
         form.addEventListener('submit', function (event) {
+            contactInputs.forEach(normalizeContactNumber);
             normalizeAndValidateEmail(true);
             validatePasswords(true);
 

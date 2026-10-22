@@ -112,7 +112,7 @@
 
                             <div class="mb-3">
                                 <label for="contact_number" class="form-label">Contact Number</label>
-                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number', $student->contact_number) }}" placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" maxlength="11" inputmode="numeric" required>
+                                <input type="text" name="contact_number" id="contact_number" class="form-control" value="{{ old('contact_number', $student->contact_number) }}" placeholder="09XXXXXXXXX" pattern="09[0-9]{9}" maxlength="20" inputmode="tel" required>
                                 <div class="form-text">Must start with 09 and be exactly 11 digits.</div>
                             </div>
 

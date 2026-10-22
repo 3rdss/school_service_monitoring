@@ -72,8 +72,8 @@
                             class="form-control @error('contact_number') is-invalid @enderror"
                             value="{{ old('contact_number') }}"
                             placeholder="Example: 09XXXXXXXXX"
-                            inputmode="numeric"
-                            maxlength="11"
+                            inputmode="tel"
+                            maxlength="20"
                             required
                         >
                         @error('contact_number')

@@ -409,3 +409,29 @@ function driverStructuredUpdatePayload(Driver $driver, array $overrides = []): a
         'is_active' => true,
     ], $overrides);
 }
+
+it('stores common Philippine mobile formats as 09XXXXXXXXX on Driver create and edit', function () {
+    $context = driverManagementContext();
+
+    $this->actingAs($context['admin'])
+        ->post(route('admin.drivers.store'), driverCreatePayload([
+            'email' => 'mobile-format.driver@example.test',
+            'contact_number' => '+63 917 123 4567',
+        ]))
+        ->assertRedirect(route('admin.drivers.index'))
+        ->assertSessionHasNoErrors();
+
+    $driver = Driver::where('email', 'mobile-format.driver@example.test')->firstOrFail();
+    expect($driver->contact_number)->toBe('09171234567')
+        ->and($driver->user->contact_number)->toBe('09171234567');
+
+    $this->actingAs($context['admin'])
+        ->put(route('admin.drivers.update', $driver), driverStructuredUpdatePayload($driver, [
+            'contact_number' => '0918-765-4321',
+        ]))
+        ->assertRedirect(route('admin.drivers.index'))
+        ->assertSessionHasNoErrors();
+
+    expect($driver->fresh()->contact_number)->toBe('09187654321')
+        ->and($driver->user->fresh()->contact_number)->toBe('09187654321');
+});
