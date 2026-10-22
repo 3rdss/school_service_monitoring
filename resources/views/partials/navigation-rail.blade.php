@@ -2,7 +2,8 @@
     Owner-requested UI enhancement (outside signed revisions A-G): a collapsed icon rail for each role's
     hamburger/offcanvas drawer on screens 768px and wider. The rail is built in the browser from the
     drawer passed as $menu, so its links, active state, badges and colors always match that drawer.
-    Phones keep the full-hide drawer. The drawer itself is unchanged and still opens from the hamburger.
+    Phones keep the full-hide drawer. The drawer itself is unchanged; from 768px its hamburger moves into
+    the rail's top slot and still opens it.
 --}}
 @php($roleNavRailId = 'roleNavRail'.\Illuminate\Support\Str::studly(ltrim($menu, '#')))
 <nav class="role-nav-rail" id="{{ $roleNavRailId }}" data-role-nav-rail data-menu="{{ $menu }}" aria-label="{{ $label ?? 'Quick navigation' }}" hidden></nav>
@@ -10,10 +11,13 @@
 <style>
     .role-nav-rail{display:none}
     @media(min-width:768px){
-        .role-nav-rail:not([hidden]){position:fixed;top:73px;bottom:0;left:0;z-index:1025;display:flex;flex-direction:column;align-items:center;width:72px;padding:.75rem 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12)}
+        .role-nav-rail:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:1031;display:flex;flex-direction:column;align-items:center;width:72px;padding:0 0 .75rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12)}
         body.has-role-nav-rail{padding-left:72px}
         .role-nav-rail-header{padding-left:calc(72px + 1rem)!important}
+        .role-nav-rail-toggle-source{display:none!important}
     }
+    .role-nav-rail-menu{position:sticky;top:0;z-index:1;display:flex;flex:0 0 73px;align-items:center;justify-content:center;width:100%;margin-bottom:.75rem;border-bottom:1px solid rgba(255,255,255,.12);background:inherit}
+    .role-nav-rail-menu svg{width:26px;height:26px}
     .role-nav-rail-group{display:flex;flex-direction:column;align-items:center;gap:.25rem;width:100%}
     .role-nav-rail-account{margin-top:auto;padding-top:.75rem}
     .role-nav-rail-divider{flex:0 0 1px;width:28px;margin:.35rem 0;background:rgba(255,255,255,.2)}
@@ -189,12 +193,41 @@
         }
 
         const menuStyle = window.getComputedStyle(menu);
+        const headerToggle = document.querySelector('[data-bs-target="' + rail.dataset.menu + '"]');
+
         rail.style.setProperty('--role-nav-rail-bg', menuStyle.backgroundImage !== 'none' ? menuStyle.backgroundImage : menuStyle.backgroundColor);
+
+        if (headerToggle) {
+            // The hamburger joins the rail as its top slot; the header copy is hidden from 768px only.
+            const menuSlot = document.createElement('div');
+            const menuButton = document.createElement('button');
+            const menuLabel = headerToggle.getAttribute('aria-label') || 'Open menu';
+
+            menuSlot.className = 'role-nav-rail-menu';
+            menuButton.type = 'button';
+            menuButton.className = 'role-nav-rail-link';
+            menuButton.dataset.bsToggle = 'offcanvas';
+            menuButton.dataset.bsTarget = rail.dataset.menu;
+            menuButton.dataset.railLabel = menuLabel;
+            menuButton.setAttribute('aria-controls', menu.id);
+            menuButton.setAttribute('aria-expanded', 'false');
+            menuButton.setAttribute('aria-label', menuLabel);
+            menuButton.innerHTML = headerToggle.querySelector('svg')?.outerHTML || '';
+            menu.addEventListener('shown.bs.offcanvas', () => menuButton.setAttribute('aria-expanded', 'true'));
+            menu.addEventListener('hidden.bs.offcanvas', () => menuButton.setAttribute('aria-expanded', 'false'));
+            menuSlot.appendChild(menuButton);
+            rail.append(menuSlot);
+            items.push(menuButton);
+            headerToggle.classList.add('role-nav-rail-toggle-source');
+            headerToggle.closest('header')?.classList.add('role-nav-rail-header');
+        }
+
         rail.append(mainGroup);
         if (accountGroup.children.length) rail.append(accountGroup);
         rail.hidden = false;
         document.body.classList.add('has-role-nav-rail');
-        document.querySelector('[data-bs-target="' + rail.dataset.menu + '"]')?.closest('header')?.classList.add('role-nav-rail-header');
+        // Tooltips sit above the drawer, so close them when it opens.
+        menu.addEventListener('show.bs.offcanvas', () => items.forEach((item) => window.bootstrap?.Tooltip?.getInstance(item)?.hide()));
 
         const enableTooltips = () => items.forEach((item) => {
             if (window.bootstrap?.Tooltip) {
