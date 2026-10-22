@@ -51,4 +51,9 @@ class Trip extends Model
     {
         return $this->hasMany(BoardingLog::class);
     }
+
+    public function overspeedEvents(): HasMany
+    {
+        return $this->hasMany(OverspeedEvent::class);
+    }
 }

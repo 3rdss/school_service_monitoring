@@ -10,6 +10,22 @@
 
     <section class="trip-history-panel card mb-4"><div class="card-body p-4">
         <div class="mb-3"><h2 class="h5 fw-bold mb-1">Filter Reports</h2><p class="small text-muted mb-0">Choose dates, Bus, Driver, or Trip period. A single date shows that day only. Trip reports include records linked to each Trip; older unlinked records cannot be assigned to a Trip reliably.</p></div>
+        @php
+            $keptFilters = array_filter([
+                'bus_id' => $filters['bus_id'],
+                'driver_id' => $filters['driver_id'],
+                'trip_direction' => $filters['trip_direction'] === 'both' ? null : $filters['trip_direction'],
+            ], fn ($value) => $value !== null);
+            $activeQuickRange = collect($quickRanges)->search(fn (array $range): bool => $filters['date_from'] === $range['date_from'] && $filters['date_to'] === $range['date_to']);
+            $allDates = $filters['date_from'] === null && $filters['date_to'] === null;
+        @endphp
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3" role="group" aria-label="Quick date ranges">
+            <span class="small fw-bold text-muted me-1">Quick range:</span>
+            @foreach($quickRanges as $rangeKey => $range)
+                <a href="{{ route('admin.trip-history.index', ['date_from' => $range['date_from'], 'date_to' => $range['date_to']] + $keptFilters) }}" class="btn btn-sm {{ $activeQuickRange === $rangeKey ? 'btn-success' : 'btn-outline-success' }}" data-quick-range="{{ $rangeKey }}" @if($activeQuickRange === $rangeKey) aria-current="true" @endif>{{ $range['label'] }}</a>
+            @endforeach
+            <a href="{{ route('admin.trip-history.index', $keptFilters) }}" class="btn btn-sm {{ $allDates ? 'btn-success' : 'btn-outline-success' }}" data-quick-range="all" @if($allDates) aria-current="true" @endif>All Dates</a>
+        </div>
         <form method="GET" action="{{ route('admin.trip-history.index') }}" class="trip-history-filter p-3">
             <div class="row g-3 align-items-end">
                 <div class="col-sm-6 col-lg"><label for="date_from" class="form-label">Date From</label><input type="date" name="date_from" id="date_from" class="form-control" value="{{ $filters['date_from'] }}"></div>
@@ -20,6 +36,37 @@
                 <div class="col-sm-6 col-lg-auto"><div class="d-grid d-sm-flex gap-2"><button type="submit" class="btn btn-success">Apply Filters</button><a href="{{ route('admin.trip-history.index') }}" class="btn btn-outline-secondary">Reset</a></div></div>
             </div>
         </form>
+    </div></section>
+
+    @php
+        $fromDate = $filters['date_from'] ?? $filters['date_to'];
+        $toDate = $filters['date_to'] ?? $filters['date_from'];
+        $periodLabel = match (true) {
+            $fromDate === null => 'All dates',
+            $fromDate === $toDate => \Illuminate\Support\Carbon::parse($fromDate)->format('F d, Y'),
+            default => \Illuminate\Support\Carbon::parse($fromDate)->format('M d, Y') . ' to ' . \Illuminate\Support\Carbon::parse($toDate)->format('M d, Y'),
+        };
+        $summaryCards = [
+            ['label' => 'Trips', 'value' => $periodSummary['trips']],
+            ['label' => 'Boardings', 'value' => $periodSummary['boardings']],
+            ['label' => 'Unique Students', 'value' => $periodSummary['unique_students']],
+            ['label' => 'Wait Requests', 'value' => $periodSummary['wait_requests']],
+        ];
+        $hasOverspeed = $periodSummary['overspeed_alerts'] > 0;
+    @endphp
+    <section class="trip-history-panel card mb-4" aria-labelledby="periodSummaryHeading" data-period-summary><div class="card-body p-4">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
+            <div><h2 class="h5 fw-bold mb-1" id="periodSummaryHeading">Period Summary</h2><p class="small text-muted mb-0">{{ $periodLabel }} · Totals for every matching Trip, not only this page.</p></div>
+            @if($hasOverspeed)
+                <a class="btn btn-outline-danger" href="{{ route('admin.overspeed.index', array_filter(['from_date' => $fromDate, 'to_date' => $toDate])) }}">View Overspeed Alerts</a>
+            @endif
+        </div>
+        <div class="row g-3">
+            @foreach($summaryCards as $card)
+                <div class="col-6 col-md-4 col-xl"><div class="border rounded-3 p-3 h-100 bg-white"><div class="trip-history-fact-label">{{ $card['label'] }}</div><div class="h3 fw-bold mb-0">{{ number_format($card['value']) }}</div></div></div>
+            @endforeach
+            <div class="col-6 col-md-4 col-xl"><div class="border rounded-3 p-3 h-100 {{ $hasOverspeed ? 'border-danger-subtle bg-danger-subtle text-danger' : 'bg-white' }}" data-overspeed-summary><div class="trip-history-fact-label {{ $hasOverspeed ? 'text-danger' : '' }}">Overspeed Alerts</div><div class="h3 fw-bold mb-0">{{ number_format($periodSummary['overspeed_alerts']) }}</div></div></div>
+        </div>
     </div></section>
 
     <section class="trip-history-panel card"><div class="card-body p-4">
@@ -40,6 +87,7 @@
                         $afternoonTrips = $dayTrips->where('trip_direction', 'return');
                         $morningBoardings = (int) $morningTrips->sum('boarding_logs_count');
                         $afternoonBoardings = (int) $afternoonTrips->sum('boarding_logs_count');
+                        $dayOverspeed = (int) $dayTrips->sum('overspeed_events_count');
                     @endphp
                     <article class="border rounded-3 p-3 p-lg-4 bg-white">
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
@@ -53,11 +101,36 @@
                             @if($filters['trip_direction']==='both' || $filters['trip_direction']==='return')
                             <span class="badge rounded-pill text-bg-light border text-primary px-3 py-2">Afternoon: {{ $afternoonTrips->count() }} {{ $afternoonTrips->count()===1?'Trip':'Trips' }} - {{ $afternoonBoardings }} {{ $afternoonBoardings===1?'boarding':'boardings' }}</span>
                             @endif
+                            @if($dayOverspeed > 0)
+                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">Overspeed: {{ $dayOverspeed }} {{ $dayOverspeed===1?'alert':'alerts' }}</span>
+                            @endif
                         </div>
                     </article>
                 @endforeach
             </div>
             <div class="mt-4">{{ $dailyDates->links() }}</div>
+        @endif
+    </div></section>
+
+    <section class="trip-history-panel card mt-4" aria-labelledby="boardingLogHeading" data-boarding-log><div class="card-body p-4">
+        <div class="mb-3"><h2 class="h5 fw-bold mb-1" id="boardingLogHeading">Boarding Log</h2><p class="small text-muted mb-0">{{ $boardingLogs->total() }} {{ $boardingLogs->total()===1?'boarding':'boardings' }} in the selected period, newest first. Open a daily report for Wait Requests and activity details.</p></div>
+        @if($boardingLogs->isEmpty())
+            <div class="trip-history-empty">No boardings found for the selected filters.</div>
+        @else
+            <div class="trip-history-table-wrap"><table class="trip-history-table table align-middle"><thead><tr><th>Student</th><th>Date</th><th>Time</th><th>Trip</th><th>Pickup Point</th><th>Bus</th></tr></thead><tbody>
+                @foreach($boardingLogs as $log)
+                    @php $isMorning = $log->trip?->trip_direction === 'outbound'; @endphp
+                    <tr>
+                        <td data-label="Student" class="fw-semibold">{{ $log->student?->full_name ?? 'Student unavailable' }}</td>
+                        <td data-label="Date">{{ $log->boarded_at?->format('M d, Y') ?? 'Not recorded' }}</td>
+                        <td data-label="Time">{{ $log->boarded_at?->format('g:i A') ?? 'Not recorded' }}</td>
+                        <td data-label="Trip">@if($log->trip)<span class="badge rounded-pill text-bg-light border {{ $isMorning ? 'text-success' : 'text-primary' }}">{{ $isMorning ? 'Morning' : 'Afternoon' }}</span>@else<span class="text-muted">Not recorded</span>@endif</td>
+                        <td data-label="Pickup Point">{{ $log->pickupPoint?->pickup_point_name ?? 'Not recorded' }}</td>
+                        <td data-label="Bus">{{ $log->bus?->bus_name ?? 'Not recorded' }}</td>
+                    </tr>
+                @endforeach
+            </tbody></table></div>
+            <div class="mt-3">{{ $boardingLogs->links() }}</div>
         @endif
     </div></section>
 </div>

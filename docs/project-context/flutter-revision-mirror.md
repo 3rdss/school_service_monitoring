@@ -1,5 +1,9 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step F checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
+
+- Company Admin web Trip History gained quick date ranges, a period summary, per-date overspeed badges, and a boarding log. No API or payload changed, so there is no Flutter work for this step.
+
 ## Panel Step E checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
 
 - Super Admin Company and Company Admin creation moved to dedicated web pages with sidebar sub-links. No API, payload, or mobile route changed, so there is no Flutter work for this step.

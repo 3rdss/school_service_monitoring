@@ -5,6 +5,7 @@ use App\Models\AuditLog;
 use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\OverspeedEvent;
 use App\Models\PickupPoint;
 use App\Models\RouteModel;
 use App\Models\Student;
@@ -406,5 +407,155 @@ function tripDailyReportStudent(array $context, string $name): Student
         'full_name' => $name,
         'status' => 'approved',
         'is_approved' => true,
+    ]);
+}
+
+it('shows a Company-scoped period summary for every matching Trip without opening a daily report', function () {
+    $context = tripDailyReportContext();
+    $morning = tripDailyReportTrip($context, 'outbound', '2026-09-29 07:00:00');
+    $afternoon = tripDailyReportTrip($context, 'return', '2026-09-29 15:00:00');
+    $outside = tripDailyReportTrip($context, 'outbound', '2026-10-05 07:00:00');
+    $ana = tripDailyReportStudent($context, 'Ana Summary');
+    $ben = tripDailyReportStudent($context, 'Ben Summary');
+
+    tripReportBoarding($context, $morning, $ana, '2026-09-29 07:10:00');
+    tripReportBoarding($context, $morning, $ben, '2026-09-29 07:12:00');
+    tripReportBoarding($context, $afternoon, $ana, '2026-09-29 15:10:00');
+    tripReportBoarding($context, $afternoon, $ben, '2026-09-29 15:11:00', 'cancelled');
+    tripReportBoarding($context, $outside, $ana, '2026-10-05 07:10:00');
+    tripReportWaitRequest($context, $morning, $ana, 'wait_request');
+    tripReportWaitRequest($context, $morning, $ben, 'im_here');
+    tripReportOverspeed($context, $morning);
+    tripReportOverspeed($context, $afternoon);
+    tripReportOverspeed($context, $outside);
+
+    // Records of another Company on the same dates must never be counted.
+    $other = ['company' => Barangay::create(['name' => 'Other Summary Company', 'is_active' => true])] + $context;
+    $otherTrip = tripDailyReportTrip($other, 'outbound', '2026-09-29 07:00:00');
+    tripReportBoarding($other, $otherTrip, tripDailyReportStudent($other, 'Other Company Student'), '2026-09-29 07:10:00');
+    tripReportOverspeed($other, $otherTrip);
+
+    $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-09-28', 'date_to' => '2026-09-30']))
+        ->assertOk()
+        ->assertViewHas('periodSummary', [
+            'trips' => 2,
+            'boardings' => 3,
+            'unique_students' => 2,
+            'wait_requests' => 1,
+            'overspeed_alerts' => 2,
+        ])
+        ->assertSee('Period Summary')
+        ->assertSee('Sep 28, 2026 to Sep 30, 2026')
+        ->assertSee('Overspeed: 2 alerts')
+        ->assertSee('View Overspeed Alerts')
+        ->assertSee(e(route('admin.overspeed.index', ['from_date' => '2026-09-28', 'to_date' => '2026-09-30'])), false)
+        ->assertDontSee('Other Company Student');
+
+    $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-09-28', 'date_to' => '2026-09-30', 'trip_direction' => 'return']))
+        ->assertViewHas('periodSummary', fn (array $summary): bool => $summary['trips'] === 1
+            && $summary['boardings'] === 1
+            && $summary['overspeed_alerts'] === 1
+            && $summary['wait_requests'] === 0);
+});
+
+it('lists every boarding in the period with student, date, time, Trip period, and pickup point', function () {
+    $context = tripDailyReportContext();
+    $morning = tripDailyReportTrip($context, 'outbound', '2026-09-29 07:00:00');
+    $afternoon = tripDailyReportTrip($context, 'return', '2026-09-29 15:00:00');
+    $student = tripDailyReportStudent($context, 'Carla Boarding');
+    tripReportBoarding($context, $morning, $student, '2026-09-29 07:15:00');
+    tripReportBoarding($context, $afternoon, $student, '2026-09-29 15:20:00');
+
+    $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-09-29']))
+        ->assertOk()
+        ->assertSee('Boarding Log')
+        ->assertSee('2 boardings in the selected period')
+        ->assertSeeInOrder(['Carla Boarding', 'Sep 29, 2026', '3:20 PM', 'Afternoon', 'Daily Report Pickup', 'Daily Report Bus', 'Carla Boarding', 'Sep 29, 2026', '7:15 AM', 'Morning', 'Daily Report Pickup'])
+        ->assertSee('data-label="Pickup Point"', false)
+        ->assertViewHas('boardingLogs', fn ($logs) => $logs->total() === 2 && $logs->getPageName() === 'boardings_page');
+
+    $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-10-01']))
+        ->assertOk()
+        ->assertSee('No boardings found for the selected filters.')
+        ->assertDontSee('View Overspeed Alerts');
+});
+
+it('offers Today, This Week, and This Month quick ranges that keep the other filters', function () {
+    $context = tripDailyReportContext();
+    $this->travelTo('2026-10-22 09:00:00');
+    tripDailyReportTrip($context, 'outbound', '2026-10-22 07:00:00');
+    tripDailyReportTrip($context, 'outbound', '2026-10-20 07:00:00');
+    tripDailyReportTrip($context, 'outbound', '2026-10-02 07:00:00');
+
+    $response = $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['bus_id' => $context['bus']->id]))
+        ->assertOk()
+        ->assertSee(e(route('admin.trip-history.index', ['date_from' => '2026-10-22', 'date_to' => '2026-10-22', 'bus_id' => $context['bus']->id])), false)
+        ->assertSee(e(route('admin.trip-history.index', ['date_from' => '2026-10-19', 'date_to' => '2026-10-25', 'bus_id' => $context['bus']->id])), false)
+        ->assertSee(e(route('admin.trip-history.index', ['date_from' => '2026-10-01', 'date_to' => '2026-10-31', 'bus_id' => $context['bus']->id])), false);
+    expect(substr_count($response->getContent(), 'aria-current="true"'))->toBe(1)
+        ->and($response->getContent())->toMatch('/data-quick-range="all"\s+aria-current="true"/');
+
+    $week = $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-10-19', 'date_to' => '2026-10-25']));
+    expect($week->getContent())->toMatch('/data-quick-range="this_week"\s+aria-current="true"/');
+    $week->assertViewHas('periodSummary', fn (array $summary): bool => $summary['trips'] === 2);
+
+    $today = $this->actingAs($context['admin'])
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-10-22', 'date_to' => '2026-10-22']));
+    expect($today->getContent())->toMatch('/data-quick-range="today"\s+aria-current="true"/');
+    $today->assertViewHas('periodSummary', fn (array $summary): bool => $summary['trips'] === 1);
+});
+
+function tripReportBoarding(array $context, Trip $trip, Student $student, string $boardedAt, string $status = 'boarded'): BoardingLog
+{
+    return BoardingLog::create([
+        'barangay_id' => $context['company']->id,
+        'student_id' => $student->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $trip->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'boarded_at' => $boardedAt,
+        'boarding_status' => $status,
+        'scan_source' => 'qr',
+    ]);
+}
+
+function tripReportWaitRequest(array $context, Trip $trip, Student $student, string $actionType): StudentWaitingState
+{
+    return StudentWaitingState::create([
+        'barangay_id' => $context['company']->id,
+        'student_id' => $student->id,
+        'bus_id' => $context['bus']->id,
+        'route_model_id' => $context['route']->id,
+        'pickup_point_id' => $context['pickupPoint']->id,
+        'trip_id' => $trip->id,
+        'driver_id' => $context['driver']->id,
+        'action_type' => $actionType,
+        'lifecycle_status' => 'expired',
+        'requested_at' => $trip->started_at,
+        'is_active' => false,
+    ]);
+}
+
+function tripReportOverspeed(array $context, Trip $trip): OverspeedEvent
+{
+    return OverspeedEvent::create([
+        'barangay_id' => $context['company']->id,
+        'driver_id' => $context['driver']->id,
+        'bus_id' => $context['bus']->id,
+        'trip_id' => $trip->id,
+        'route_model_id' => $context['route']->id,
+        'detected_speed_kmh' => 65,
+        'speed_limit_kmh' => 40,
+        'latitude' => 15.1000000,
+        'longitude' => 120.7000000,
+        'detected_at' => $trip->started_at,
     ]);
 }

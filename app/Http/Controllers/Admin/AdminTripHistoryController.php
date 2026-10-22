@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
+use App\Models\OverspeedEvent;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,9 +38,13 @@ class AdminTripHistoryController extends Controller
             ? collect()
             : $this->filteredTripsQuery((int) $user->barangay_id, $filters)
                 ->whereIn(\Illuminate\Support\Facades\DB::raw('DATE(started_at)'), $serviceDates)
-                ->withCount(['boardingLogs' => fn (Builder $query) => $query
-                    ->where('barangay_id', $user->barangay_id)
-                    ->where('boarding_status', 'boarded')])
+                ->withCount([
+                    'boardingLogs' => fn (Builder $query) => $query
+                        ->where('barangay_id', $user->barangay_id)
+                        ->where('boarding_status', 'boarded'),
+                    'overspeedEvents' => fn (Builder $query) => $query
+                        ->where('barangay_id', $user->barangay_id),
+                ])
                 ->orderBy('trip_direction')
                 ->orderBy('started_at')
                 ->orderBy('id')
@@ -52,7 +58,31 @@ class AdminTripHistoryController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        return view('admin.trip-history.index', compact('dailyDates', 'dailyTrips', 'buses', 'drivers', 'filters'));
+        $barangayId = (int) $user->barangay_id;
+        $periodSummary = $this->periodSummary($barangayId, $filters);
+        $boardingLogs = $this->boardingLogsQuery($barangayId, $filters)
+            ->with([
+                'student' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+                'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+                'bus' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+                'trip' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+            ])
+            ->orderByDesc('boarded_at')
+            ->orderByDesc('id')
+            ->paginate(15, ['*'], 'boardings_page')
+            ->withQueryString();
+        $quickRanges = $this->quickRanges();
+
+        return view('admin.trip-history.index', compact(
+            'dailyDates',
+            'dailyTrips',
+            'buses',
+            'drivers',
+            'filters',
+            'periodSummary',
+            'boardingLogs',
+            'quickRanges',
+        ));
     }
 
     public function daily(Request $request, string $date): View
@@ -225,6 +255,54 @@ class AdminTripHistoryController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Totals for every Trip matching the filters (not just the current page). Wait Requests use the
+     * same `wait_request` definition as Analytics; overspeed counts only events linked to these Trips.
+     *
+     * @return array{trips: int, boardings: int, unique_students: int, wait_requests: int, overspeed_alerts: int}
+     */
+    private function periodSummary(int $barangayId, array $filters): array
+    {
+        $tripIds = fn () => $this->filteredTripsQuery($barangayId, $filters)->select('id');
+
+        return [
+            'trips' => $this->filteredTripsQuery($barangayId, $filters)->count(),
+            'boardings' => $this->boardingLogsQuery($barangayId, $filters)->count(),
+            'unique_students' => $this->boardingLogsQuery($barangayId, $filters)->distinct()->count('student_id'),
+            'wait_requests' => StudentWaitingState::where('barangay_id', $barangayId)
+                ->where('action_type', 'wait_request')
+                ->whereIn('trip_id', $tripIds())
+                ->count(),
+            'overspeed_alerts' => OverspeedEvent::where('barangay_id', $barangayId)
+                ->whereIn('trip_id', $tripIds())
+                ->count(),
+        ];
+    }
+
+    private function boardingLogsQuery(int $barangayId, array $filters): Builder
+    {
+        return BoardingLog::query()
+            ->where('barangay_id', $barangayId)
+            ->where('boarding_status', 'boarded')
+            ->whereIn('trip_id', $this->filteredTripsQuery($barangayId, $filters)->select('id'));
+    }
+
+    /**
+     * Quick period presets expressed as the existing date filters, so links stay bookmarkable.
+     *
+     * @return array<string, array{label: string, date_from: string, date_to: string}>
+     */
+    private function quickRanges(): array
+    {
+        $today = now();
+
+        return [
+            'today' => ['label' => 'Today', 'date_from' => $today->toDateString(), 'date_to' => $today->toDateString()],
+            'this_week' => ['label' => 'This Week', 'date_from' => $today->copy()->startOfWeek()->toDateString(), 'date_to' => $today->copy()->endOfWeek()->toDateString()],
+            'this_month' => ['label' => 'This Month', 'date_from' => $today->copy()->startOfMonth()->toDateString(), 'date_to' => $today->copy()->endOfMonth()->toDateString()],
+        ];
     }
 
     private function loadReportDetails(Builder $query, int $barangayId): Builder
