@@ -38,6 +38,13 @@ class BarangayAdminManagementController extends Controller
         return view('superadmin.management', [
             'activePage' => 'companies',
             'barangays' => Barangay::orderBy('name')->get(),
+        ]);
+    }
+
+    public function createCompany(): View
+    {
+        return view('superadmin.management', [
+            'activePage' => 'company-create',
             'regions' => $this->regions(),
         ]);
     }
@@ -55,6 +62,13 @@ class BarangayAdminManagementController extends Controller
         return view('superadmin.management', [
             'activePage' => 'admins',
             'admins' => $admins,
+        ]);
+    }
+
+    public function createAdmin(): View
+    {
+        return view('superadmin.management', [
+            'activePage' => 'admin-create',
             'activeBarangays' => Barangay::where('is_active', true)->orderBy('name')->get(),
         ]);
     }

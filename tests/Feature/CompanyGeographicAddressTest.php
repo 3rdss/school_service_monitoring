@@ -33,7 +33,7 @@ beforeEach(function () {
 
 it('shows protected cascading Company address controls and filtered endpoints', function () {
     $owner = geoOwner();
-    $this->actingAs($owner)->get(route('superadmin.management.companies'))->assertOk()
+    $this->actingAs($owner)->get(route('superadmin.management.companies.create'))->assertOk()
         ->assertSee('Basic Company Information')->assertSee('company-form-shell', false)
         ->assertSee('psgc_region_code')->assertSee('Official Company Address')
         ->assertSee('City / Municipality')->assertSee('Company Location')
@@ -43,7 +43,7 @@ it('shows protected cascading Company address controls and filtered endpoints', 
         ->assertDontSee('official PSA PSGC records')
         ->assertSee('records.length === 0', false)
         ->assertSee('This Region has no Province step.', false);
-    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+    $this->actingAs($owner)->get(route('superadmin.management.companies.create'))
         ->assertSee('syncPermitIssuer', false)
         ->assertSee("permitIssuer.dataset.autoFilled = 'true'", false);
     $this->actingAs($owner)->getJson(route('superadmin.geography.provinces', ['region_code' => '0100000000']))

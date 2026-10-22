@@ -112,8 +112,14 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::get('/management/companies', [BarangayAdminManagementController::class, 'companies'])
             ->name('superadmin.management.companies');
 
+        Route::get('/management/companies/create', [BarangayAdminManagementController::class, 'createCompany'])
+            ->name('superadmin.management.companies.create');
+
         Route::get('/management/company-admins', [BarangayAdminManagementController::class, 'admins'])
             ->name('superadmin.management.admins');
+
+        Route::get('/management/company-admins/create', [BarangayAdminManagementController::class, 'createAdmin'])
+            ->name('superadmin.management.admins.create');
 
         Route::get('/management/archives', [BarangayAdminManagementController::class, 'archives'])
             ->name('superadmin.management.archives');

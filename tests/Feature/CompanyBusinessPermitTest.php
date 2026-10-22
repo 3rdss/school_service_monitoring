@@ -30,7 +30,7 @@ beforeEach(function (): void {
 
 it('marks core Business Permit fields as required on Company creation', function () {
     $this->actingAs(permitUser('super_admin'))
-        ->get(route('superadmin.management.companies'))
+        ->get(route('superadmin.management.companies.create'))
         ->assertOk()
         ->assertSee('data-registration-form', false)
         ->assertSee('id="business_permit_number"', false)
@@ -71,7 +71,7 @@ it('marks core Business Permit fields as required on Company creation', function
 
 it('renders a progressive Company final-review modal with filename-only permit disclosure', function () {
     $response = $this->actingAs(permitUser('super_admin'))
-        ->get(route('superadmin.management.companies'))
+        ->get(route('superadmin.management.companies.create'))
         ->assertOk()
         ->assertSee('id="companyCreateForm"', false)
         ->assertSee('action="'.route('superadmin.barangays.store').'"', false)
@@ -410,14 +410,17 @@ it('shows the expired-permit alert only to Company Admins of an expired Company'
 it('requires structured owner name and contact number and no longer accepts a Company code', function () {
     $owner = permitUser('super_admin');
 
-    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+    $this->actingAs($owner)->get(route('superadmin.management.companies.create'))
         ->assertOk()
         ->assertSee('Owner Information')
         ->assertSee('name="owner_first_name"', false)
         ->assertSee('name="owner_middle_name"', false)
         ->assertSee('name="owner_last_name"', false)
         ->assertSee('name="owner_suffix"', false)
-        ->assertDontSee('name="code"', false)
+        ->assertDontSee('name="code"', false);
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies'))
+        ->assertOk()
         ->assertSee('<th>Owner</th>', false)
         ->assertDontSee('<th>Code</th>', false);
 

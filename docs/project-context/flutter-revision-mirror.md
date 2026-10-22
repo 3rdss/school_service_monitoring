@@ -1,5 +1,9 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step E checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
+
+- Super Admin Company and Company Admin creation moved to dedicated web pages with sidebar sub-links. No API, payload, or mobile route changed, so there is no Flutter work for this step.
+
 ## Panel Step D checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
 
 - **Laravel status:** a Company Admin must confirm their email (signed 72-hour link) before logging in. Existing Company Admins were marked confirmed by a one-time migration. When the Super Admin changes a Company Admin's email, it must be confirmed again and that admin's mobile tokens are revoked.

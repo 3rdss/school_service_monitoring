@@ -181,6 +181,15 @@
             background: rgba(244, 197, 66, .18);
         }
 
+        /* Indented create destinations under their list link. */
+        .owner-menu-link.owner-menu-sublink {
+            min-height: 42px;
+            padding: .55rem 1rem .55rem 2rem;
+            color: rgba(255, 255, 255, .86);
+            font-size: .92rem;
+            font-weight: 600;
+        }
+
         .owner-menu-section-label {
             margin: .85rem 0 .35rem;
             color: rgba(255, 255, 255, .58);
@@ -489,7 +498,9 @@
             <nav class="d-grid gap-2" aria-label="Super admin navigation">
                 <div class="owner-menu-section-label">Management</div>
                 <a href="{{ route('superadmin.management.companies') }}" class="owner-menu-link {{ $activePage === 'companies' ? 'section-active' : '' }}">Companies</a>
+                <a href="{{ route('superadmin.management.companies.create') }}" class="owner-menu-link owner-menu-sublink {{ $activePage === 'company-create' ? 'section-active' : '' }}">Register Company</a>
                 <a href="{{ route('superadmin.management.admins') }}" class="owner-menu-link {{ $activePage === 'admins' ? 'section-active' : '' }}">Company Admins</a>
+                <a href="{{ route('superadmin.management.admins.create') }}" class="owner-menu-link owner-menu-sublink {{ $activePage === 'admin-create' ? 'section-active' : '' }}">Create Company Admin</a>
                 <a href="{{ route('superadmin.management.archives') }}" class="owner-menu-link {{ $activePage === 'archives' ? 'section-active' : '' }}">Archives</a>
                 <a href="{{ route('superadmin.management.maintenance') }}" class="owner-menu-link {{ $activePage === 'maintenance' ? 'section-active' : '' }}">Maintenance</a>
 
@@ -551,6 +562,8 @@
         @php
             $pageMeta = match ($activePage) {
                 'admins' => ['Company Admins', 'Create and maintain Company Administrator accounts.'],
+                'company-create' => ['Register Company', 'Add one transportation provider record.'],
+                'admin-create' => ['Create Company Admin', 'Create a Company Administrator account for an active Company.'],
                 'archives' => ['Archives', 'Restore archived Companies and Company Admins or permanently delete eligible records.'],
                 'maintenance' => ['Maintenance', 'Review safe notification-token and Route-path maintenance guidance.'],
                 default => ['Companies', 'Create and maintain transportation provider records.'],
@@ -574,16 +587,21 @@
             </div>
         </section>
 
-        @if (in_array($activePage, ['companies', 'admins'], true))
+        @if (in_array($activePage, ['company-create', 'admin-create'], true))
         <section id="createRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
-            <div class="mb-4">
-                <div class="owner-section-title mb-2">Create Records</div>
-                <h2 class="h4 fw-bold mb-1">{{ $activePage === 'companies' ? 'Create Company' : 'Create Company Admin' }}</h2>
-                <p class="text-muted mb-0">{{ $activePage === 'companies' ? 'Add one transportation provider record.' : 'Assign the new Administrator to an active Company.' }}</p>
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+                <div>
+                    <div class="owner-section-title mb-2">Create Records</div>
+                    <h2 class="h4 fw-bold mb-1">{{ $activePage === 'company-create' ? 'Create Company' : 'Create Company Admin' }}</h2>
+                    <p class="text-muted mb-0">{{ $activePage === 'company-create' ? 'Add one transportation provider record.' : 'Assign the new Administrator to an active Company.' }}</p>
+                </div>
+                <a href="{{ $activePage === 'company-create' ? route('superadmin.management.companies') : route('superadmin.management.admins') }}" class="btn btn-outline-secondary rounded-pill px-4 align-self-start align-self-md-end">
+                    {{ $activePage === 'company-create' ? 'Back to Companies' : 'Back to Company Admins' }}
+                </a>
             </div>
 
             <div class="row g-4">
-                @if ($activePage === 'companies')
+                @if ($activePage === 'company-create')
                 <div class="col-12" id="ownerBarangayManagement">
                     <div class="border rounded-4 p-3 p-md-4 h-100">
                         <form method="POST" action="{{ route('superadmin.barangays.store') }}" class="company-form-shell" id="companyCreateForm" data-company-create-form data-submit-guard="true" data-registration-form enctype="multipart/form-data" novalidate>
@@ -655,7 +673,7 @@
                 </div>
                 @endif
 
-                @if ($activePage === 'admins')
+                @if ($activePage === 'admin-create')
                 <div class="col-12" id="ownerBarangayAdminManagement">
                     <div class="border rounded-4 p-3 p-md-4 h-100">
                         <form method="POST" action="{{ route('superadmin.admins.store') }}" class="company-form-shell" id="companyAdminCreateForm" data-company-admin-create-form data-submit-guard="true" data-registration-form novalidate>
@@ -830,10 +848,15 @@
 
         @if (in_array($activePage, ['companies', 'admins'], true))
         <section id="activeRecords" class="owner-panel bg-white p-4 p-lg-5 mb-4">
-            <div class="mb-4">
-                <div class="owner-section-title mb-2">Active Records</div>
-                <h2 class="h4 fw-bold mb-1">{{ $activePage === 'companies' ? 'Companies' : 'Company Admins' }}</h2>
-                <p class="text-muted mb-0">Current {{ $activePage === 'companies' ? 'Company' : 'Company Administrator' }} records.</p>
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+                <div>
+                    <div class="owner-section-title mb-2">Active Records</div>
+                    <h2 class="h4 fw-bold mb-1">{{ $activePage === 'companies' ? 'Companies' : 'Company Admins' }}</h2>
+                    <p class="text-muted mb-0">Current {{ $activePage === 'companies' ? 'Company' : 'Company Administrator' }} records.</p>
+                </div>
+                <a href="{{ $activePage === 'companies' ? route('superadmin.management.companies.create') : route('superadmin.management.admins.create') }}" class="btn btn-success rounded-pill px-4 align-self-start align-self-md-end" data-create-record-link>
+                    {{ $activePage === 'companies' ? 'Register New Company' : 'Create Company Admin' }}
+                </a>
             </div>
 
             @if ($activePage === 'companies')

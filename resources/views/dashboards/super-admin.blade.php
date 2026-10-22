@@ -225,6 +225,15 @@
             background: rgba(244, 197, 66, .18);
         }
 
+        /* Indented create destinations under their list link. */
+        .owner-menu-link.owner-menu-sublink {
+            min-height: 42px;
+            padding: .55rem 1rem .55rem 2rem;
+            color: rgba(255, 255, 255, .86);
+            font-size: .92rem;
+            font-weight: 600;
+        }
+
         .owner-menu-section-label {
             margin: .85rem 0 .35rem;
             color: rgba(255, 255, 255, .58);
@@ -669,7 +678,9 @@
 
                 <div class="owner-menu-section-label">Modules</div>
                 <a href="{{ route('superadmin.management.companies') }}" class="owner-menu-link">Companies</a>
+                <a href="{{ route('superadmin.management.companies.create') }}" class="owner-menu-link owner-menu-sublink">Register Company</a>
                 <a href="{{ route('superadmin.management.admins') }}" class="owner-menu-link">Company Admins</a>
+                <a href="{{ route('superadmin.management.admins.create') }}" class="owner-menu-link owner-menu-sublink">Create Company Admin</a>
                 <a href="{{ route('superadmin.management.archives') }}" class="owner-menu-link">Archives</a>
                 <a href="{{ route('superadmin.management.maintenance') }}" class="owner-menu-link">Maintenance</a>
                 <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link">

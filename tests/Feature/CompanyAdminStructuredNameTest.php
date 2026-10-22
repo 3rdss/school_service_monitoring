@@ -53,11 +53,11 @@ it('shows responsive name fields and explicit duplicate email validation', funct
         'barangay_id' => $company->id,
     ]);
 
-    $this->actingAs($owner)->get(route('superadmin.management.admins'))->assertOk()
+    $this->actingAs($owner)->get(route('superadmin.management.admins.create'))->assertOk()
         ->assertSee('Personal Information')
         ->assertSee('Contact and Company Assignment')
         ->assertSee('Account and Security')
-        ->assertSee('owner-table', false)
+        ->assertDontSee('List of Company Admins')
         ->assertSee(route('superadmin.management.companies'), false)
         ->assertSee(route('superadmin.management.archives'), false)
         ->assertSee('class="col-12" id="ownerBarangayAdminManagement"', false)
@@ -134,19 +134,37 @@ it('separates Super Admin management into focused authorized destinations', func
     $this->actingAs($owner)->get(route('superadmin.management'))
         ->assertRedirect(route('superadmin.management.companies'));
 
+    // List pages show only records plus a link to their dedicated create page.
     $this->actingAs($owner)->get(route('superadmin.management.companies'))
         ->assertOk()
-        ->assertSee('Create Company')
         ->assertSee('Focused Company')
-        ->assertDontSee('Create Company Admin')
+        ->assertSee('Register New Company')
+        ->assertSee('href="'.route('superadmin.management.companies.create').'"', false)
+        ->assertDontSee('id="companyCreateForm"', false)
+        ->assertDontSee('id="companyAdminCreateForm"', false)
         ->assertDontSee('FCM Token Maintenance');
+
+    $this->actingAs($owner)->get(route('superadmin.management.companies.create'))
+        ->assertOk()
+        ->assertSee('id="companyCreateForm"', false)
+        ->assertSee('Back to Companies')
+        ->assertDontSee('id="companyAdminCreateForm"', false)
+        ->assertDontSee('Focused Company');
 
     $this->actingAs($owner)->get(route('superadmin.management.admins'))
         ->assertOk()
-        ->assertSee('Create Company Admin')
         ->assertSee('Focused Administrator')
+        ->assertSee('href="'.route('superadmin.management.admins.create').'"', false)
+        ->assertDontSee('id="companyAdminCreateForm"', false)
         ->assertDontSee('Archived Companies')
         ->assertDontSee('Route Path Maintenance');
+
+    $this->actingAs($owner)->get(route('superadmin.management.admins.create'))
+        ->assertOk()
+        ->assertSee('id="companyAdminCreateForm"', false)
+        ->assertSee('Back to Company Admins')
+        ->assertDontSee('id="companyCreateForm"', false)
+        ->assertDontSee('Focused Administrator');
 
     $company->delete();
     $admin->delete();
@@ -157,7 +175,7 @@ it('separates Super Admin management into focused authorized destinations', func
         ->assertSee('Archived Company Admins')
         ->assertSee('owner-empty-state', false)
         ->assertSee('Permanently Delete')
-        ->assertDontSee('Create Company Admin');
+        ->assertDontSee('id="companyAdminCreateForm"', false);
 
     $this->actingAs($owner)->get(route('superadmin.management.maintenance'))
         ->assertOk()
@@ -174,6 +192,8 @@ it('separates Super Admin management into focused authorized destinations', func
     ]);
 
     $this->actingAs($regularAdmin)->get(route('superadmin.management.companies'))->assertForbidden();
+    $this->actingAs($regularAdmin)->get(route('superadmin.management.companies.create'))->assertForbidden();
+    $this->actingAs($regularAdmin)->get(route('superadmin.management.admins.create'))->assertForbidden();
 });
 
 it('renders a progressive Company Admin final-review modal without exposing password values', function () {
@@ -181,7 +201,7 @@ it('renders a progressive Company Admin final-review modal without exposing pass
     $owner = companyAdminOwner();
 
     $response = $this->actingAs($owner)
-        ->get(route('superadmin.management.admins'))
+        ->get(route('superadmin.management.admins.create'))
         ->assertOk()
         ->assertSee('id="companyAdminCreateForm"', false)
         ->assertSee('action="'.route('superadmin.admins.store').'"', false)

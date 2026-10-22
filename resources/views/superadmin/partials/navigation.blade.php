@@ -21,6 +21,7 @@
     .owner-menu-link:active,.owner-menu-button:active { transform:translateX(.2rem) scale(.98); }
     .owner-menu-link.active { color:#fff; background:rgba(244,197,66,.16); }
     .owner-menu-link.active::before { position:absolute; inset:.7rem auto .7rem .35rem; width:3px; border-radius:999px; background:var(--owner-gold); content:""; }
+    .owner-menu-link.owner-menu-sublink { min-height:42px; padding:.55rem 1rem .55rem 2rem; color:rgba(255,255,255,.86); font-size:.92rem; }
     .owner-menu-section-label { margin:.85rem 0 .35rem; color:rgba(255,255,255,.58); font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
     .owner-mobile-actions { display:flex; align-items:center; gap:.5rem; }
     @media(prefers-reduced-motion:reduce){.owner-mobile-menu-toggle,.owner-mobile-notification,.owner-mobile-avatar,.owner-menu-link,.owner-menu-button{transition:none!important}}
@@ -51,7 +52,9 @@
             <a href="{{ route('superadmin.dashboard') }}" class="owner-menu-link {{ request()->routeIs('superadmin.dashboard') ? 'active' : '' }}">Overview</a>
             <div class="owner-menu-section-label">Management</div>
             <a href="{{ route('superadmin.management.companies') }}" class="owner-menu-link {{ ($active ?? '') === 'companies' ? 'active' : '' }}">Companies</a>
+            <a href="{{ route('superadmin.management.companies.create') }}" class="owner-menu-link owner-menu-sublink">Register Company</a>
             <a href="{{ route('superadmin.management.admins') }}" class="owner-menu-link {{ ($active ?? '') === 'admins' ? 'active' : '' }}">Company Admins</a>
+            <a href="{{ route('superadmin.management.admins.create') }}" class="owner-menu-link owner-menu-sublink">Create Company Admin</a>
             <a href="{{ route('superadmin.management.archives') }}" class="owner-menu-link {{ request()->routeIs('superadmin.management.archives') ? 'active' : '' }}">Archives</a>
             <a href="{{ route('superadmin.management.maintenance') }}" class="owner-menu-link {{ request()->routeIs('superadmin.management.maintenance') ? 'active' : '' }}">Maintenance</a>
             <a href="{{ route('superadmin.contact-requests.index') }}" class="owner-menu-link {{ request()->routeIs('superadmin.contact-requests.index') ? 'active' : '' }}">Contact Requests</a>

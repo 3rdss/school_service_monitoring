@@ -102,10 +102,15 @@ it('lets an authorized super admin classify and see a test barangay', function (
     $this->actingAs($superAdmin)
         ->get(route('superadmin.management.companies'))
         ->assertOk()
-        ->assertSee('Reviewer Test Company')
         ->assertDontSee('Reviewer Test Barangay')
         ->assertSee('Google Play Review')
         ->assertSee('TEST');
+
+    $this->actingAs($superAdmin)
+        ->get(route('superadmin.management.companies.create'))
+        ->assertOk()
+        ->assertSee('Reviewer Test Company')
+        ->assertDontSee('Reviewer Test Barangay');
 
     $this->actingAs($superAdmin)
         ->get(route('superadmin.barangays.edit', $barangay))
