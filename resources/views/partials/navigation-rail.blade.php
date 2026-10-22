@@ -1,50 +1,69 @@
 {{--
-    Owner-requested UI enhancement (outside signed revisions A-G): a collapsed icon rail for each role's
+    Owner-requested UI enhancement (outside signed revisions A-G): a collapsible icon rail for each role's
     hamburger/offcanvas drawer on screens 768px and wider. The rail is built in the browser from the
     drawer passed as $menu, so its links, active state, badges and colors always match that drawer.
-    Phones keep the full-hide drawer. The drawer itself is unchanged; from 768px its hamburger moves into
-    the rail's top slot and still opens it.
+    From 768px the hamburger sits in the rail and expands the same rail in place (labels and section
+    titles slide in beside the icons) instead of opening the drawer. Phones keep the full-hide drawer.
 --}}
 @php($roleNavRailId = 'roleNavRail'.\Illuminate\Support\Str::studly(ltrim($menu, '#')))
 <nav class="role-nav-rail" id="{{ $roleNavRailId }}" data-role-nav-rail data-menu="{{ $menu }}" aria-label="{{ $label ?? 'Quick navigation' }}" hidden></nav>
 @once
 <style>
-    .role-nav-rail{display:none}
+    .role-nav-rail,.role-nav-rail-backdrop{display:none}
     @media(min-width:768px){
-        .role-nav-rail:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:1031;display:flex;flex-direction:column;align-items:center;width:72px;overflow:hidden;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12)}
+        .role-nav-rail:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:1032;display:flex;flex-direction:column;width:72px;overflow:hidden;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12);transition:width .24s ease,box-shadow .24s ease}
+        .role-nav-rail.is-expanded{width:300px;box-shadow:.75rem 0 2.5rem rgba(15,23,42,.35)}
+        .role-nav-rail-backdrop{position:fixed;inset:0;z-index:1031;display:block;background:rgba(15,23,42,.45);opacity:0;visibility:hidden;transition:opacity .24s ease,visibility .24s}
+        .role-nav-rail-backdrop.show{opacity:1;visibility:visible}
         body.has-role-nav-rail{padding-left:72px}
         .role-nav-rail-header{padding-left:calc(72px + 1rem)!important}
         .role-nav-rail-toggle-source{display:none!important}
     }
-    .role-nav-rail-menu{display:flex;flex:0 0 73px;align-items:center;justify-content:center;width:100%;border-bottom:1px solid rgba(255,255,255,.12)}
+    .role-nav-rail-menu{display:flex;flex:0 0 73px;align-items:center;width:100%;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.12)}
     .role-nav-rail-menu svg{width:26px;height:26px}
+    .role-nav-rail-brand{min-width:0;margin-left:.85rem;line-height:1.2;white-space:nowrap}
+    .role-nav-rail-brand-title{font-size:.95rem;font-weight:800}
+    .role-nav-rail-brand-subtitle{color:rgba(255,255,255,.7);font-size:.75rem}
     /* Scrolls without a visible scrollbar; JS fades the top/bottom edge only when more items are hidden there. */
-    .role-nav-rail-scroll{--role-nav-rail-fade-top:0px;--role-nav-rail-fade-bottom:0px;position:relative;display:flex;flex:1 1 auto;flex-direction:column;align-items:center;width:100%;min-height:0;padding:.75rem 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%)}
-    .role-nav-rail-scroll::-webkit-scrollbar{display:none}
-    .role-nav-rail-group{display:flex;flex-direction:column;align-items:center;gap:.3rem;width:100%}
-    .role-nav-rail-account{margin-top:auto;padding-top:.6rem}
-    .role-nav-rail-account::before,.role-nav-rail-divider{flex:0 0 1px;width:24px;margin:.3rem 0;background:rgba(255,255,255,.16);content:""}
-    .role-nav-rail-link{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:0;border-radius:.9rem;color:rgba(255,255,255,.78);background:transparent;text-decoration:none;transition:background-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}
-    .role-nav-rail-link svg{transition:transform .18s ease}
+    .role-nav-rail-scroll{--role-nav-rail-fade-top:0px;--role-nav-rail-fade-bottom:0px;position:relative;display:flex;flex:1 1 auto;flex-direction:column;width:100%;min-height:0;padding:.25rem 0 .75rem;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%)}
+    .role-nav-rail-scroll::-webkit-scrollbar,.role-nav-rail-drawer .offcanvas-body::-webkit-scrollbar{display:none}
+    .role-nav-rail-drawer .offcanvas-body{scrollbar-width:none}
+    .role-nav-rail-group{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;width:100%;padding:0 14px}
+    .role-nav-rail-account{margin-top:auto;padding-top:.4rem}
+    /* Sections keep one height in both states so icons never move: a short line when collapsed, the title when expanded. */
+    .role-nav-rail-section{position:relative;display:flex;flex:0 0 26px;align-items:center;width:100%}
+    .role-nav-rail-section::before{position:absolute;left:10px;width:24px;height:1px;background:rgba(255,255,255,.16);content:"";transition:opacity .16s ease}
+    .role-nav-rail-group:not(.role-nav-rail-account)>.role-nav-rail-section:first-child::before,.role-nav-rail.is-expanded .role-nav-rail-section::before{opacity:0}
+    .role-nav-rail-section-text{padding-left:2px;color:rgba(255,255,255,.58);font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+    .role-nav-rail-label,.role-nav-rail-brand,.role-nav-rail-section-text{opacity:0;visibility:hidden;transition:opacity .14s ease,visibility .14s}
+    .role-nav-rail.is-expanded .role-nav-rail-label,.role-nav-rail.is-expanded .role-nav-rail-brand,.role-nav-rail.is-expanded .role-nav-rail-section-text{opacity:1;visibility:visible;transition-delay:.08s}
+    .role-nav-rail-link{position:relative;display:flex;align-items:center;width:44px;height:44px;flex:0 0 44px;padding:0 12px;border:0;border-radius:.9rem;color:rgba(255,255,255,.78);background:transparent;font-size:.92rem;font-weight:600;text-align:left;text-decoration:none;transition:width .24s ease,background-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}
+    .role-nav-rail-link svg{flex:0 0 auto;transition:transform .18s ease}
+    /* Long labels wrap to at most two lines inside the same 44px row, so rows never change height. */
+    .role-nav-rail-label{display:-webkit-box;min-width:0;max-width:0;overflow:hidden;line-height:1.15;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .role-nav-rail.is-expanded .role-nav-rail-scroll .role-nav-rail-link{width:100%}
+    .role-nav-rail.is-expanded .role-nav-rail-label{flex:1 1 auto;max-width:none;margin-left:.85rem}
     .role-nav-rail-link::before{position:absolute;top:10px;bottom:10px;left:-10px;width:3px;border-radius:999px;background:#f4c542;content:"";opacity:0;transform:scaleY(0);transition:opacity .2s ease,transform .2s ease}
     .role-nav-rail-link:hover,.role-nav-rail-link:focus-visible{color:#fff;background:rgba(255,255,255,.12)}
     .role-nav-rail-link:hover svg,.role-nav-rail-link:focus-visible svg{transform:translateY(-1px) scale(1.08)}
     .role-nav-rail-link:hover::before,.role-nav-rail-link:focus-visible::before{opacity:.55;transform:scaleY(.5)}
     .role-nav-rail-link:focus-visible{outline:3px solid rgba(255,255,255,.9);outline-offset:2px}
-    .role-nav-rail-link:active{transform:scale(.92);background:rgba(255,255,255,.2)}
+    .role-nav-rail-link:active{transform:scale(.96);background:rgba(255,255,255,.2)}
     .role-nav-rail-link:disabled{opacity:.6}
     .role-nav-rail-link.active{color:#f4c542;background:linear-gradient(135deg,rgba(244,197,66,.3),rgba(244,197,66,.12));box-shadow:inset 0 0 0 1px rgba(244,197,66,.45),0 .35rem .9rem rgba(244,197,66,.16)}
+    .role-nav-rail-link.active .role-nav-rail-label{color:#fff}
     .role-nav-rail-link.active::before{opacity:1;transform:scaleY(1)}
     .role-nav-rail-menu .role-nav-rail-link::before,.role-nav-rail-logout::before{display:none}
     .role-nav-rail-logout:hover,.role-nav-rail-logout:focus-visible{color:#ffd5d9;background:rgba(220,53,69,.32)}
-    .role-nav-rail-badge{position:absolute;top:1px;right:-3px;min-width:18px;padding:.18rem .3rem;font-size:.62rem;line-height:1;box-shadow:0 0 0 2px rgba(0,0,0,.28)}
+    .role-nav-rail-badge{position:absolute;top:1px;left:29px;min-width:18px;padding:.18rem .3rem;font-size:.62rem;line-height:1;box-shadow:0 0 0 2px rgba(0,0,0,.28)}
+    .role-nav-rail.is-expanded .role-nav-rail-badge{position:static;margin-left:auto;box-shadow:none}
     .role-nav-rail-badge.is-zero{display:none!important}
     .role-nav-rail-tooltip{--bs-tooltip-bg:#fff;--bs-tooltip-color:#17211b;--bs-tooltip-opacity:1;--bs-tooltip-font-size:.8rem;--bs-tooltip-padding-x:.7rem;--bs-tooltip-padding-y:.38rem;--bs-tooltip-border-radius:.65rem;pointer-events:none}
     .role-nav-rail-tooltip .tooltip-inner{font-weight:700;box-shadow:0 .5rem 1.25rem rgba(15,23,42,.22)}
     .role-nav-rail-tooltip.show .tooltip-inner{animation:role-nav-rail-tooltip-in .16s ease-out}
     @keyframes role-nav-rail-tooltip-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
-    @media(prefers-reduced-motion:reduce){.role-nav-rail-link,.role-nav-rail-link svg,.role-nav-rail-link::before{transition:none}.role-nav-rail-link:active,.role-nav-rail-link:hover svg,.role-nav-rail-link:focus-visible svg{transform:none}.role-nav-rail-tooltip.show .tooltip-inner{animation:none}}
-    @media print{.role-nav-rail{display:none!important}body.has-role-nav-rail{padding-left:0}}
+    @media(prefers-reduced-motion:reduce){.role-nav-rail,.role-nav-rail-backdrop,.role-nav-rail-link,.role-nav-rail-link svg,.role-nav-rail-link::before,.role-nav-rail-label,.role-nav-rail-brand,.role-nav-rail-section-text,.role-nav-rail-section::before{transition:none!important}.role-nav-rail-link:active,.role-nav-rail-link:hover svg,.role-nav-rail-link:focus-visible svg{transform:none}.role-nav-rail-tooltip.show .tooltip-inner{animation:none}}
+    @media print{.role-nav-rail,.role-nav-rail-backdrop{display:none!important}body.has-role-nav-rail{padding-left:0}}
 </style>
 <script>
     window.buildRoleNavigationRail = function buildRoleNavigationRail(rail) {
@@ -119,6 +138,7 @@
             'non-qr fallback': 'card-checklist', 'boarding history': 'card-list', 'my qr': 'qr-code',
         };
         const items = [];
+        let menuButton = null;
         const labelOf = (element) => {
             const copy = element.cloneNode(true);
             copy.querySelectorAll('.badge').forEach((badge) => badge.remove());
@@ -126,10 +146,15 @@
         };
         const createItem = (tagName, label, source) => {
             const item = document.createElement(tagName);
+            const text = document.createElement('span');
             item.className = 'role-nav-rail-link';
             item.dataset.railLabel = label;
             item.setAttribute('aria-label', label);
             item.innerHTML = '<svg width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + (icons[labelIcons[label.toLowerCase()]] || icons.grid) + '</svg>';
+            text.className = 'role-nav-rail-label';
+            text.setAttribute('aria-hidden', 'true');
+            text.textContent = label;
+            item.appendChild(text);
             // Keep the drawer's responsive visibility, e.g. "Schedules & Announcements" only from 992px.
             source.classList.forEach((className) => { if (/^d-(?:[a-z]{2}-)?(?:none|flex|block)$/.test(className)) item.classList.add(className); });
             items.push(item);
@@ -144,14 +169,17 @@
 
         Array.from(nav.children).forEach((node) => {
             if (node.tagName !== 'A') {
-                if (labelOf(node).toLowerCase() === 'account') {
-                    group = accountGroup;
-                } else if (group.children.length) {
-                    const divider = document.createElement('div');
-                    divider.className = 'role-nav-rail-divider';
-                    divider.setAttribute('aria-hidden', 'true');
-                    group.appendChild(divider);
-                }
+                const sectionTitle = labelOf(node);
+                const section = document.createElement('div');
+                const sectionText = document.createElement('span');
+
+                if (sectionTitle.toLowerCase() === 'account') group = accountGroup;
+                section.className = 'role-nav-rail-section';
+                section.setAttribute('aria-hidden', 'true');
+                sectionText.className = 'role-nav-rail-section-text';
+                sectionText.textContent = sectionTitle;
+                section.appendChild(sectionText);
+                group.appendChild(section);
                 return;
             }
 
@@ -181,13 +209,13 @@
                 new MutationObserver(syncBadge).observe(railBadge, { childList: true, characterData: true, subtree: true });
             }
 
-            if (item.getAttribute('href').startsWith('#')) {
+            item.addEventListener('click', (event) => {
+                setExpanded(false);
+                if (!item.getAttribute('href').startsWith('#')) return;
                 // Reuse the drawer link's own same-page scrolling and header offset.
-                item.addEventListener('click', (event) => {
-                    event.preventDefault();
-                    node.click();
-                });
-            }
+                event.preventDefault();
+                node.click();
+            });
 
             group.appendChild(item);
         });
@@ -214,26 +242,34 @@
         const headerToggle = document.querySelector('[data-bs-target="' + rail.dataset.menu + '"]');
 
         rail.style.setProperty('--role-nav-rail-bg', menuStyle.backgroundImage !== 'none' ? menuStyle.backgroundImage : menuStyle.backgroundColor);
+        menu.classList.add('role-nav-rail-drawer');
 
         if (headerToggle) {
-            // The hamburger joins the rail as its top slot; the header copy is hidden from 768px only.
+            // The hamburger joins the rail as its top slot and expands the rail; the header copy is hidden from 768px only.
             const menuSlot = document.createElement('div');
-            const menuButton = document.createElement('button');
+            const brand = document.createElement('div');
+            const brandTitle = document.createElement('div');
+            const brandSubtitle = document.createElement('div');
             const menuLabel = headerToggle.getAttribute('aria-label') || 'Open menu';
 
+            menuButton = document.createElement('button');
             menuSlot.className = 'role-nav-rail-menu';
             menuButton.type = 'button';
             menuButton.className = 'role-nav-rail-link';
-            menuButton.dataset.bsToggle = 'offcanvas';
-            menuButton.dataset.bsTarget = rail.dataset.menu;
             menuButton.dataset.railLabel = menuLabel;
-            menuButton.setAttribute('aria-controls', menu.id);
+            menuButton.setAttribute('aria-controls', rail.id);
             menuButton.setAttribute('aria-expanded', 'false');
             menuButton.setAttribute('aria-label', menuLabel);
             menuButton.innerHTML = headerToggle.querySelector('svg')?.outerHTML || '';
-            menu.addEventListener('shown.bs.offcanvas', () => menuButton.setAttribute('aria-expanded', 'true'));
-            menu.addEventListener('hidden.bs.offcanvas', () => menuButton.setAttribute('aria-expanded', 'false'));
-            menuSlot.appendChild(menuButton);
+            menuButton.addEventListener('click', () => setExpanded(!rail.classList.contains('is-expanded')));
+            brand.className = 'role-nav-rail-brand';
+            brand.setAttribute('aria-hidden', 'true');
+            brandTitle.className = 'role-nav-rail-brand-title';
+            brandTitle.textContent = document.getElementById(menu.getAttribute('aria-labelledby') || '')?.textContent.trim() || 'School Service Monitoring';
+            brandSubtitle.className = 'role-nav-rail-brand-subtitle';
+            brandSubtitle.textContent = (rail.getAttribute('aria-label') || '').replace(/ quick navigation$/i, '');
+            brand.append(brandTitle, brandSubtitle);
+            menuSlot.append(menuButton, brand);
             rail.append(menuSlot);
             items.push(menuButton);
             headerToggle.classList.add('role-nav-rail-toggle-source');
@@ -241,18 +277,44 @@
         }
 
         const scrollArea = document.createElement('div');
+        const backdrop = document.createElement('div');
         const updateFades = () => {
             const hiddenBelow = scrollArea.scrollHeight - scrollArea.clientHeight - scrollArea.scrollTop;
             scrollArea.style.setProperty('--role-nav-rail-fade-top', scrollArea.scrollTop > 2 ? '28px' : '0px');
             scrollArea.style.setProperty('--role-nav-rail-fade-bottom', hiddenBelow > 2 ? '28px' : '0px');
+        };
+        // Expanded is an overlay over the dimmed page, not a layout change, so nothing needs to be remembered.
+        const setExpanded = (expanded) => {
+            if (rail.classList.contains('is-expanded') === expanded) return;
+            rail.classList.toggle('is-expanded', expanded);
+            backdrop.classList.toggle('show', expanded);
+            menuButton?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            // Labels are visible while expanded, so the icon tooltips step aside.
+            items.forEach((item) => {
+                const tooltip = window.bootstrap?.Tooltip?.getInstance(item);
+                if (!tooltip) return;
+                tooltip.hide();
+                if (expanded) tooltip.disable();
+                else tooltip.enable();
+            });
+            window.setTimeout(updateFades, 260);
         };
 
         scrollArea.className = 'role-nav-rail-scroll';
         scrollArea.append(mainGroup);
         if (accountGroup.children.length) scrollArea.append(accountGroup);
         rail.append(scrollArea);
+        backdrop.className = 'role-nav-rail-backdrop';
+        backdrop.addEventListener('click', () => setExpanded(false));
+        rail.after(backdrop);
         rail.hidden = false;
         document.body.classList.add('has-role-nav-rail');
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || !rail.classList.contains('is-expanded')) return;
+            setExpanded(false);
+            menuButton?.focus();
+        });
+        window.matchMedia('(max-width: 767.98px)').addEventListener('change', (event) => { if (event.matches) setExpanded(false); });
 
         // Start with the current page's item in view when the rail is taller than the screen.
         const activeItem = scrollArea.querySelector('.role-nav-rail-link.active');
@@ -262,12 +324,13 @@
         updateFades();
         scrollArea.addEventListener('scroll', updateFades, { passive: true });
         window.addEventListener('resize', updateFades);
-        // Tooltips sit above the drawer, so close them when it opens.
+        // Tooltips sit above the phone drawer, so close them when it opens.
         menu.addEventListener('show.bs.offcanvas', () => items.forEach((item) => window.bootstrap?.Tooltip?.getInstance(item)?.hide()));
 
         const enableTooltips = () => items.forEach((item) => {
             if (window.bootstrap?.Tooltip) {
-                window.bootstrap.Tooltip.getOrCreateInstance(item, { title: item.dataset.railLabel, placement: 'right', trigger: 'hover focus', container: 'body', offset: [0, 10], customClass: 'role-nav-rail-tooltip' });
+                const tooltip = window.bootstrap.Tooltip.getOrCreateInstance(item, { title: item.dataset.railLabel, placement: 'right', trigger: 'hover focus', container: 'body', offset: [0, 10], customClass: 'role-nav-rail-tooltip' });
+                if (rail.classList.contains('is-expanded')) tooltip.disable();
             } else {
                 item.title = item.dataset.railLabel;
             }
