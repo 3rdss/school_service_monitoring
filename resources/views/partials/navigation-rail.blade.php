@@ -11,26 +11,39 @@
 <style>
     .role-nav-rail{display:none}
     @media(min-width:768px){
-        .role-nav-rail:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:1031;display:flex;flex-direction:column;align-items:center;width:72px;padding:0 0 .75rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12)}
+        .role-nav-rail:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:1031;display:flex;flex-direction:column;align-items:center;width:72px;overflow:hidden;color:#fff;background:var(--role-nav-rail-bg,linear-gradient(180deg,#14532d,#0f3f23));box-shadow:.5rem 0 1.25rem rgba(15,23,42,.12)}
         body.has-role-nav-rail{padding-left:72px}
         .role-nav-rail-header{padding-left:calc(72px + 1rem)!important}
         .role-nav-rail-toggle-source{display:none!important}
     }
-    .role-nav-rail-menu{position:sticky;top:0;z-index:1;display:flex;flex:0 0 73px;align-items:center;justify-content:center;width:100%;margin-bottom:.75rem;border-bottom:1px solid rgba(255,255,255,.12);background:inherit}
+    .role-nav-rail-menu{display:flex;flex:0 0 73px;align-items:center;justify-content:center;width:100%;border-bottom:1px solid rgba(255,255,255,.12)}
     .role-nav-rail-menu svg{width:26px;height:26px}
-    .role-nav-rail-group{display:flex;flex-direction:column;align-items:center;gap:.25rem;width:100%}
-    .role-nav-rail-account{margin-top:auto;padding-top:.75rem}
-    .role-nav-rail-divider{flex:0 0 1px;width:28px;margin:.35rem 0;background:rgba(255,255,255,.2)}
-    .role-nav-rail-link{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:0;border-radius:.85rem;color:rgba(255,255,255,.88);background:transparent;text-decoration:none;transition:background-color .14s ease,color .14s ease,transform .14s ease}
-    .role-nav-rail-link:hover,.role-nav-rail-link:focus-visible{color:#fff;background:rgba(255,255,255,.14)}
+    /* Scrolls without a visible scrollbar; JS fades the top/bottom edge only when more items are hidden there. */
+    .role-nav-rail-scroll{--role-nav-rail-fade-top:0px;--role-nav-rail-fade-bottom:0px;position:relative;display:flex;flex:1 1 auto;flex-direction:column;align-items:center;width:100%;min-height:0;padding:.75rem 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--role-nav-rail-fade-top),#000 calc(100% - var(--role-nav-rail-fade-bottom)),transparent 100%)}
+    .role-nav-rail-scroll::-webkit-scrollbar{display:none}
+    .role-nav-rail-group{display:flex;flex-direction:column;align-items:center;gap:.3rem;width:100%}
+    .role-nav-rail-account{margin-top:auto;padding-top:.6rem}
+    .role-nav-rail-account::before,.role-nav-rail-divider{flex:0 0 1px;width:24px;margin:.3rem 0;background:rgba(255,255,255,.16);content:""}
+    .role-nav-rail-link{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:0;border-radius:.9rem;color:rgba(255,255,255,.78);background:transparent;text-decoration:none;transition:background-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}
+    .role-nav-rail-link svg{transition:transform .18s ease}
+    .role-nav-rail-link::before{position:absolute;top:10px;bottom:10px;left:-10px;width:3px;border-radius:999px;background:#f4c542;content:"";opacity:0;transform:scaleY(0);transition:opacity .2s ease,transform .2s ease}
+    .role-nav-rail-link:hover,.role-nav-rail-link:focus-visible{color:#fff;background:rgba(255,255,255,.12)}
+    .role-nav-rail-link:hover svg,.role-nav-rail-link:focus-visible svg{transform:translateY(-1px) scale(1.08)}
+    .role-nav-rail-link:hover::before,.role-nav-rail-link:focus-visible::before{opacity:.55;transform:scaleY(.5)}
     .role-nav-rail-link:focus-visible{outline:3px solid rgba(255,255,255,.9);outline-offset:2px}
-    .role-nav-rail-link:active{transform:scale(.94);background:rgba(255,255,255,.2)}
+    .role-nav-rail-link:active{transform:scale(.92);background:rgba(255,255,255,.2)}
     .role-nav-rail-link:disabled{opacity:.6}
-    .role-nav-rail-link.active{color:#f4c542;background:rgba(244,197,66,.18);box-shadow:inset 0 0 0 1px rgba(244,197,66,.35)}
-    .role-nav-rail-link.active::before{position:absolute;top:10px;bottom:10px;left:-10px;width:3px;border-radius:999px;background:#f4c542;content:""}
-    .role-nav-rail-badge{position:absolute;top:1px;right:-2px;min-width:18px;padding:.18rem .3rem;font-size:.62rem;line-height:1}
-    .role-nav-rail-tooltip{pointer-events:none}
-    @media(prefers-reduced-motion:reduce){.role-nav-rail-link{transition:none}.role-nav-rail-link:active{transform:none}}
+    .role-nav-rail-link.active{color:#f4c542;background:linear-gradient(135deg,rgba(244,197,66,.3),rgba(244,197,66,.12));box-shadow:inset 0 0 0 1px rgba(244,197,66,.45),0 .35rem .9rem rgba(244,197,66,.16)}
+    .role-nav-rail-link.active::before{opacity:1;transform:scaleY(1)}
+    .role-nav-rail-menu .role-nav-rail-link::before,.role-nav-rail-logout::before{display:none}
+    .role-nav-rail-logout:hover,.role-nav-rail-logout:focus-visible{color:#ffd5d9;background:rgba(220,53,69,.32)}
+    .role-nav-rail-badge{position:absolute;top:1px;right:-3px;min-width:18px;padding:.18rem .3rem;font-size:.62rem;line-height:1;box-shadow:0 0 0 2px rgba(0,0,0,.28)}
+    .role-nav-rail-badge.is-zero{display:none!important}
+    .role-nav-rail-tooltip{--bs-tooltip-bg:#fff;--bs-tooltip-color:#17211b;--bs-tooltip-opacity:1;--bs-tooltip-font-size:.8rem;--bs-tooltip-padding-x:.7rem;--bs-tooltip-padding-y:.38rem;--bs-tooltip-border-radius:.65rem;pointer-events:none}
+    .role-nav-rail-tooltip .tooltip-inner{font-weight:700;box-shadow:0 .5rem 1.25rem rgba(15,23,42,.22)}
+    .role-nav-rail-tooltip.show .tooltip-inner{animation:role-nav-rail-tooltip-in .16s ease-out}
+    @keyframes role-nav-rail-tooltip-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+    @media(prefers-reduced-motion:reduce){.role-nav-rail-link,.role-nav-rail-link svg,.role-nav-rail-link::before{transition:none}.role-nav-rail-link:active,.role-nav-rail-link:hover svg,.role-nav-rail-link:focus-visible svg{transform:none}.role-nav-rail-tooltip.show .tooltip-inner{animation:none}}
     @media print{.role-nav-rail{display:none!important}body.has-role-nav-rail{padding-left:0}}
 </style>
 <script>
@@ -162,6 +175,10 @@
                 railBadge.classList.add('role-nav-rail-badge');
                 railBadge.setAttribute('aria-hidden', 'true');
                 item.appendChild(railBadge);
+                // A "0" counter is noise on a small icon; the drawer keeps showing it.
+                const syncBadge = () => railBadge.classList.toggle('is-zero', railBadge.textContent.trim() === '0');
+                syncBadge();
+                new MutationObserver(syncBadge).observe(railBadge, { childList: true, characterData: true, subtree: true });
             }
 
             if (item.getAttribute('href').startsWith('#')) {
@@ -182,6 +199,7 @@
             const logoutButton = createItem('button', submitter ? labelOf(submitter) : 'Log Out', logoutForm);
 
             logoutButton.type = 'button';
+            logoutButton.classList.add('role-nav-rail-logout');
             logoutButton.addEventListener('click', () => {
                 logoutButton.disabled = true;
                 window.setTimeout(() => { logoutButton.disabled = false; }, 5000);
@@ -222,16 +240,34 @@
             headerToggle.closest('header')?.classList.add('role-nav-rail-header');
         }
 
-        rail.append(mainGroup);
-        if (accountGroup.children.length) rail.append(accountGroup);
+        const scrollArea = document.createElement('div');
+        const updateFades = () => {
+            const hiddenBelow = scrollArea.scrollHeight - scrollArea.clientHeight - scrollArea.scrollTop;
+            scrollArea.style.setProperty('--role-nav-rail-fade-top', scrollArea.scrollTop > 2 ? '28px' : '0px');
+            scrollArea.style.setProperty('--role-nav-rail-fade-bottom', hiddenBelow > 2 ? '28px' : '0px');
+        };
+
+        scrollArea.className = 'role-nav-rail-scroll';
+        scrollArea.append(mainGroup);
+        if (accountGroup.children.length) scrollArea.append(accountGroup);
+        rail.append(scrollArea);
         rail.hidden = false;
         document.body.classList.add('has-role-nav-rail');
+
+        // Start with the current page's item in view when the rail is taller than the screen.
+        const activeItem = scrollArea.querySelector('.role-nav-rail-link.active');
+        if (activeItem && activeItem.offsetTop + activeItem.offsetHeight > scrollArea.clientHeight) {
+            scrollArea.scrollTop = activeItem.offsetTop - (scrollArea.clientHeight - activeItem.offsetHeight) / 2;
+        }
+        updateFades();
+        scrollArea.addEventListener('scroll', updateFades, { passive: true });
+        window.addEventListener('resize', updateFades);
         // Tooltips sit above the drawer, so close them when it opens.
         menu.addEventListener('show.bs.offcanvas', () => items.forEach((item) => window.bootstrap?.Tooltip?.getInstance(item)?.hide()));
 
         const enableTooltips = () => items.forEach((item) => {
             if (window.bootstrap?.Tooltip) {
-                window.bootstrap.Tooltip.getOrCreateInstance(item, { title: item.dataset.railLabel, placement: 'right', trigger: 'hover focus', container: 'body', customClass: 'role-nav-rail-tooltip' });
+                window.bootstrap.Tooltip.getOrCreateInstance(item, { title: item.dataset.railLabel, placement: 'right', trigger: 'hover focus', container: 'body', offset: [0, 10], customClass: 'role-nav-rail-tooltip' });
             } else {
                 item.title = item.dataset.railLabel;
             }
