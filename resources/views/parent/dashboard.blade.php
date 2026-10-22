@@ -581,6 +581,7 @@
         </div>
     </div>
 </div>
+@include('partials.navigation-rail', ['menu' => '#parentDashboardMobileMenu', 'label' => 'Parent quick navigation'])
 
 <div class="parent-dashboard py-5" id="parentDashboardTop">
     <div class="container parent-shell">

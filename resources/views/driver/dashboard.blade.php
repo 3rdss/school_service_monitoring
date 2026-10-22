@@ -1021,6 +1021,7 @@ body > main.py-4 {
             </div>
         </div>
     </div>
+    @include('partials.navigation-rail', ['menu' => '#driverMobileSidebar', 'label' => 'Driver quick navigation'])
 
     <main class="driver-dashboard-main">
     <!-- Sticky Notification Banner -->

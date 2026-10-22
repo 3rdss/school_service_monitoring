@@ -40,3 +40,4 @@
     </div>
 </div>
 <script>document.addEventListener('DOMContentLoaded',function(){const menu=document.getElementById('driverRoleMenu');if(menu&&window.registerDashboardMobileMenuNavigation){window.registerDashboardMobileMenuNavigation({menuSelector:'#driverRoleMenu',linkSelector:'.driver-role-link[href^="#"]',headerSelector:'.driver-role-header',topTarget:'#driverOverview'});}});</script>
+@include('partials.navigation-rail', ['menu' => '#driverRoleMenu', 'label' => 'Driver quick navigation'])

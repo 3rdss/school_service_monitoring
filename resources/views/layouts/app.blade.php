@@ -524,6 +524,7 @@
                 </div>
             </div>
         </div>
+        @include('partials.navigation-rail', ['menu' => '#adminMobileMenu', 'label' => 'Company Admin quick navigation'])
     @endif
 
     <main class="py-4">

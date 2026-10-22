@@ -132,3 +132,5 @@
         }
     });
 </script>
+
+@include('partials.navigation-rail', ['menu' => '#studentDashboardMobileMenu', 'label' => 'Student quick navigation'])

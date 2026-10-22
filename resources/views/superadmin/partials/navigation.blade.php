@@ -67,3 +67,5 @@
         <div class="mt-auto pt-4"><hr class="border-light opacity-25"><form method="POST" action="{{ route('logout') }}" class="mb-0" data-submit-guard="true">@csrf<button type="submit" class="owner-menu-button" data-submitting-text="Logging out...">Log Out</button></form></div>
     </div>
 </div>
+
+@include('partials.navigation-rail', ['menu' => '#ownerEditMenu', 'label' => 'Super Admin quick navigation'])

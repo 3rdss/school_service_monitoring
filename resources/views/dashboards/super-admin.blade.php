@@ -707,6 +707,7 @@
             </div>
         </div>
     </div>
+    @include('partials.navigation-rail', ['menu' => '#ownerMobileMenu', 'label' => 'Super Admin quick navigation'])
 
     <div class="container py-5" id="ownerDashboardTop">
         <div class="row justify-content-center">

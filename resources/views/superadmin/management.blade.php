@@ -525,6 +525,7 @@
             </div>
         </div>
     </div>
+    @include('partials.navigation-rail', ['menu' => '#ownerManagementMobileMenu', 'label' => 'Super Admin quick navigation'])
 
     <main class="container py-5" id="ownerManagementTop">
         @if (session('success'))
