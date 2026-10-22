@@ -183,11 +183,15 @@ it('normalizes Reviewer names and returns field-specific validation errors', fun
 function reviewerProvisioningAdmin(bool $isTest, string $slug): User
 {
     $barangay = Barangay::create(['name' => ucwords(str_replace('-', ' ', $slug)).' Barangay', 'is_active' => true, 'is_test' => $isTest]);
-    return User::create([
+    // An existing Company Admin with a confirmed email (Step D blocks unconfirmed admins).
+    $admin = User::create([
         'name' => 'Admin '.$slug, 'email' => $slug.'@example.test', 'password' => 'Reviewer1234!', 'role' => 'admin',
         'barangay_id' => $barangay->id, 'approval_status' => 'approved', 'is_approved' => true, 'is_active' => true,
         'privacy_terms_accepted_at' => now(), 'privacy_terms_version' => config('privacy.terms_version'),
     ]);
+    $admin->forceFill(['email_verified_at' => now()])->save();
+
+    return $admin;
 }
 
 function reviewerProvisioningStudent(User $admin, string $studentId): Student

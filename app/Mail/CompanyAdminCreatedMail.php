@@ -16,6 +16,7 @@ class CompanyAdminCreatedMail extends Mailable
         public readonly string $recipientName,
         public readonly string $companyName,
         public readonly string $signInUrl,
+        public readonly ?string $verificationUrl = null,
     ) {}
 
     public function envelope(): Envelope

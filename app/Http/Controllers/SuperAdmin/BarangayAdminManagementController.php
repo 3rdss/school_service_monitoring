@@ -4,10 +4,12 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\CompanyAdminCreatedMail;
+use App\Mail\CompanyAdminVerificationMail;
 use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\PsgcPlace;
 use App\Models\User;
+use App\Support\CompanyAdminEmailVerification;
 use App\Support\CompanyGeographicAddress;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
@@ -368,6 +370,7 @@ class BarangayAdminManagementController extends Controller
                 recipientName: $admin->display_name,
                 companyName: $barangay->name,
                 signInUrl: route('login'),
+                verificationUrl: CompanyAdminEmailVerification::url($admin),
             ));
         } catch (Throwable $exception) {
             Log::warning('Company Admin account-created email could not be sent after account creation.', [
@@ -378,12 +381,12 @@ class BarangayAdminManagementController extends Controller
 
             return redirect()
                 ->route('superadmin.management.admins')
-                ->with('warning', 'Company Admin created successfully, but the account-created notification email could not be delivered. Please notify the administrator directly.');
+                ->with('warning', 'Company Admin created successfully, but the confirmation email could not be delivered. The admin cannot log in until the email is confirmed; use Resend confirmation once email delivery works.');
         }
 
         return redirect()
             ->route('superadmin.management.admins')
-            ->with('success', 'Company Admin created successfully and the account-created notification email was sent.');
+            ->with('success', 'Company Admin created successfully. A confirmation email was sent; the admin must click Confirm Email before the first login.');
     }
 
     public function editAdmin(User $admin): View
@@ -420,7 +423,10 @@ class BarangayAdminManagementController extends Controller
                 ->with('error', 'Cannot assign an admin to an inactive Company.');
         }
 
-        $admin->update([
+        // Case-only differences (older mixed-case records) are the same mailbox.
+        $emailChanged = $validated['email'] !== mb_strtolower((string) $admin->email);
+
+        $admin->fill([
             'name' => $personalName->normal(),
             'first_name' => $personalName->firstName,
             'middle_name' => $personalName->middleName,
@@ -432,13 +438,67 @@ class BarangayAdminManagementController extends Controller
             'is_active' => $validated['is_active'],
         ]);
 
-        if (!$validated['is_active']) {
+        // A new address must be confirmed again before the next login.
+        if ($emailChanged) {
+            $admin->email_verified_at = null;
+        }
+
+        $admin->save();
+
+        if (!$validated['is_active'] || $emailChanged) {
             $admin->tokens()->delete();
+        }
+
+        if ($emailChanged) {
+            return $this->sendAdminVerificationMail($admin)
+                ? redirect()->route('superadmin.management.admins')
+                    ->with('success', 'Company Admin updated successfully. A confirmation email was sent to the new address; the admin must confirm it before logging in again.')
+                : redirect()->route('superadmin.management.admins')
+                    ->with('warning', 'Company Admin updated successfully, but the confirmation email could not be delivered to the new address. Use Resend confirmation once email delivery works.');
         }
 
         return redirect()
             ->route('superadmin.management.admins')
             ->with('success', 'Company Admin updated successfully.');
+    }
+
+    public function resendAdminVerification(User $admin): RedirectResponse
+    {
+        abort_unless($admin->role === 'admin', 404);
+
+        if ($admin->hasVerifiedEmail()) {
+            return redirect()
+                ->route('superadmin.management.admins')
+                ->with('success', 'This Company Admin has already confirmed their email address.');
+        }
+
+        return $this->sendAdminVerificationMail($admin)
+            ? redirect()->route('superadmin.management.admins')
+                ->with('success', 'A new confirmation email was sent to ' . $admin->email . '.')
+            : redirect()->route('superadmin.management.admins')
+                ->with('warning', 'The confirmation email could not be delivered. Please check the mail settings and try again.');
+    }
+
+    private function sendAdminVerificationMail(User $admin): bool
+    {
+        try {
+            Mail::to($admin->email)->send(new CompanyAdminVerificationMail(
+                recipientName: $admin->display_name,
+                companyName: $admin->barangay?->name ?? 'your Company',
+                verificationUrl: CompanyAdminEmailVerification::url($admin),
+                signInUrl: route('login'),
+            ));
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::warning('Company Admin confirmation email could not be sent.', [
+                'company_admin_id' => $admin->id,
+                'company_id' => $admin->barangay_id,
+                'exception_class' => $exception::class,
+            ]);
+
+            return false;
+        }
     }
 
     public function destroyAdmin(User $admin): RedirectResponse

@@ -318,11 +318,14 @@
                                         name="email"
                                         type="email"
                                         class="form-control {{ $errors->updateProfileInformation->has('email') ? 'is-invalid' : '' }}"
-                                        value="{{ old('email', $user->email) }}"
+                                        value="{{ $user->role === 'admin' ? $user->email : old('email', $user->email) }}"
                                         autocomplete="email"
                                         required
-                                        aria-describedby="profile_email_error"
+                                        @if ($user->role === 'admin') readonly aria-describedby="profile_email_admin_note" @else aria-describedby="profile_email_error" @endif
                                     >
+                                    @if ($user->role === 'admin')
+                                        <div id="profile_email_admin_note" class="form-text">To change your email address, ask the Super Admin. A new confirmation email will be sent to the new address.</div>
+                                    @endif
                                     @if ($errors->updateProfileInformation->has('email'))
                                         <div id="profile_email_error" class="invalid-feedback">
                                             {{ $errors->updateProfileInformation->first('email') }}

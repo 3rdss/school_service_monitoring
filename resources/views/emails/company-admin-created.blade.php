@@ -10,7 +10,16 @@
     A Company Admin account for <strong>{{ $companyName }}</strong> was created for you in
     School Service Monitoring.
 </p>
-<p>You may use the normal Log In page to access your account.</p>
+
+@if ($verificationUrl)
+    <p>Before your first login, please confirm that this email address belongs to you.</p>
+
+    @include('emails.partials.confirm-email-action', ['verificationUrl' => $verificationUrl])
+
+    <p>After confirming, you may use the normal Log In page to access your account.</p>
+@else
+    <p>You may use the normal Log In page to access your account.</p>
+@endif
 
 @include('emails.partials.sign-in-action', ['signInUrl' => $signInUrl])
 

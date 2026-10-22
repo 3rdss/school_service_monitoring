@@ -173,6 +173,10 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::put('/admins/{admin}', [BarangayAdminManagementController::class, 'updateAdmin'])
             ->name('superadmin.admins.update');
 
+        Route::post('/admins/{admin}/resend-confirmation', [BarangayAdminManagementController::class, 'resendAdminVerification'])
+            ->middleware('throttle:6,1')
+            ->name('superadmin.admins.resend-verification');
+
         Route::delete('/admins/{admin}', [BarangayAdminManagementController::class, 'destroyAdmin'])
             ->name('superadmin.admins.destroy');
 

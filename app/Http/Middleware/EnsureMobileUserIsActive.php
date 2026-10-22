@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Driver;
 use App\Models\Trip;
+use App\Support\CompanyAdminEmailVerification;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +18,12 @@ class EnsureMobileUserIsActive
         if ($user && !$user->is_active && !$this->inactiveDriverCanFinishActiveTrip($user)) {
             return response()->json([
                 'message' => 'This account is inactive. Please contact your administrator.',
+            ], 403);
+        }
+
+        if (CompanyAdminEmailVerification::blocks($user)) {
+            return response()->json([
+                'message' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE,
             ], 403);
         }
 

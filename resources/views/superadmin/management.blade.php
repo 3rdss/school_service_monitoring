@@ -966,12 +966,22 @@
                                         @else
                                             <span class="badge bg-secondary">Inactive</span>
                                         @endif
+                                        @unless ($admin->hasVerifiedEmail())
+                                            <span class="badge bg-warning text-dark" data-admin-email-unconfirmed>Email not confirmed</span>
+                                        @endunless
                                     </td>
                                     <td class="owner-table-actions">
                                         <div class="d-flex flex-wrap align-items-center gap-2">
                                             <a href="{{ route('superadmin.admins.edit', $admin->id) }}" class="btn btn-warning btn-sm">
                                                 Edit
                                             </a>
+
+                                            @unless ($admin->hasVerifiedEmail())
+                                                <form method="POST" action="{{ route('superadmin.admins.resend-verification', $admin->id) }}" data-submit-guard="true">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" data-submitting-text="Sending...">Resend confirmation</button>
+                                                </form>
+                                            @endunless
 
                                             <form method="POST" action="{{ route('superadmin.admins.destroy', $admin->id) }}" data-submit-guard="true">
                                                 @csrf

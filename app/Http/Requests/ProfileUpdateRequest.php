@@ -22,7 +22,10 @@ class ProfileUpdateRequest extends FormRequest
             'middle_name' => PersonalName::normalizeInput($this->input('middle_name')),
             'last_name' => PersonalName::normalizeInput($this->input('last_name')),
             'suffix' => PersonalName::normalizeInput($this->input('suffix')),
-            'email' => mb_strtolower(trim((string) $this->input('email'))),
+            // Only the Super Admin may change a Company Admin's email, so it must be re-confirmed.
+            'email' => $this->user()?->role === 'admin'
+                ? $this->user()->email
+                : mb_strtolower(trim((string) $this->input('email'))),
         ]);
     }
 

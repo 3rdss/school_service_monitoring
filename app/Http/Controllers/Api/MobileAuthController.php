@@ -8,6 +8,7 @@ use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\Trip;
 use App\Models\User;
+use App\Support\CompanyAdminEmailVerification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -38,6 +39,12 @@ class MobileAuthController extends Controller
         if (!$user->is_active && !$this->inactiveDriverCanFinishActiveTrip($user)) {
             throw ValidationException::withMessages([
                 'email' => ['This account is inactive. Please contact your administrator.'],
+            ]);
+        }
+
+        if (CompanyAdminEmailVerification::blocks($user)) {
+            throw ValidationException::withMessages([
+                'email' => [CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE],
             ]);
         }
 

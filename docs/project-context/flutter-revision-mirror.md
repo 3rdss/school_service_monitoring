@@ -1,5 +1,13 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step D checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
+
+- **Laravel status:** a Company Admin must confirm their email (signed 72-hour link) before logging in. Existing Company Admins were marked confirmed by a one-time migration. When the Super Admin changes a Company Admin's email, it must be confirmed again and that admin's mobile tokens are revoked.
+- **API dependency (no new fields):** `POST /api/mobile/login` returns 422 with an `email` validation message ("Your email address has not been confirmed yet. ...") for an unconfirmed Company Admin, and creates no token. Any route behind `mobile.active` returns 403 JSON with the same `message` if the admin's email becomes unconfirmed.
+- **Required Flutter work:** show the Laravel `email` error text on the Login screen as-is (it already displays credential errors the same way); on a 403 with this message from an admin endpoint, sign out locally and return to Login showing the message. No confirmation screen or link handling is needed in the app (the link opens in the browser).
+- **Exclusions:** no Flutter email-change or resend UI; Profile email for Company Admins is Super Admin-managed.
+- **Verification state:** no Flutter file was changed or tested.
+
 ## Panel Step C checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
 
 - **Laravel status:** Student IDs now accept 4-30 letters, numbers, and hyphens with at least one number (for example `202312345`, `2024-00123`, `HS-2026-001`); Laravel trims and uppercases them. Students can be College (Course + Year Level) or High School (`grade_level` such as `Grade 9` or `Grade 11 - STEM`).

@@ -16,7 +16,7 @@ it('persists one Company Admin then sends exactly one factual account-created em
     $this->actingAs(accountMailOwner())
         ->post(route('superadmin.admins.store'), accountMailPayload($company))
         ->assertRedirect(route('superadmin.management.admins'))
-        ->assertSessionHas('success', 'Company Admin created successfully and the account-created notification email was sent.');
+        ->assertSessionHas('success', 'Company Admin created successfully. A confirmation email was sent; the admin must click Confirm Email before the first login.');
 
     $admin = User::where('email', 'new-company-admin@example.test')->firstOrFail();
     expect($admin->role)->toBe('admin')
@@ -155,7 +155,7 @@ it('keeps the saved account and returns a sanitized warning when mail transport 
     $this->actingAs($owner)
         ->post(route('superadmin.admins.store'), accountMailPayload($company, ['email' => $email]))
         ->assertRedirect(route('superadmin.management.admins'))
-        ->assertSessionHas('warning', 'Company Admin created successfully, but the account-created notification email could not be delivered. Please notify the administrator directly.');
+        ->assertSessionHas('warning', 'Company Admin created successfully, but the confirmation email could not be delivered. The admin cannot log in until the email is confirmed; use Resend confirmation once email delivery works.');
 
     expect(User::where('email', $email)->count())->toBe(1);
     Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context) use ($email, $secretTransportDetail): bool {

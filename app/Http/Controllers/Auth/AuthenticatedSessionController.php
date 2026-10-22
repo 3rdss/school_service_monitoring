@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Models\FcmToken;
 use App\Models\Driver;
 use App\Models\Trip;
+use App\Support\CompanyAdminEmailVerification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
@@ -37,6 +38,17 @@ class AuthenticatedSessionController extends Controller
             return back()->withErrors([
                 'email' => 'Your account is inactive. Please contact the administrator.',
             ]);
+        }
+
+        if (CompanyAdminEmailVerification::blocks($user)) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
         }
 
         if (!$user->is_active) {
