@@ -33,7 +33,8 @@ it('renders reviewer input safeguards and password visibility controls', functio
         ->assertOk()
         ->assertSee('maxlength="20"', false)
         ->assertSee('inputmode="tel"', false)
-        ->assertSee('maxlength="10"', false)
+        ->assertSee('maxlength="30"', false)
+        ->assertDontSee('data-digits-only', false)
         ->assertSee('col-12 col-md-6 col-xl-4', false)
         ->assertSee('col-12 col-md-6 col-xl-3', false)
         ->assertSee('col-12 col-md-8 col-xl-3', false)
@@ -155,7 +156,7 @@ it('rejects overlong reviewer contact and student identifiers server side', func
         ->from(route('admin.reviewer-accounts.create'))
         ->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
             'contact_number' => '091234567890',
-            'student_id_number' => '20260000100',
+            'student_id_number' => str_repeat('2', 31),
         ]))
         ->assertRedirect(route('admin.reviewer-accounts.create'))
         ->assertSessionHasErrors(['contact_number', 'student_id_number']);
@@ -221,4 +222,14 @@ it('stores a +63 Reviewer contact number as 09XXXXXXXXX', function () {
     $user = User::where('email', 'reviewer+student@example.test')->firstOrFail();
     expect($user->contact_number)->toBe('09123456789')
         ->and(Student::where('user_id', $user->id)->value('contact_number'))->toBe('09123456789');
+});
+
+it('accepts a flexible Reviewer Student ID and saves it in uppercase', function () {
+    $admin = reviewerProvisioningAdmin(true, 'flexible-id-admin');
+
+    $this->actingAs($admin)->post(route('admin.reviewer-accounts.store'), reviewerProvisioningPayload([
+        'student_id_number' => ' rev-2026-001 ',
+    ]))->assertRedirect(route('admin.reviewer-accounts.create'))->assertSessionHasNoErrors();
+
+    expect(Student::where('email', 'reviewer+student@example.test')->value('student_id_number'))->toBe('REV-2026-001');
 });

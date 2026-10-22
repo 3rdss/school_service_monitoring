@@ -1791,11 +1791,11 @@ body > main.py-4 {
                                     id="non_qr_student_id_number"
                                     class="form-control @error('student_id_number') is-invalid @enderror"
                                     value="{{ old('student_id_number') }}"
-                                    placeholder="Enter 9 or 10-digit Student ID Number"
-                                    pattern="20[0-9]{7,8}"
-                                    minlength="9"
-                                    maxlength="10"
-                                    inputmode="numeric"
+                                    placeholder="Example: 202312345 or HS-2026-001"
+                                    pattern="(?=.*[0-9])[A-Za-z0-9\-]{4,30}"
+                                    minlength="4"
+                                    maxlength="30"
+                                    autocapitalize="characters"
                                     autocomplete="off"
                                     required
                                 >

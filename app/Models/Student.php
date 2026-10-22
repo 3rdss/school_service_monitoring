@@ -11,12 +11,27 @@ class Student extends Model
 {
     use SoftDeletes;
 
+    public const EDUCATION_LEVELS = [
+        'college' => 'College',
+        'high_school' => 'High School',
+    ];
+
+    public const YEAR_LEVELS = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'];
+
+    public const GRADE_LEVELS = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
+
+    public const SENIOR_HIGH_GRADE_LEVELS = ['Grade 11', 'Grade 12'];
+
+    public const SHS_STRANDS = ['STEM', 'ABM', 'HUMSS', 'GAS', 'TVL', 'Arts and Design', 'Sports'];
+
     protected $fillable = [
         'user_id',
         'barangay_id',
         'student_id_number',
         'course',
         'year_level',
+        'education_level',
+        'grade_level',
         'full_name',
         'email',
         'contact_number',
@@ -30,6 +45,33 @@ class Student extends Model
     protected $casts = [
         'is_approved' => 'boolean',
     ];
+
+    public function isHighSchool(): bool
+    {
+        return $this->education_level === 'high_school';
+    }
+
+    /** Grade 7-10 as "Grade 9"; Grade 11-12 as "Grade 11 - STEM". */
+    public static function composeGradeLevel(string $gradeLevel, ?string $strand): string
+    {
+        return in_array($gradeLevel, self::SENIOR_HIGH_GRADE_LEVELS, true) && filled($strand)
+            ? "{$gradeLevel} - {$strand}"
+            : $gradeLevel;
+    }
+
+    /**
+     * @return array{grade: ?string, strand: ?string}
+     */
+    public function gradeLevelParts(): array
+    {
+        if (blank($this->grade_level)) {
+            return ['grade' => null, 'strand' => null];
+        }
+
+        [$grade, $strand] = array_pad(explode(' - ', $this->grade_level, 2), 2, null);
+
+        return ['grade' => $grade, 'strand' => $strand];
+    }
 
     public function barangay(): BelongsTo
     {

@@ -178,6 +178,9 @@ class MobileStudentDashboardController extends Controller
             'student_id_number' => $student->student_id_number,
             'course' => $student->course,
             'year_level' => $student->year_level,
+            // Additive: legacy rows without a level are College; grade_level is null for College.
+            'education_level' => $student->education_level ?? 'college',
+            'grade_level' => $student->grade_level,
             'email' => $student->email,
             'contact_number' => $student->contact_number,
             'barangay_id' => $student->barangay_id,

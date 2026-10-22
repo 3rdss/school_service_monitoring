@@ -12,6 +12,7 @@ use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use App\Services\NotificationEventService;
 use App\Services\StudentWaitingStateLifecycleService;
+use App\Support\StudentIdNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,10 +76,11 @@ class DriverBoardingController extends Controller
             ], 422);
         }
 
+        $request->merge(['student_id_number' => StudentIdNumber::normalize($request->input('student_id_number'))]);
         $validated = $request->validate([
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
+            'student_id_number' => ['required', StudentIdNumber::RULE],
         ], [
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])
@@ -210,10 +212,11 @@ class DriverBoardingController extends Controller
                 ->with('error', 'Start an active trip before using non-QR fallback boarding.');
         }
 
+        $request->merge(['student_id_number' => StudentIdNumber::normalize($request->input('student_id_number'))]);
         $validated = $request->validate([
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
+            'student_id_number' => ['required', StudentIdNumber::RULE],
         ], [
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
         ]);
 
         $student = Student::where('student_id_number', $validated['student_id_number'])

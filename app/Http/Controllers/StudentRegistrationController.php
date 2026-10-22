@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\NotificationEventService;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
+use App\Support\StudentIdNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,9 +48,8 @@ class StudentRegistrationController extends Controller
             'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email|unique:students,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number'],
-            'course' => 'required|string|max:255',
-            'year_level' => 'required|string|max:50',
+            'student_id_number' => ['required', StudentIdNumber::RULE, 'unique:students,student_id_number'],
+            ...$this->academicRules($request),
             'student_id_photo' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'privacy_terms_agreed' => 'accepted',
         ], [
@@ -57,7 +57,9 @@ class StudentRegistrationController extends Controller
             'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
+            'student_id_number.unique' => 'This Student ID Number is already registered.',
+            ...$this->academicMessages(),
             'student_id_photo.required' => 'A Student ID or cropped COR school proof is required.',
             'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
             'student_id_photo.max' => 'The school proof must not exceed 10MB.',
@@ -100,8 +102,7 @@ class StudentRegistrationController extends Controller
                     'user_id' => $user->id,
                     'barangay_id' => $validated['barangay_id'],
                     'student_id_number' => $validated['student_id_number'],
-                    'course' => $validated['course'],
-                    'year_level' => $validated['year_level'],
+                    ...$this->academicValues($validated),
                     'full_name' => $fullName,
                     'email' => $validated['email'],
                     'contact_number' => $validated['contact_number'] ?? null,
@@ -170,16 +171,17 @@ class StudentRegistrationController extends Controller
             ...PersonalName::validationRules(),
             'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $user->id . '|unique:students,email,' . $student->id,
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/', 'unique:students,student_id_number,' . $student->id],
-            'course' => 'required|string|max:255',
-            'year_level' => 'required|string|max:50',
+            'student_id_number' => ['required', StudentIdNumber::RULE, 'unique:students,student_id_number,' . $student->id],
+            ...$this->academicRules($request),
             'student_id_photo' => $studentIdPhotoRule,
         ], [
             'email.unique' => 'An account with this email address already exists.',
             'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
+            'student_id_number.unique' => 'This Student ID Number is already registered.',
+            ...$this->academicMessages(),
             'student_id_photo.required' => 'A Student ID or cropped COR school proof is required because no current file exists.',
             'student_id_photo.mimes' => 'The school proof must be a JPG, JPEG, PNG, or PDF file.',
             'student_id_photo.max' => 'The school proof must not exceed 10MB.',
@@ -218,8 +220,7 @@ class StudentRegistrationController extends Controller
                 $student->update([
                     'barangay_id' => $validated['barangay_id'],
                     'student_id_number' => $validated['student_id_number'],
-                    'course' => $validated['course'],
-                    'year_level' => $validated['year_level'],
+                    ...$this->academicValues($validated),
                     'full_name' => $fullName,
                     'email' => $validated['email'],
                     'contact_number' => $validated['contact_number'] ?? null,
@@ -257,7 +258,56 @@ class StudentRegistrationController extends Controller
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
             'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
+            'student_id_number' => StudentIdNumber::normalize($request->input('student_id_number')),
+            // Older forms only offered College, so a missing level keeps that meaning.
+            'education_level' => $request->input('education_level') ?: 'college',
         ]);
+    }
+
+    private function academicRules(Request $request): array
+    {
+        $isSeniorHigh = in_array($request->input('grade_level'), Student::SENIOR_HIGH_GRADE_LEVELS, true);
+
+        return [
+            'education_level' => ['required', Rule::in(array_keys(Student::EDUCATION_LEVELS))],
+            'course' => ['exclude_unless:education_level,college', 'required', 'string', 'max:255'],
+            'year_level' => ['exclude_unless:education_level,college', 'required', 'string', 'max:50'],
+            'grade_level' => ['exclude_unless:education_level,high_school', 'required', Rule::in(Student::GRADE_LEVELS)],
+            'shs_strand' => ['exclude_unless:education_level,high_school', Rule::requiredIf($isSeniorHigh), 'nullable', Rule::in(Student::SHS_STRANDS)],
+        ];
+    }
+
+    private function academicMessages(): array
+    {
+        return [
+            'education_level.required' => 'Select College or High School.',
+            'education_level.in' => 'Select College or High School.',
+            'course.required' => 'Course is required for College students.',
+            'year_level.required' => 'Year Level is required for College students.',
+            'grade_level.required' => 'Grade Level is required for High School students.',
+            'grade_level.in' => 'Select a Grade Level from Grade 7 to Grade 12.',
+            'shs_strand.required' => 'Strand is required for Grade 11 and Grade 12 students.',
+            'shs_strand.in' => 'Select a Strand from the list.',
+        ];
+    }
+
+    private function academicValues(array $validated): array
+    {
+        if ($validated['education_level'] === 'high_school') {
+            return [
+                'education_level' => 'high_school',
+                'course' => null,
+                'year_level' => null,
+                'grade_level' => Student::composeGradeLevel($validated['grade_level'], $validated['shs_strand'] ?? null),
+            ];
+        }
+
+        return [
+            'education_level' => 'college',
+            'course' => $validated['course'],
+            'year_level' => $validated['year_level'],
+            'grade_level' => null,
+        ];
     }
 
     private function notifyBarangayAdminsOfNewStudentRegistration(Student $student): void

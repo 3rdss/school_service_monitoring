@@ -118,25 +118,12 @@
 
                             <div class="mb-3">
                                 <label for="student_id_number" class="form-label">Student ID Number</label>
-                                <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" placeholder="20XXXXXXX" pattern="20[0-9]{7,8}" minlength="9" maxlength="10" inputmode="numeric" required>
-                                <div class="form-text">Must start with 20 and contain 9 or 10 digits.</div>
+                                <input type="text" name="student_id_number" id="student_id_number" class="form-control" value="{{ old('student_id_number', $student->student_id_number) }}" placeholder="Example: 202312345 or HS-2026-001" pattern="(?=.*[0-9])[A-Za-z0-9\-]{4,30}" minlength="4" maxlength="30" autocapitalize="characters" required>
+                                <div class="form-text">Use the ID number on your school ID: 4–30 letters, numbers, or hyphens (for example 202312345 or HS-2026-001).</div>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="course" class="form-label">Course</label>
-                                <input type="text" name="course" id="course" class="form-control" value="{{ old('course', $student->course) }}" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="year_level" class="form-label">Year Level</label>
-                                <select name="year_level" id="year_level" class="form-select" required>
-                                    <option value="">-- Select Year Level --</option>
-                                    @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
-                                        <option value="{{ $yearLevel }}" {{ old('year_level', $student->year_level) === $yearLevel ? 'selected' : '' }}>
-                                            {{ $yearLevel }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                            <div class="row g-3 mb-3">
+                                @include('student-registration.partials.academic-fields', ['student' => $student])
                             </div>
 
                             <div class="mb-2">

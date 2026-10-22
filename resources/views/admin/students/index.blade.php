@@ -107,9 +107,13 @@
                                     <div>
                                         <div class="fw-semibold">ID: {{ $student->student_id_number }}</div>
                                         <div class="small text-muted">
-                                            {{ $student->course ?? 'N/A' }}
-                                            @if ($student->course || $student->year_level)&middot;@endif
-                                            {{ $student->year_level ?? 'N/A' }}
+                                            @if ($student->isHighSchool())
+                                                High School &middot; {{ $student->grade_level ?? 'N/A' }}
+                                            @else
+                                                {{ $student->course ?? 'N/A' }}
+                                                @if ($student->course || $student->year_level)&middot;@endif
+                                                {{ $student->year_level ?? 'N/A' }}
+                                            @endif
                                         </div>
                                     </div>
                                 </td>

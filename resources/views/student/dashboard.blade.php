@@ -761,8 +761,13 @@
                                 <div class="student-soft-panel d-grid gap-3 mb-4">
                                     <div class="student-detail-row"><span class="text-muted">Full Name</span><strong class="student-detail-value">{{ $student->full_name }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Student ID Number</span><strong class="student-detail-value">{{ $student->student_id_number }}</strong></div>
-                                    <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
-                                    <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    @if ($student->isHighSchool())
+                                        <div class="student-detail-row"><span class="text-muted">Education Level</span><strong class="student-detail-value">High School</strong></div>
+                                        <div class="student-detail-row"><span class="text-muted">Grade Level</span><strong class="student-detail-value">{{ $student->grade_level ?? 'N/A' }}</strong></div>
+                                    @else
+                                        <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
+                                        <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    @endif
                                     <div class="student-detail-row"><span class="text-muted">Email</span><strong class="student-detail-value text-break">{{ $student->email }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Contact Number</span><strong class="student-detail-value">{{ $student->contact_number ?? 'N/A' }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Status</span><span class="student-detail-value"><span class="badge bg-warning text-dark">Pending</span></span></div>
@@ -786,8 +791,13 @@
                                 <div class="student-soft-panel d-grid gap-3 mb-4">
                                     <div class="student-detail-row"><span class="text-muted">Full Name</span><strong class="student-detail-value">{{ $student->full_name }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Student ID Number</span><strong class="student-detail-value">{{ $student->student_id_number }}</strong></div>
-                                    <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
-                                    <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    @if ($student->isHighSchool())
+                                        <div class="student-detail-row"><span class="text-muted">Education Level</span><strong class="student-detail-value">High School</strong></div>
+                                        <div class="student-detail-row"><span class="text-muted">Grade Level</span><strong class="student-detail-value">{{ $student->grade_level ?? 'N/A' }}</strong></div>
+                                    @else
+                                        <div class="student-detail-row"><span class="text-muted">Course</span><strong class="student-detail-value">{{ $student->course ?? 'N/A' }}</strong></div>
+                                        <div class="student-detail-row"><span class="text-muted">Year Level</span><strong class="student-detail-value">{{ $student->year_level ?? 'N/A' }}</strong></div>
+                                    @endif
                                     <div class="student-detail-row"><span class="text-muted">Email</span><strong class="student-detail-value text-break">{{ $student->email }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Contact Number</span><strong class="student-detail-value">{{ $student->contact_number ?? 'N/A' }}</strong></div>
                                     <div class="student-detail-row"><span class="text-muted">Status</span><span class="student-detail-value"><span class="badge bg-danger">Rejected</span></span></div>

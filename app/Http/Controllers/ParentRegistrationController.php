@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\NotificationEventService;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
+use App\Support\StudentIdNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -48,7 +49,7 @@ class ParentRegistrationController extends Controller
             'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email|unique:parents,email',
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
+            'student_id_number' => ['required', StudentIdNumber::RULE],
             'relationship' => 'required|string|max:255',
             'proof_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'privacy_terms_agreed' => 'accepted',
@@ -57,7 +58,7 @@ class ParentRegistrationController extends Controller
             'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
             'relationship.required' => 'Relationship is required.',
             'proof_document.required' => "The child's Student ID or cropped COR is required.",
             'proof_document.mimes' => 'The student school proof must be a JPG, JPEG, PNG, or PDF file.',
@@ -195,7 +196,7 @@ class ParentRegistrationController extends Controller
             ...PersonalName::validationRules(),
             'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $user->id . '|unique:parents,email,' . $parent->id,
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
-            'student_id_number' => ['required', 'regex:/^20\d{7,8}$/'],
+            'student_id_number' => ['required', StudentIdNumber::RULE],
             'relationship' => 'required|string|max:255',
             'proof_document' => $proofDocumentRule,
         ], [
@@ -203,7 +204,7 @@ class ParentRegistrationController extends Controller
             'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.required' => 'Contact number is required.',
             'contact_number.regex' => 'Contact number must be a valid Philippine mobile number starting with 09 and exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
             'relationship.required' => 'Relationship is required.',
             'proof_document.required' => "The child's Student ID or cropped COR is required because no current file exists.",
             'proof_document.mimes' => 'The student school proof must be a JPG, JPEG, PNG, or PDF file.',
@@ -307,6 +308,7 @@ class ParentRegistrationController extends Controller
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
             'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
+            'student_id_number' => StudentIdNumber::normalize($request->input('student_id_number')),
         ]);
     }
 

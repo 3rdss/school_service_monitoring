@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
+use App\Support\StudentIdNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,7 @@ class ReviewerAccountController extends Controller
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'student_id_number' => [
                 'required',
-                'regex:/^20\d{7,8}$/',
+                StudentIdNumber::RULE,
                 Rule::when(
                     $request->input('account_type') === 'student',
                     Rule::unique('students', 'student_id_number')
@@ -67,7 +68,7 @@ class ReviewerAccountController extends Controller
             'email.unique' => 'An account with this email address already exists.',
             'email.regex' => 'Enter a valid email address, such as name@example.com.',
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
-            'student_id_number.regex' => 'Student ID number must start with 20 and contain 9 or 10 digits.',
+            'student_id_number.regex' => StudentIdNumber::MESSAGE,
         ]);
 
         $personalName = PersonalName::from(
@@ -200,6 +201,7 @@ class ReviewerAccountController extends Controller
             'suffix' => PersonalName::normalizeInput($request->input('suffix')),
             'email' => mb_strtolower(trim((string) $request->input('email'))),
             'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
+            'student_id_number' => StudentIdNumber::normalize($request->input('student_id_number')),
         ]);
     }
 }

@@ -499,40 +499,17 @@
                                     id="student_id_number"
                                     class="form-control form-control-lg"
                                     value="{{ old('student_id_number') }}"
-                                    placeholder="20XXXXXXX"
-                                    pattern="20[0-9]{7,8}"
-                                    minlength="9"
-                                    maxlength="10"
-                                    inputmode="numeric"
+                                    placeholder="Example: 202312345 or HS-2026-001"
+                                    pattern="(?=.*[0-9])[A-Za-z0-9\-]{4,30}"
+                                    minlength="4"
+                                    maxlength="30"
+                                    autocapitalize="characters"
                                     required
                                 >
-                                <div class="form-text">Must start with 20 and contain 9 or 10 digits.</div>
+                                <div class="form-text">Use the ID number on your school ID: 4–30 letters, numbers, or hyphens (for example 202312345 or HS-2026-001).</div>
                             </div>
 
-                            <div class="col-md-6">
-                                <label for="course" class="form-label fw-semibold">Course</label>
-                                <input
-                                    type="text"
-                                    name="course"
-                                    id="course"
-                                    class="form-control form-control-lg"
-                                    value="{{ old('course') }}"
-                                    placeholder="BSIT"
-                                    required
-                                >
-                            </div>
-
-                            <div class="col-md-6">
-                                <label for="year_level" class="form-label fw-semibold">Year Level</label>
-                                <select name="year_level" id="year_level" class="form-select form-select-lg" required>
-                                    <option value="">-- Select Year Level --</option>
-                                    @foreach (['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year'] as $yearLevel)
-                                        <option value="{{ $yearLevel }}" {{ old('year_level') === $yearLevel ? 'selected' : '' }}>
-                                            {{ $yearLevel }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @include('student-registration.partials.academic-fields', ['controlSize' => 'lg'])
                         </div>
                     </section>
 

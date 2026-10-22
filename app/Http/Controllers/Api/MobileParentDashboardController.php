@@ -204,6 +204,9 @@ class MobileParentDashboardController extends Controller
             'student_id_number' => $student->student_id_number,
             'course' => $student->course,
             'year_level' => $student->year_level,
+            // Additive: legacy rows without a level are College; grade_level is null for College.
+            'education_level' => $student->education_level ?? 'college',
+            'grade_level' => $student->grade_level,
             'approval_status' => $student->status,
             'is_approved' => (bool) $student->is_approved,
         ];

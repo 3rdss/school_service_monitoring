@@ -145,14 +145,14 @@
                                     id="student_id_number"
                                     class="form-control"
                                     value="{{ old('student_id_number', $parent->student_id_number) }}"
-                                    placeholder="20XXXXXXX"
-                                    pattern="20[0-9]{7,8}"
-                                    minlength="9"
-                                    maxlength="10"
-                                    inputmode="numeric"
+                                    placeholder="Example: 202312345 or HS-2026-001"
+                                    pattern="(?=.*[0-9])[A-Za-z0-9\-]{4,30}"
+                                    minlength="4"
+                                    maxlength="30"
+                                    autocapitalize="characters"
                                     required
                                 >
-                                <div class="form-text">Must start with 20 and contain 9 or 10 digits.</div>
+                                <div class="form-text">Enter your child's Student ID Number exactly as registered (for example 202312345 or HS-2026-001).</div>
                             </div>
 
                             <div class="mb-3">

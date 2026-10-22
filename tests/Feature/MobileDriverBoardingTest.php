@@ -188,7 +188,7 @@ it('rejects missing or invalid student identifier for mobile manual boarding', f
 
     $this->withToken($token)
         ->postJson('/api/mobile/driver/boarding', [
-            'student_id_number' => 'ABC123',
+            'student_id_number' => 'AB!',
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['student_id_number']);
@@ -597,3 +597,16 @@ function mobileDriverBoardingStudent(int $barangayId, int $userId, array $overri
         'is_approved' => true,
     ], $overrides));
 }
+
+it('finds a High School style Student ID for manual boarding preview regardless of letter case', function () {
+    $context = mobileDriverBoardingContext();
+    $context['student']->update(['student_id_number' => 'HS-2026-001']);
+    $token = $context['driverUser']->createToken('driver-phone', ['mobile:driver'])->plainTextToken;
+
+    $this->withToken($token)
+        ->postJson(route('api.mobile.driver.boarding.preview'), [
+            'student_id_number' => '  hs-2026-001 ',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.boarding_preview.student_id_number', 'HS-2026-001');
+});

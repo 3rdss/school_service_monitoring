@@ -1,5 +1,15 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step C checkpoint - 2026-10-22 (Laravel implemented locally; Flutter not started)
+
+- **Laravel status:** Student IDs now accept 4-30 letters, numbers, and hyphens with at least one number (for example `202312345`, `2024-00123`, `HS-2026-001`); Laravel trims and uppercases them. Students can be College (Course + Year Level) or High School (`grade_level` such as `Grade 9` or `Grade 11 - STEM`).
+- **API dependency (additive):** the `POST /api/mobile/login` student payload, the mobile Student dashboard student payload, and the mobile Parent dashboard linked-student payload gained `education_level` (`college` or `high_school`; legacy rows return `college`) and `grade_level` (null for College). Existing `course`/`year_level` keys are unchanged (null for High School).
+- **Required Flutter work:**
+  1. Driver Non-QR manual boarding: the Student ID field must accept letters and hyphens (text keyboard with character capitalization, max 30), and must not block or strip non-digits. Show Laravel's `student_id_number` validation message.
+  2. Student and Parent screens that show Course/Year: when `education_level == 'high_school'`, show Education Level "High School" and the Grade Level instead; otherwise keep Course/Year. Treat a missing `education_level` as College for older servers.
+- **Exclusions:** Student/Parent registration stays web-only; there is no Flutter write path for education fields.
+- **Verification state:** no Flutter file was changed or tested.
+
 ## Panel Step B checkpoint - 2026-10-22 (Laravel implemented locally; no Flutter change required)
 
 - Laravel now accepts common Philippine mobile formats (`0917 123 4567`, `0917-123-4567`, `+63 917 123 4567`, `639171234567`) and stores `09XXXXXXXXX`. Email rules are unchanged.

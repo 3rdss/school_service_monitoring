@@ -47,7 +47,7 @@
             <div class="mb-3"><h2 class="h5 fw-bold mb-1">Student Overview</h2><p class="small text-muted mb-0">Current registration and account information.</p></div>
             <div class="row g-3">
                 <div class="col-sm-6 col-lg-3"><div class="p-3 rounded border h-100"><div class="small text-muted">Student ID</div><div class="fw-semibold text-break">{{ $student->student_id_number }}</div></div></div>
-                <div class="col-sm-6 col-lg-3"><div class="p-3 rounded border h-100"><div class="small text-muted">Course / Year</div><div class="fw-semibold">{{ $student->course ?? 'Not recorded' }}{{ $student->year_level ? ' · '.$student->year_level : '' }}</div></div></div>
+                <div class="col-sm-6 col-lg-3"><div class="p-3 rounded border h-100">@if ($student->isHighSchool())<div class="small text-muted">High School · Grade Level</div><div class="fw-semibold">{{ $student->grade_level ?? 'Not recorded' }}</div>@else<div class="small text-muted">Course / Year</div><div class="fw-semibold">{{ $student->course ?? 'Not recorded' }}{{ $student->year_level ? ' · '.$student->year_level : '' }}</div>@endif</div></div>
                 <div class="col-sm-6 col-lg-3"><div class="p-3 rounded border h-100"><div class="small text-muted">Registration</div><div class="fw-semibold">{{ ucfirst($student->status) }}</div></div></div>
                 <div class="col-sm-6 col-lg-3"><div class="p-3 rounded border h-100"><div class="small text-muted">Account</div><div class="fw-semibold">{{ $accountStatus }}</div></div></div>
             </div>
