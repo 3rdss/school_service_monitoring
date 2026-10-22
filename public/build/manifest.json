@@ -4,6 +4,14 @@
     "name": "index",
     "isDynamicEntry": true
   },
+  "_ocr-document-BXAigLbC.js": {
+    "file": "assets/ocr-document-BXAigLbC.js",
+    "name": "ocr-document",
+    "dynamicImports": [
+      "node_modules/pdfjs-dist/build/pdf.mjs",
+      "_index-Cslfv-Rw.js"
+    ]
+  },
   "node_modules/pdfjs-dist/build/pdf.mjs": {
     "file": "assets/pdf-YYBQA8p7.js",
     "name": "pdf",
@@ -29,13 +37,21 @@
     ]
   },
   "resources/js/business-permit-ocr.js": {
-    "file": "assets/business-permit-ocr-r_oCBj-5.js",
+    "file": "assets/business-permit-ocr-CpA0yL6K.js",
     "name": "business-permit-ocr",
     "src": "resources/js/business-permit-ocr.js",
     "isEntry": true,
-    "dynamicImports": [
-      "node_modules/pdfjs-dist/build/pdf.mjs",
-      "_index-Cslfv-Rw.js"
+    "imports": [
+      "_ocr-document-BXAigLbC.js"
+    ]
+  },
+  "resources/js/driver-license-ocr.js": {
+    "file": "assets/driver-license-ocr-BunBlxlY.js",
+    "name": "driver-license-ocr",
+    "src": "resources/js/driver-license-ocr.js",
+    "isEntry": true,
+    "imports": [
+      "_ocr-document-BXAigLbC.js"
     ]
   }
 }

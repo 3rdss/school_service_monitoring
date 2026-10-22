@@ -3,6 +3,24 @@
         const licenseNumberInput = document.getElementById('license_number');
 
         // Contact Number formatting is handled by partials.registration-client-validation.
+        const licenseExpiryInput = document.querySelector('[data-license-expiry]');
+        const licenseDocumentInput = document.getElementById('license_document');
+
+        // Mirrors the server rule: a new or changed date, or a newly selected license file, must not be expired.
+        if (licenseExpiryInput) {
+            const expiredMessage = 'The Driver license is expired. Expired licenses cannot be registered in the system.';
+            const syncLicenseExpiryValidity = function () {
+                const value = licenseExpiryInput.value;
+                const checksExpiry = value !== (licenseExpiryInput.dataset.storedExpiry || '') || Boolean(licenseDocumentInput?.files?.length);
+                licenseExpiryInput.setCustomValidity(checksExpiry && value && value < licenseExpiryInput.dataset.today ? expiredMessage : '');
+            };
+
+            licenseExpiryInput.addEventListener('input', syncLicenseExpiryValidity);
+            licenseExpiryInput.addEventListener('change', syncLicenseExpiryValidity);
+            licenseDocumentInput?.addEventListener('change', syncLicenseExpiryValidity);
+            syncLicenseExpiryValidity();
+        }
+
         if (licenseNumberInput) {
             licenseNumberInput.addEventListener('input', function () {
                 this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 13);

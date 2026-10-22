@@ -9,8 +9,10 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -66,6 +68,7 @@ class DriverManagementController extends Controller
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
+            'license_expiry_date' => ['required', 'date_format:Y-m-d', $this->currentLicenseExpiryRule()],
             'license_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
@@ -82,6 +85,8 @@ class DriverManagementController extends Controller
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
+            'license_expiry_date.required' => 'License expiry date is required.',
+            'license_expiry_date.date_format' => 'Enter a valid license expiry date.',
             'license_document.required' => 'A Driver license image or PDF is required.',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
             'license_document.max' => 'The Driver license must not exceed 10MB.',
@@ -154,6 +159,7 @@ class DriverManagementController extends Controller
                     'contact_number' => $validated['contact_number'],
                     'license_number' => $validated['license_number'],
                     'license_document' => $licenseDocumentPath,
+                    'license_expiry_date' => $validated['license_expiry_date'],
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => $validated['is_active'],
                 ]);
@@ -200,12 +206,20 @@ class DriverManagementController extends Controller
         ]);
         $this->normalizePersonalNameInput($request);
 
+        // Optional for older Drivers; a new or changed date, or a newly uploaded license, must be current.
+        $licenseExpiryRules = ['nullable', 'date_format:Y-m-d'];
+        if ($request->hasFile('license_document')
+            || $request->input('license_expiry_date') !== $driver->license_expiry_date?->format('Y-m-d')) {
+            $licenseExpiryRules[] = $this->currentLicenseExpiryRule();
+        }
+
         $validated = $request->validate([
             ...PersonalName::validationRules(),
             'email' => 'required|email|regex:/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/|max:255|unique:users,email,' . $driver->user_id . '|unique:drivers,email,' . $driver->id,
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
+            'license_expiry_date' => $licenseExpiryRules,
             'license_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
@@ -222,6 +236,8 @@ class DriverManagementController extends Controller
             'contact_number.regex' => 'Contact number must start with 09 and be exactly 11 digits.',
             'license_number.required' => 'License number is required.',
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
+            'license_expiry_date.required' => 'License expiry date is required.',
+            'license_expiry_date.date_format' => 'Enter a valid license expiry date.',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
             'license_document.max' => 'The Driver license must not exceed 10MB.',
             'bus_id.exists' => 'The selected Bus is not available for your Company.',
@@ -286,7 +302,7 @@ class DriverManagementController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($driver, $validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
+            DB::transaction(function () use ($request, $driver, $validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
                 $userUpdates = [
                     'name' => $fullName,
                     'first_name' => $personalName->firstName,
@@ -312,6 +328,8 @@ class DriverManagementController extends Controller
                     'contact_number' => $validated['contact_number'],
                     'license_number' => $validated['license_number'],
                     'license_document' => $licenseDocumentPath,
+                    // A request without the field (older page or client) keeps the stored date.
+                    'license_expiry_date' => $request->exists('license_expiry_date') ? ($validated['license_expiry_date'] ?? null) : $driver->license_expiry_date,
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => $validated['is_active'],
                 ]);
@@ -497,6 +515,21 @@ class DriverManagementController extends Controller
         $normalized = preg_replace('/-+/', '-', $normalized);
 
         return $normalized;
+    }
+
+    private function currentLicenseExpiryRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            try {
+                $expiryDate = Carbon::parse((string) $value)->startOfDay();
+            } catch (Throwable) {
+                return; // The `date_format` rule reports an unreadable value.
+            }
+
+            if ($expiryDate->lt(today())) {
+                $fail('The Driver license is expired. Expired licenses cannot be registered in the system.');
+            }
+        };
     }
 
     private function normalizePersonalNameInput(Request $request): void

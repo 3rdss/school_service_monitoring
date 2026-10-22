@@ -1,5 +1,9 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel Step G checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
+
+- Company Admin web Driver create/edit gained a License Expiry Date (expired licenses rejected) and an on-device license OCR assistant. Driver management is web-only and no API payload changed (the mobile Driver dashboard still returns only `license_number`), so there is no Flutter work for this step. If Flutter later shows Driver license details, add `license_expiry_date` to the API additively first.
+
 ## Panel Step F checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
 
 - Company Admin web Trip History gained quick date ranges, a period summary, per-date overspeed badges, and a boarding log. No API or payload changed, so there is no Flutter work for this step.

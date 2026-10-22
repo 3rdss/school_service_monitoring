@@ -19,13 +19,20 @@ class Driver extends Model
         'contact_number',
         'license_number',
         'license_document',
+        'license_expiry_date',
         'notes',
         'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'license_expiry_date' => 'date',
     ];
+
+    public function hasExpiredLicense(): bool
+    {
+        return (bool) $this->license_expiry_date?->lt(today());
+    }
 
     public function user(): BelongsTo
     {

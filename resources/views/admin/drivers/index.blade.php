@@ -59,6 +59,11 @@
                                     <td data-label="License">
                                         <div>
                                             <div class="fw-semibold">{{ $driver->license_number }}</div>
+                                            @if ($driver->hasExpiredLicense())
+                                                <span class="badge bg-danger mt-1" data-license-expired-badge>License expired {{ $driver->license_expiry_date->format('M d, Y') }}</span>
+                                            @elseif ($driver->license_expiry_date)
+                                                <div class="small text-muted mt-1">Expires {{ $driver->license_expiry_date->format('M d, Y') }}</div>
+                                            @endif
                                             @if ($driver->license_document)
                                                 <a href="{{ route('files.driver-license', $driver) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm mt-2" aria-label="View license document for {{ $driver->full_name }}" title="View private license document">
                                                     <svg class="driver-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>

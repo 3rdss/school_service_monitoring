@@ -475,6 +475,7 @@ it('marks system-created driver users as approved', function () {
             'password_confirmation' => 'StrongPass!234',
             'contact_number' => '09179876543',
             'license_number' => 'A01-00-123456',
+            'license_expiry_date' => now()->addYears(3)->toDateString(),
             'license_document' => UploadedFile::fake()->create('driver-license.pdf', 100, 'application/pdf'),
             'bus_id' => null,
             'notes' => null,

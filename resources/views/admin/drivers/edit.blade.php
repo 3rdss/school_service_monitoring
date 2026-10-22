@@ -108,6 +108,28 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="license_expiry_date" class="form-label">License Expiry Date</label>
+                        @if ($driver->hasExpiredLicense())
+                            <div class="alert alert-danger py-2 px-3 small mb-2" role="alert" data-license-expired-notice>The recorded license expired on {{ $driver->license_expiry_date->format('M d, Y') }}. Upload the renewed license and update this date.</div>
+                        @endif
+                        <input
+                            type="date"
+                            name="license_expiry_date"
+                            id="license_expiry_date"
+                            class="form-control @error('license_expiry_date') is-invalid @enderror"
+                            value="{{ old('license_expiry_date', $driver->license_expiry_date?->format('Y-m-d')) }}"
+                            data-license-expiry
+                            data-stored-expiry="{{ $driver->license_expiry_date?->format('Y-m-d') }}"
+                            data-today="{{ now()->toDateString() }}"
+                        >
+                        @error('license_expiry_date')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">{{ $driver->license_expiry_date ? 'A new or changed date must not be expired.' : 'Not recorded yet. Add it when the license is next updated; it must not be expired.' }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="license_document" class="form-label">Driver License Document</label>
                         @if ($driver->license_document)
                             <div class="mb-2"><a href="{{ route('files.driver-license', $driver) }}?v={{ urlencode($driver->updated_at) }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm"><svg class="driver-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>View License</a></div>
@@ -118,6 +140,7 @@
                         @else
                             <div class="form-text">{{ $driver->license_document ? 'Upload only to replace the current private file.' : 'No license document is stored yet. Upload a clear image or PDF when available.' }} Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>.</div>
                         @enderror
+                        @include('partials.driver-license-ocr')
                     </div>
 
                     <div class="col-md-6">

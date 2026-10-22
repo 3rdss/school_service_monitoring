@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/business-permit-ocr.js',
+                'resources/js/driver-license-ocr.js',
             ],
             refresh: true,
         }),

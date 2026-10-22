@@ -6,6 +6,7 @@
         "build": "vite build",
         "dev": "vite",
         "test:permit-ocr": "node --test tests/js/business-permit-ocr.test.mjs",
+        "test:license-ocr": "node --test tests/js/driver-license-ocr.test.mjs",
         "test:firestore-rules": "firebase emulators:exec --project demo-school-service-monitoring --only firestore \"node --test tests/firestore/firestore.rules.test.mjs\""
     },
     "devDependencies": {

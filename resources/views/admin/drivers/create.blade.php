@@ -103,6 +103,26 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="license_expiry_date" class="form-label">License Expiry Date</label>
+                        <input
+                            type="date"
+                            name="license_expiry_date"
+                            id="license_expiry_date"
+                            class="form-control @error('license_expiry_date') is-invalid @enderror"
+                            value="{{ old('license_expiry_date') }}"
+                            data-license-expiry
+                            data-stored-expiry=""
+                            data-today="{{ now()->toDateString() }}"
+                            required
+                        >
+                        @error('license_expiry_date')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Expired licenses cannot be registered.</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="license_document" class="form-label">Driver License Document</label>
                         <input type="file" name="license_document" id="license_document" class="form-control @error('license_document') is-invalid @enderror" accept=".jpg,.jpeg,.png,.pdf" data-private-file-preview data-private-file-label="Driver License document" data-private-file-theme="success" required>
                         @error('license_document')
@@ -110,6 +130,7 @@
                         @else
                             <div class="form-text">Upload a clear Driver license image or PDF. Allowed: <strong>JPG, JPEG, PNG, or PDF</strong> · Maximum: <strong>10MB</strong>. Stored privately.</div>
                         @enderror
+                        @include('partials.driver-license-ocr')
                     </div>
 
                     <div class="col-md-6">
