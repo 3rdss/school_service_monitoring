@@ -461,6 +461,8 @@ it('marks system-created barangay admin users as approved', function () {
 });
 
 it('marks system-created driver users as approved', function () {
+    // The license upload must land on a fake disk, never in real private storage.
+    Storage::fake('local');
     $barangay = createBarangay('System Driver Barangay', 'SDB');
     $admin = createUser('admin', $barangay->id, 'admin-create-driver@example.test');
 
@@ -491,6 +493,7 @@ it('marks system-created driver users as approved', function () {
         'is_approved' => true,
         'is_active' => true,
     ]);
+    Storage::disk('local')->assertExists(Driver::where('email', 'created-driver@example.test')->value('license_document'));
 });
 
 it('syncs student approval and rejection to the linked user account', function () {
