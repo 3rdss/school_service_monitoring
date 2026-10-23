@@ -24,6 +24,7 @@ class ParentManagementController extends Controller
 
         $parents = ParentModel::with('user')
             ->where('barangay_id', $user->barangay_id)
+            ->visibleToCompany()
             ->orderByDesc('id')
             ->get();
 
@@ -37,6 +38,9 @@ class ParentManagementController extends Controller
         if ($parent->barangay_id !== $user->barangay_id) {
             abort(403, 'Unauthorized action.');
         }
+
+        // Not visible to the Company until the registrant confirms their email.
+        abort_if($parent->isAwaitingEmailConfirmation(), 404);
 
         DB::transaction(function () use ($parent, $user): void {
             $parent->update([
@@ -72,6 +76,9 @@ class ParentManagementController extends Controller
         if ($parent->barangay_id !== $user->barangay_id) {
             abort(403, 'Unauthorized action.');
         }
+
+        // Not visible to the Company until the registrant confirms their email.
+        abort_if($parent->isAwaitingEmailConfirmation(), 404);
 
         $validated = $request->validate([
             'rejection_reason' => 'required|string|max:1000',

@@ -20,6 +20,7 @@ class Driver extends Model
         'license_number',
         'license_document',
         'license_expiry_date',
+        'address',
         'notes',
         'is_active',
     ];

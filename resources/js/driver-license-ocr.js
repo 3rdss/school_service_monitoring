@@ -68,6 +68,17 @@ const titleCase = (value) => value
 
 const cleanNamePart = (value) => value.replace(/[^\p{L}\p{M} .'-]/gu, '').replace(/\s+/g, ' ').trim();
 
+// Real short surname particles; any other 1-2 letter leading fragment is treated as OCR noise ("RE ALMEDA").
+const SURNAME_PARTICLES = new Set(['de', 'del', 'dela', 'delos', 'di', 'da', 'du', 'la', 'le', 'las', 'los', 'san', 'sta', 'sto', 'van', 'von', 'y', 'mc', 'ma']);
+
+const dropLeadingNoise = (value) => {
+    const words = value.split(' ').filter(Boolean);
+    if (words.length >= 2 && words[0].replace(/[^\p{L}]/gu, '').length <= 2 && !SURNAME_PARTICLES.has(words[0].toLowerCase().replace(/[^\p{L}]/gu, ''))) {
+        words.shift();
+    }
+    return words.join(' ');
+};
+
 /**
  * LTO cards print "LAST NAME, FIRST NAME MIDDLE NAME" under a "Last Name, First Name, Middle Name" label.
  * The last word after the comma is treated as the Middle Name; this is a suggestion that the admin confirms.
@@ -85,7 +96,7 @@ export const findLicenseNameCandidate = (rawText) => {
             const commaIndex = searchLine.indexOf(',');
             if (commaIndex < 1) continue;
 
-            const lastName = cleanNamePart(searchLine.slice(0, commaIndex));
+            const lastName = dropLeadingNoise(cleanNamePart(searchLine.slice(0, commaIndex)));
             const givenWords = cleanNamePart(searchLine.slice(commaIndex + 1)).split(' ').filter(Boolean);
             if (lastName.replace(/[^\p{L}]/gu, '').length < 2 || !givenWords.length || /name/i.test(lastName)) continue;
 
@@ -102,6 +113,33 @@ export const findLicenseNameCandidate = (rawText) => {
     }
 
     return null;
+};
+
+// Labels that follow the address block on LTO cards; reading stops there.
+const ADDRESS_STOP = /(?:license|licence)\s*no|expir|agency\s*code|blood|eyes?\s*colou?r|condition|restriction|nationality|\bsex\b|date\s*of\s*birth|weight|height|dl\s*codes?|signature|serial/i;
+
+/** The address follows an "Address" label on the same line or the next one or two lines. Suggestion only. */
+export const findLicenseAddressCandidate = (rawText) => {
+    const lines = splitLines(rawText);
+    const index = lines.findIndex((line) => /^\W*address\b/i.test(line));
+    if (index < 0) return null;
+
+    const parts = [];
+    const sameLine = lines[index].replace(/^\W*address\s*[:.]?\s*/i, '');
+    if (sameLine && !ADDRESS_STOP.test(sameLine)) parts.push(sameLine);
+    for (let next = index + 1; next < lines.length && parts.length < 3; next += 1) {
+        if (ADDRESS_STOP.test(lines[next])) break;
+        parts.push(lines[next]);
+    }
+
+    const value = parts.join(', ')
+        .replace(/[^\p{L}\p{M}\d .,'#/-]/gu, '')
+        .replace(/\s*,\s*(?:,\s*)+/g, ', ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s,.-]+|[\s,.-]+$/g, '');
+    if (value.replace(/[^\p{L}]/gu, '').length < 6) return null;
+
+    return titleCase(value).slice(0, 255);
 };
 
 const DATE_TOKENS = [
@@ -138,6 +176,20 @@ export const findLicenseExpiryCandidate = (rawText) => {
 
 export const isLicenseDateExpired = isIsoDateExpired;
 
+// Cards photographed in portrait read poorly, so a portrait page that finds nothing is retried turned.
+const rotateCanvas = (canvas, clockwise) => {
+    const rotated = document.createElement('canvas');
+    rotated.width = canvas.height;
+    rotated.height = canvas.width;
+    const context = rotated.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, rotated.width, rotated.height);
+    context.translate(rotated.width / 2, rotated.height / 2);
+    context.rotate((clockwise ? 1 : -1) * Math.PI / 2);
+    context.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    return rotated;
+};
+
 const formatProgress = (message) => (message.status === 'recognizing text'
     ? `Reading license details… ${Math.round((message.progress || 0) * 100)}%`
     : 'Preparing private on-device reading…');
@@ -148,6 +200,9 @@ export const initializeDriverLicenseOcr = () => {
         const status = assistant.querySelector('[data-license-ocr-status]');
         const expiryStatus = assistant.querySelector('[data-license-expiry-ocr-status]');
         const nameStatus = assistant.querySelector('[data-license-name-ocr-status]');
+        const addressStatus = assistant.querySelector('[data-license-address-ocr-status]');
+        const useAddressButton = assistant.querySelector('[data-use-detected-license-address]');
+        const addressInput = form?.querySelector('[name="address"]');
         const useNumberButton = assistant.querySelector('[data-use-detected-license-number]');
         const useExpiryButton = assistant.querySelector('[data-use-detected-license-expiry]');
         const useNameButton = assistant.querySelector('[data-use-detected-license-name]');
@@ -163,7 +218,7 @@ export const initializeDriverLicenseOcr = () => {
             || !numberInput || !expiryInput || !documentInput || !nameInputs.firstName || !nameInputs.lastName) return;
 
         let scanVersion = 0;
-        let detected = { number: null, expiry: null, name: null };
+        let detected = { number: null, expiry: null, name: null, address: null };
         let lastSelectedFile = null;
         let numberEdited = false;
         let expiryEdited = false;
@@ -189,16 +244,16 @@ export const initializeDriverLicenseOcr = () => {
                 void activeWorker.terminate().catch(() => {});
                 activeWorker = null;
             }
-            detected = { number: null, expiry: null, name: null };
+            detected = { number: null, expiry: null, name: null, address: null };
             numberEdited = false;
             expiryEdited = false;
             assistant.hidden = true;
             setTone(null);
-            [status, expiryStatus, nameStatus].forEach((element) => {
+            [status, expiryStatus, nameStatus, addressStatus].filter(Boolean).forEach((element) => {
                 element.textContent = '';
                 element.classList.remove('text-danger', 'fw-semibold');
             });
-            [useNumberButton, useExpiryButton, useNameButton].forEach((button) => { button.hidden = true; });
+            [useNumberButton, useExpiryButton, useNameButton, useAddressButton].filter(Boolean).forEach((button) => { button.hidden = true; });
         };
 
         const showExpiry = (candidate, autoFilled) => {
@@ -234,26 +289,41 @@ export const initializeDriverLicenseOcr = () => {
                 worker = await createWorker();
                 activeWorker = worker;
 
-                let best = { number: null, expiry: null, name: null, numberConfidence: 0, expiryConfidence: 0 };
+                let best = { number: null, expiry: null, name: null, address: null, numberConfidence: 0, expiryConfidence: 0 };
                 for (const canvas of canvases) {
-                    if (currentVersion !== scanVersion) return;
-                    const result = await worker.recognize(canvas);
-                    const confidence = Number(result.data.confidence || 0);
-                    const number = findLicenseNumberCandidate(result.data.text);
-                    const expiry = findLicenseExpiryCandidate(result.data.text);
-                    const name = findLicenseNameCandidate(result.data.text);
-                    if (number && (!best.number || number.score > best.number.score)) best = { ...best, number, numberConfidence: confidence };
-                    if (expiry && (!best.expiry || expiry.score > best.expiry.score)) best = { ...best, expiry, expiryConfidence: confidence };
-                    if (name && !best.name) best = { ...best, name };
+                    const attempts = [() => canvas];
+                    if (canvas.height > canvas.width) attempts.push(() => rotateCanvas(canvas, true), () => rotateCanvas(canvas, false));
+
+                    for (const attempt of attempts) {
+                        if (currentVersion !== scanVersion) return;
+                        const target = attempt();
+                        const result = await worker.recognize(target);
+                        const confidence = Number(result.data.confidence || 0);
+                        const number = findLicenseNumberCandidate(result.data.text);
+                        const expiry = findLicenseExpiryCandidate(result.data.text);
+                        const name = findLicenseNameCandidate(result.data.text);
+                        const address = findLicenseAddressCandidate(result.data.text);
+                        if (number && (!best.number || number.score > best.number.score)) best = { ...best, number, numberConfidence: confidence };
+                        if (expiry && (!best.expiry || expiry.score > best.expiry.score)) best = { ...best, expiry, expiryConfidence: confidence };
+                        if (name && !best.name) best = { ...best, name };
+                        if (address && !best.address) best = { ...best, address };
+                        if (target !== canvas) {
+                            target.width = 1;
+                            target.height = 1;
+                        }
+                        // Stop turning the page once this orientation produced a License Number or Expiry.
+                        if (number || expiry) break;
+                    }
+
                     canvas.width = 1;
                     canvas.height = 1;
                     if (best.number && best.expiry && best.name) break;
                 }
 
                 if (currentVersion !== scanVersion) return;
-                if (!best.number && !best.expiry && !best.name) {
+                if (!best.number && !best.expiry && !best.name && !best.address) {
                     setTone('warning');
-                    status.textContent = 'License details could not be identified reliably. Enter them manually.';
+                    status.textContent = 'License details could not be identified reliably. Use a clear, landscape photo of the front of the license, or enter the details manually.';
                     return;
                 }
                 setTone('success');
@@ -286,6 +356,14 @@ export const initializeDriverLicenseOcr = () => {
                     useNameButton.textContent = `Use detected name: ${displayName(best.name)}`;
                     useNameButton.hidden = false;
                     nameStatus.textContent = 'Detected a name on the license. Check the First, Middle, and Last Name split before using it.';
+                }
+
+                // The address is long and often misread, so it is also suggestion-only.
+                if (best.address && addressInput && useAddressButton && addressStatus) {
+                    detected.address = best.address;
+                    useAddressButton.textContent = `Use detected address: ${best.address}`;
+                    useAddressButton.hidden = addressInput.value.trim() === best.address;
+                    addressStatus.textContent = 'Detected an address on the license. Check it before using it.';
                 }
             } catch (error) {
                 if (currentVersion !== scanVersion) return;
@@ -336,6 +414,14 @@ export const initializeDriverLicenseOcr = () => {
             useNameButton.hidden = true;
             nameStatus.textContent = `Detected name “${displayName(detected.name)}” was applied. Verify each name field before saving.`;
             nameInputs.firstName.focus();
+        });
+
+        useAddressButton?.addEventListener('click', () => {
+            if (!detected.address || !addressInput) return;
+            fill(addressInput, detected.address);
+            useAddressButton.hidden = true;
+            addressStatus.textContent = 'Detected address was applied. Verify it before saving.';
+            addressInput.focus();
         });
 
         documentInput.addEventListener('change', () => {

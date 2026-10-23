@@ -7,10 +7,10 @@
             $periodAuditCount = (int) $periodTrips->sum(fn ($trip) => $auditLogs->get($trip->id, collect())->count());
             $periodClass = $direction === 'outbound' ? 'morning' : 'afternoon';
         @endphp
-        <section class="trip-period-section trip-period--{{ $periodClass }} mb-4" aria-labelledby="period-heading-{{ $direction }}">
+        <section class="trip-period-section trip-period--{{ $periodClass }} mb-4" aria-labelledby="period-heading-{{ $headingKey ?? '' }}{{ $direction }}">
             <header class="trip-period-heading">
                 <div>
-                    <h2 id="period-heading-{{ $direction }}" class="h5 fw-bold mb-1">{{ $periodLabel }}</h2>
+                    <h2 id="period-heading-{{ $headingKey ?? '' }}{{ $direction }}" class="h5 fw-bold mb-1">{{ $periodLabel }}</h2>
                     <p class="small text-muted mb-0">{{ $direction === 'outbound' ? 'Outbound service' : 'Afternoon return service' }}</p>
                 </div>
                 <div class="trip-period-counts" aria-label="{{ $periodLabel }} summary">

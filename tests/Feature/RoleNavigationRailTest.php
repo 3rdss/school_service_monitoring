@@ -100,6 +100,35 @@ it('mirrors every Driver drawer in one icon rail', function () {
     }
 });
 
+it('keeps the Driver QR Scanner and Non-QR Fallback items on pages outside the dashboard', function () {
+    $company = navigationRailCompany();
+    $user = navigationRailUser('driver', $company);
+    Driver::create([
+        'user_id' => $user->id,
+        'barangay_id' => $company->id,
+        'full_name' => 'Navigation Rail Driver',
+        'email' => $user->email,
+        'contact_number' => '09170000004',
+        'license_number' => 'NRL-'.fake()->unique()->numberBetween(1000, 9999),
+        'is_active' => true,
+    ]);
+    $dashboardUrl = route('driver.dashboard');
+
+    foreach ([route('driver.boarding-history.index'), route('notifications.index'), route('profile.edit'), route('privacy.agreement')] as $url) {
+        $this->actingAs($user)->get($url)->assertOk()->assertSeeInOrder([
+            'id="driverRoleMenu"',
+            '>Waiting Requests</a>',
+            'href="'.$dashboardUrl.'#driverQrPanel" class="driver-role-link">QR Scanner</a>',
+            'href="'.$dashboardUrl.'#driverNonQrBoardingPanel" class="driver-role-link">Non-QR Fallback</a>',
+            '>Boarding History</a>',
+        ], false);
+    }
+
+    $this->actingAs($user)->get($dashboardUrl)->assertOk()
+        ->assertSee('id="driverQrPanel"', false)
+        ->assertSee('id="driverNonQrBoardingPanel"', false);
+});
+
 it('does not add the icon rail to guest pages', function () {
     $this->get(route('login'))->assertOk()->assertDontSee('data-role-nav-rail', false);
 });

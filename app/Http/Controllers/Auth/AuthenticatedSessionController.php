@@ -7,7 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Models\FcmToken;
 use App\Models\Driver;
 use App\Models\Trip;
-use App\Support\CompanyAdminEmailVerification;
+use App\Support\AccountEmailVerification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
@@ -40,7 +40,7 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if (CompanyAdminEmailVerification::blocks($user)) {
+        if (AccountEmailVerification::blocks($user)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -48,7 +48,8 @@ class AuthenticatedSessionController extends Controller
             return redirect()
                 ->route('login')
                 ->withInput($request->only('email'))
-                ->withErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
+                ->withErrors(['email' => AccountEmailVerification::loginBlockedMessage($user)])
+                ->with('email_unconfirmed', true);
         }
 
         if (!$user->is_active) {

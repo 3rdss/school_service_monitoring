@@ -23,33 +23,38 @@ class AdminTripHistoryController extends Controller
         $user = Auth::user();
         $filters = $this->validatedFilters($request);
 
-        $dailyDates = $this->filteredTripsQuery((int) $user->barangay_id, $filters)
+        $barangayId = (int) $user->barangay_id;
+
+        // Every date shows its full report on this page, so fewer dates fit on one page.
+        $dailyDates = $this->filteredTripsQuery($barangayId, $filters)
             ->selectRaw('DATE(started_at) as service_date')
             ->groupBy('service_date')
             ->orderByDesc('service_date')
-            ->paginate(15)
+            ->paginate(7)
             ->withQueryString();
 
         $serviceDates = $dailyDates->getCollection()
             ->pluck('service_date')
             ->all();
 
-        $dailyTrips = empty($serviceDates)
+        $pageTrips = empty($serviceDates)
             ? collect()
-            : $this->filteredTripsQuery((int) $user->barangay_id, $filters)
-                ->whereIn(\Illuminate\Support\Facades\DB::raw('DATE(started_at)'), $serviceDates)
+            : $this->loadReportDetails(
+                $this->filteredTripsQuery($barangayId, $filters)
+                    ->whereIn(\Illuminate\Support\Facades\DB::raw('DATE(started_at)'), $serviceDates),
+                $barangayId,
+            )
                 ->withCount([
-                    'boardingLogs' => fn (Builder $query) => $query
-                        ->where('barangay_id', $user->barangay_id)
-                        ->where('boarding_status', 'boarded'),
                     'overspeedEvents' => fn (Builder $query) => $query
-                        ->where('barangay_id', $user->barangay_id),
+                        ->where('barangay_id', $barangayId),
                 ])
                 ->orderBy('trip_direction')
                 ->orderBy('started_at')
                 ->orderBy('id')
-                ->get()
-                ->groupBy(fn (Trip $trip): string => $trip->started_at->toDateString());
+                ->get();
+        $dailyTrips = $pageTrips->groupBy(fn (Trip $trip): string => $trip->started_at->toDateString());
+        $waitingStates = $this->linkedWaitingStates($pageTrips, $barangayId);
+        $auditLogs = $this->linkedAuditLogs($pageTrips, $barangayId);
 
         $buses = Bus::where('barangay_id', $user->barangay_id)
             ->orderBy('bus_name')
@@ -58,19 +63,7 @@ class AdminTripHistoryController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        $barangayId = (int) $user->barangay_id;
         $periodSummary = $this->periodSummary($barangayId, $filters);
-        $boardingLogs = $this->boardingLogsQuery($barangayId, $filters)
-            ->with([
-                'student' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-                'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-                'bus' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-                'trip' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-            ])
-            ->orderByDesc('boarded_at')
-            ->orderByDesc('id')
-            ->paginate(15, ['*'], 'boardings_page')
-            ->withQueryString();
         $quickRanges = $this->quickRanges();
 
         return view('admin.trip-history.index', compact(
@@ -80,7 +73,8 @@ class AdminTripHistoryController extends Controller
             'drivers',
             'filters',
             'periodSummary',
-            'boardingLogs',
+            'waitingStates',
+            'auditLogs',
             'quickRanges',
         ));
     }
@@ -103,19 +97,7 @@ class AdminTripHistoryController extends Controller
             ->get();
         $dailyBoardingSummary = $this->dailyBoardingSummary($trips, $filters['trip_direction']);
 
-        $waitingStates = $trips->isEmpty()
-            ? collect()
-            : StudentWaitingState::with([
-                'student' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-                'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-                'driver' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-            ])
-                ->where('barangay_id', $user->barangay_id)
-                ->whereIn('trip_id', $trips->pluck('id'))
-                ->orderBy('requested_at')
-                ->orderBy('id')
-                ->get()
-                ->groupBy('trip_id');
+        $waitingStates = $this->linkedWaitingStates($trips, (int) $user->barangay_id);
 
         $auditLogs = $this->linkedAuditLogs($trips, (int) $user->barangay_id);
 
@@ -145,19 +127,7 @@ class AdminTripHistoryController extends Controller
             ->orderBy('id')
             ->get();
 
-        $waitingStates = $trips->isEmpty()
-            ? collect()
-            : StudentWaitingState::with([
-                'student' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-                'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-                'driver' => fn ($relation) => $relation->where('barangay_id', $user->barangay_id),
-            ])
-                ->where('barangay_id', $user->barangay_id)
-                ->whereIn('trip_id', $trips->pluck('id'))
-                ->orderBy('requested_at')
-                ->orderBy('id')
-                ->get()
-                ->groupBy('trip_id');
+        $waitingStates = $this->linkedWaitingStates($trips, (int) $user->barangay_id);
 
         $auditLogs = $this->linkedAuditLogs($trips, (int) $user->barangay_id);
 
@@ -382,6 +352,25 @@ class AdminTripHistoryController extends Controller
         return collect($rows)
             ->sortBy(fn (array $row): string => mb_strtolower($row['student_name']))
             ->values();
+    }
+
+    private function linkedWaitingStates($trips, int $barangayId)
+    {
+        if ($trips->isEmpty()) {
+            return collect();
+        }
+
+        return StudentWaitingState::with([
+            'student' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+            'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+            'driver' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+        ])
+            ->where('barangay_id', $barangayId)
+            ->whereIn('trip_id', $trips->pluck('id'))
+            ->orderBy('requested_at')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('trip_id');
     }
 
     private function linkedAuditLogs($trips, int $barangayId)

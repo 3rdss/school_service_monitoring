@@ -30,5 +30,7 @@
     <button type="button" class="btn btn-outline-success btn-sm mt-2" data-use-detected-license-expiry hidden></button>
     <div class="small mt-2" data-license-name-ocr-status role="status" aria-live="polite"></div>
     <button type="button" class="btn btn-outline-success btn-sm mt-2" data-use-detected-license-name hidden></button>
-    <div class="small text-muted mt-1">Reading happens in this browser. The result is only a suggestion; names are never filled until you choose to use them.</div>
+    <div class="small mt-2" data-license-address-ocr-status role="status" aria-live="polite"></div>
+    <button type="button" class="btn btn-outline-success btn-sm mt-2 text-start" data-use-detected-license-address hidden></button>
+    <div class="small text-muted mt-1">Reading happens in this browser. The result is only a suggestion; names and the address are never filled until you choose to use them. A clear, landscape photo of the front of the license reads best.</div>
 </div>

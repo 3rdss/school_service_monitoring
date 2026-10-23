@@ -90,10 +90,19 @@
                                         @else
                                             <span class="driver-management-status bg-secondary-subtle text-secondary">Deactivated</span>
                                         @endif
+                                        @if ($driver->user && ! $driver->user->hasVerifiedEmail())
+                                            <span class="driver-management-status bg-warning-subtle text-warning-emphasis mt-1" data-driver-email-unconfirmed>Email not confirmed</span>
+                                        @endif
                                     </td>
                                     <td data-label="Actions">
                                         <div class="driver-management-actions d-flex gap-2 justify-content-end">
                                             <a href="{{ route('admin.drivers.edit', $driver) }}" class="btn btn-outline-success btn-sm driver-action-icon" aria-label="Edit {{ $driver->full_name }}" title="Edit Driver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16zM13.5 6.5l4 4"/></svg></a>
+                                            @if ($driver->user && ! $driver->user->hasVerifiedEmail())
+                                                <form method="POST" action="{{ route('admin.drivers.resend-verification', $driver) }}" class="d-inline" data-submit-guard="true">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-outline-success btn-sm driver-action-icon" aria-label="Resend confirmation email to {{ $driver->full_name }}" title="Resend confirmation email" data-submitting-text=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="visually-hidden">Resend confirmation</span></button>
+                                                </form>
+                                            @endif
                                             <button type="button" class="btn {{ $driver->user?->is_active ? 'btn-outline-warning' : 'btn-outline-success' }} btn-sm driver-action-icon" data-bs-toggle="modal" data-bs-target="#toggleDriverStatus{{ $driver->id }}" aria-label="{{ $driver->user?->is_active ? 'Deactivate' : 'Activate' }} {{ $driver->full_name }}" title="{{ $driver->user?->is_active ? 'Deactivate Driver' : 'Activate Driver' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
                                             <button type="button" class="btn btn-outline-danger btn-sm driver-action-icon" data-bs-toggle="modal" data-bs-target="#archiveDriver{{ $driver->id }}" aria-label="Archive {{ $driver->full_name }}" title="Archive Driver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v14H4zM3 3h18v4H3zM9 11h6"/></svg></button>
                                         </div>

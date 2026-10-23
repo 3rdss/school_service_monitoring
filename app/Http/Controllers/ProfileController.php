@@ -6,6 +6,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
+use App\Support\AccountEmailVerification;
 use App\Support\PersonalName;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class ProfileController extends Controller
             $validated['suffix'] ?? null,
         );
         $fullName = $personalName->normal();
+        $emailChanged = $validated['email'] !== $user->email;
 
         DB::transaction(function () use ($user, $validated, $fullName): void {
             $user->fill([
@@ -86,6 +88,11 @@ class ProfileController extends Controller
                 default => null,
             };
         });
+
+        // Students, Parents, and Drivers must confirm a new email before their next login.
+        if ($emailChanged && AccountEmailVerification::requiresConfirmation($user)) {
+            return AccountEmailVerification::reconfirmAndSignOut($request, $user->fresh());
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

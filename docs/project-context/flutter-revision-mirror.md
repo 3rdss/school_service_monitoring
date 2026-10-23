@@ -1,5 +1,13 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel feedback round - 2026-10-23 (Laravel implemented locally; Flutter not started)
+
+- **Laravel status:** Students, Parents, and Drivers (not only Company Admins) must confirm their email before logging in. Existing accounts were marked confirmed by a one-time migration.
+- **API dependency (no new fields):** `POST /api/mobile/login` returns 422 with an `email` message for an unconfirmed Student/Parent/Driver: "Your email address has not been confirmed yet. ... use Resend confirmation email on the website Log In page." Routes behind `mobile.active` return 403 with the same `message` if an account becomes unconfirmed (for example after an email change).
+- **Required Flutter work:** show the Laravel `email` error as-is on Login for every role; on a 403 with this message, sign out locally and return to Login with the message. Optionally add a "Resend confirmation email" link that opens the website Log In page.
+- **Not affected:** Driver `address` and the Trip History changes are web-only; no payload changed.
+- **Verification state:** no Flutter file was changed or tested.
+
 ## Panel Step G checkpoint - 2026-10-22 (Laravel web only; no Flutter change required)
 
 - Company Admin web Driver create/edit gained a License Expiry Date (expired licenses rejected) and an on-device license OCR assistant. Driver management is web-only and no API payload changed (the mobile Driver dashboard still returns only `license_number`), so there is no Flutter work for this step. If Flutter later shows Driver license details, add `license_expiry_date` to the API additively first.

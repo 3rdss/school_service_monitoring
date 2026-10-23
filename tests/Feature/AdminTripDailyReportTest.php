@@ -31,7 +31,8 @@ it('groups the Company Trip History by date and applies single-date and directio
         ->assertSee('Reports by Date')
         ->assertSee('September 29, 2026')
         ->assertDontSee('September 30, 2026')
-        ->assertSee(route('admin.trip-history.daily', ['date' => '2026-09-29', 'trip_direction' => 'outbound']))
+        ->assertDontSee('View Daily Report')
+        ->assertSee(e(route('admin.trip-history.print', ['date' => '2026-09-29', 'trip_direction' => 'outbound'])), false)
         ->assertViewHas('dailyDates', fn ($dates) => $dates->total() === 1)
         ->assertViewHas('dailyTrips', fn ($groups) => $groups->get('2026-09-29')->count() === 1
             && $groups->get('2026-09-29')->first()->id === $morning->id);
@@ -460,27 +461,34 @@ it('shows a Company-scoped period summary for every matching Trip without openin
             && $summary['wait_requests'] === 0);
 });
 
-it('lists every boarding in the period with student, date, time, Trip period, and pickup point', function () {
+it('shows every date full Morning and Afternoon details without opening a daily page', function () {
     $context = tripDailyReportContext();
     $morning = tripDailyReportTrip($context, 'outbound', '2026-09-29 07:00:00');
     $afternoon = tripDailyReportTrip($context, 'return', '2026-09-29 15:00:00');
+    tripDailyReportTrip($context, 'outbound', '2026-09-30 07:00:00');
     $student = tripDailyReportStudent($context, 'Carla Boarding');
     tripReportBoarding($context, $morning, $student, '2026-09-29 07:15:00');
     tripReportBoarding($context, $afternoon, $student, '2026-09-29 15:20:00');
+    tripReportWaitRequest($context, $morning, $student, 'wait_request');
 
     $this->actingAs($context['admin'])
-        ->get(route('admin.trip-history.index', ['date_from' => '2026-09-29']))
+        ->get(route('admin.trip-history.index', ['date_from' => '2026-09-28', 'date_to' => '2026-09-30']))
         ->assertOk()
-        ->assertSee('Boarding Log')
-        ->assertSee('2 boardings in the selected period')
-        ->assertSeeInOrder(['Carla Boarding', 'Sep 29, 2026', '3:20 PM', 'Afternoon', 'Daily Report Pickup', 'Daily Report Bus', 'Carla Boarding', 'Sep 29, 2026', '7:15 AM', 'Morning', 'Daily Report Pickup'])
-        ->assertSee('data-label="Pickup Point"', false)
-        ->assertViewHas('boardingLogs', fn ($logs) => $logs->total() === 2 && $logs->getPageName() === 'boardings_page');
+        ->assertDontSee('View Daily Report')
+        ->assertDontSee('data-boarding-log', false)
+        ->assertSee('data-daily-details="2026-09-30"', false)
+        ->assertSee('data-daily-details="2026-09-29"', false)
+        // Period headings stay unique when several dates share the page.
+        ->assertSee('id="period-heading-2026-09-29-outbound"', false)
+        ->assertSee('id="period-heading-2026-09-30-outbound"', false)
+        ->assertSeeInOrder(['data-daily-details="2026-09-29"', 'Morning Trip', 'Carla Boarding', 'Daily Report Pickup', '7:15:00 AM', 'Wait Request', 'Afternoon Trip', 'Carla Boarding', '3:20:00 PM'], false)
+        ->assertViewHas('waitingStates', fn ($states) => $states->flatten(1)->count() === 1)
+        ->assertViewHas('dailyTrips', fn ($groups) => $groups->get('2026-09-29')->first()->relationLoaded('boardingLogs'));
 
     $this->actingAs($context['admin'])
         ->get(route('admin.trip-history.index', ['date_from' => '2026-10-01']))
         ->assertOk()
-        ->assertSee('No boardings found for the selected filters.')
+        ->assertSee('No Trip reports found for the selected filters.')
         ->assertDontSee('View Overspeed Alerts');
 });
 

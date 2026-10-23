@@ -82,7 +82,7 @@ it('shows responsive name fields and explicit duplicate email validation', funct
     ]))->assertSessionHasErrors(['email']);
 });
 
-it('shows Company Administrators in formal surname order with legacy fallback', function () {
+it('shows Company Administrators newest first with their formal names and legacy fallback', function () {
     $company = Barangay::create(['name' => 'Formal Name Company', 'is_active' => true]);
     $owner = companyAdminOwner();
 
@@ -115,10 +115,11 @@ it('shows Company Administrators in formal surname order with legacy fallback', 
     $this->actingAs($owner)
         ->get(route('superadmin.management.admins'))
         ->assertOk()
+        // Panel feedback: the most recently created Company Admin is listed first.
         ->assertSeeInOrder([
-            'Alpha, Zelda',
-            'McDonald-Santos, Ana María Jr.',
             'Legacy Unparsed Administrator',
+            'McDonald-Santos, Ana María Jr.',
+            'Alpha, Zelda',
         ]);
 });
 

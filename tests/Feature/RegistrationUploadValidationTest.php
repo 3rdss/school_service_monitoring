@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\NotificationEventService;
+use App\Support\AccountEmailVerification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -133,6 +134,10 @@ it('notifies only active approved same barangay admins when a student registers'
 
     $student = Student::where('email', 'new-student-alert@example.test')->firstOrFail();
 
+    // The Company Admin is alerted only after the registrant confirms their email.
+    $this->assertDatabaseMissing('notification_events', ['student_id' => $student->id]);
+    $this->get(AccountEmailVerification::url($student->user))->assertRedirect(route('login'));
+
     $this->assertDatabaseHas('notification_events', [
         'barangay_id' => $barangay->id,
         'student_id' => $student->id,
@@ -242,6 +247,10 @@ it('notifies only active approved same barangay admins when a parent registers',
         ->assertSessionHasNoErrors();
 
     $parent = ParentModel::where('email', 'new-parent-alert@example.test')->firstOrFail();
+
+    // The Company Admin is alerted only after the registrant confirms their email.
+    $this->assertDatabaseMissing('notification_events', ['parent_id' => $parent->id]);
+    $this->get(AccountEmailVerification::url($parent->user))->assertRedirect(route('login'));
 
     $this->assertDatabaseHas('notification_events', [
         'barangay_id' => $context['barangay']->id,

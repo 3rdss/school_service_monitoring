@@ -4,7 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Driver;
 use App\Models\Trip;
-use App\Support\CompanyAdminEmailVerification;
+use App\Support\AccountEmailVerification;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,7 +41,7 @@ class RoleMiddleware
         }
 
         // Also ends a remembered or already-open Company Admin session after the Super Admin changes the email.
-        if (CompanyAdminEmailVerification::blocks($user)) {
+        if (AccountEmailVerification::blocks($user)) {
             Auth::guard('web')->logout();
 
             $request->session()->invalidate();
@@ -49,7 +49,8 @@ class RoleMiddleware
 
             return redirect()
                 ->route('login')
-                ->withErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
+                ->withErrors(['email' => AccountEmailVerification::loginBlockedMessage($user)])
+                ->with('email_unconfirmed', true);
         }
 
         return $next($request);

@@ -40,8 +40,8 @@ class MobileAdminDashboardController extends Controller
             abort(404, 'Barangay record not found.');
         }
 
-        $totalStudents = Student::where('barangay_id', $barangayId)->count();
-        $totalParents = ParentModel::where('barangay_id', $barangayId)->count();
+        $totalStudents = Student::where('barangay_id', $barangayId)->visibleToCompany()->count();
+        $totalParents = ParentModel::where('barangay_id', $barangayId)->visibleToCompany()->count();
         $totalDrivers = Driver::where('barangay_id', $barangayId)->count();
         $totalBuses = Bus::where('barangay_id', $barangayId)->count();
         $totalRoutes = RouteModel::where('barangay_id', $barangayId)->count();

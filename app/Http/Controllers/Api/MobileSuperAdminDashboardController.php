@@ -43,8 +43,8 @@ class MobileSuperAdminDashboardController extends Controller
             ->whereIn('barangay_id', $officialBarangayIds)
             ->where('is_active', false)
             ->count();
-        $totalStudents = Student::whereIn('barangay_id', $officialBarangayIds)->count();
-        $totalParents = ParentModel::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalStudents = Student::whereIn('barangay_id', $officialBarangayIds)->visibleToCompany()->count();
+        $totalParents = ParentModel::whereIn('barangay_id', $officialBarangayIds)->visibleToCompany()->count();
         $totalDrivers = Driver::whereIn('barangay_id', $officialBarangayIds)->count();
         $totalBuses = Bus::whereIn('barangay_id', $officialBarangayIds)->count();
         $totalRoutes = RouteModel::whereIn('barangay_id', $officialBarangayIds)->count();
@@ -69,9 +69,11 @@ class MobileSuperAdminDashboardController extends Controller
                 ->groupBy('barangay_id')
                 ->pluck('total', 'barangay_id'),
             'students' => Student::select('barangay_id', DB::raw('COUNT(*) as total'))
+                ->visibleToCompany()
                 ->groupBy('barangay_id')
                 ->pluck('total', 'barangay_id'),
             'parents' => ParentModel::select('barangay_id', DB::raw('COUNT(*) as total'))
+                ->visibleToCompany()
                 ->groupBy('barangay_id')
                 ->pluck('total', 'barangay_id'),
             'drivers' => Driver::select('barangay_id', DB::raw('COUNT(*) as total'))

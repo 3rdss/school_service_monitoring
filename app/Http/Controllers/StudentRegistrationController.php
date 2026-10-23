@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Barangay;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\NotificationEventService;
+use App\Mail\AccountVerificationMail;
+use App\Support\AccountEmailVerification;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
 use App\Support\StudentIdNumber;
@@ -14,7 +15,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
@@ -120,11 +120,16 @@ class StudentRegistrationController extends Controller
             throw $exception;
         }
 
-        $this->notifyBarangayAdminsOfNewStudentRegistration($student);
+        // The Company Admin is alerted only after the email is confirmed (AccountEmailVerificationController).
+        $confirmationSent = AccountEmailVerification::send($student->user, AccountVerificationMail::PURPOSE_REGISTRATION);
 
         return redirect()
             ->route('login')
-            ->with('status', 'Student registration submitted successfully. You may now log in and wait for admin approval.');
+            ->withInput(['email' => $student->email])
+            ->with('status', $confirmationSent
+                ? 'Student registration submitted. We sent a confirmation email to ' . $student->email . '. Open it (check Spam too) and click Confirm Email. Your Company will review your registration after you confirm.'
+                : 'Student registration submitted, but the confirmation email could not be sent right now. Use Resend confirmation email below.')
+            ->with('email_unconfirmed', true);
     }
 
     public function edit(): View
@@ -204,6 +209,8 @@ class StudentRegistrationController extends Controller
             $studentIdPhotoPath = $newStudentIdPhotoPath;
         }
 
+        $emailChanged = $validated['email'] !== mb_strtolower((string) $user->email);
+
         try {
             DB::transaction(function () use ($user, $student, $validated, $studentIdPhotoPath, $fullName, $personalName): void {
                 $user->update([
@@ -242,6 +249,10 @@ class StudentRegistrationController extends Controller
             && $previousStudentIdPhotoPath
             && Storage::disk('local')->exists($previousStudentIdPhotoPath)) {
             Storage::disk('local')->delete($previousStudentIdPhotoPath);
+        }
+
+        if ($emailChanged) {
+            return AccountEmailVerification::reconfirmAndSignOut($request, $user->fresh());
         }
 
         return redirect()
@@ -308,39 +319,5 @@ class StudentRegistrationController extends Controller
             'year_level' => $validated['year_level'],
             'grade_level' => null,
         ];
-    }
-
-    private function notifyBarangayAdminsOfNewStudentRegistration(Student $student): void
-    {
-        try {
-            $admins = User::query()
-                ->where('role', 'admin')
-                ->where('barangay_id', $student->barangay_id)
-                ->where('is_active', true)
-                ->where('is_approved', true)
-                ->get(['id']);
-
-            foreach ($admins as $admin) {
-                app(NotificationEventService::class)->sendOnce(
-                    barangayId: (int) $student->barangay_id,
-                    userId: (int) $admin->id,
-                    type: NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
-                    title: 'New Student Registration',
-                    body: "New Student Registration: {$student->full_name} - Pending Approval",
-                    data: [
-                        'type' => NotificationEventService::TYPE_STUDENT_REGISTRATION_ALERT,
-                        'student_id' => (string) $student->id,
-                        'click_action' => route('admin.students.index', absolute: false),
-                    ],
-                    studentId: $student->id,
-                );
-            }
-        } catch (Throwable $exception) {
-            Log::warning('Student registration admin notification failed without blocking registration.', [
-                'student_id' => $student->id,
-                'barangay_id' => $student->barangay_id,
-                'error' => $exception->getMessage(),
-            ]);
-        }
     }
 }

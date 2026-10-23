@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    findLicenseAddressCandidate,
     findLicenseExpiryCandidate,
     findLicenseNameCandidate,
     findLicenseNumberCandidate,
@@ -92,4 +93,34 @@ test('treats a past expiry as expired and today as still valid', () => {
     assert.equal(isLicenseDateExpired('2026-10-21', '2026-10-22'), true);
     assert.equal(isLicenseDateExpired('2026-10-22', '2026-10-22'), false);
     assert.equal(isLicenseDateExpired(null, '2026-10-22'), false);
+});
+
+test('suggests the address after its label until the next card field', () => {
+    const card = [
+        'Last Name, First Name, Middle Name',
+        'ALMEDA, ARCHER MILES MONTERO',
+        'Address',
+        '123 RIZAL ST., BRGY. SAN ISIDRO,',
+        'ARAYAT, PAMPANGA',
+        'License No. Expiration Date',
+        'N01-23-456789 2028/05/12',
+    ].join('\n');
+    assert.equal(findLicenseAddressCandidate(card), '123 Rizal St., Brgy. San Isidro, Arayat, Pampanga');
+    assert.equal(findLicenseAddressCandidate('Address: 45 MABINI AVE, ANGELES CITY\nNationality PHL'), '45 Mabini Ave, Angeles City');
+});
+
+test('returns no address without a label or with too little text', () => {
+    assert.equal(findLicenseAddressCandidate('123 RIZAL ST., ARAYAT'), null);
+    assert.equal(findLicenseAddressCandidate('Address\nN/A\nLicense No.'), null);
+});
+
+test('drops a stray short OCR fragment before the last name but keeps real particles', () => {
+    const label = 'Last Name, First Name, Middle Name\n';
+    assert.deepEqual(
+        findLicenseNameCandidate(label + 'RE ALMEDA, ARCHER MILES MONTERO'),
+        { firstName: 'Archer Miles', middleName: 'Montero', lastName: 'Almeda' },
+    );
+    assert.equal(findLicenseNameCandidate(label + 'DE LEON, ANA CRUZ').lastName, 'De Leon');
+    assert.equal(findLicenseNameCandidate(label + 'DELA CRUZ, JUAN SANTOS').lastName, 'Dela Cruz');
+    assert.equal(findLicenseNameCandidate(label + 'YU, MARK LEE').lastName, 'Yu');
 });

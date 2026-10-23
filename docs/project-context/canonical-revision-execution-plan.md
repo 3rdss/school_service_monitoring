@@ -36,6 +36,23 @@ Source: the panel's new revision comments, confirmed by the owner on 2026-10-22 
 | F | Trip History direct summary + quick filters | Implemented locally 2026-10-22; local browser check passed; no Flutter work | Today/This Week/This Month/All Dates links fill the existing date filters; Period Summary (Trips, Boardings, Unique Students, Wait Requests per Analytics definition, Overspeed) covers every matching Trip; per-date overspeed badge; paginated Boarding Log. Reuses the Overspeed page via a date-filtered link instead of a third overspeed log. |
 | G | Driver license client-side OCR | Implemented locally 2026-10-22 (local migration applied; production not migrated); local browser OCR check passed with synthetic images; no Flutter work | Owner decisions: OCR reads License Number, Name, Expiry; nullable `license_expiry_date` only (no address); expired license rejected on create and on changed/renewed edits. Name is suggestion-only. Shared OCR helpers moved unchanged to `resources/js/ocr-document.js`. Real LTO card photos still need manual acceptance. |
 
+## Panel feedback round (2026-10-23)
+
+Owner-relayed panel/classmate feedback on the implemented Steps A-G, implemented locally on 2026-10-23 (both new local migrations applied; production not deployed):
+
+| Item | Status | Decision |
+| --- | --- | --- |
+| Phone fields overflow | Done locally | Digits only, `+63 9...` -> `09...`, capped at 11 digits on every contact field. |
+| Newest records first | Done locally | Companies and Company Admins ordered by newest. |
+| Company Admin list buttons | Done locally | Compact labelled icon buttons. |
+| Reviewer Test checkbox | Done locally | Removed from Register Company only; Edit Company keeps it. |
+| Email links / logo | Done locally (config) | Links follow the sending host; local `MAIL_LOGO_URL` points to the hosted logo; production needs `APP_URL=https://schoolservicemonitoring.site`. |
+| Student/Parent email confirmation | Done locally | Confirm first, then the registration reaches the Company; admin alert moves to confirmation; resend from Log In. |
+| Driver email confirmation | Done locally | Confirm before login; Company Admin resend; no email change during an active Trip. |
+| Trip History | Done locally | Full per-date details on the index; no Daily Report click; Boarding Log removed. |
+| Driver Address + OCR accuracy | Done locally | Nullable `drivers.address` (required on create); OCR address suggestion, portrait rotation retry, stray-fragment fix. |
+| Step E sub-folder style | No change | Owner: current menu is okay. |
+
 Rules for this queue: follow the order above unless a verified dependency requires otherwise; each step needs focused tests, a backup before any migration, and handoff/Flutter-mirror updates; owner decisions marked above must be recorded before that step starts.
 
 ## How to use this plan

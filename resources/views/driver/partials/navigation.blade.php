@@ -27,6 +27,8 @@
             <a href="{{ $driverOnDashboard ? '#driverTripPanels' : $driverDashboardUrl.'#driverTripPanels' }}" class="driver-role-link">Trip Controls</a>
             <a href="{{ $driverOnDashboard ? '#driverMapPanel' : $driverDashboardUrl.'#driverMapPanel' }}" class="driver-role-link">Live Tracking</a>
             <a href="{{ $driverOnDashboard ? '#driverWaitingPanel' : $driverDashboardUrl.'#driverWaitingPanel' }}" class="driver-role-link">Waiting Requests</a>
+            <a href="{{ $driverOnDashboard ? '#driverQrPanel' : $driverDashboardUrl.'#driverQrPanel' }}" class="driver-role-link">QR Scanner</a>
+            <a href="{{ $driverOnDashboard ? '#driverNonQrBoardingPanel' : $driverDashboardUrl.'#driverNonQrBoardingPanel' }}" class="driver-role-link">Non-QR Fallback</a>
             <a href="{{ route('driver.boarding-history.index') }}" class="driver-role-link {{ request()->routeIs('driver.boarding-history.*') ? 'section-active' : '' }}">Boarding History</a>
             <a href="{{ $driverOnDashboard ? '#driverUpdatesPanels' : $driverDashboardUrl.'#driverUpdatesPanels' }}" class="driver-role-link d-none d-lg-flex">Schedules &amp; Announcements</a>
             <a href="{{ $driverOnDashboard ? '#driverSchedulesPanel' : $driverDashboardUrl.'#driverSchedulesPanel' }}" class="driver-role-link d-flex d-lg-none">Schedules</a>

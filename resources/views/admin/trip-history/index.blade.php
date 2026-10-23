@@ -71,7 +71,7 @@
 
     <section class="trip-history-panel card"><div class="card-body p-4">
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
-            <div><h2 class="h5 fw-bold mb-1">Reports by Date</h2><p class="small text-muted mb-0">{{ $dailyDates->total() }} {{ $dailyDates->total()===1?'date':'dates' }} found. Each daily report contains the matching Trips and linked activity.</p></div>
+            <div><h2 class="h5 fw-bold mb-1">Reports by Date</h2><p class="small text-muted mb-0">{{ $dailyDates->total() }} {{ $dailyDates->total()===1?'date':'dates' }} found. Each date shows its Trips, boarders, Wait Requests, and activity below.</p></div>
             <a class="btn btn-outline-success" href="{{ route('admin.trip-history.print', request()->only(['date_from','date_to','bus_id','driver_id','trip_direction'])) }}" target="_blank" rel="noopener">Print Filtered Report</a>
         </div>
         @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
@@ -92,7 +92,7 @@
                     <article class="border rounded-3 p-3 p-lg-4 bg-white">
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                             <div><h3 class="h5 fw-bold mb-1">{{ \Illuminate\Support\Carbon::parse($serviceDate)->format('F d, Y') }}</h3><div class="small text-muted">{{ $dayTrips->count() }} {{ $dayTrips->count()===1?'Trip':'Trips' }} · {{ $morningBoardings + $afternoonBoardings }} total boardings</div></div>
-                            <a class="btn btn-success" href="{{ route('admin.trip-history.daily', ['date' => $serviceDate] + request()->only(['bus_id','driver_id','trip_direction'])) }}">View Daily Report</a>
+                            <a class="btn btn-outline-success btn-sm" href="{{ route('admin.trip-history.print', ['date' => $serviceDate] + request()->only(['bus_id','driver_id','trip_direction'])) }}" target="_blank" rel="noopener">Print this date</a>
                         </div>
                         <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Trip period summary">
                             @if($filters['trip_direction']==='both' || $filters['trip_direction']==='outbound')
@@ -105,6 +105,10 @@
                             <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">Overspeed: {{ $dayOverspeed }} {{ $dayOverspeed===1?'alert':'alerts' }}</span>
                             @endif
                         </div>
+                        {{-- Full Morning/Afternoon details are shown here, so no separate daily page is needed. --}}
+                        <div class="mt-3" data-daily-details="{{ $serviceDate }}">
+                            @include('admin.trip-history.partials.daily-periods', ['trips' => $dayTrips, 'waitingStates' => $waitingStates, 'auditLogs' => $auditLogs, 'headingKey' => $serviceDate.'-'])
+                        </div>
                     </article>
                 @endforeach
             </div>
@@ -112,26 +116,5 @@
         @endif
     </div></section>
 
-    <section class="trip-history-panel card mt-4" aria-labelledby="boardingLogHeading" data-boarding-log><div class="card-body p-4">
-        <div class="mb-3"><h2 class="h5 fw-bold mb-1" id="boardingLogHeading">Boarding Log</h2><p class="small text-muted mb-0">{{ $boardingLogs->total() }} {{ $boardingLogs->total()===1?'boarding':'boardings' }} in the selected period, newest first. Open a daily report for Wait Requests and activity details.</p></div>
-        @if($boardingLogs->isEmpty())
-            <div class="trip-history-empty">No boardings found for the selected filters.</div>
-        @else
-            <div class="trip-history-table-wrap"><table class="trip-history-table table align-middle"><thead><tr><th>Student</th><th>Date</th><th>Time</th><th>Trip</th><th>Pickup Point</th><th>Bus</th></tr></thead><tbody>
-                @foreach($boardingLogs as $log)
-                    @php $isMorning = $log->trip?->trip_direction === 'outbound'; @endphp
-                    <tr>
-                        <td data-label="Student" class="fw-semibold">{{ $log->student?->full_name ?? 'Student unavailable' }}</td>
-                        <td data-label="Date">{{ $log->boarded_at?->format('M d, Y') ?? 'Not recorded' }}</td>
-                        <td data-label="Time">{{ $log->boarded_at?->format('g:i A') ?? 'Not recorded' }}</td>
-                        <td data-label="Trip">@if($log->trip)<span class="badge rounded-pill text-bg-light border {{ $isMorning ? 'text-success' : 'text-primary' }}">{{ $isMorning ? 'Morning' : 'Afternoon' }}</span>@else<span class="text-muted">Not recorded</span>@endif</td>
-                        <td data-label="Pickup Point">{{ $log->pickupPoint?->pickup_point_name ?? 'Not recorded' }}</td>
-                        <td data-label="Bus">{{ $log->bus?->bus_name ?? 'Not recorded' }}</td>
-                    </tr>
-                @endforeach
-            </tbody></table></div>
-            <div class="mt-3">{{ $boardingLogs->links() }}</div>
-        @endif
-    </div></section>
 </div>
 @endsection

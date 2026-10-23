@@ -273,6 +273,9 @@
         .owner-table .badge { padding: .42rem .65rem; border-radius: 999px; font-weight: 800; }
         .owner-table .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 999px; padding-right: .85rem; padding-left: .85rem; font-weight: 700; line-height: 1.2; text-align: center; }
         .owner-table-actions { min-width: 190px; white-space: nowrap; }
+        /* Compact square icon actions; the visible tooltip and aria-label keep each action clear. */
+        .owner-table .btn.owner-icon-btn { width: 38px; min-width: 38px; height: 38px; padding: 0; border-radius: .75rem; }
+        .owner-table .btn.owner-icon-btn svg { width: 18px; height: 18px; flex: 0 0 18px; }
         .owner-empty-state { padding: 2rem !important; color: #64748b !important; background: #fbfcfe; }
         .owner-archive-table th:last-child,
         .owner-archive-table td:last-child { width: 330px; text-align: right; }
@@ -634,16 +637,7 @@
 
                             @include('superadmin.partials.company-business-permit')
 
-                            <section class="company-form-section company-form-classification p-3 p-md-4 mb-4" aria-labelledby="company-classification-heading">
-                                <div class="company-form-section-kicker mb-1">Classification</div>
-                                <h3 class="company-form-section-title h6 mb-3" id="company-classification-heading">Reviewer testing</h3>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="is_test" id="barangay_is_test" value="1" {{ old('is_test') ? 'checked' : '' }}>
-                                    <label class="form-check-label fw-semibold" for="barangay_is_test">Reviewer Test Company</label>
-                                    <div class="form-text">For authorized app-review testing only. Hidden from public registration and excluded from official global totals.</div>
-                                </div>
-                            </section>
-
+                            {{-- The Reviewer Test Company classification is set from Edit Company only (panel feedback). --}}
                             <div class="company-form-actions">
                                 <button type="submit" class="btn company-primary-action rounded-pill px-4" id="companyCreateButton" data-submitting-text="Creating Company...">Create Company</button>
                             </div>
@@ -666,7 +660,6 @@
                                 ['label' => 'Expiry Date', 'id' => 'companyReviewPermitExpiry'],
                                 ['label' => 'Private Document', 'id' => 'companyReviewPermitFilename'],
                             ],
-                            'conditionalRow' => ['id' => 'companyReviewTestClassification', 'text' => 'Reviewer Test Company classification selected'],
                             'backButtonId' => 'companyReviewBackButton',
                             'confirmButtonId' => 'companyReviewConfirmButton',
                         ])
@@ -996,14 +989,18 @@
                                     </td>
                                     <td class="owner-table-actions">
                                         <div class="d-flex flex-wrap align-items-center gap-2">
-                                            <a href="{{ route('superadmin.admins.edit', $admin->id) }}" class="btn btn-warning btn-sm">
-                                                Edit
+                                            <a href="{{ route('superadmin.admins.edit', $admin->id) }}" class="btn btn-warning btn-sm owner-icon-btn" title="Edit" aria-label="Edit {{ $admin->formal_name }}">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                                <span class="visually-hidden">Edit</span>
                                             </a>
 
                                             @unless ($admin->hasVerifiedEmail())
                                                 <form method="POST" action="{{ route('superadmin.admins.resend-verification', $admin->id) }}" data-submit-guard="true">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-outline-success btn-sm" data-submitting-text="Sending...">Resend confirmation</button>
+                                                    <button type="submit" class="btn btn-outline-success btn-sm owner-icon-btn" title="Resend confirmation email" aria-label="Resend confirmation email to {{ $admin->formal_name }}" data-submitting-text="">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                                                        <span class="visually-hidden">Resend confirmation</span>
+                                                    </button>
                                                 </form>
                                             @endunless
 
@@ -1011,7 +1008,7 @@
                                                 @csrf
                                                 @method('DELETE')
                                                 <span class="d-none" data-confirm-record-name>{{ $admin->formal_name }}</span>
-                                                <button type="button" class="btn btn-danger btn-sm"
+                                                <button type="button" class="btn btn-danger btn-sm owner-icon-btn" title="Archive" aria-label="Archive {{ $admin->formal_name }}"
                                                     data-destructive-confirmation
                                                     data-confirm-title="Archive Company Admin?"
                                                     data-confirm-description="This Company Admin will leave active records and move to Archives, where the record may be restored. Existing access tokens are revoked after a successful archive."
@@ -1019,7 +1016,8 @@
                                                     data-confirm-label="Archive Company Admin"
                                                     data-confirm-submitting-text="Archiving..."
                                                     data-confirm-variant="warning">
-                                                    Archive
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+                                                    <span class="visually-hidden">Archive</span>
                                                 </button>
                                                 <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Archiving..." tabindex="-1" aria-hidden="true">Archive Company Admin</button>
                                             </form>

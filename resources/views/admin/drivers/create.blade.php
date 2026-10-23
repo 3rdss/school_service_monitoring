@@ -211,6 +211,16 @@
                         </div>
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="address" class="form-label">Address</label>
+                        <input type="text" name="address" id="address" class="form-control @error('address') is-invalid @enderror" value="{{ old('address') }}" maxlength="255" autocomplete="street-address" placeholder="House No., Street, Barangay, City/Municipality, Province" required>
+                        @error('address')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Use the address printed on the Driver's license.</div>
+                        @enderror
+                    </div>
+
                     <div class="col-12"><div class="driver-form-section-title">Assignment and Status</div><div class="driver-form-section-rule"></div></div>
 
                     <div class="col-md-6">

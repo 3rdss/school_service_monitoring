@@ -254,6 +254,10 @@ Route::middleware(['auth', 'auth.nocache', 'privacy.terms'])->group(function () 
         Route::patch('/drivers/{driver}/status', [DriverManagementController::class, 'toggleStatus'])
             ->name('admin.drivers.toggle-status');
 
+        Route::post('/drivers/{driver}/resend-confirmation', [DriverManagementController::class, 'resendVerification'])
+            ->middleware('throttle:6,1')
+            ->name('admin.drivers.resend-verification');
+
         Route::delete('/drivers/{driver}', [DriverManagementController::class, 'destroy'])
             ->name('admin.drivers.destroy');
 

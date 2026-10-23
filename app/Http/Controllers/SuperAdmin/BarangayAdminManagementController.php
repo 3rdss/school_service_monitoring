@@ -9,7 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Barangay;
 use App\Models\PsgcPlace;
 use App\Models\User;
-use App\Support\CompanyAdminEmailVerification;
+use App\Support\AccountEmailVerification;
 use App\Support\CompanyGeographicAddress;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
@@ -37,7 +37,8 @@ class BarangayAdminManagementController extends Controller
     {
         return view('superadmin.management', [
             'activePage' => 'companies',
-            'barangays' => Barangay::orderBy('name')->get(),
+            // Newest first, so a Company appears at the top right after it is created.
+            'barangays' => Barangay::orderByDesc('created_at')->orderByDesc('id')->get(),
         ]);
     }
 
@@ -51,12 +52,11 @@ class BarangayAdminManagementController extends Controller
 
     public function admins(): View
     {
+        // Newest first, so a Company Admin appears at the top right after it is created.
         $admins = User::with('barangay')
             ->where('role', 'admin')
-            ->orderByRaw('CASE WHEN last_name IS NULL OR first_name IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->orderBy('name')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
         return view('superadmin.management', [
@@ -384,7 +384,7 @@ class BarangayAdminManagementController extends Controller
                 recipientName: $admin->display_name,
                 companyName: $barangay->name,
                 signInUrl: route('login'),
-                verificationUrl: CompanyAdminEmailVerification::url($admin),
+                verificationUrl: AccountEmailVerification::url($admin),
             ));
         } catch (Throwable $exception) {
             Log::warning('Company Admin account-created email could not be sent after account creation.', [
@@ -499,7 +499,7 @@ class BarangayAdminManagementController extends Controller
             Mail::to($admin->email)->send(new CompanyAdminVerificationMail(
                 recipientName: $admin->display_name,
                 companyName: $admin->barangay?->name ?? 'your Company',
-                verificationUrl: CompanyAdminEmailVerification::url($admin),
+                verificationUrl: AccountEmailVerification::url($admin),
                 signInUrl: route('login'),
             ));
 

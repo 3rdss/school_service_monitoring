@@ -28,6 +28,7 @@ class StudentManagementController extends Controller
 
         $students = Student::with('user')
             ->where('barangay_id', $user->barangay_id)
+            ->visibleToCompany()
             ->orderByDesc('id')
             ->get();
 
@@ -41,6 +42,9 @@ class StudentManagementController extends Controller
         if ((int) $student->barangay_id !== (int) $user->barangay_id) {
             abort(403, 'Unauthorized action.');
         }
+
+        // Not visible to the Company until the registrant confirms their email.
+        abort_if($student->isAwaitingEmailConfirmation(), 404);
 
         $student->load('user');
 
@@ -84,6 +88,9 @@ class StudentManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        // Not visible to the Company until the registrant confirms their email.
+        abort_if($student->isAwaitingEmailConfirmation(), 404);
+
         DB::transaction(function () use ($student, $user): void {
             $student->update([
                 'status' => 'approved',
@@ -119,6 +126,9 @@ class StudentManagementController extends Controller
         if ($student->barangay_id !== $user->barangay_id) {
             abort(403, 'Unauthorized action.');
         }
+
+        // Not visible to the Company until the registrant confirms their email.
+        abort_if($student->isAwaitingEmailConfirmation(), 404);
 
         $validated = $request->validate([
             'rejection_reason' => 'required|string|max:1000',

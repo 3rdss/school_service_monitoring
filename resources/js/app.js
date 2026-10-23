@@ -386,6 +386,25 @@ window.registerDashboardMobileMenuNavigation = function registerDashboardMobileM
             }
         });
 
+        // A short last section can never scroll up to the marker, so at the very bottom of the
+        // page the lowest section on screen wins instead of the one above it.
+        if (getDashboardScrollY() > 0 && window.innerHeight + getDashboardScrollY() >= document.documentElement.scrollHeight - 2) {
+            let lowestTop = -Infinity;
+
+            visibleSectionItems.forEach((item) => {
+                if (!item.targetElement.getClientRects().length) {
+                    return;
+                }
+
+                const itemViewportTop = item.targetElement.getBoundingClientRect().top;
+
+                if (itemViewportTop < window.innerHeight && itemViewportTop > lowestTop) {
+                    lowestTop = itemViewportTop;
+                    activeItem = item;
+                }
+            });
+        }
+
         setActiveSectionLink(activeItem.link);
     };
 

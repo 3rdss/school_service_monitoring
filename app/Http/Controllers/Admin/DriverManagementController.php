@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AccountVerificationMail;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\User;
+use App\Support\AccountEmailVerification;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
 use Closure;
@@ -69,6 +71,7 @@ class DriverManagementController extends Controller
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
             'license_expiry_date' => ['required', 'date_format:Y-m-d', $this->currentLicenseExpiryRule()],
+            'address' => ['required', 'string', 'max:255'],
             'license_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
@@ -87,6 +90,8 @@ class DriverManagementController extends Controller
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
             'license_expiry_date.required' => 'License expiry date is required.',
             'license_expiry_date.date_format' => 'Enter a valid license expiry date.',
+            'address.required' => 'Address is required.',
+            'address.max' => 'Address must not exceed 255 characters.',
             'license_document.required' => 'A Driver license image or PDF is required.',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
             'license_document.max' => 'The Driver license must not exceed 10MB.',
@@ -133,7 +138,7 @@ class DriverManagementController extends Controller
         $licenseDocumentPath = $request->file('license_document')->store('driver_license_documents', 'local');
 
         try {
-            DB::transaction(function () use ($validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
+            $createdUser = DB::transaction(function () use ($validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): User {
                 $user = User::create([
                     'name' => $fullName,
                     'first_name' => $personalName->firstName,
@@ -160,9 +165,12 @@ class DriverManagementController extends Controller
                     'license_number' => $validated['license_number'],
                     'license_document' => $licenseDocumentPath,
                     'license_expiry_date' => $validated['license_expiry_date'],
+                    'address' => $validated['address'],
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => $validated['is_active'],
                 ]);
+
+                return $user;
             });
         } catch (Throwable $exception) {
             if (Storage::disk('local')->exists($licenseDocumentPath)) {
@@ -172,9 +180,16 @@ class DriverManagementController extends Controller
             throw $exception;
         }
 
+        // Like Company Admins, a new Driver confirms their email before the first login.
+        if (!AccountEmailVerification::send($createdUser, AccountVerificationMail::PURPOSE_DRIVER_CREATED)) {
+            return redirect()
+                ->route('admin.drivers.index')
+                ->with('warning', 'Driver account created successfully, but the confirmation email could not be delivered. The Driver cannot log in until the email is confirmed; use Resend confirmation once email delivery works.');
+        }
+
         return redirect()
             ->route('admin.drivers.index')
-            ->with('success', 'Driver account created successfully.');
+            ->with('success', 'Driver account created successfully. A confirmation email was sent; the Driver must click Confirm Email before the first login.');
     }
 
     public function edit(Driver $driver): View
@@ -220,6 +235,7 @@ class DriverManagementController extends Controller
             'contact_number' => ['required', 'regex:/^09\d{9}$/'],
             'license_number' => ['required', 'regex:/^[A-Z]\d{2}-\d{2}-\d{6}$/'],
             'license_expiry_date' => $licenseExpiryRules,
+            'address' => ['nullable', 'string', 'max:255'],
             'license_document' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'bus_id' => [
                 'nullable',
@@ -238,12 +254,21 @@ class DriverManagementController extends Controller
             'license_number.regex' => 'License number must follow this format: A01-00-123456',
             'license_expiry_date.required' => 'License expiry date is required.',
             'license_expiry_date.date_format' => 'Enter a valid license expiry date.',
+            'address.required' => 'Address is required.',
+            'address.max' => 'Address must not exceed 255 characters.',
             'license_document.mimes' => 'The Driver license must be a JPG, JPEG, PNG, or PDF file.',
             'license_document.max' => 'The Driver license must not exceed 10MB.',
             'bus_id.exists' => 'The selected Bus is not available for your Company.',
         ]);
 
         $activeTrip = $this->activeTripForDriver($driver);
+        $emailChanged = $validated['email'] !== mb_strtolower((string) $driver->user?->email);
+
+        if ($emailChanged && $activeTrip) {
+            return back()
+                ->withErrors(['email' => "This Driver has an active trip. End the trip before changing the Driver's email, because the new email must be confirmed before the next login."])
+                ->withInput();
+        }
         $requestedBusId = !empty($validated['bus_id']) ? (int) $validated['bus_id'] : null;
 
         if ($activeTrip && $requestedBusId !== (int) $activeTrip->bus_id) {
@@ -302,7 +327,7 @@ class DriverManagementController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $driver, $validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath): void {
+            DB::transaction(function () use ($request, $driver, $validated, $admin, $busId, $personalName, $fullName, $licenseDocumentPath, $emailChanged): void {
                 $userUpdates = [
                     'name' => $fullName,
                     'first_name' => $personalName->firstName,
@@ -321,6 +346,10 @@ class DriverManagementController extends Controller
 
                 $driver->user->update($userUpdates);
 
+                if ($emailChanged) {
+                    $driver->user->forceFill(['email_verified_at' => null])->save();
+                }
+
                 $driver->update([
                     'bus_id' => $busId,
                     'full_name' => $fullName,
@@ -330,6 +359,7 @@ class DriverManagementController extends Controller
                     'license_document' => $licenseDocumentPath,
                     // A request without the field (older page or client) keeps the stored date.
                     'license_expiry_date' => $request->exists('license_expiry_date') ? ($validated['license_expiry_date'] ?? null) : $driver->license_expiry_date,
+                    'address' => $request->exists('address') ? ($validated['address'] ?? null) : $driver->address,
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => $validated['is_active'],
                 ]);
@@ -352,9 +382,39 @@ class DriverManagementController extends Controller
             $driver->user->tokens()->delete();
         }
 
+        if ($emailChanged) {
+            $driver->user->tokens()->delete();
+
+            return AccountEmailVerification::send($driver->user->fresh(), AccountVerificationMail::PURPOSE_EMAIL_CHANGED)
+                ? redirect()->route('admin.drivers.index')
+                    ->with('success', 'Driver account updated successfully. A confirmation email was sent to the new address; the Driver must confirm it before logging in again.')
+                : redirect()->route('admin.drivers.index')
+                    ->with('warning', 'Driver account updated successfully, but the confirmation email could not be delivered to the new address. Use Resend confirmation once email delivery works.');
+        }
+
         return redirect()
             ->route('admin.drivers.index')
             ->with('success', 'Driver account updated successfully.');
+    }
+
+    public function resendVerification(Driver $driver): RedirectResponse
+    {
+        if ($driver->barangay_id !== Auth::user()->barangay_id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $user = $driver->user;
+        abort_unless($user && $user->role === 'driver', 404);
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()
+                ->route('admin.drivers.index')
+                ->with('success', 'This Driver has already confirmed their email address.');
+        }
+
+        return AccountEmailVerification::send($user)
+            ? redirect()->route('admin.drivers.index')->with('success', 'A new confirmation email was sent to ' . $user->email . '.')
+            : redirect()->route('admin.drivers.index')->with('warning', 'The confirmation email could not be delivered. Please check the mail settings and try again.');
     }
 
     public function destroy(Driver $driver): RedirectResponse
@@ -542,5 +602,12 @@ class DriverManagementController extends Controller
             'email' => mb_strtolower(trim((string) $request->input('email'))),
             'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
         ]);
+
+        // Only tidy an address that was sent, so an older page without the field keeps the stored one.
+        if ($request->exists('address')) {
+            $request->merge([
+                'address' => preg_replace('/\s+/u', ' ', trim((string) $request->input('address'))) ?: null,
+            ]);
+        }
     }
 }

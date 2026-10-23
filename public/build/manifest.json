@@ -28,7 +28,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-R6WRXl6d.js",
+    "file": "assets/app-CPLJkPo1.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -46,7 +46,7 @@
     ]
   },
   "resources/js/driver-license-ocr.js": {
-    "file": "assets/driver-license-ocr-BunBlxlY.js",
+    "file": "assets/driver-license-ocr-Dhghhaxy.js",
     "name": "driver-license-ocr",
     "src": "resources/js/driver-license-ocr.js",
     "isEntry": true,

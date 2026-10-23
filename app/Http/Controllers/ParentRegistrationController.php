@@ -6,7 +6,8 @@ use App\Models\Barangay;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
-use App\Services\NotificationEventService;
+use App\Mail\AccountVerificationMail;
+use App\Support\AccountEmailVerification;
 use App\Support\PersonalName;
 use App\Support\PhilippineMobileNumber;
 use App\Support\StudentIdNumber;
@@ -15,7 +16,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
@@ -145,11 +145,16 @@ class ParentRegistrationController extends Controller
             throw $exception;
         }
 
-        $this->notifyBarangayAdminsOfNewParentRegistration($parent);
+        // The Company Admin is alerted only after the email is confirmed (AccountEmailVerificationController).
+        $confirmationSent = AccountEmailVerification::send($parent->user, AccountVerificationMail::PURPOSE_REGISTRATION);
 
         return redirect()
             ->route('login')
-            ->with('status', 'Parent registration submitted successfully. You may now log in and wait for admin approval.');
+            ->withInput(['email' => $parent->email])
+            ->with('status', $confirmationSent
+                ? 'Parent registration submitted. We sent a confirmation email to ' . $parent->email . '. Open it (check Spam too) and click Confirm Email. Your Company will review your registration after you confirm.'
+                : 'Parent registration submitted, but the confirmation email could not be sent right now. Use Resend confirmation email below.')
+            ->with('email_unconfirmed', true);
     }
 
     public function edit(): View
@@ -254,6 +259,8 @@ class ParentRegistrationController extends Controller
             $proofDocumentPath = $newProofDocumentPath;
         }
 
+        $emailChanged = $validated['email'] !== mb_strtolower((string) $user->email);
+
         try {
             DB::transaction(function () use ($user, $parent, $validated, $proofDocumentPath, $fullName, $personalName): void {
                 $user->update([
@@ -294,6 +301,10 @@ class ParentRegistrationController extends Controller
             Storage::disk('local')->delete($previousProofDocumentPath);
         }
 
+        if ($emailChanged) {
+            return AccountEmailVerification::reconfirmAndSignOut($request, $user->fresh());
+        }
+
         return redirect()
             ->route('parent.dashboard')
             ->with('success', 'Parent registration updated successfully. Your status is now pending review.');
@@ -310,39 +321,5 @@ class ParentRegistrationController extends Controller
             'contact_number' => PhilippineMobileNumber::normalize($request->input('contact_number')),
             'student_id_number' => StudentIdNumber::normalize($request->input('student_id_number')),
         ]);
-    }
-
-    private function notifyBarangayAdminsOfNewParentRegistration(ParentModel $parent): void
-    {
-        try {
-            $admins = User::query()
-                ->where('role', 'admin')
-                ->where('barangay_id', $parent->barangay_id)
-                ->where('is_active', true)
-                ->where('is_approved', true)
-                ->get(['id']);
-
-            foreach ($admins as $admin) {
-                app(NotificationEventService::class)->sendOnce(
-                    barangayId: (int) $parent->barangay_id,
-                    userId: (int) $admin->id,
-                    type: NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
-                    title: 'New Parent Registration',
-                    body: "New Parent Registration: {$parent->full_name} - Pending Approval",
-                    data: [
-                        'type' => NotificationEventService::TYPE_PARENT_REGISTRATION_ALERT,
-                        'parent_id' => (string) $parent->id,
-                        'click_action' => route('admin.parents.index', absolute: false),
-                    ],
-                    parentId: $parent->id,
-                );
-            }
-        } catch (Throwable $exception) {
-            Log::warning('Parent registration admin notification failed without blocking registration.', [
-                'parent_id' => $parent->id,
-                'barangay_id' => $parent->barangay_id,
-                'error' => $exception->getMessage(),
-            ]);
-        }
     }
 }

@@ -85,7 +85,9 @@ it('renders a progressive Company final-review modal with filename-only permit d
         ->assertSee('Issuing LGU')
         ->assertSee('Expiry Date')
         ->assertSee('Private Document')
-        ->assertSee('Reviewer Test Company classification selected')
+        // The Reviewer Test classification moved to Edit Company only.
+        ->assertDontSee('name="is_test"', false)
+        ->assertDontSee('Reviewer Test Company classification selected')
         ->assertSee('Back to Edit')
         ->assertSee('Confirm &amp; Create', false)
         ->assertSee('modal-dialog-scrollable', false)

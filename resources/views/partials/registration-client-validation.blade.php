@@ -21,14 +21,16 @@
         var passwordMatchMessage = 'Passwords do not match.';
         var contactInputs = Array.from(form.querySelectorAll('input[name="contact_number"]'));
 
-        // Accept common PH formats (0917 123 4567, +63 917 123 4567) and show the stored 09XXXXXXXXX form.
+        // Keep only digits, turn a typed or pasted +63 9XX… into 09XX…, and never allow more than 11 digits.
         // Laravel repeats this normalization with App\Support\PhilippineMobileNumber before validation.
         function normalizeContactNumber(input) {
-            var allowed = input.value.replace(/[^\d+\s().\/-]/g, '');
-            var compact = allowed.trim().replace(/[\s().\/-]+/g, '');
-            var international = compact.match(/^\+?63(9\d{9})$/);
-            var normalized = international ? '0' + international[1] : compact;
-            var nextValue = /^09\d{9}$/.test(normalized) ? normalized : allowed;
+            var digits = input.value.replace(/\D/g, '');
+
+            if (/^639/.test(digits)) {
+                digits = '0' + digits.slice(2);
+            }
+
+            var nextValue = digits.slice(0, 11);
 
             if (nextValue !== input.value) {
                 input.value = nextValue;

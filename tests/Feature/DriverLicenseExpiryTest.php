@@ -102,7 +102,9 @@ it('renders the expiry field, the on-device OCR assistant, and expired notices',
         ->assertSee('data-today="' . now()->toDateString() . '"', false)
         ->assertSee('data-driver-license-ocr', false)
         ->assertSee('data-use-detected-license-name', false)
-        ->assertSee('names are never filled until you choose to use them')
+        ->assertSee('names and the address are never filled until you choose to use them')
+        ->assertSee('data-use-detected-license-address', false)
+        ->assertSee('name="address"', false)
         ->assertSee('driver-license-ocr', false)
         ->assertDontSee('business-permit-ocr', false);
 
@@ -196,6 +198,7 @@ function licenseExpiryCreatePayload(array $overrides = []): array
         'contact_number' => '09171234567',
         'license_number' => 'A01-00-123456',
         'license_expiry_date' => now()->addYears(3)->toDateString(),
+        'address' => '123 Rizal St., Brgy. San Isidro, Arayat, Pampanga',
         'license_document' => UploadedFile::fake()->create('driver-license.pdf', 100, 'application/pdf'),
         'bus_id' => null,
         'notes' => null,

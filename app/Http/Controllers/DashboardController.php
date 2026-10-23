@@ -73,18 +73,20 @@ class DashboardController extends Controller
             ->whereIn('barangay_id', $officialBarangayIds)
             ->where('is_active', false)
             ->count();
-        $totalStudents = Student::whereIn('barangay_id', $officialBarangayIds)->count();
-        $totalParents = ParentModel::whereIn('barangay_id', $officialBarangayIds)->count();
+        $totalStudents = Student::whereIn('barangay_id', $officialBarangayIds)->visibleToCompany()->count();
+        $totalParents = ParentModel::whereIn('barangay_id', $officialBarangayIds)->visibleToCompany()->count();
         $totalDrivers = Driver::whereIn('barangay_id', $officialBarangayIds)->count();
         $totalBuses = Bus::whereIn('barangay_id', $officialBarangayIds)->count();
         $totalRoutes = RouteModel::whereIn('barangay_id', $officialBarangayIds)->count();
         $activeTrips = Trip::whereIn('barangay_id', $officialBarangayIds)->where('trip_status', 'active')->count();
 
         $studentCounts = Student::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->visibleToCompany()
             ->groupBy('barangay_id')
             ->pluck('total', 'barangay_id');
 
         $parentCounts = ParentModel::select('barangay_id', DB::raw('COUNT(*) as total'))
+            ->visibleToCompany()
             ->groupBy('barangay_id')
             ->pluck('total', 'barangay_id');
 
@@ -197,8 +199,8 @@ class DashboardController extends Controller
 
     public function superAdminBarangaySummary(Barangay $barangay): View
     {
-        $totalStudents = Student::where('barangay_id', $barangay->id)->count();
-        $totalParents = ParentModel::where('barangay_id', $barangay->id)->count();
+        $totalStudents = Student::where('barangay_id', $barangay->id)->visibleToCompany()->count();
+        $totalParents = ParentModel::where('barangay_id', $barangay->id)->visibleToCompany()->count();
         $totalDrivers = Driver::where('barangay_id', $barangay->id)->count();
         $activeDrivers = Driver::where('barangay_id', $barangay->id)
             ->where('is_active', true)
@@ -294,8 +296,8 @@ class DashboardController extends Controller
             ? $company->business_permit_expiry_date
             : null;
 
-        $totalStudents = Student::where('barangay_id', $barangayId)->count();
-        $totalParents = ParentModel::where('barangay_id', $barangayId)->count();
+        $totalStudents = Student::where('barangay_id', $barangayId)->visibleToCompany()->count();
+        $totalParents = ParentModel::where('barangay_id', $barangayId)->visibleToCompany()->count();
         $totalDrivers = Driver::where('barangay_id', $barangayId)->count();
         $totalBuses = Bus::where('barangay_id', $barangayId)->count();
         $totalRoutes = RouteModel::where('barangay_id', $barangayId)->count();

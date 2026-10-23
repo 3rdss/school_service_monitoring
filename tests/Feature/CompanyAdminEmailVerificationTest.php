@@ -4,7 +4,7 @@ use App\Mail\CompanyAdminCreatedMail;
 use App\Mail\CompanyAdminVerificationMail;
 use App\Models\Barangay;
 use App\Models\User;
-use App\Support\CompanyAdminEmailVerification;
+use App\Support\AccountEmailVerification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -42,7 +42,7 @@ it('creates an unconfirmed Company Admin and emails a signed 72-hour confirmatio
         parse_str((string) parse_url((string) $mail->verificationUrl, PHP_URL_QUERY), $query);
 
         return $mail->hasTo($admin->email)
-            && str_contains((string) $mail->verificationUrl, "/company-admin/confirm-email/{$admin->id}/" . sha1($admin->email))
+            && str_contains((string) $mail->verificationUrl, "/account/confirm-email/{$admin->id}/" . sha1($admin->email))
             && isset($query['signature'])
             && abs((int) $query['expires'] - now()->addHours(72)->getTimestamp()) <= 5;
     });
@@ -53,7 +53,7 @@ it('blocks an unconfirmed Company Admin at web login with a clear message', func
 
     $this->post(route('login'), ['email' => $admin->email, 'password' => 'password'])
         ->assertRedirect(route('login'))
-        ->assertSessionHasErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
+        ->assertSessionHasErrors(['email' => AccountEmailVerification::COMPANY_ADMIN_BLOCKED_MESSAGE]);
 
     $this->assertGuest();
 });
@@ -61,7 +61,7 @@ it('blocks an unconfirmed Company Admin at web login with a clear message', func
 it('confirms the email from a valid link and then allows login', function () {
     $admin = verificationUser('admin', verificationCompany()->id, verified: false);
 
-    $this->get(CompanyAdminEmailVerification::url($admin))
+    $this->get(AccountEmailVerification::url($admin))
         ->assertRedirect(route('login'))
         ->assertSessionHas('status', 'Your email address has been confirmed. You may now log in.');
 
@@ -74,7 +74,7 @@ it('confirms the email from a valid link and then allows login', function () {
 
 it('treats a second click on a valid link as already confirmed', function () {
     $admin = verificationUser('admin', verificationCompany()->id, verified: false);
-    $url = CompanyAdminEmailVerification::url($admin);
+    $url = AccountEmailVerification::url($admin);
 
     $this->get($url)->assertSessionHas('status');
     $firstConfirmedAt = $admin->fresh()->email_verified_at;
@@ -95,24 +95,29 @@ it('rejects expired, tampered, foreign, and non-admin confirmation links gracefu
     expect($admin->fresh()->hasVerifiedEmail())->toBeFalse();
 })->with([
     'expired' => [function (User $admin): string {
-        $url = CompanyAdminEmailVerification::url($admin);
+        $url = AccountEmailVerification::url($admin);
         test()->travel(73)->hours();
 
         return $url;
     }],
-    'tampered signature' => [fn (User $admin): string => CompanyAdminEmailVerification::url($admin) . 'x'],
+    'tampered signature' => [fn (User $admin): string => AccountEmailVerification::url($admin) . 'x'],
     'wrong hash' => [fn (User $admin): string => URL::temporarySignedRoute('company-admin.verification.verify', now()->addHour(), ['id' => $admin->id, 'hash' => sha1('other@example.test')])],
     'unsigned' => [fn (User $admin): string => route('company-admin.verification.verify', ['id' => $admin->id, 'hash' => sha1($admin->email)])],
-    'student account' => [function (User $admin): string {
-        $student = verificationUser('student', $admin->barangay_id, verified: false);
-
-        return URL::temporarySignedRoute('company-admin.verification.verify', now()->addHour(), ['id' => $student->id, 'hash' => sha1($student->email)]);
-    }],
 ]);
+
+it('never confirms a Super Admin through an account confirmation link', function () {
+    $superAdmin = verificationUser('super_admin', null, verified: false);
+
+    $this->get(URL::temporarySignedRoute('account.verification.verify', now()->addHour(), ['id' => $superAdmin->id, 'hash' => sha1($superAdmin->email)]))
+        ->assertRedirect(route('login'))
+        ->assertSessionHasErrors('email');
+
+    expect($superAdmin->fresh()->email_verified_at)->toBeNull();
+});
 
 it('invalidates an old link after the Super Admin changes the email', function () {
     $admin = verificationUser('admin', verificationCompany()->id, verified: false);
-    $oldUrl = CompanyAdminEmailVerification::url($admin);
+    $oldUrl = AccountEmailVerification::url($admin);
 
     $admin->forceFill(['email' => 'new-address@example.test'])->save();
 
@@ -129,7 +134,7 @@ it('signs out an open Company Admin session once the email is no longer confirme
     $this->actingAs($admin->fresh())
         ->get(route('admin.dashboard'))
         ->assertRedirect(route('login'))
-        ->assertSessionHasErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
+        ->assertSessionHasErrors(['email' => AccountEmailVerification::COMPANY_ADMIN_BLOCKED_MESSAGE]);
     $this->assertGuest();
 });
 
@@ -138,25 +143,25 @@ it('blocks unconfirmed Company Admins on mobile login and existing mobile tokens
 
     $this->postJson('/api/mobile/login', ['email' => $admin->email, 'password' => 'password'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['email' => CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE]);
+        ->assertJsonValidationErrors(['email' => AccountEmailVerification::COMPANY_ADMIN_BLOCKED_MESSAGE]);
     expect($admin->tokens()->count())->toBe(0);
 
     $token = $admin->createToken('old-phone', ['mobile:admin'])->plainTextToken;
     $this->withToken($token)
         ->getJson(route('api.mobile.admin.dashboard'))
         ->assertForbidden()
-        ->assertJsonPath('message', CompanyAdminEmailVerification::LOGIN_BLOCKED_MESSAGE);
+        ->assertJsonPath('message', AccountEmailVerification::COMPANY_ADMIN_BLOCKED_MESSAGE);
 });
 
-it('keeps other roles unaffected by Company Admin email confirmation', function (string $role) {
+it('keeps the Super Admin unaffected by email confirmation', function (string $role) {
     $user = verificationUser($role, $role === 'super_admin' ? null : verificationCompany()->id, verified: false);
 
-    expect(CompanyAdminEmailVerification::blocks($user))->toBeFalse();
+    expect(AccountEmailVerification::blocks($user))->toBeFalse();
 
     $this->post(route('login'), ['email' => $user->email, 'password' => 'password'])
         ->assertSessionHasNoErrors();
     $this->assertAuthenticatedAs($user);
-})->with(['super_admin', 'student', 'parent', 'driver']);
+})->with(['super_admin']);
 
 it('re-requires confirmation and emails the new address when the Super Admin changes the email', function () {
     $admin = verificationUser('admin', verificationCompany()->id);

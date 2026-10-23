@@ -245,6 +245,19 @@
                                 </div>
                             @endif
 
+                            @if (session('email_unconfirmed'))
+                                {{-- Shown after a login is blocked for an unconfirmed email, or a confirmation link fails. --}}
+                                <form method="POST" action="{{ route('account.verification.resend') }}" class="border rounded-3 p-3 mb-3 bg-light" data-submit-guard="true" data-resend-confirmation-form>
+                                    @csrf
+                                    <label for="resend_email" class="form-label fw-semibold small mb-1">Resend confirmation email</label>
+                                    <div class="d-flex flex-column flex-sm-row gap-2">
+                                        <input type="email" name="email" id="resend_email" class="form-control" value="{{ old('email') }}" autocomplete="email" required>
+                                        <button type="submit" class="btn btn-outline-success flex-shrink-0" data-submitting-text="Sending...">Resend</button>
+                                    </div>
+                                    <div class="form-text">We will email a new Confirm Email link if this address still needs it.</div>
+                                </form>
+                            @endif
+
                             <form method="POST" action="{{ route('login') }}" id="login-form" data-submit-guard="true">
                                 @csrf
 

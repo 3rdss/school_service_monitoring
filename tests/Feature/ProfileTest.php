@@ -1,10 +1,12 @@
 <?php
 
+use App\Mail\AccountVerificationMail;
 use App\Models\Barangay;
 use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 
 function profileNamePayload(array $overrides = []): array
 {
@@ -51,6 +53,7 @@ test('profile information can be updated', function () {
 });
 
 test('profile information is synchronized with each linked role profile', function (string $role, string $modelClass) {
+    Mail::fake();
     $barangay = Barangay::create([
         'name' => 'Profile Sync Barangay',
     ]);
@@ -81,12 +84,17 @@ test('profile information is synchronized with each linked role profile', functi
             'email' => 'updated-' . $role . '@example.com',
         ]));
 
+    // A changed email must be confirmed again, so the account is signed out with a new link sent.
     $response
         ->assertSessionHasNoErrors()
-        ->assertSessionHas('status', 'profile-updated')
-        ->assertRedirect('/profile');
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', fn (string $status): bool => str_contains($status, 'updated-' . $role . '@example.com'));
+    $this->assertGuest();
+    Mail::assertSent(AccountVerificationMail::class, fn (AccountVerificationMail $mail): bool => $mail->hasTo('updated-' . $role . '@example.com')
+        && $mail->purpose === AccountVerificationMail::PURPOSE_EMAIL_CHANGED);
 
-    expect($user->refresh()->name)->toBe('Updated Profile C. De la Cruz Jr.')
+    expect($user->refresh()->email_verified_at)->toBeNull()
+        ->and($user->name)->toBe('Updated Profile C. De la Cruz Jr.')
         ->and($user->first_name)->toBe('Updated Profile')
         ->and($user->middle_name)->toBe('C.')
         ->and($user->last_name)->toBe('De la Cruz')

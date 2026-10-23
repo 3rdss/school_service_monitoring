@@ -125,6 +125,8 @@ class ReviewerAccountController extends Controller
                 'privacy_terms_accepted_at' => null,
                 'privacy_terms_version' => null,
             ]);
+            // App-store reviewer test accounts use placeholder inboxes, so they are confirmed on creation.
+            $user->markEmailAsVerified();
 
             if ($validated['account_type'] === 'student') {
                 $createdStudent = Student::create([

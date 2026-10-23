@@ -106,10 +106,11 @@ it('lets an authorized super admin classify and see a test barangay', function (
         ->assertSee('Google Play Review')
         ->assertSee('TEST');
 
+    // Register Company no longer offers the Reviewer Test checkbox; Edit Company still does.
     $this->actingAs($superAdmin)
         ->get(route('superadmin.management.companies.create'))
         ->assertOk()
-        ->assertSee('Reviewer Test Company')
+        ->assertDontSee('name="is_test"', false)
         ->assertDontSee('Reviewer Test Barangay');
 
     $this->actingAs($superAdmin)

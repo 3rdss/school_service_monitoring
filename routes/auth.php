@@ -1,7 +1,8 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\CompanyAdminEmailVerificationController;
+use App\Http\Controllers\Auth\AccountEmailVerificationController;
+use App\Http\Controllers\Auth\AccountEmailVerificationResendController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
@@ -39,10 +40,19 @@ Route::middleware('guest')->group(function () {
         ->name('password.store');
 });
 
-// Opened from the Company Admin's inbox, usually before any login; the signature is checked in the controller.
-Route::get('company-admin/confirm-email/{id}/{hash}', CompanyAdminEmailVerificationController::class)
+// Opened from the account owner's inbox, usually before any login; the signature is checked in the controller.
+Route::get('account/confirm-email/{id}/{hash}', AccountEmailVerificationController::class)
+    ->middleware('throttle:6,1')
+    ->name('account.verification.verify');
+
+// Kept so Company Admin links sent before the generic route still open.
+Route::get('company-admin/confirm-email/{id}/{hash}', AccountEmailVerificationController::class)
     ->middleware('throttle:6,1')
     ->name('company-admin.verification.verify');
+
+Route::post('account/confirm-email/resend', AccountEmailVerificationResendController::class)
+    ->middleware('throttle:5,10')
+    ->name('account.verification.resend');
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
