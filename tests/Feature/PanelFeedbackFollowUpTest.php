@@ -2,11 +2,13 @@
 
 use App\Models\Barangay;
 use App\Models\Bus;
+use App\Models\ContactRequest;
 use App\Models\Driver;
 use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -141,6 +143,37 @@ it('greys out buses that already have another Driver but keeps the Driver\'s own
         'contact_number' => '09170000002', 'license_number' => $other->license_number,
         'license_expiry_date' => $other->license_expiry_date->toDateString(), 'bus_id' => $takenBus->id, 'notes' => null, 'is_active' => true,
     ])->assertSessionHasErrors(['bus_id' => 'That bus is already assigned to another driver.']);
+});
+
+it('applies the 09 / 11-digit rule and live feedback to the optional welcome contact phone', function () {
+    config()->set('features.public_contact_requests', true);
+    Mail::fake();
+    $request = fn (array $overrides) => array_merge([
+        'barangay_office_name' => 'Phone Rule Office', 'contact_person' => 'Maria Santos',
+        'email' => '', 'phone' => '', 'message' => 'Please contact us about access.',
+    ], $overrides);
+
+    $this->get('/')->assertOk()
+        ->assertSee('data-registration-form', false)
+        ->assertSee('data-mobile-number', false)
+        ->assertSee("input[name=\"contact_number\"], input[data-mobile-number]", false)
+        ->assertSee('Optional. Must start with 09 and be exactly 11 digits.');
+
+    // Each post comes from its own address so the existing contact-request rate limit (3 per 10 minutes) stays out of the way.
+    foreach (['08054543534', '0917123456', '091712345678', 'not a number'] as $index => $badPhone) {
+        $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.'.($index + 1)])
+            ->from('/#contact-us')->post(route('contact-requests.store'), $request(['phone' => $badPhone]))
+            ->assertRedirect('/#contact-us')
+            ->assertSessionHasErrors(['phone' => 'Phone must start with 09 and be exactly 11 digits.']);
+    }
+    expect(ContactRequest::count())->toBe(0);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.10'])
+        ->post(route('contact-requests.store'), $request(['phone' => '+63 917 123 4567']))->assertSessionHasNoErrors();
+    $this->withServerVariables(['REMOTE_ADDR' => '10.20.0.11'])
+        ->post(route('contact-requests.store'), $request(['phone' => '', 'email' => 'maria@example.test']))->assertSessionHasNoErrors();
+
+    expect(ContactRequest::orderBy('id')->pluck('phone')->all())->toBe(['09171234567', null]);
 });
 
 function followUpUser(string $role, ?int $companyId, array $overrides = []): User

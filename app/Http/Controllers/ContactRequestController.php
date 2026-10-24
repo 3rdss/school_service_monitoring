@@ -8,6 +8,7 @@ use App\Models\NotificationEvent;
 use App\Models\User;
 use App\Services\FcmService;
 use App\Services\NotificationEventService;
+use App\Support\PhilippineMobileNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -25,12 +26,19 @@ class ContactRequestController extends Controller
     {
         abort_unless(config('features.public_contact_requests'), 404);
 
+        // The optional phone follows the same Philippine mobile format as every other phone field.
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => PhilippineMobileNumber::normalize($request->input('phone'))]);
+        }
+
         $validator = Validator::make($request->all(), [
             'barangay_office_name' => 'nullable|string|max:255',
             'contact_person' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:30',
+            'phone' => ['nullable', 'regex:/^09\d{9}$/'],
             'message' => 'required|string|max:2000',
+        ], [
+            'phone.regex' => 'Phone must start with 09 and be exactly 11 digits.',
         ]);
 
         $validator->after(function ($validator) use ($request): void {

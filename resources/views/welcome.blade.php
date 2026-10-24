@@ -695,7 +695,7 @@
                         <div class="collapse {{ $errors->any() ? 'show' : '' }}" id="contactRequestForm">
                             <div class="contact-form-card p-4 p-lg-5 mt-4">
                                 <h3 class="h5 fw-bold mb-3">Send a contact request</h3>
-                                <form method="POST" action="{{ route('contact-requests.store') }}" data-submit-guard="true">
+                                <form method="POST" action="{{ route('contact-requests.store') }}" data-submit-guard="true" data-registration-form novalidate>
                                     @csrf
 
                                     <div class="row g-3">
@@ -744,8 +744,13 @@
                                                 id="phone"
                                                 class="form-control"
                                                 value="{{ old('phone') }}"
-                                                maxlength="30"
+                                                placeholder="Example: 09XXXXXXXXX"
+                                                inputmode="tel"
+                                                maxlength="20"
+                                                autocomplete="tel"
+                                                data-mobile-number
                                             >
+                                            <div class="form-text">Optional. Must start with 09 and be exactly 11 digits.</div>
                                         </div>
 
                                         <div class="col-12">
@@ -784,6 +789,7 @@
                 </div>
             </div>
         </section>
+        @include('partials.registration-client-validation')
         @endif
     </main>
 

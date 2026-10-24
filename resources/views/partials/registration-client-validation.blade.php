@@ -38,7 +38,8 @@
         var emailEditedAfterServerError = false;
         var passwordPolicyMessage = 'Use 12 or more characters with uppercase, lowercase, a number, and a symbol.';
         var passwordMatchMessage = 'Passwords do not match.';
-        var contactInputs = Array.from(form.querySelectorAll('input[name="contact_number"]'));
+        // Account forms name the field contact_number; other mobile fields (such as the welcome contact form) opt in.
+        var contactInputs = Array.from(form.querySelectorAll('input[name="contact_number"], input[data-mobile-number]'));
         var contactNumberMessage = 'Must start with 09 and be exactly 11 digits.';
         // Forms that create or change an account tag their email with the server rule to mirror.
         var emailAvailabilityScope = emailInput?.dataset.emailAvailabilityScope || '';
