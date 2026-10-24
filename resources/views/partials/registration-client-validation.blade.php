@@ -3,6 +3,25 @@
         background-image: none;
     }
 
+    /* Page themes (for example .company-form-shell) restyle borders; keep the red/green validation states visible. */
+    [data-registration-form] .form-control.is-valid,
+    [data-registration-form] .form-control.is-valid:focus {
+        border-color: var(--bs-form-valid-border-color);
+    }
+
+    [data-registration-form] .form-control.is-invalid,
+    [data-registration-form] .form-control.is-invalid:focus {
+        border-color: var(--bs-form-invalid-border-color);
+    }
+
+    [data-registration-form] .form-control.is-valid:focus {
+        box-shadow: 0 0 0 .25rem rgba(var(--bs-success-rgb), .25);
+    }
+
+    [data-registration-form] .form-control.is-invalid:focus {
+        box-shadow: 0 0 0 .25rem rgba(var(--bs-danger-rgb), .25);
+    }
+
     [data-registration-form] .input-group input.password-validation-control,
     [data-registration-form] .owner-password-field input.password-validation-control,
     [data-registration-form] .driver-password-field input.password-validation-control,
@@ -20,6 +39,17 @@
         var passwordPolicyMessage = 'Use 12 or more characters with uppercase, lowercase, a number, and a symbol.';
         var passwordMatchMessage = 'Passwords do not match.';
         var contactInputs = Array.from(form.querySelectorAll('input[name="contact_number"]'));
+        var contactNumberMessage = 'Must start with 09 and be exactly 11 digits.';
+        // Forms that create or change an account tag their email with the server rule to mirror.
+        var emailAvailabilityScope = emailInput?.dataset.emailAvailabilityScope || '';
+        var emailAvailabilityUrl = @json(route('account.email-availability'));
+        var currentEmail = (emailInput?.dataset.currentEmail || '').trim().toLowerCase();
+        var csrfToken = form.querySelector('input[name="_token"]')?.value || '';
+        var emailTakenMessage = 'An account with this email address already exists.';
+        // email => true (free), false (taken) or null (could not check; the server still decides on Save).
+        var emailAvailability = {};
+        var emailCheckPending = null;
+        var emailCheckTimer = null;
 
         // Keep only digits, turn a typed or pasted +63 9XX… into 09XX…, and never allow more than 11 digits.
         // Laravel repeats this normalization with App\Support\PhilippineMobileNumber before validation.
@@ -37,12 +67,45 @@
             }
         }
 
+        function hideFieldError(field) {
+            field.classList.remove('is-invalid');
+            document.getElementById(field.id + 'ClientError')?.classList.add('d-none');
+        }
+
+        // Red as soon as the number cannot start with 09, or once an unfinished number is left;
+        // green only for a complete 09XXXXXXXXX. An empty optional field stays neutral.
+        function validateContactNumber(input, finished) {
+            var value = input.value;
+            var isComplete = /^09\d{9}$/.test(value);
+            var hasWrongStart = value.length > 0 && !/^0(9|$)/.test(value);
+
+            input.setCustomValidity(value.length > 0 && !isComplete ? contactNumberMessage : '');
+
+            if (finished && value.length > 0 && !isComplete) {
+                input.dataset.contactChecked = 'true';
+            }
+
+            if (hasWrongStart || input.dataset.contactChecked === 'true' || input.dataset.validationAttempted === 'true') {
+                renderFieldError(input);
+            } else {
+                hideFieldError(input);
+            }
+
+            input.classList.toggle('is-valid', isComplete);
+        }
+
         contactInputs.forEach(function (input) {
             input.addEventListener('input', function () {
                 normalizeContactNumber(input);
+                // The server's message is replaced by the live one once the number is edited.
+                Array.from(input.parentElement.querySelectorAll(':scope > .invalid-feedback')).forEach(function (feedback) {
+                    feedback.classList.add('d-none');
+                });
+                validateContactNumber(input, false);
             });
             input.addEventListener('blur', function () {
                 normalizeContactNumber(input);
+                validateContactNumber(input, true);
             });
         });
 
@@ -64,6 +127,10 @@
                 }
 
                 return fieldLabel(field) + ' is required.';
+            }
+
+            if (contactInputs.indexOf(field) !== -1 && field.validity.customError) {
+                return field.validationMessage;
             }
 
             if (field.validity.typeMismatch && field.type === 'email') {
@@ -123,34 +190,105 @@
                 var successIcon = document.createElement('span');
                 successIcon.setAttribute('aria-hidden', 'true');
                 successIcon.className = 'fw-bold';
+                successIcon.dataset.emailStatusIcon = '';
                 successIcon.textContent = '\u2713';
 
-                success.append(successIcon, document.createTextNode(' Email format is valid.'));
+                var successText = document.createElement('span');
+                successText.dataset.emailStatusText = '';
+                successText.textContent = 'Email format is valid.';
+
+                success.append(successIcon, successText);
                 errorContainer(emailInput)?.insertAdjacentElement('afterend', success);
             }
 
             return success;
         }
 
-        function normalizeAndValidateEmail(showFeedback) {
+        // kind: 'hidden', 'checking', 'valid' (format only) or 'available' (format and not taken).
+        function showEmailStatus(kind) {
+            var status = emailSuccessMessage();
+
+            if (!status) {
+                return;
+            }
+
+            var isVisible = kind !== 'hidden';
+            status.classList.toggle('d-none', !isVisible);
+            status.classList.toggle('d-flex', isVisible);
+            status.classList.toggle('text-success', kind !== 'checking');
+            status.classList.toggle('text-muted', kind === 'checking');
+            status.querySelector('[data-email-status-icon]')?.classList.toggle('d-none', kind === 'checking');
+
+            var text = status.querySelector('[data-email-status-text]');
+
+            if (text) {
+                text.textContent = kind === 'checking'
+                    ? 'Checking whether this email is already used\u2026'
+                    : (kind === 'available' ? 'This email is available.' : 'Email format is valid.');
+            }
+        }
+
+        function checkEmailAvailability(email) {
+            if (emailCheckPending === email) {
+                return;
+            }
+
+            emailCheckPending = email;
+
+            fetch(emailAvailabilityUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: new URLSearchParams({ email: email, scope: emailAvailabilityScope }),
+            })
+                .then(function (response) {
+                    return response.ok ? response.json() : null;
+                })
+                .catch(function () {
+                    return null;
+                })
+                .then(function (result) {
+                    emailAvailability[email] = typeof result?.available === 'boolean' ? result.available : null;
+
+                    if (emailCheckPending === email) {
+                        emailCheckPending = null;
+                    }
+
+                    // Only update the field if it still holds the email that was checked.
+                    if (emailInput.value.trim().toLowerCase() === email) {
+                        normalizeAndValidateEmail(true, false);
+                    }
+                });
+        }
+
+        function normalizeAndValidateEmail(showFeedback, allowAvailabilityCheck) {
             if (!emailInput) {
                 return;
             }
 
             emailInput.value = emailInput.value.trim().toLowerCase();
-            var hasCompleteDomain = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(emailInput.value);
+            var email = emailInput.value;
+            var hasCompleteDomain = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email);
+            // A person's own current email is never reported as taken.
+            var checksAvailability = hasCompleteDomain && emailAvailabilityScope !== '' && email !== currentEmail;
             emailInput.setCustomValidity(
-                emailInput.value.length > 0 && !hasCompleteDomain
+                email.length > 0 && !hasCompleteDomain
                     ? 'Enter a valid email address, such as name@example.com.'
-                    : ''
+                    : (checksAvailability && emailAvailability[email] === false ? emailTakenMessage : '')
             );
 
             if (emailHasServerError && !emailEditedAfterServerError) {
                 emailInput.classList.remove('is-valid');
-                var serverErrorSuccess = emailSuccessMessage();
-                serverErrorSuccess?.classList.add('d-none');
-                serverErrorSuccess?.classList.remove('d-flex');
+                showEmailStatus('hidden');
                 return;
+            }
+
+            if (checksAvailability && allowAvailabilityCheck && !(email in emailAvailability)) {
+                checkEmailAvailability(email);
             }
 
             if (showFeedback) {
@@ -158,11 +296,17 @@
                 renderFieldError(emailInput);
             }
 
-            var isValidFormat = emailInput.value.length > 0 && emailInput.validity.valid;
-            emailInput.classList.toggle('is-valid', showFeedback && isValidFormat);
-            var success = emailSuccessMessage();
-            success?.classList.toggle('d-none', !(showFeedback && isValidFormat));
-            success?.classList.toggle('d-flex', showFeedback && isValidFormat);
+            var isValidFormat = email.length > 0 && emailInput.validity.valid;
+            var isChecking = checksAvailability && !(email in emailAvailability);
+            emailInput.classList.toggle('is-valid', showFeedback && isValidFormat && !isChecking);
+
+            if (!(showFeedback && isValidFormat)) {
+                showEmailStatus('hidden');
+            } else if (isChecking) {
+                showEmailStatus('checking');
+            } else {
+                showEmailStatus(checksAvailability && emailAvailability[email] === true ? 'available' : 'valid');
+            }
         }
 
         function validatePasswords(showErrors) {
@@ -214,12 +358,28 @@
         });
 
         emailInput?.addEventListener('blur', function () {
-            normalizeAndValidateEmail(true);
+            window.clearTimeout(emailCheckTimer);
+            normalizeAndValidateEmail(true, true);
+        });
+
+        // Check a taken email after a short pause in typing, without waiting for Save.
+        emailInput?.addEventListener('input', function () {
+            if (!emailAvailabilityScope) {
+                return;
+            }
+
+            window.clearTimeout(emailCheckTimer);
+            emailCheckTimer = window.setTimeout(function () {
+                normalizeAndValidateEmail(true, true);
+            }, 700);
         });
 
         form.addEventListener('submit', function (event) {
-            contactInputs.forEach(normalizeContactNumber);
-            normalizeAndValidateEmail(true);
+            contactInputs.forEach(function (input) {
+                normalizeContactNumber(input);
+                validateContactNumber(input, true);
+            });
+            normalizeAndValidateEmail(true, false);
             validatePasswords(true);
 
             if (form.checkValidity()) {

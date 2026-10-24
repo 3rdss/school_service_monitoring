@@ -235,6 +235,27 @@ export const initializeDriverLicenseOcr = () => {
             input.dispatchEvent(new Event('change', { bubbles: true }));
         };
 
+        // Values taken from the current license, with what each field held before, so clearing or
+        // replacing the file can undo them without touching anything the admin typed or edited.
+        let applied = new Map();
+
+        const applyDetected = (input, value) => {
+            if (!applied.has(input)) applied.set(input, { previous: input.value, value: null });
+            fill(input, value);
+            applied.get(input).value = input.value;
+        };
+
+        const undoApplied = () => {
+            let restored = 0;
+            applied.forEach(({ previous, value }, input) => {
+                if (input.value !== value) return;
+                fill(input, previous);
+                restored += 1;
+            });
+            applied = new Map();
+            return restored;
+        };
+
         const displayName = (name) => [name.firstName, name.middleName, name.lastName].filter(Boolean).join(' ');
         const expiredWarning = (value) => `Detected expiry ${value} has already passed. Expired licenses cannot be registered in the system. Upload the current license or correct the date if it was misread.`;
 
@@ -331,7 +352,7 @@ export const initializeDriverLicenseOcr = () => {
                 if (best.number) {
                     detected.number = best.number.value;
                     const autoFill = !numberInput.value.trim() && !numberEdited && best.number.score >= 85 && best.numberConfidence >= 45;
-                    if (autoFill) fill(numberInput, best.number.value);
+                    if (autoFill) applyDetected(numberInput, best.number.value);
                     useNumberButton.textContent = `Use detected number: ${best.number.value}`;
                     useNumberButton.hidden = autoFill || numberInput.value.trim() === best.number.value;
                     status.textContent = autoFill
@@ -344,7 +365,7 @@ export const initializeDriverLicenseOcr = () => {
                 if (best.expiry) {
                     const autoFill = !expiryInput.value && !expiryEdited && !best.expiry.ambiguous && !isLicenseDateExpired(best.expiry.value)
                         && best.expiry.score >= 75 && best.expiryConfidence >= 45;
-                    if (autoFill) fill(expiryInput, best.expiry.value);
+                    if (autoFill) applyDetected(expiryInput, best.expiry.value);
                     showExpiry(best.expiry, autoFill);
                 } else {
                     expiryStatus.textContent = 'License Expiry Date could not be identified reliably. Enter it manually.';
@@ -390,7 +411,7 @@ export const initializeDriverLicenseOcr = () => {
 
         useNumberButton.addEventListener('click', () => {
             if (!detected.number) return;
-            fill(numberInput, detected.number);
+            applyDetected(numberInput, detected.number);
             useNumberButton.hidden = true;
             status.textContent = `Detected License Number “${detected.number}” was applied. Verify it before saving.`;
             numberInput.focus();
@@ -398,7 +419,7 @@ export const initializeDriverLicenseOcr = () => {
 
         useExpiryButton.addEventListener('click', () => {
             if (!detected.expiry) return;
-            fill(expiryInput, detected.expiry);
+            applyDetected(expiryInput, detected.expiry);
             useExpiryButton.hidden = true;
             expiryStatus.textContent = isLicenseDateExpired(detected.expiry)
                 ? expiredWarning(detected.expiry)
@@ -408,9 +429,9 @@ export const initializeDriverLicenseOcr = () => {
 
         useNameButton.addEventListener('click', () => {
             if (!detected.name) return;
-            fill(nameInputs.firstName, detected.name.firstName);
-            if (nameInputs.middleName) fill(nameInputs.middleName, detected.name.middleName);
-            fill(nameInputs.lastName, detected.name.lastName);
+            applyDetected(nameInputs.firstName, detected.name.firstName);
+            if (nameInputs.middleName) applyDetected(nameInputs.middleName, detected.name.middleName);
+            applyDetected(nameInputs.lastName, detected.name.lastName);
             useNameButton.hidden = true;
             nameStatus.textContent = `Detected name “${displayName(detected.name)}” was applied. Verify each name field before saving.`;
             nameInputs.firstName.focus();
@@ -418,7 +439,7 @@ export const initializeDriverLicenseOcr = () => {
 
         useAddressButton?.addEventListener('click', () => {
             if (!detected.address || !addressInput) return;
-            fill(addressInput, detected.address);
+            applyDetected(addressInput, detected.address);
             useAddressButton.hidden = true;
             addressStatus.textContent = 'Detected address was applied. Verify it before saving.';
             addressInput.focus();
@@ -430,9 +451,15 @@ export const initializeDriverLicenseOcr = () => {
             // The shared private-file preview re-emits change for the retained File; scan each new file once.
             if (file && file === lastSelectedFile) return;
 
+            const restored = undoApplied();
             resetAssistant();
             lastSelectedFile = file ?? null;
-            if (isScannableDocument(file)) scan(file);
+            if (isScannableDocument(file)) {
+                scan(file);
+            } else if (!file && restored) {
+                assistant.hidden = false;
+                status.textContent = 'Details filled in from the removed license were cleared. Anything you typed yourself was kept.';
+            }
         });
     });
 };

@@ -104,7 +104,7 @@
 
                             <div class="mb-3">
                                 <label for="email" class="form-label">Email Address</label>
-                                <input type="email" name="email" id="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $student->email) }}" maxlength="255" autocomplete="email" aria-describedby="email_error" required>
+                                <input type="email" name="email" id="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $student->email) }}" data-email-availability-scope="student" data-current-email="{{ $student->email }}" maxlength="255" autocomplete="email" aria-describedby="email_error" required>
                                 @error('email')
                                     <div id="email_error" class="invalid-feedback">{{ $message }}</div>
                                 @enderror

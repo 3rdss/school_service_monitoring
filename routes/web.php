@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ParentManagementController;
 use App\Http\Controllers\Admin\ReviewerAccountController;
 use App\Http\Controllers\Admin\StudentManagementController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmailAvailabilityController;
 use App\Http\Controllers\ParentDashboardController;
 use App\Http\Controllers\ParentRegistrationController;
 use App\Http\Controllers\PrivacyAgreementController;
@@ -71,6 +72,11 @@ Route::post('/parent/register', [ParentRegistrationController::class, 'store'])
 Route::post('/contact-requests', [ContactRequestController::class, 'store'])
     ->middleware('throttle:contact-request')
     ->name('contact-requests.store');
+
+// POST keeps the typed email out of URLs and server logs.
+Route::post('/account/email-availability', EmailAvailabilityController::class)
+    ->middleware('throttle:60,1')
+    ->name('account.email-availability');
 
 Route::middleware(['auth', 'auth.nocache'])->group(function () {
     Route::get('/privacy-notice-user-agreement/accept', [PrivacyAgreementController::class, 'accept'])

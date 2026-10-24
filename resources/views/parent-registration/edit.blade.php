@@ -110,6 +110,8 @@
                                     id="email"
                                     class="form-control @error('email') is-invalid @enderror"
                                     value="{{ old('email', $parent->email) }}"
+                                    data-email-availability-scope="parent"
+                                    data-current-email="{{ $parent->email }}"
                                     maxlength="255"
                                     autocomplete="email"
                                     aria-describedby="email_error"

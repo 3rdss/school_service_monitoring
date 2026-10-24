@@ -709,7 +709,7 @@
                             <div class="row g-3">
                             <div class="col-12 col-md-7">
                                 <label for="admin_email" class="form-label">Email</label>
-                                <input type="email" name="email" id="admin_email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
+                                <input type="email" name="email" id="admin_email" data-email-availability-scope="account" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
                                 @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 

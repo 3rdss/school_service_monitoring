@@ -58,6 +58,8 @@
                             id="email"
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email', $driver->email) }}"
+                            data-email-availability-scope="driver"
+                            data-current-email="{{ $driver->email }}"
                             placeholder="Example: juan@example.com"
                             required
                         >
@@ -144,6 +146,16 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="address" class="form-label">Address</label>
+                        <input type="text" name="address" id="address" class="form-control @error('address') is-invalid @enderror" value="{{ old('address', $driver->address) }}" maxlength="255" autocomplete="street-address" placeholder="House No., Street, Barangay, City/Municipality, Province">
+                        @error('address')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">{{ $driver->address ? "Use the address printed on the Driver's license." : 'Not recorded yet. Add it from the Driver license when available.' }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="password" class="form-label">Reset Password (Optional)</label>
                         <div class="driver-password-field">
                             <input
@@ -219,16 +231,6 @@
                         </div>
                     </div>
 
-                    <div class="col-md-6">
-                        <label for="address" class="form-label">Address</label>
-                        <input type="text" name="address" id="address" class="form-control @error('address') is-invalid @enderror" value="{{ old('address', $driver->address) }}" maxlength="255" autocomplete="street-address" placeholder="House No., Street, Barangay, City/Municipality, Province">
-                        @error('address')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                        @else
-                            <div class="form-text">{{ $driver->address ? "Use the address printed on the Driver's license." : 'Not recorded yet. Add it from the Driver license when available.' }}</div>
-                        @enderror
-                    </div>
-
                     <div class="col-12"><div class="driver-form-section-title">Assignment and Status</div><div class="driver-form-section-rule"></div></div>
 
                     <div class="col-md-6">
@@ -243,18 +245,24 @@
                                 <option value="" disabled>No buses are available for this Company</option>
                             @endif
                             @foreach ($buses as $bus)
-                                <option value="{{ $bus->id }}" {{ old('bus_id', $driver->bus_id) == $bus->id ? 'selected' : '' }}>
+                                @php($busTakenBy = $bus->driver && $bus->driver->id !== $driver->id ? $bus->driver : null)
+                                <option value="{{ $bus->id }}" {{ old('bus_id', $driver->bus_id) == $bus->id && !$busTakenBy ? 'selected' : '' }} @disabled($busTakenBy)>
                                     {{ $bus->bus_name }} ({{ $bus->plate_number }})
                                     @if ($bus->route)
                                         — Route: {{ $bus->route->route_name }}
                                     @else
                                         — No Route
                                     @endif
+                                    @if ($busTakenBy)
+                                        — Assigned to {{ $busTakenBy->full_name }}
+                                    @endif
                                 </option>
                             @endforeach
                         </select>
                         @error('bus_id')
                             <div class="invalid-feedback">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Buses that already have another Driver are greyed out.</div>
                         @enderror
                     </div>
 

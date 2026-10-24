@@ -48,7 +48,8 @@ class DriverManagementController extends Controller
     {
         $admin = Auth::user();
 
-        $buses = Bus::with('route')
+        // The current Driver lets the form grey out buses that are already taken.
+        $buses = Bus::with(['route', 'driver'])
             ->where('barangay_id', $admin->barangay_id)
             ->orderBy('bus_name')
             ->get();
@@ -200,7 +201,8 @@ class DriverManagementController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $buses = Bus::with('route')
+        // The current Driver lets the form grey out buses that are already taken.
+        $buses = Bus::with(['route', 'driver'])
             ->where('barangay_id', $admin->barangay_id)
             ->orderBy('bus_name')
             ->get();

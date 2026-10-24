@@ -54,6 +54,7 @@
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email') }}"
                             placeholder="Example: juan@example.com"
+                            data-email-availability-scope="driver"
                             required
                         >
                         @error('email')
@@ -134,6 +135,16 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="address" class="form-label">Address</label>
+                        <input type="text" name="address" id="address" class="form-control @error('address') is-invalid @enderror" value="{{ old('address') }}" maxlength="255" autocomplete="street-address" placeholder="House No., Street, Barangay, City/Municipality, Province" required>
+                        @error('address')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @else
+                            <div class="form-text">Use the address printed on the Driver's license.</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="password" class="form-label">Password</label>
                         <div class="driver-password-field">
                             <input
@@ -211,16 +222,6 @@
                         </div>
                     </div>
 
-                    <div class="col-md-6">
-                        <label for="address" class="form-label">Address</label>
-                        <input type="text" name="address" id="address" class="form-control @error('address') is-invalid @enderror" value="{{ old('address') }}" maxlength="255" autocomplete="street-address" placeholder="House No., Street, Barangay, City/Municipality, Province" required>
-                        @error('address')
-                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                        @else
-                            <div class="form-text">Use the address printed on the Driver's license.</div>
-                        @enderror
-                    </div>
-
                     <div class="col-12"><div class="driver-form-section-title">Assignment and Status</div><div class="driver-form-section-rule"></div></div>
 
                     <div class="col-md-6">
@@ -235,12 +236,15 @@
                                 <option value="" disabled>No buses are available for this Company</option>
                             @endif
                             @foreach ($buses as $bus)
-                                <option value="{{ $bus->id }}" {{ old('bus_id') == $bus->id ? 'selected' : '' }}>
+                                <option value="{{ $bus->id }}" {{ old('bus_id') == $bus->id && !$bus->driver ? 'selected' : '' }} @disabled($bus->driver)>
                                     {{ $bus->bus_name }} ({{ $bus->plate_number }})
                                     @if ($bus->route)
                                         — Route: {{ $bus->route->route_name }}
                                     @else
                                         — No Route
+                                    @endif
+                                    @if ($bus->driver)
+                                        — Assigned to {{ $bus->driver->full_name }}
                                     @endif
                                 </option>
                             @endforeach
@@ -252,6 +256,7 @@
                                 <span aria-hidden="true">Info:</span>
                                 You can create the driver now and <span class="fw-semibold">assign a bus later</span>.
                                 A driver needs an assigned bus <span class="fw-semibold">before starting trips</span>.
+                                Buses that already have a Driver are greyed out.
                             </div>
                         @enderror
                     </div>

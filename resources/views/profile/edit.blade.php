@@ -319,6 +319,8 @@
                                         type="email"
                                         class="form-control {{ $errors->updateProfileInformation->has('email') ? 'is-invalid' : '' }}"
                                         value="{{ $user->role === 'admin' ? $user->email : old('email', $user->email) }}"
+                                        data-email-availability-scope="account"
+                                        data-current-email="{{ $user->email }}"
                                         autocomplete="email"
                                         required
                                         @if ($user->role === 'admin') readonly aria-describedby="profile_email_admin_note" @else aria-describedby="profile_email_error" @endif

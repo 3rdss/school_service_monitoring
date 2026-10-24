@@ -1,5 +1,11 @@
 # Flutter Signed-Revision Mirror Backlog
 
+## Panel feedback follow-up - 2026-10-25 (Laravel web only; no Flutter change required)
+
+- Live phone/email form feedback, the Driver form layout, the greyed-out bus picker, license OCR Clear Selection, the 6th Year option, and pending-owner proof viewing are web-form changes. No mobile API payload or rule changed, and Flutter has no registration or Driver management screens.
+- The new `POST /account/email-availability` endpoint is web-only (session + CSRF); Flutter does not call it.
+- Verification state: no Flutter file was changed or tested.
+
 ## Panel feedback round - 2026-10-23 (Laravel implemented locally; Flutter not started)
 
 - **Laravel status:** Students, Parents, and Drivers (not only Company Admins) must confirm their email before logging in. Existing accounts were marked confirmed by a one-time migration.

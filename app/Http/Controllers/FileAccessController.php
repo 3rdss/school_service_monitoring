@@ -6,6 +6,7 @@ use App\Models\ParentModel;
 use App\Models\Student;
 use App\Models\Driver;
 use App\Models\Barangay;
+use App\Support\AccountEmailVerification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -45,13 +46,19 @@ class FileAccessController extends Controller
     public function studentId(Student $student): BinaryFileResponse
     {
         $user = Auth::user();
+        $isOwner = $user?->role === 'student' && $student->user_id === $user->id;
 
-        $this->authorizeActiveApprovedAccount($user);
+        // A pending or rejected Student may still open their own upload to check or replace it.
+        if ($isOwner) {
+            $this->authorizeOwnUploadAccount($user);
+        } else {
+            $this->authorizeActiveApprovedAccount($user);
+        }
 
         if (
+            $isOwner ||
             $user->role === 'super_admin' ||
-            ($user->role === 'admin' && $user->barangay_id === $student->barangay_id) ||
-            ($user->role === 'student' && $student->user_id === $user->id)
+            ($user->role === 'admin' && $user->barangay_id === $student->barangay_id)
         ) {
             if (!$student->student_id_photo || !Storage::disk('local')->exists($student->student_id_photo)) {
                 abort(404, 'Student ID file not found.');
@@ -74,13 +81,19 @@ class FileAccessController extends Controller
     public function parentProof(ParentModel $parent): BinaryFileResponse
     {
         $user = Auth::user();
+        $isOwner = $user?->role === 'parent' && $parent->user_id === $user->id;
 
-        $this->authorizeActiveApprovedAccount($user);
+        // A pending or rejected Parent may still open their own upload to check or replace it.
+        if ($isOwner) {
+            $this->authorizeOwnUploadAccount($user);
+        } else {
+            $this->authorizeActiveApprovedAccount($user);
+        }
 
         if (
+            $isOwner ||
             $user->role === 'super_admin' ||
-            ($user->role === 'admin' && $user->barangay_id === $parent->barangay_id) ||
-            ($user->role === 'parent' && $parent->user_id === $user->id)
+            ($user->role === 'admin' && $user->barangay_id === $parent->barangay_id)
         ) {
             if (!$parent->proof_document || !Storage::disk('local')->exists($parent->proof_document)) {
                 abort(404, 'Parent proof document not found.');
@@ -135,6 +148,14 @@ class FileAccessController extends Controller
             || !$user->is_approved
             || $user->approval_status !== 'approved'
         ) {
+            abort(403, 'Unauthorized access to private document.');
+        }
+    }
+
+    // Owners skip the approval check, but an inactive or unconfirmed account still cannot open files.
+    private function authorizeOwnUploadAccount($user): void
+    {
+        if (!$user->is_active || AccountEmailVerification::blocks($user)) {
             abort(403, 'Unauthorized access to private document.');
         }
     }

@@ -49,7 +49,7 @@
 
                             <section class="company-form-section p-3 p-md-4 mb-4" aria-labelledby="admin-assignment-heading"><div class="company-form-section-kicker mb-1">Assignment</div><h2 class="company-form-section-title h5 mb-1" id="admin-assignment-heading">Contact and Company Assignment</h2><p class="text-muted small mb-4">Update contact details and authorized Company.</p><div class="row g-3"><div class="col-12 col-md-7">
                                 <label for="email" class="form-label">Email</label>
-                                <input type="email" name="email" id="email" value="{{ old('email', $admin->email) }}" class="form-control @error('email') is-invalid @enderror" required>@error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror<div class="form-text">Changing the email sends a confirmation link to the new address. The admin must confirm it before logging in again.@unless ($admin->hasVerifiedEmail()) <span class="text-warning-emphasis fw-semibold">This email is not confirmed yet.</span>@endunless</div>
+                                <input type="email" name="email" id="email" value="{{ old('email', $admin->email) }}" data-email-availability-scope="account" data-current-email="{{ $admin->email }}" class="form-control @error('email') is-invalid @enderror" required>@error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror<div class="form-text">Changing the email sends a confirmation link to the new address. The admin must confirm it before logging in again.@unless ($admin->hasVerifiedEmail()) <span class="text-warning-emphasis fw-semibold">This email is not confirmed yet.</span>@endunless</div>
                             </div>
 
                             <div class="col-12 col-md-5">

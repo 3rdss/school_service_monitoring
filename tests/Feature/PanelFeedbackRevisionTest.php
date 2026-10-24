@@ -88,7 +88,7 @@ it('requires a Driver address on create, keeps it optional for older Drivers, an
     expect($driver->fresh()->address)->toBeNull();
 
     $this->actingAs($admin)->get(route('admin.drivers.create'))
-        ->assertSeeInOrder(['for="password_confirmation"', 'for="address"'], false)
+        ->assertSeeInOrder(['for="license_document"', 'for="address"', 'for="password"', 'for="password_confirmation"'], false)
         ->assertSee('autocomplete="street-address"', false);
 });
 

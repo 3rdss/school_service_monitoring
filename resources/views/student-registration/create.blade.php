@@ -395,6 +395,7 @@
                                     class="form-control form-control-lg @error('email') is-invalid @enderror"
                                     value="{{ old('email') }}"
                                     placeholder="juan@example.com"
+                                    data-email-availability-scope="student"
                                     maxlength="255"
                                     autocomplete="email"
                                     aria-describedby="email_error"
