@@ -176,6 +176,57 @@ export const findLicenseExpiryCandidate = (rawText) => {
 
 export const isLicenseDateExpired = isIsoDateExpired;
 
+// Printed on the front of an LTO Driver's License. "Republic of the Philippines" is on every government ID, so it is not used.
+const LICENSE_MARKERS = [
+    /land\s*transport/i,
+    /driver\W{0,2}s?\s*licen[cs]e/i,
+    /non\s*-?\s*professional/i,
+    /\bdl\s*codes?\b/i,
+    /agency\s*code/i,
+    /\brestrictions?\b/i,
+    /department\s*of\s*transport/i,
+];
+
+// Other IDs and documents people upload by mistake, checked in order. The LTO Student Permit also says
+// "Land Transportation Office", so it is checked before the license markers.
+const STUDENT_PERMIT = /student\W{0,3}(?:driver\W{0,2}s?\s*)?permit/i;
+const OTHER_DOCUMENTS = [
+    ['a Philippine National ID (PhilSys)', /philippine\s*identification|phil\s*sys|pambansang\s*pagkakakilanlan|\bnational\s*id\b/i],
+    ['a UMID card', /unified\s*multi\W{0,2}purpose|\bumid\b/i],
+    ['an SSS ID', /social\s*security\s*system|\bsss\b/i],
+    ['a GSIS ID', /government\s*service\s*insurance|\bgsis\b/i],
+    ['a passport', /\bpassport\b|\bpasaporte\b/i],
+    ['a Postal ID', /postal\s*(?:identity|id)\b|\bphilpost\b/i],
+    ["a Voter's ID", /\bvoter\W{0,2}s?\b|\bcomelec\b/i],
+    ['a PRC ID', /professional\s*regulation|\bprc\b/i],
+    ['a PhilHealth ID', /phil\s*health|philippine\s*health\s*insurance/i],
+    ['a TIN ID', /\btaxpayer\b|bureau\s*of\s*internal\s*revenue|\btin\s*(?:id|no)\b/i],
+    ['an NBI Clearance', /national\s*bureau\s*of\s*investigation|\bnbi\b/i],
+    ['a Police Clearance', /police\s*clearance/i],
+    ['a Senior Citizen or PWD ID', /senior\s*citizen|\bosca\b|persons?\s*with\s*disabilit|\bpwd\b/i],
+    ['a school or student ID', /\b(?:student|school)\s*(?:id|identification)\b|\buniversity\b/i],
+    ['a Barangay ID or clearance', /barangay\s*(?:id\b|identification|clearance|certificat)/i],
+    ["a Business or Mayor's Permit", /business\s*permit|mayor\W{0,2}s?\s*permit/i],
+];
+
+/**
+ * Decide from the read text whether the file is the front of a Driver's License. This only tells document
+ * types apart; it cannot prove that a license is genuine.
+ * Returns { kind: 'license' } , { kind: 'other', label } or { kind: 'unknown' }.
+ */
+export const classifyLicenseDocument = (rawText) => {
+    const text = String(rawText || '');
+
+    if (STUDENT_PERMIT.test(text)) return { kind: 'other', label: 'an LTO Student Permit' };
+    if (LICENSE_MARKERS.some((pattern) => pattern.test(text))) return { kind: 'license' };
+
+    const other = OTHER_DOCUMENTS.find(([, pattern]) => pattern.test(text));
+    if (other) return { kind: 'other', label: other[0] };
+
+    // The A01-00-123456 number format is specific to LTO licenses.
+    return findLicenseNumberCandidate(text) ? { kind: 'license' } : { kind: 'unknown' };
+};
+
 // Cards photographed in portrait read poorly, so a portrait page that finds nothing is retried turned.
 const rotateCanvas = (canvas, clockwise) => {
     const rotated = document.createElement('canvas');
@@ -209,6 +260,10 @@ export const initializeDriverLicenseOcr = () => {
         const numberInput = form?.querySelector('[name="license_number"]');
         const expiryInput = form?.querySelector('[name="license_expiry_date"]');
         const documentInput = form?.querySelector('[name="license_document"]');
+        const documentStatus = assistant.querySelector('[data-license-document-status]');
+        const guidance = assistant.querySelector('[data-license-upload-guidance]');
+        const override = assistant.querySelector('[data-license-document-override]');
+        const overrideInput = override?.querySelector('input[type="checkbox"]');
         const nameInputs = {
             firstName: form?.querySelector('[name="first_name"]'),
             middleName: form?.querySelector('[name="middle_name"]'),
@@ -223,10 +278,35 @@ export const initializeDriverLicenseOcr = () => {
         let numberEdited = false;
         let expiryEdited = false;
         let activeWorker = null;
+        // Set when the scan says the file is another ID; Save stays blocked until the file changes or the admin overrides.
+        let blockMessage = '';
+        let wrongDocumentLabel = '';
+        let wrongDocumentDetails = null;
 
         const setTone = (tone) => {
-            assistant.classList.remove('license-ocr-success', 'license-ocr-warning');
+            assistant.classList.remove('license-ocr-success', 'license-ocr-warning', 'license-ocr-danger');
             if (tone) assistant.classList.add(`license-ocr-${tone}`);
+        };
+
+        const setDocumentStatus = (text, isError = false) => {
+            if (!documentStatus) return;
+            documentStatus.textContent = text;
+            documentStatus.classList.toggle('text-danger', isError);
+            documentStatus.classList.toggle('fw-semibold', Boolean(text));
+        };
+
+        const blockDocument = (message) => {
+            blockMessage = message;
+            documentInput.setCustomValidity(message);
+        };
+
+        // Only undo a block this assistant set, so a server error on the field stays visible.
+        const unblockDocument = () => {
+            if (!blockMessage) return;
+            blockMessage = '';
+            documentInput.setCustomValidity('');
+            documentInput.classList.remove('is-invalid');
+            document.getElementById(`${documentInput.id}ClientError`)?.classList.add('d-none');
         };
 
         const fill = (input, value) => {
@@ -265,19 +345,30 @@ export const initializeDriverLicenseOcr = () => {
                 void activeWorker.terminate().catch(() => {});
                 activeWorker = null;
             }
-            detected = { number: null, expiry: null, name: null, address: null };
             numberEdited = false;
             expiryEdited = false;
             assistant.hidden = true;
             setTone(null);
+            clearDetails();
+            setDocumentStatus('');
+            if (guidance) guidance.hidden = true;
+            if (override) override.hidden = true;
+            if (overrideInput) overrideInput.checked = false;
+            wrongDocumentLabel = '';
+            wrongDocumentDetails = null;
+            unblockDocument();
+        };
+
+        function clearDetails() {
+            detected = { number: null, expiry: null, name: null, address: null };
             [status, expiryStatus, nameStatus, addressStatus].filter(Boolean).forEach((element) => {
                 element.textContent = '';
                 element.classList.remove('text-danger', 'fw-semibold');
             });
             [useNumberButton, useExpiryButton, useNameButton, useAddressButton].filter(Boolean).forEach((button) => { button.hidden = true; });
-        };
+        }
 
-        const showExpiry = (candidate, autoFilled) => {
+        const showExpiry = (candidate, autoFilled, confirmed) => {
             detected.expiry = candidate.value;
             useExpiryButton.textContent = `Use detected expiry: ${candidate.value}`;
             useExpiryButton.hidden = autoFilled || expiryInput.value === candidate.value;
@@ -287,9 +378,83 @@ export const initializeDriverLicenseOcr = () => {
                 expiryStatus.textContent = expiredWarning(candidate.value);
                 return;
             }
-            expiryStatus.textContent = autoFilled
-                ? `License Expiry Date was filled as ${candidate.value}. Verify it before saving.`
-                : `Detected expiry ${candidate.value}. Your current License Expiry Date was not overwritten.`;
+            if (autoFilled) {
+                expiryStatus.textContent = `License Expiry Date was filled as ${candidate.value}. Verify it before saving.`;
+            } else {
+                expiryStatus.textContent = confirmed
+                    ? `Detected expiry ${candidate.value}. Your current License Expiry Date was not overwritten.`
+                    : `Detected expiry ${candidate.value}. Use it only if this file is the Driver's license.`;
+            }
+        };
+
+        // Show what was read. Only a confirmed Driver's License fills fields, and only fields that are still empty.
+        const presentDetails = (best, confirmed) => {
+            if (best.number) {
+                detected.number = best.number.value;
+                const autoFill = confirmed && !numberInput.value.trim() && !numberEdited && best.number.score >= 85 && best.numberConfidence >= 45;
+                if (autoFill) applyDetected(numberInput, best.number.value);
+                useNumberButton.textContent = `Use detected number: ${best.number.value}`;
+                useNumberButton.hidden = autoFill || numberInput.value.trim() === best.number.value;
+                if (autoFill) {
+                    status.textContent = `License Number was filled as “${best.number.value}”. Verify it before saving.`;
+                } else {
+                    status.textContent = confirmed
+                        ? `Detected “${best.number.value}”. Your current License Number was not overwritten.`
+                        : `Detected “${best.number.value}”. Use it only if this file is the Driver's license.`;
+                }
+            } else {
+                status.textContent = 'License Number could not be identified reliably. Enter it manually.';
+            }
+
+            if (best.expiry) {
+                const autoFill = confirmed && !expiryInput.value && !expiryEdited && !best.expiry.ambiguous && !isLicenseDateExpired(best.expiry.value)
+                    && best.expiry.score >= 75 && best.expiryConfidence >= 45;
+                if (autoFill) applyDetected(expiryInput, best.expiry.value);
+                showExpiry(best.expiry, autoFill, confirmed);
+            } else {
+                expiryStatus.textContent = 'License Expiry Date could not be identified reliably. Enter it manually.';
+            }
+
+            if (best.name) {
+                detected.name = best.name;
+                const nameIsEmpty = !nameInputs.firstName.value.trim() && !nameInputs.lastName.value.trim() && !nameInputs.middleName?.value.trim();
+                const autoFill = confirmed && nameIsEmpty;
+                if (autoFill) {
+                    applyDetected(nameInputs.firstName, best.name.firstName);
+                    if (nameInputs.middleName) applyDetected(nameInputs.middleName, best.name.middleName);
+                    applyDetected(nameInputs.lastName, best.name.lastName);
+                }
+                useNameButton.textContent = `Use detected name: ${displayName(best.name)}`;
+                useNameButton.hidden = autoFill;
+                nameStatus.textContent = autoFill
+                    ? `Name was filled as “${displayName(best.name)}”. Check the First, Middle, and Last Name split before saving.`
+                    : 'Detected a name on the license. Check the First, Middle, and Last Name split before using it.';
+            }
+
+            if (best.address && addressInput && useAddressButton && addressStatus) {
+                detected.address = best.address;
+                const autoFill = confirmed && !addressInput.value.trim();
+                if (autoFill) applyDetected(addressInput, best.address);
+                useAddressButton.textContent = `Use detected address: ${best.address}`;
+                useAddressButton.hidden = autoFill || addressInput.value.trim() === best.address;
+                addressStatus.textContent = autoFill
+                    ? 'Address was filled from the license. Check it before saving.'
+                    : 'Detected an address on the license. Check it before using it.';
+            }
+        };
+
+        const showWrongDocument = (label, best) => {
+            setTone('danger');
+            status.textContent = '';
+            setDocumentStatus(`This looks like ${label}, not a Driver's License, so nothing was filled in.`, true);
+            if (guidance) guidance.hidden = false;
+            wrongDocumentLabel = label;
+            wrongDocumentDetails = best;
+            if (override && overrideInput) {
+                override.hidden = false;
+                overrideInput.checked = false;
+            }
+            blockDocument(`This file looks like ${label}, not a Driver's License. Upload the Driver's License, or tick "This really is the Driver's license" if the scan was wrong.`);
         };
 
         const scan = async (file) => {
@@ -311,6 +476,7 @@ export const initializeDriverLicenseOcr = () => {
                 activeWorker = worker;
 
                 let best = { number: null, expiry: null, name: null, address: null, numberConfidence: 0, expiryConfidence: 0 };
+                const readTexts = [];
                 for (const canvas of canvases) {
                     const attempts = [() => canvas];
                     if (canvas.height > canvas.width) attempts.push(() => rotateCanvas(canvas, true), () => rotateCanvas(canvas, false));
@@ -320,6 +486,7 @@ export const initializeDriverLicenseOcr = () => {
                         const target = attempt();
                         const result = await worker.recognize(target);
                         const confidence = Number(result.data.confidence || 0);
+                        readTexts.push(result.data.text || '');
                         const number = findLicenseNumberCandidate(result.data.text);
                         const expiry = findLicenseExpiryCandidate(result.data.text);
                         const name = findLicenseNameCandidate(result.data.text);
@@ -342,55 +509,38 @@ export const initializeDriverLicenseOcr = () => {
                 }
 
                 if (currentVersion !== scanVersion) return;
-                if (!best.number && !best.expiry && !best.name && !best.address) {
-                    setTone('warning');
-                    status.textContent = 'License details could not be identified reliably. Use a clear, landscape photo of the front of the license, or enter the details manually.';
+
+                // Another ID (for example a National ID) is never read into the form.
+                const documentCheck = classifyLicenseDocument(readTexts.join('\n'));
+                if (documentCheck.kind === 'other') {
+                    showWrongDocument(documentCheck.label, best);
                     return;
                 }
-                setTone('success');
 
-                if (best.number) {
-                    detected.number = best.number.value;
-                    const autoFill = !numberInput.value.trim() && !numberEdited && best.number.score >= 85 && best.numberConfidence >= 45;
-                    if (autoFill) applyDetected(numberInput, best.number.value);
-                    useNumberButton.textContent = `Use detected number: ${best.number.value}`;
-                    useNumberButton.hidden = autoFill || numberInput.value.trim() === best.number.value;
-                    status.textContent = autoFill
-                        ? `License Number was filled as “${best.number.value}”. Verify it before saving.`
-                        : `Detected “${best.number.value}”. Your current License Number was not overwritten.`;
+                const confirmed = documentCheck.kind === 'license';
+                if (!best.number && !best.expiry && !best.name && !best.address) {
+                    setTone('warning');
+                    setDocumentStatus(confirmed ? '' : 'This file could not be confirmed as a Driver\'s License.');
+                    status.textContent = 'License details could not be identified reliably. Use a clear, landscape photo of the front of the license, or enter the details manually.';
+                    if (guidance) guidance.hidden = false;
+                    return;
+                }
+
+                if (confirmed) {
+                    setTone('success');
+                    setDocumentStatus('Driver\'s License detected. Empty fields were filled in; check every value before saving.');
                 } else {
-                    status.textContent = 'License Number could not be identified reliably. Enter it manually.';
+                    setTone('warning');
+                    setDocumentStatus('This file could not be confirmed as a Driver\'s License, so nothing was filled in automatically.');
+                    if (guidance) guidance.hidden = false;
                 }
-
-                if (best.expiry) {
-                    const autoFill = !expiryInput.value && !expiryEdited && !best.expiry.ambiguous && !isLicenseDateExpired(best.expiry.value)
-                        && best.expiry.score >= 75 && best.expiryConfidence >= 45;
-                    if (autoFill) applyDetected(expiryInput, best.expiry.value);
-                    showExpiry(best.expiry, autoFill);
-                } else {
-                    expiryStatus.textContent = 'License Expiry Date could not be identified reliably. Enter it manually.';
-                }
-
-                // Names are never filled automatically: the First/Middle split on a card needs confirmation.
-                if (best.name) {
-                    detected.name = best.name;
-                    useNameButton.textContent = `Use detected name: ${displayName(best.name)}`;
-                    useNameButton.hidden = false;
-                    nameStatus.textContent = 'Detected a name on the license. Check the First, Middle, and Last Name split before using it.';
-                }
-
-                // The address is long and often misread, so it is also suggestion-only.
-                if (best.address && addressInput && useAddressButton && addressStatus) {
-                    detected.address = best.address;
-                    useAddressButton.textContent = `Use detected address: ${best.address}`;
-                    useAddressButton.hidden = addressInput.value.trim() === best.address;
-                    addressStatus.textContent = 'Detected an address on the license. Check it before using it.';
-                }
+                presentDetails(best, confirmed);
             } catch (error) {
                 if (currentVersion !== scanVersion) return;
                 assistant.hidden = false;
                 setTone('warning');
                 status.textContent = 'Automatic reading is unavailable for this file. Enter the license details manually.';
+                if (guidance) guidance.hidden = false;
             } finally {
                 if (worker && activeWorker === worker) {
                     activeWorker = null;
@@ -435,6 +585,22 @@ export const initializeDriverLicenseOcr = () => {
             useNameButton.hidden = true;
             nameStatus.textContent = `Detected name “${displayName(detected.name)}” was applied. Verify each name field before saving.`;
             nameInputs.firstName.focus();
+        });
+
+        // A scan can misread a real license, so the admin may confirm the file and enter or apply the details.
+        overrideInput?.addEventListener('change', () => {
+            if (overrideInput.checked) {
+                unblockDocument();
+                setTone('warning');
+                setDocumentStatus('You confirmed this file is the Driver\'s license. Nothing was filled automatically; check the suggestions or enter the details from the license.');
+                if (wrongDocumentDetails) presentDetails(wrongDocumentDetails, false);
+                return;
+            }
+
+            // Unticking means the file is not the license after all, so anything applied from it is undone.
+            undoApplied();
+            clearDetails();
+            showWrongDocument(wrongDocumentLabel, wrongDocumentDetails);
         });
 
         useAddressButton?.addEventListener('click', () => {

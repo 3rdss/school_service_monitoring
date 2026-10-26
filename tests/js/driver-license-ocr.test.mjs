@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    classifyLicenseDocument,
     findLicenseAddressCandidate,
     findLicenseExpiryCandidate,
     findLicenseNameCandidate,
@@ -123,4 +124,30 @@ test('drops a stray short OCR fragment before the last name but keeps real parti
     assert.equal(findLicenseNameCandidate(label + 'DE LEON, ANA CRUZ').lastName, 'De Leon');
     assert.equal(findLicenseNameCandidate(label + 'DELA CRUZ, JUAN SANTOS').lastName, 'Dela Cruz');
     assert.equal(findLicenseNameCandidate(label + 'YU, MARK LEE').lastName, 'Yu');
+});
+
+test('recognizes the front of an LTO Driver\'s License, including common OCR misreadings', () => {
+    assert.deepEqual(classifyLicenseDocument(sampleCard), { kind: 'license' });
+    assert.deepEqual(classifyLicenseDocument('LAND TRANSPORTATlON OFFlCE\nDRIVERS LICENSE'), { kind: 'license' });
+    assert.deepEqual(classifyLicenseDocument('DRIVER’S LICENSE\nNON-PROFESSIONAL'), { kind: 'license' });
+    // A license whose address mentions a university is still a license.
+    assert.deepEqual(classifyLicenseDocument(`${sampleCard}\nAddress\n12 UNIVERSITY AVE, ANGELES CITY`), { kind: 'license' });
+    // The A01-00-123456 number alone is LTO-specific.
+    assert.deepEqual(classifyLicenseDocument('License No.\nN01-23-456789'), { kind: 'license' });
+});
+
+test('names other IDs that are not a Driver\'s License', () => {
+    const philSys = 'REPUBLIKA NG PILIPINAS\nRepublic of the Philippines\nPAMBANSANG PAGKAKAKILANLAN\nPhilippine Identification Card\n1234-5678-9012-3456\nApelyido/Last Name\nDELA CRUZ';
+    assert.deepEqual(classifyLicenseDocument(philSys), { kind: 'other', label: 'a Philippine National ID (PhilSys)' });
+    assert.deepEqual(classifyLicenseDocument('REPUBLIKA NG PILIPINAS\nPASAPORTE/PASSPORT\nDate of Expiry 2030/01/01'), { kind: 'other', label: 'a passport' });
+    assert.deepEqual(classifyLicenseDocument('UNIFIED MULTI-PURPOSE ID\nCRN-0111-2345678-9'), { kind: 'other', label: 'a UMID card' });
+    assert.deepEqual(classifyLicenseDocument('PhilHealth\nPhilippine Health Insurance Corporation'), { kind: 'other', label: 'a PhilHealth ID' });
+    // The Student Permit also says Land Transportation Office, but it is not a license.
+    assert.deepEqual(classifyLicenseDocument("LAND TRANSPORTATION OFFICE\nSTUDENT-DRIVER'S PERMIT\nPermit No. N01-23-456789"), { kind: 'other', label: 'an LTO Student Permit' });
+});
+
+test('returns unknown when nothing identifies the file, without false alarms from addresses', () => {
+    assert.deepEqual(classifyLicenseDocument(''), { kind: 'unknown' });
+    assert.deepEqual(classifyLicenseDocument('OFFICIAL RECEIPT\nTotal 1,250.00'), { kind: 'unknown' });
+    assert.deepEqual(classifyLicenseDocument('Address: Barangay San Roque, Arayat, Pampanga'), { kind: 'unknown' });
 });
