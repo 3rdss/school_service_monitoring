@@ -381,27 +381,41 @@ export const initializeDriverLicenseOcr = () => {
             if (autoFilled) {
                 expiryStatus.textContent = `License Expiry Date was filled as ${candidate.value}. Verify it before saving.`;
             } else {
-                expiryStatus.textContent = confirmed
-                    ? `Detected expiry ${candidate.value}. Your current License Expiry Date was not overwritten.`
-                    : `Detected expiry ${candidate.value}. Use it only if this file is the Driver's license.`;
+                const unclear = candidate.ambiguous
+                    ? 'The day and month could be read either way, so it was not filled in automatically. Use it only if it matches the license.'
+                    : undefined;
+                expiryStatus.textContent = `Detected expiry ${candidate.value}. ${notFilledReason(expiryInput, candidate.value, 'License Expiry Date', confirmed, unclear)}`;
             }
         };
 
+        // Say why a detected value was not filled in: an unconfirmed file, a field that already holds it or
+        // something else, or a reading that was not clear enough.
+        const notFilledReason = (input, value, label, confirmed, unclearText) => {
+            if (!confirmed) return 'Use it only if this file is the Driver\'s license.';
+            const current = input.value.trim();
+            if (current === value) return `It matches the ${label} already entered.`;
+            if (current) return `Your current ${label} was not overwritten.`;
+            return unclearText || 'It was not clear enough to fill in automatically. Use it only if it matches the license.';
+        };
+
         // Show what was read. Only a confirmed Driver's License fills fields, and only fields that are still empty.
+        // Returns how many kinds of details were filled in, so the summary line can say so accurately.
         const presentDetails = (best, confirmed) => {
+            let filled = 0;
+            const source = confirmed ? 'on the license' : 'in this file';
+
             if (best.number) {
                 detected.number = best.number.value;
                 const autoFill = confirmed && !numberInput.value.trim() && !numberEdited && best.number.score >= 85 && best.numberConfidence >= 45;
-                if (autoFill) applyDetected(numberInput, best.number.value);
+                if (autoFill) {
+                    applyDetected(numberInput, best.number.value);
+                    filled += 1;
+                }
                 useNumberButton.textContent = `Use detected number: ${best.number.value}`;
                 useNumberButton.hidden = autoFill || numberInput.value.trim() === best.number.value;
-                if (autoFill) {
-                    status.textContent = `License Number was filled as “${best.number.value}”. Verify it before saving.`;
-                } else {
-                    status.textContent = confirmed
-                        ? `Detected “${best.number.value}”. Your current License Number was not overwritten.`
-                        : `Detected “${best.number.value}”. Use it only if this file is the Driver's license.`;
-                }
+                status.textContent = autoFill
+                    ? `License Number was filled as “${best.number.value}”. Verify it before saving.`
+                    : `Detected “${best.number.value}”. ${notFilledReason(numberInput, best.number.value, 'License Number', confirmed)}`;
             } else {
                 status.textContent = 'License Number could not be identified reliably. Enter it manually.';
             }
@@ -409,7 +423,10 @@ export const initializeDriverLicenseOcr = () => {
             if (best.expiry) {
                 const autoFill = confirmed && !expiryInput.value && !expiryEdited && !best.expiry.ambiguous && !isLicenseDateExpired(best.expiry.value)
                     && best.expiry.score >= 75 && best.expiryConfidence >= 45;
-                if (autoFill) applyDetected(expiryInput, best.expiry.value);
+                if (autoFill) {
+                    applyDetected(expiryInput, best.expiry.value);
+                    filled += 1;
+                }
                 showExpiry(best.expiry, autoFill, confirmed);
             } else {
                 expiryStatus.textContent = 'License Expiry Date could not be identified reliably. Enter it manually.';
@@ -423,24 +440,30 @@ export const initializeDriverLicenseOcr = () => {
                     applyDetected(nameInputs.firstName, best.name.firstName);
                     if (nameInputs.middleName) applyDetected(nameInputs.middleName, best.name.middleName);
                     applyDetected(nameInputs.lastName, best.name.lastName);
+                    filled += 1;
                 }
                 useNameButton.textContent = `Use detected name: ${displayName(best.name)}`;
                 useNameButton.hidden = autoFill;
                 nameStatus.textContent = autoFill
                     ? `Name was filled as “${displayName(best.name)}”. Check the First, Middle, and Last Name split before saving.`
-                    : 'Detected a name on the license. Check the First, Middle, and Last Name split before using it.';
+                    : `Detected a name ${source}. Check the First, Middle, and Last Name split before using it.`;
             }
 
             if (best.address && addressInput && useAddressButton && addressStatus) {
                 detected.address = best.address;
                 const autoFill = confirmed && !addressInput.value.trim();
-                if (autoFill) applyDetected(addressInput, best.address);
+                if (autoFill) {
+                    applyDetected(addressInput, best.address);
+                    filled += 1;
+                }
                 useAddressButton.textContent = `Use detected address: ${best.address}`;
                 useAddressButton.hidden = autoFill || addressInput.value.trim() === best.address;
                 addressStatus.textContent = autoFill
                     ? 'Address was filled from the license. Check it before saving.'
-                    : 'Detected an address on the license. Check it before using it.';
+                    : `Detected an address ${source}. Check it before using it.`;
             }
+
+            return filled;
         };
 
         const showWrongDocument = (label, best) => {
@@ -526,15 +549,16 @@ export const initializeDriverLicenseOcr = () => {
                     return;
                 }
 
-                if (confirmed) {
-                    setTone('success');
-                    setDocumentStatus('Driver\'s License detected. Empty fields were filled in; check every value before saving.');
-                } else {
-                    setTone('warning');
+                setTone(confirmed ? 'success' : 'warning');
+                const filled = presentDetails(best, confirmed);
+                if (!confirmed) {
                     setDocumentStatus('This file could not be confirmed as a Driver\'s License, so nothing was filled in automatically.');
                     if (guidance) guidance.hidden = false;
+                } else {
+                    setDocumentStatus(filled
+                        ? 'Driver\'s License detected. Empty fields were filled in; check every value before saving.'
+                        : 'Driver\'s License detected. Nothing was filled in automatically; check the details below before saving.');
                 }
-                presentDetails(best, confirmed);
             } catch (error) {
                 if (currentVersion !== scanVersion) return;
                 assistant.hidden = false;

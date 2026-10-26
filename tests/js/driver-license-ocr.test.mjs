@@ -151,3 +151,11 @@ test('returns unknown when nothing identifies the file, without false alarms fro
     assert.deepEqual(classifyLicenseDocument('OFFICIAL RECEIPT\nTotal 1,250.00'), { kind: 'unknown' });
     assert.deepEqual(classifyLicenseDocument('Address: Barangay San Roque, Arayat, Pampanga'), { kind: 'unknown' });
 });
+
+test('still recognizes a license from partial or noisy readings and from the back of the card', () => {
+    assert.deepEqual(classifyLicenseDocument('REPUBLIC OF THE PHILIPPINES\nLAND TRANSPORTATION OFFIGE\nDRIVER S LICENSE'), { kind: 'license' });
+    assert.deepEqual(classifyLicenseDocument('Restrictions Conditions\n1 2 A\nIn case of emergency notify'), { kind: 'license' });
+    assert.deepEqual(classifyLicenseDocument('DL Codes A, B, B1'), { kind: 'license' });
+    // "Republic of the Philippines" alone is on every government ID, so it proves nothing.
+    assert.deepEqual(classifyLicenseDocument('REPUBLIC OF THE PHILIPPINES'), { kind: 'unknown' });
+});
