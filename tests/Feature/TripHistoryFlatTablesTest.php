@@ -203,31 +203,72 @@ it('keeps archived names in both tables and the print, and stays inside the Comp
         ->assertDontSee('Student Search');
 });
 
-it('pages each flat table on its own', function () {
+it('pages each flat table 10 rows at a time on its own, while the print lists every row', function () {
     $context = flatTripContext();
     $trip = flatTrip($context, 'outbound', '2026-10-15 06:00:00', '2026-10-15 08:00:00');
-    for ($number = 0; $number < 51; $number++) {
+    for ($number = 0; $number < 11; $number++) {
         $padded = str_pad((string) $number, 2, '0', STR_PAD_LEFT);
         $student = flatStudent($context, 'Paging Student '.$padded, '2023-50'.$padded);
         flatBoarding($context, $trip, $student, '2026-10-15 06:30:'.$padded);
         flatWait($context, $trip, $student, '2026-10-15 06:10:'.$padded, null, null);
     }
 
+    // 11 summary rows, 11 Wait Requests, and 13 Activity events (Trip start and end plus 11 requests).
     $this->actingAs($context['admin'])->get(route('admin.trip-history.index'))
-        ->assertViewHas('summary', fn ($rows) => $rows->total() === 51 && count($rows->items()) === 50)
-        ->assertViewHas('waits', fn ($rows) => $rows->total() === 51 && count($rows->items()) === 50)
-        ->assertSee('summary_page=2', false)
-        ->assertSee('waits_page=2', false)
-        ->assertSee('#waitRequests', false);
+        ->assertViewHas('summary', fn ($rows) => $rows->total() === 11 && count($rows->items()) === 10)
+        ->assertViewHas('waits', fn ($rows) => $rows->total() === 11 && count($rows->items()) === 10)
+        ->assertViewHas('activity', fn ($rows) => $rows->total() === 13 && count($rows->items()) === 10)
+        ->assertSee('Showing <strong>1–10</strong> of <strong>11</strong> rows<span class="trip-flat-pager-page">Page 1 of 2</span>', false)
+        ->assertSee('Showing <strong>1–10</strong> of <strong>11</strong> requests<span class="trip-flat-pager-page">Page 1 of 2</span>', false)
+        ->assertSee('Showing <strong>1–10</strong> of <strong>13</strong> events<span class="trip-flat-pager-page">Page 1 of 2</span>', false)
+        // Each page link returns to its own table.
+        ->assertSee('summary_page=2#dailySummary', false)
+        ->assertSee('waits_page=2#waitRequests', false)
+        ->assertSee('activity_page=2#tripActivity', false)
+        ->assertSee('aria-label="Wait Requests pages"', false)
+        // After a page link reloads the page, a small script brings that table back into view.
+        ->assertSee("target.hasAttribute('data-trip-section')", false)
+        // Every table starts hidden behind a Show button; the rows are still in the page for when it opens.
+        ->assertSee('<div class="collapse" id="dailySummaryTable" data-trip-table>', false)
+        ->assertSee('<div class="collapse" id="waitRequestsTable" data-trip-table>', false)
+        ->assertSee('<div class="collapse" id="tripActivityTable" data-trip-table>', false)
+        // The whole card header is the button; it names the table and its count, and says whether it is open.
+        ->assertSee('<button type="button" class="trip-flat-section-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#waitRequestsTable" aria-expanded="false" aria-controls="waitRequestsTable" data-trip-toggle>', false)
+        ->assertSeeInOrder(['id="waitRequestsHeading"', 'Wait Requests', '11 requests', 'Requests to wait and how the Driver responded.', '<span class="trip-flat-toggle-show">Show</span><span class="trip-flat-toggle-hide">Hide</span>', '</h2>'], false)
+        ->assertSee('<span class="trip-flat-page-word" aria-hidden="true">Next</span><span aria-hidden="true">&rsaquo;</span><span class="visually-hidden">Next page</span>', false)
+        ->assertSee("storageKey = 'tripHistoryOpenTables'", false);
 
     $this->actingAs($context['admin'])->get(route('admin.trip-history.index', ['waits_page' => 2]))
-        ->assertViewHas('waits', fn ($rows) => count($rows->items()) === 1 && $rows->items()[0]['student'] === 'Paging Student 50')
-        ->assertViewHas('summary', fn ($rows) => $rows->currentPage() === 1 && count($rows->items()) === 50)
-        ->assertViewHas('activity', fn ($rows) => $rows->currentPage() === 1 && $rows->total() === 53);
+        ->assertViewHas('waits', fn ($rows) => count($rows->items()) === 1 && $rows->items()[0]['student'] === 'Paging Student 10')
+        ->assertViewHas('summary', fn ($rows) => $rows->currentPage() === 1 && count($rows->items()) === 10)
+        ->assertViewHas('activity', fn ($rows) => $rows->currentPage() === 1)
+        ->assertSee('Showing <strong>11–11</strong> of <strong>11</strong> requests<span class="trip-flat-pager-page">Page 2 of 2</span>', false)
+        // The table being paged opens on its own; the others stay hidden.
+        ->assertSee('<div class="collapse show" id="waitRequestsTable" data-trip-table>', false)
+        ->assertSee('data-bs-target="#waitRequestsTable" aria-expanded="true"', false)
+        ->assertSee('<div class="collapse" id="dailySummaryTable" data-trip-table>', false)
+        // Paging another table keeps this table on its page.
+        ->assertSee('waits_page=2&amp;summary_page=2#dailySummary', false);
 
     $this->actingAs($context['admin'])->get(route('admin.trip-history.index', ['summary_page' => 2]))
-        ->assertViewHas('summary', fn ($rows) => count($rows->items()) === 1 && $rows->items()[0]['student'] === 'Paging Student 50')
+        ->assertViewHas('summary', fn ($rows) => count($rows->items()) === 1 && $rows->items()[0]['student'] === 'Paging Student 10')
         ->assertViewHas('waits', fn ($rows) => $rows->currentPage() === 1);
+
+    // A page past the end (for example after narrowing the filters) shows the last page instead of an empty table.
+    $this->actingAs($context['admin'])->get(route('admin.trip-history.index', ['waits_page' => 9, 'activity_page' => 'abc']))
+        ->assertOk()
+        ->assertViewHas('waits', fn ($rows) => $rows->currentPage() === 2 && count($rows->items()) === 1)
+        ->assertViewHas('activity', fn ($rows) => $rows->currentPage() === 1 && count($rows->items()) === 10)
+        ->assertDontSee('No Wait Requests match the selected filters.');
+
+    // The print is the full report: every row, no paging.
+    $this->actingAs($context['admin'])->get(route('admin.trip-history.print'))
+        ->assertOk()
+        ->assertViewHas('summary', fn ($rows) => $rows->count() === 11)
+        ->assertViewHas('waits', fn ($rows) => $rows->count() === 11)
+        ->assertViewHas('activity', fn ($rows) => $rows->count() === 13)
+        ->assertSee('Paging Student 10')
+        ->assertDontSee('<nav class="trip-flat-pager"', false);
 });
 
 it('summarizes each Student per date with every boarding and separate Bus and Driver columns', function () {
@@ -341,6 +382,9 @@ it('lists every Wait Request with the Driver response, newest date first, inside
         ->assertDontSee('<th scope="col">Outcome</th>', false)
         ->assertSee('class="trip-flat-alert">Denied (Driver cannot wait)</td>', false)
         ->assertSee('class="trip-flat-none">No response</td>', false)
+        // One page only: the footer still says what is shown, without page links.
+        ->assertSee('Showing <strong>1–3</strong> of <strong>3</strong> requests</p>', false)
+        ->assertDontSee('waits_page=', false)
         ->assertDontSee('Other Company Student');
 
     $this->actingAs($context['admin'])->get(route('admin.trip-history.index', ['trip_direction' => 'outbound']))

@@ -86,25 +86,89 @@
         <a href="#tripActivity">Trip Activity Logs <span class="badge rounded-pill">{{ number_format($activity->total()) }}</span></a>
     </nav>
 
-    <section class="trip-history-panel card mb-4" id="dailySummary" aria-labelledby="summaryHeading" data-trip-section data-daily-summary><div class="card-body p-4">
-        <div class="mb-3"><h2 class="h5 fw-bold mb-1 trip-history-section-title" id="summaryHeading">Daily Student Summary <span class="badge rounded-pill">{{ number_format($summary->total()) }} {{ $summary->total() === 1 ? 'row' : 'rows' }}</span></h2><p class="small text-muted mb-0">One row per Student per date{{ $filters['student'] ? ' for “'.$filters['student'].'”' : '' }}, showing which Trip they boarded and on which Bus. Only Students with a recorded boarding are listed; “No boarding recorded” is not proof of absence.{{ $summary->total() > 0 ? ' Showing '.$summary->firstItem().'–'.$summary->lastItem().'.' : '' }}</p></div>
-        @include('admin.trip-history.partials.summary-table', ['rows' => $summary, 'printMode' => false, 'direction' => $filters['trip_direction']])
-        @if($summary->hasPages())<div class="mt-3">{{ $summary->fragment('dailySummary')->links() }}</div>@endif
-    </div></section>
-
-    <section class="trip-history-panel card mb-4" id="waitRequests" aria-labelledby="waitsHeading" data-trip-section data-wait-requests><div class="card-body p-4">
-        <div class="mb-3"><h2 class="h5 fw-bold mb-1 trip-history-section-title" id="waitsHeading">Wait Requests <span class="badge rounded-pill">{{ number_format($waits->total()) }} {{ $waits->total() === 1 ? 'request' : 'requests' }}</span></h2><p class="small text-muted mb-0">Every Wait Request{{ $filters['student'] ? ' from “'.$filters['student'].'”' : '' }} with its Pickup Point and the Driver's response, newest date first and in request order within each date.{{ $waits->total() > 0 ? ' Showing '.$waits->firstItem().'–'.$waits->lastItem().'.' : '' }}</p></div>
-        @include('admin.trip-history.partials.waits-table', ['rows' => $waits, 'printMode' => false])
-        @if($waits->hasPages())<div class="mt-3">{{ $waits->fragment('waitRequests')->links() }}</div>@endif
-    </div></section>
-
-    <section class="trip-history-panel card" id="tripActivity" aria-labelledby="activityHeading" data-trip-section data-trip-activity><div class="card-body p-4">
-        <div class="mb-3"><h2 class="h5 fw-bold mb-1 trip-history-section-title" id="activityHeading">Trip Activity Logs <span class="badge rounded-pill">{{ number_format($activity->total()) }} {{ $activity->total() === 1 ? 'event' : 'events' }}</span></h2><p class="small text-muted mb-0">Trip start and end, Wait Requests and Driver Responses, overspeed alerts, and other Trip events, in time order. Boarding scans are left out because the Daily Student Summary already shows each boarding.{{ $activity->total() > 0 ? ' Showing '.$activity->firstItem().'–'.$activity->lastItem().'.' : '' }}</p></div>
-        @include('admin.trip-history.partials.activity-table', ['rows' => $activity, 'printMode' => false])
-        @if($activity->hasPages())<div class="mt-3">{{ $activity->fragment('tripActivity')->links() }}</div>@endif
-    </div></section>
+    {{-- Each table starts hidden; a table that is being paged opens on its own. --}}
+    @include('admin.trip-history.partials.table-section', [
+        'id' => 'dailySummary', 'marker' => 'data-daily-summary', 'title' => 'Daily Student Summary', 'noun' => 'row',
+        'icon' => 'students', 'subtitle' => 'Who boarded each Trip, one row per Student per date.',
+        'paginator' => $summary, 'open' => request()->filled('summary_page'),
+        'intro' => 'One row per Student per date'.($filters['student'] ? ' for “'.$filters['student'].'”' : '').', showing which Trip they boarded and on which Bus. Only Students with a recorded boarding are listed; “No boarding recorded” is not proof of absence.',
+        'table' => 'admin.trip-history.partials.summary-table', 'tableData' => ['rows' => $summary, 'printMode' => false, 'direction' => $filters['trip_direction']],
+    ])
+    @include('admin.trip-history.partials.table-section', [
+        'id' => 'waitRequests', 'marker' => 'data-wait-requests', 'title' => 'Wait Requests', 'noun' => 'request',
+        'icon' => 'waiting', 'subtitle' => 'Requests to wait and how the Driver responded.',
+        'paginator' => $waits, 'open' => request()->filled('waits_page'),
+        'intro' => 'Every Wait Request'.($filters['student'] ? ' from “'.$filters['student'].'”' : '')." with its Pickup Point and the Driver's response, newest date first and in request order within each date.",
+        'table' => 'admin.trip-history.partials.waits-table', 'tableData' => ['rows' => $waits, 'printMode' => false],
+    ])
+    @include('admin.trip-history.partials.table-section', [
+        'id' => 'tripActivity', 'marker' => 'data-trip-activity', 'title' => 'Trip Activity Logs', 'noun' => 'event', 'last' => true,
+        'icon' => 'audit', 'subtitle' => 'Trip starts and ends, Driver responses and alerts, in time order.',
+        'paginator' => $activity, 'open' => request()->filled('activity_page'),
+        'intro' => 'Trip start and end, Wait Requests and Driver Responses, overspeed alerts, and other Trip events, in time order. Boarding scans are left out because the Daily Student Summary already shows each boarding.',
+        'table' => 'admin.trip-history.partials.activity-table', 'tableData' => ['rows' => $activity, 'printMode' => false],
+    ])
 </div>
 <script>
+    // Each table starts hidden. Tables this viewer opened stay open in this browser tab (so filtering or paging
+    // does not hide them again), and a table the address points to (#table, from a page link or the jump bar)
+    // is opened first. Bootstrap's collapse handles the Show / Hide button itself.
+    document.addEventListener('DOMContentLoaded', function () {
+        var storageKey = 'tripHistoryOpenTables';
+        var sections = Array.prototype.slice.call(document.querySelectorAll('[data-trip-section]'));
+        var panelOf = function (section) { return section.querySelector('[data-trip-table]'); };
+        var isOpen = function (section) { return panelOf(section).classList.contains('show'); };
+        var openSection = function (section) {
+            var toggle = section.querySelector('[data-trip-toggle]');
+            panelOf(section).classList.add('show');
+            toggle.classList.remove('collapsed');
+            toggle.setAttribute('aria-expanded', 'true');
+        };
+        var save = function () {
+            try {
+                window.sessionStorage.setItem(storageKey, JSON.stringify(sections.filter(isOpen).map(function (section) { return section.id; })));
+            } catch (error) {}
+        };
+        var remembered = [];
+        try {
+            remembered = JSON.parse(window.sessionStorage.getItem(storageKey) || '[]');
+        } catch (error) {}
+
+        sections.forEach(function (section) {
+            if (remembered.indexOf(section.id) !== -1 || window.location.hash === '#' + section.id) {
+                openSection(section);
+            }
+            panelOf(section).addEventListener('shown.bs.collapse', save);
+            panelOf(section).addEventListener('hidden.bs.collapse', save);
+        });
+        save();
+
+        // The jump bar opens its table and scrolls to it here, because the browser's own #link jump does not
+        // scroll on this layout.
+        document.querySelectorAll('.trip-history-jump a[href^="#"]').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                var section = document.getElementById(link.getAttribute('href').slice(1));
+                if (!section || !section.hasAttribute('data-trip-section')) {
+                    return;
+                }
+                event.preventDefault();
+                openSection(section);
+                save();
+                section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                window.history.replaceState(null, '', '#' + section.id);
+            });
+        });
+    });
+
+    // Page links end in #<table>; bring that table into view once the page has loaded, because the browser's own
+    // jump to it is not reliable on this layout. Only the three Trip History tables are targeted.
+    window.addEventListener('load', function () {
+        var target = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+        if (target && target.hasAttribute('data-trip-section')) {
+            target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
         var form = document.querySelector('[data-trip-history-filters]');
         if (!form) return;

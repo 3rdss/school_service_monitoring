@@ -23,7 +23,8 @@ use Illuminate\View\View;
 
 class AdminTripHistoryController extends Controller
 {
-    private const ROWS_PER_PAGE = 50;
+    // Each table on the page shows 10 rows at a time; the print lists every row.
+    private const ROWS_PER_PAGE = 10;
 
     // Boardings already appear in the Daily Student Summary, so the Activity Logs leave boarding scans out.
     private const BOARDING_SCAN_ACTIONS = ['manual_boarding_logged', 'qr_boarding_validated', 'qr_boarding_failed'];
@@ -255,7 +256,9 @@ class AdminTripHistoryController extends Controller
 
     private function paginateRows(Collection $rows, string $pageName, Request $request): LengthAwarePaginator
     {
-        $page = LengthAwarePaginator::resolveCurrentPage($pageName);
+        // A page past the end (for example after the filters narrowed the rows) shows the last page, not an empty table.
+        $lastPage = max(1, (int) ceil($rows->count() / self::ROWS_PER_PAGE));
+        $page = min(LengthAwarePaginator::resolveCurrentPage($pageName), $lastPage);
 
         return new LengthAwarePaginator(
             $rows->forPage($page, self::ROWS_PER_PAGE)->values(),
