@@ -84,10 +84,15 @@ it('lists only Trip lifecycle events in the Activity Logs, with accurate details
         ->and($actions()->firstWhere('action', 'Ended Afternoon Trip')['details'])->toBe('Trip completed in 33 mins')
         ->and($actions()->firstWhere('action', 'System Alert'))->toMatchArray([
             'details' => 'Overspeed Triggered (Speed: 65.5 km/h, Limit: 40 km/h)', 'alert' => true, 'time' => '4:36 PM',
-            'bus_driver' => 'San Isidro Bus #2 ('.$context['driver']->user->display_name.')',
+            'bus' => 'San Isidro Bus #2', 'driver' => $context['driver']->user->display_name,
         ]);
 
-    $response->assertDontSee('Validated QR boarding')
+    $response->assertSeeInOrder(['data-table="activity"', '<th scope="col">Date</th>', '<th scope="col">Time</th>', '<th scope="col">Trip ID</th>',
+        '<th scope="col">Bus</th>', '<th scope="col">Driver</th>', '<th scope="col">Action Taken</th>', '<th scope="col">Details / Remarks</th>', '</thead>'], false)
+        ->assertSeeInOrder(['data-table="activity"', 'System Alert', '</table>'], false)
+        ->assertDontSee('<th scope="col">Bus / Driver</th>', false)
+        ->assertDontSee('San Isidro Bus #2 ('.$context['driver']->user->display_name.')')
+        ->assertDontSee('Validated QR boarding')
         ->assertDontSee('Recorded manual boarding')
         ->assertDontSee('Rejected QR boarding')
         ->assertSeeInOrder(['data-table="summary"', 'Angelica Garcia', '4:22 PM', '</table>'], false);
