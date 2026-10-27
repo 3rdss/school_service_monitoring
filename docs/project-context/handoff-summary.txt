@@ -1,5 +1,9 @@
 PROJECT HANDOFF SUMMARY - CURRENT STATE
 
+STUDENT PROFILE STUDENT TRIPS BUS / DRIVER SPLIT - 2026-10-27 (owner request; uncommitted until the owner asks):
+- `resources/views/admin/students/show.blade.php` Student Trips table: the "Bus / Driver" column is now separate Bus and Driver columns (with their own phone card labels), matching the Trip History tables. Same data as before (each boarding's own Bus and Driver; "Bus unavailable" / "Driver unavailable" fallbacks unchanged); no controller change. This was the last "Bus / Driver" column in the app.
+- Tests: `AdminStudentActivityHistoryTest` checks the header order, both cells and that "Bus / Driver" is gone. Full suite 752 passed. Browser check on a throwaway SQLite database (deleted; MySQL untouched): desktop columns and phone card labels correct, no page overflow.
+
 TRIP HISTORY WORDING, BUS/DRIVER COLUMNS, WAIT REQUESTS TABLE - 2026-10-27 (owner notes with screenshots; uncommitted until the owner asks; supersedes the Student Boardings table and Month filter described in the two entries below):
 - Wording: "Session" is now "Trip" in the UI (filter label "Trips" with "All Trips" / Morning / Afternoon; print coverage label "Trip"). The `trip_direction` values (both/outbound/return) are unchanged.
 - Month filter removed (owner: Date From / Date To already cover it): the input, its JS, the `month` validation rule and the month-to-range logic are gone. An old link with `?month=` is ignored (no error); quick ranges (Today / This Week / This Month) still set the dates.

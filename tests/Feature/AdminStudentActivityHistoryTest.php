@@ -91,6 +91,10 @@ it('shows same-Company Student activity Wait Request history and a distinct Stud
         ->assertSee('Activity History')
         ->assertSee('Wait Request History')
         ->assertSee('Student Trips')
+        // Bus and Driver are separate columns in the Student Trips table.
+        ->assertSeeInOrder(['id="student-trips"', '<th>Trip</th>', '<th>Bus</th>', '<th>Driver</th>', '<th>Pickup Point</th>', '<th>Boarding Method</th>'], false)
+        ->assertSeeInOrder(['id="student-trips"', '<td data-label="Bus">Student Activity Bus</td>', '<td data-label="Driver">Activity Test Driver</td>'], false)
+        ->assertDontSee('Bus / Driver')
         ->assertSee('Performed By')
         ->assertSee('Action Taken')
         ->assertSee('Student: Activity Test Student')
