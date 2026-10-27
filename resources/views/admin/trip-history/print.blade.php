@@ -33,7 +33,7 @@
         .report-table-heading h2 { margin: 0; color: var(--report-green); font-size: 16px; }
         .report-table-heading span { color: var(--report-muted); }
         .report-meta, .report-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-        .report-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        .report-meta { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
         .report-meta-item, .report-summary-item { min-width: 0; padding: 12px; border: 1px solid var(--report-line); border-radius: 7px; background: #fff; }
         .report-summary-item { border-left: 4px solid var(--report-green); background: var(--report-soft); }
         .report-summary-item.is-alert { border-left-color: #b42318; background: #fdf1f0; }
@@ -61,9 +61,9 @@
             .report-actions { display: none !important; }
             .report-button { transition: none !important; transform: none !important; box-shadow: none !important; }
             .report-header, .report-table-heading { break-after: avoid; }
-            .report-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-            .report-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-            .report-activity { break-before: page; }
+            .report-meta { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+            .report-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .report-activity, .report-new-page { break-before: page; }
             a { color: inherit; text-decoration: none; }
         }
     </style>
@@ -93,8 +93,10 @@
             <div class="report-meta">
                 <div class="report-meta-item"><span class="report-label">Company</span><span class="report-value">{{ $companyName }}</span></div>
                 <div class="report-meta-item"><span class="report-label">Service Date</span><span class="report-value">{{ $coverage['dates'] }}</span></div>
-                <div class="report-meta-item"><span class="report-label">Session</span><span class="report-value">{{ $coverage['period'] }}</span></div>
-                <div class="report-meta-item"><span class="report-label">Bus / Driver{{ $filters['student'] ? ' / Student' : '' }}</span><span class="report-value">{{ $selectedBusName }} / {{ $selectedDriverName }}{{ $filters['student'] ? ' / “'.$filters['student'].'”' : '' }}</span></div>
+                <div class="report-meta-item"><span class="report-label">Trip</span><span class="report-value">{{ $coverage['period'] }}</span></div>
+                <div class="report-meta-item"><span class="report-label">Bus</span><span class="report-value">{{ $selectedBusName }}</span></div>
+                <div class="report-meta-item"><span class="report-label">Driver</span><span class="report-value">{{ $selectedDriverName }}</span></div>
+                @if($filters['student'])<div class="report-meta-item"><span class="report-label">Student Search</span><span class="report-value">“{{ $filters['student'] }}”</span></div>@endif
             </div>
         </section>
 
@@ -103,15 +105,19 @@
             <div class="report-summary">
                 <div class="report-summary-item"><span class="report-label">Trips</span><span class="report-summary-total">{{ number_format($periodSummary['trips']) }}</span></div>
                 <div class="report-summary-item"><span class="report-label">Boardings</span><span class="report-summary-total">{{ number_format($periodSummary['boardings']) }}</span></div>
-                <div class="report-summary-item"><span class="report-label">Unique Students</span><span class="report-summary-total">{{ number_format($periodSummary['unique_students']) }}</span></div>
                 <div class="report-summary-item"><span class="report-label">Wait Requests</span><span class="report-summary-total">{{ number_format($periodSummary['wait_requests']) }}</span></div>
                 <div class="report-summary-item {{ $periodSummary['overspeed_alerts'] > 0 ? 'is-alert' : '' }}"><span class="report-label">Overspeed Alerts</span><span class="report-summary-total">{{ number_format($periodSummary['overspeed_alerts']) }}</span></div>
             </div>
         </section>
 
-        <section class="report-section" aria-labelledby="boardings-heading">
-            <div class="report-table-heading"><h2 id="boardings-heading">Student Boardings</h2><span>{{ $boardings->count() }} {{ $boardings->count() === 1 ? 'boarding' : 'boardings' }}</span></div>
-            @include('admin.trip-history.partials.boardings-table', ['rows' => $boardings, 'printMode' => true])
+        <section class="report-section" aria-labelledby="summary-heading">
+            <div class="report-table-heading"><h2 id="summary-heading">Daily Student Summary</h2><span>{{ $summary->count() }} {{ $summary->count() === 1 ? 'row' : 'rows' }} · Students with a recorded boarding only</span></div>
+            @include('admin.trip-history.partials.summary-table', ['rows' => $summary, 'printMode' => true, 'direction' => $filters['trip_direction']])
+        </section>
+
+        <section class="report-section report-new-page" aria-labelledby="waits-heading">
+            <div class="report-table-heading"><h2 id="waits-heading">Wait Requests</h2><span>{{ $waits->count() }} {{ $waits->count() === 1 ? 'request' : 'requests' }}</span></div>
+            @include('admin.trip-history.partials.waits-table', ['rows' => $waits, 'printMode' => true])
         </section>
 
         <section class="report-section report-activity" aria-labelledby="activity-heading">
@@ -121,7 +127,7 @@
 
         <footer class="report-footer">
             Trip-linked records only. Records shown are restricted to the authenticated administrator's Company.
-            Boarding scans are listed in Student Boardings; the Trip Activity Logs list Trip events only.
+            Boardings are listed in the Daily Student Summary; the Trip Activity Logs list Trip events only.
         </footer>
     </main>
 </body>

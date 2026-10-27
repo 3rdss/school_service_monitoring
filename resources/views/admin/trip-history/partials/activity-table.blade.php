@@ -1,4 +1,4 @@
-{{-- Trip lifecycle events only; boarding scans are already listed in the Student Boardings table. --}}
+{{-- Trip lifecycle events only; boardings are already listed in the Daily Student Summary. --}}
 @include('admin.trip-history.partials.flat-table-styles')
 <div class="trip-flat-wrap">
     <table class="trip-flat" data-table="activity" aria-label="Trip Activity Logs">
