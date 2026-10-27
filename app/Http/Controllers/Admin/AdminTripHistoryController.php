@@ -8,73 +8,69 @@ use App\Models\BoardingLog;
 use App\Models\Bus;
 use App\Models\Driver;
 use App\Models\OverspeedEvent;
+use App\Models\Student;
 use App\Models\StudentWaitingState;
 use App\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class AdminTripHistoryController extends Controller
 {
+    private const ROWS_PER_PAGE = 50;
+
+    // Boarding scans already appear in the Student Boardings table, so the Activity Logs leave them out.
+    private const BOARDING_SCAN_ACTIONS = ['manual_boarding_logged', 'qr_boarding_validated', 'qr_boarding_failed'];
+
+    // These audit entries are rebuilt from their own records (Trip times, Wait Request records with a Trip,
+    // overspeed records), which are complete and Trip-linked, so the audit copies are not listed twice.
+    private const REBUILT_ACTIONS = [
+        'trip_started', 'trip_ended', 'overspeed_detected',
+        'wait_request', 'im_here', 'driver_wait_response',
+        'waiting_state_auto_closed_cannot_wait', 'waiting_state_done', 'waiting_state_cleared',
+    ];
+
     public function index(Request $request): View
     {
         $user = Auth::user();
+        $barangayId = (int) $user->barangay_id;
         $filters = $this->validatedFilters($request);
 
-        $barangayId = (int) $user->barangay_id;
-
-        // Every date shows its full report on this page, so fewer dates fit on one page.
-        $dailyDates = $this->filteredTripsQuery($barangayId, $filters)
-            ->selectRaw('DATE(started_at) as service_date')
-            ->groupBy('service_date')
-            ->orderByDesc('service_date')
-            ->paginate(7)
+        $boardings = $this->boardingRowsQuery($barangayId, $filters)
+            ->paginate(self::ROWS_PER_PAGE, ['*'], 'boardings_page')
             ->withQueryString();
+        $boardings->setCollection($boardings->getCollection()->map(fn (BoardingLog $log): array => $this->boardingRow($log)));
 
-        $serviceDates = $dailyDates->getCollection()
-            ->pluck('service_date')
-            ->all();
+        $activityRows = $this->activityRows($barangayId, $filters);
+        $activityPage = LengthAwarePaginator::resolveCurrentPage('activity_page');
+        $activity = new LengthAwarePaginator(
+            $activityRows->forPage($activityPage, self::ROWS_PER_PAGE)->values(),
+            $activityRows->count(),
+            self::ROWS_PER_PAGE,
+            $activityPage,
+            ['path' => $request->url(), 'pageName' => 'activity_page', 'query' => $request->query()],
+        );
 
-        $pageTrips = empty($serviceDates)
-            ? collect()
-            : $this->loadReportDetails(
-                $this->filteredTripsQuery($barangayId, $filters)
-                    ->whereIn(\Illuminate\Support\Facades\DB::raw('DATE(started_at)'), $serviceDates),
-                $barangayId,
-            )
-                ->withCount([
-                    'overspeedEvents' => fn (Builder $query) => $query
-                        ->where('barangay_id', $barangayId),
-                ])
-                ->orderBy('trip_direction')
-                ->orderBy('started_at')
-                ->orderBy('id')
-                ->get();
-        $dailyTrips = $pageTrips->groupBy(fn (Trip $trip): string => $trip->started_at->toDateString());
-        $waitingStates = $this->linkedWaitingStates($pageTrips, $barangayId);
-        $auditLogs = $this->linkedAuditLogs($pageTrips, $barangayId);
-
-        $buses = Bus::where('barangay_id', $user->barangay_id)
-            ->orderBy('bus_name')
-            ->get();
-        $drivers = Driver::where('barangay_id', $user->barangay_id)
-            ->orderBy('full_name')
-            ->get();
+        $buses = Bus::where('barangay_id', $barangayId)->orderBy('bus_name')->get();
+        $drivers = Driver::where('barangay_id', $barangayId)->orderBy('full_name')->get();
+        $busDriverPairs = $this->busDriverPairs($drivers);
 
         $periodSummary = $this->periodSummary($barangayId, $filters);
         $quickRanges = $this->quickRanges();
 
         return view('admin.trip-history.index', compact(
-            'dailyDates',
-            'dailyTrips',
+            'boardings',
+            'activity',
             'buses',
             'drivers',
+            'busDriverPairs',
             'filters',
             'periodSummary',
-            'waitingStates',
-            'auditLogs',
             'quickRanges',
         ));
     }
@@ -104,71 +100,60 @@ class AdminTripHistoryController extends Controller
         return view('admin.trip-history.daily', compact('validatedDate', 'trips', 'waitingStates', 'auditLogs', 'filters', 'dailyBoardingSummary'));
     }
 
+    /** The same two flat tables as the page, with every matching row (no paging), laid out for A4 landscape. */
     public function print(Request $request): View
     {
         $user = Auth::user();
+        $barangayId = (int) $user->barangay_id;
         $filters = $this->validatedFilters($request);
-        $date = $request->input('date');
+        $date = $this->validatedExactDate($request);
 
-        if ($date !== null && $date !== '') {
-            $date = Validator::make(['date' => $date], [
-                'date' => ['required', 'date_format:Y-m-d'],
-            ])->validate()['date'];
-        } else {
-            $date = null;
+        if ($date !== null) {
+            $filters['date_from'] = $date;
+            $filters['date_to'] = $date;
         }
 
-        $trips = $this->loadReportDetails(
-            $this->filteredTripsQuery((int) $user->barangay_id, $filters, $date),
-            (int) $user->barangay_id,
-        )
-            ->orderBy('started_at')
-            ->orderBy('trip_direction')
-            ->orderBy('id')
-            ->get();
-
-        $waitingStates = $this->linkedWaitingStates($trips, (int) $user->barangay_id);
-
-        $auditLogs = $this->linkedAuditLogs($trips, (int) $user->barangay_id);
-
-        $dailyTrips = $trips->groupBy(fn (Trip $trip): string => $trip->started_at->toDateString());
-        $dailyBoardingSummaries = $dailyTrips->map(fn ($dayTrips) => $this->dailyBoardingSummary($dayTrips, $filters['trip_direction']));
+        $boardings = $this->boardingRowsQuery($barangayId, $filters)->get()
+            ->map(fn (BoardingLog $log): array => $this->boardingRow($log));
+        $activity = $this->activityRows($barangayId, $filters);
+        $periodSummary = $this->periodSummary($barangayId, $filters);
+        $coverage = $this->coverageLabel($filters);
         $selectedBusName = $filters['bus_id'] === null
             ? 'All Buses'
-            : (Bus::where('barangay_id', $user->barangay_id)->whereKey($filters['bus_id'])->value('bus_name') ?? 'Selected Bus');
+            : (Bus::withTrashed()->where('barangay_id', $barangayId)->whereKey($filters['bus_id'])->value('bus_name') ?? 'Selected Bus');
         $selectedDriverName = $filters['driver_id'] === null
             ? 'All Drivers'
-            : (Driver::where('barangay_id', $user->barangay_id)->whereKey($filters['driver_id'])->value('full_name') ?? 'Selected Driver');
+            : (Driver::withTrashed()->where('barangay_id', $barangayId)->whereKey($filters['driver_id'])->value('full_name') ?? 'Selected Driver');
         $companyName = $user->barangay?->name ?? 'Assigned Company';
         $generatedAt = now('Asia/Manila');
 
         return view('admin.trip-history.print', compact(
-            'dailyTrips',
-            'waitingStates',
-            'auditLogs',
+            'boardings',
+            'activity',
+            'periodSummary',
+            'coverage',
             'filters',
-            'date',
             'selectedBusName',
             'selectedDriverName',
             'companyName',
             'generatedAt',
-            'dailyBoardingSummaries',
         ));
     }
 
     public function show($id)
     {
         $user = Auth::user();
+        $barangayId = (int) $user->barangay_id;
 
-        $trip = Trip::where('id', $id)
-            ->where('barangay_id', $user->barangay_id)
-            ->with(['bus', 'driver.user', 'route', 'boardingLogs.student', 'boardingLogs.pickupPoint'])
+        $trip = $this->loadReportDetails(Trip::where('id', $id)->where('barangay_id', $barangayId), $barangayId)
             ->firstOrFail();
 
         return view('admin.trip-history.show', compact('trip'));
     }
 
-    /** @return array{date_from: ?string, date_to: ?string, bus_id: ?int, driver_id: ?int, trip_direction: string} */
+    /**
+     * @return array{date_from: ?string, date_to: ?string, month: ?string, bus_id: ?int, driver_id: ?int, trip_direction: string, student: ?string}
+     */
     private function validatedFilters(Request $request): array
     {
         $filters = $request->validate([
@@ -182,18 +167,40 @@ class AdminTripHistoryController extends Controller
                     }
                 },
             ],
+            'month' => ['nullable', 'date_format:Y-m'],
             'bus_id' => ['nullable', 'integer', 'min:1'],
             'driver_id' => ['nullable', 'integer', 'min:1'],
             'trip_direction' => ['nullable', 'in:both,outbound,return'],
+            'student' => ['nullable', 'string', 'max:100'],
         ]);
 
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+        $month = $filters['month'] ?? null;
+
+        // A chosen month fills the date range only when no exact dates were given.
+        if ($month !== null && $dateFrom === null && $dateTo === null) {
+            $monthStart = Carbon::createFromFormat('Y-m-d', $month.'-01');
+            $dateFrom = $monthStart->toDateString();
+            $dateTo = $monthStart->copy()->endOfMonth()->toDateString();
+        }
+
+        $student = trim((string) ($filters['student'] ?? ''));
+
         return [
-            'date_from' => $filters['date_from'] ?? null,
-            'date_to' => $filters['date_to'] ?? null,
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'month' => $month,
             'bus_id' => isset($filters['bus_id']) ? (int) $filters['bus_id'] : null,
             'driver_id' => isset($filters['driver_id']) ? (int) $filters['driver_id'] : null,
             'trip_direction' => $filters['trip_direction'] ?? 'both',
+            'student' => $student === '' ? null : $student,
         ];
+    }
+
+    private function validatedExactDate(Request $request): ?string
+    {
+        return $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? null;
     }
 
     private function filteredTripsQuery(int $barangayId, array $filters, ?string $exactDate = null): Builder
@@ -225,6 +232,250 @@ class AdminTripHistoryController extends Controller
         }
 
         return $query;
+    }
+
+    /** Matches a Student by name or Student ID; archived Students still match their history. */
+    private function matchingStudentIds(int $barangayId, string $term): Collection
+    {
+        $like = '%'.$term.'%';
+
+        return Student::withTrashed()
+            ->where('barangay_id', $barangayId)
+            ->where(fn (Builder $query) => $query->where('full_name', 'like', $like)->orWhere('student_id_number', 'like', $like))
+            ->pluck('id');
+    }
+
+    /** One row per confirmed boarding on a matching Trip: newest service date first, then in boarding order. */
+    private function boardingRowsQuery(int $barangayId, array $filters): Builder
+    {
+        return BoardingLog::query()
+            ->where('barangay_id', $barangayId)
+            ->where('boarding_status', 'boarded')
+            ->whereIn('trip_id', $this->filteredTripsQuery($barangayId, $filters)->select('id'))
+            ->when($filters['student'] !== null, fn (Builder $query) => $query->whereIn('student_id', $this->matchingStudentIds($barangayId, $filters['student'])))
+            ->with([
+                'trip' => fn ($relation) => $relation->where('barangay_id', $barangayId)->with($this->tripLabelRelations($barangayId)),
+                'student' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+                'pickupPoint' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+            ])
+            ->orderByDesc(Trip::selectRaw('DATE(started_at)')->whereColumn('trips.id', 'boarding_logs.trip_id'))
+            ->orderBy('boarded_at')
+            ->orderBy('id');
+    }
+
+    /** Bus, Driver and Route names for history, including archived (soft-deleted) records of the same Company. */
+    private function tripLabelRelations(int $barangayId): array
+    {
+        return [
+            'bus' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+            'driver' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId)
+                ->with(['user' => fn ($userRelation) => $userRelation->withTrashed()->where('barangay_id', $barangayId)]),
+            'route' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+        ];
+    }
+
+    private function boardingRow(BoardingLog $log): array
+    {
+        $trip = $log->trip;
+
+        return [
+            'trip_id' => $log->trip_id,
+            'student' => $log->student?->full_name ?? 'Student unavailable',
+            'student_id_number' => $log->student?->student_id_number,
+            'date' => $trip?->started_at?->format('M d, Y') ?? $log->boarded_at?->format('M d, Y') ?? 'Not recorded',
+            'session' => $trip ? $this->tripSession($trip) : 'Not recorded',
+            'bus' => $trip?->bus?->bus_name ?? 'Bus unavailable',
+            'driver' => $this->driverLabel($trip?->driver),
+            'boarding_time' => $log->boarded_at?->format('g:i:s A') ?? 'Not recorded',
+            'pickup_point' => $log->pickupPoint?->pickup_point_name ?? 'Not recorded',
+            'method' => $log->scan_source_label,
+        ];
+    }
+
+    /**
+     * Trip lifecycle events for the matching Trips, newest service date first and in time order within a date:
+     * Trip start and end, Wait Requests and Driver Responses, overspeed alerts, and other Trip system events.
+     * With a Student search, only Trips that Student boarded or asked to wait on are included, and only that
+     * Student's Wait Requests are listed.
+     */
+    private function activityRows(int $barangayId, array $filters): Collection
+    {
+        $trips = $this->filteredTripsQuery($barangayId, $filters)
+            ->with($this->tripLabelRelations($barangayId))
+            ->get();
+        $studentIds = $filters['student'] !== null ? $this->matchingStudentIds($barangayId, $filters['student']) : null;
+
+        if ($studentIds !== null) {
+            $studentTripIds = BoardingLog::where('barangay_id', $barangayId)
+                ->where('boarding_status', 'boarded')
+                ->whereIn('student_id', $studentIds)
+                ->whereIn('trip_id', $trips->pluck('id'))
+                ->pluck('trip_id')
+                ->merge(StudentWaitingState::where('barangay_id', $barangayId)
+                    ->whereIn('student_id', $studentIds)
+                    ->whereIn('trip_id', $trips->pluck('id'))
+                    ->pluck('trip_id'))
+                ->unique();
+            $trips = $trips->whereIn('id', $studentTripIds)->values();
+        }
+
+        if ($trips->isEmpty()) {
+            return collect();
+        }
+
+        $tripIds = $trips->pluck('id');
+        $tripsById = $trips->keyBy('id');
+        $rows = collect();
+        // $sortAt places an event that has no usable time of its own: a Driver Response without a response
+        // time sorts right after its Wait Request, and an end time recorded before the start time stays right
+        // after the start. The shown date and time are always the recorded ones ("Not recorded" when missing).
+        $add = function (Trip $trip, ?Carbon $at, string $action, string $details, bool $alert = false, ?Carbon $sortAt = null) use ($rows): void {
+            $sortAt ??= $at ?? $trip->started_at;
+            $rows->push([
+                'service_date' => $trip->started_at->toDateString(),
+                'sort_at' => $sortAt->getTimestamp(),
+                'sequence' => $rows->count(),
+                'date' => ($at ?? $sortAt)->format('M d, Y'),
+                'time' => $at?->format('g:i A') ?? 'Not recorded',
+                'trip_id' => $trip->id,
+                'bus_driver' => ($trip->bus?->bus_name ?? 'Bus unavailable').' ('.$this->driverLabel($trip->driver).')',
+                'action' => $action,
+                'details' => $details,
+                'alert' => $alert,
+            ]);
+        };
+
+        foreach ($trips as $trip) {
+            $session = $this->tripSession($trip);
+            $add($trip, $trip->started_at, 'Started '.$session.' Trip', 'Route: '.($trip->route?->route_name ?? 'Not recorded'));
+
+            if ($trip->ended_at !== null) {
+                $duration = $this->tripDurationMinutes($trip);
+                $add($trip, $trip->ended_at, 'Ended '.$session.' Trip', $duration === null
+                    ? 'End time is before the start time; this Trip needs review.'
+                    : 'Trip completed in '.$duration.' '.($duration === 1 ? 'min' : 'mins'), false, $duration === null ? $trip->started_at : null);
+            }
+        }
+
+        StudentWaitingState::with([
+            'student' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+            'pickupPoint' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+        ])
+            ->where('barangay_id', $barangayId)
+            ->whereIn('trip_id', $tripIds)
+            ->when($studentIds !== null, fn (Builder $query) => $query->whereIn('student_id', $studentIds))
+            ->get()
+            ->each(function (StudentWaitingState $state) use ($tripsById, $add): void {
+                $trip = $tripsById->get($state->trip_id);
+                $studentName = $state->student?->full_name ?? 'Student unavailable';
+                $isWaitRequest = $state->action_type === 'wait_request';
+
+                $add($trip, $state->requested_at, $isWaitRequest ? 'Wait Request Received' : "I'm Here Received",
+                    'From Student: '.$studentName.' (Stop: '.($state->pickupPoint?->pickup_point_name ?? 'Not recorded').')');
+
+                if ($state->driver_response !== null) {
+                    $add($trip, $state->driver_responded_at, 'Driver Response',
+                        $this->driverResponseDetails($state->driver_response).' · Student: '.$studentName, false, $state->requested_at);
+                }
+            });
+
+        OverspeedEvent::where('barangay_id', $barangayId)
+            ->whereIn('trip_id', $tripIds)
+            ->get()
+            ->each(fn (OverspeedEvent $event) => $add($tripsById->get($event->trip_id), $event->detected_at, 'System Alert',
+                'Overspeed Triggered (Speed: '.$this->speed($event->detected_speed_kmh).' km/h, Limit: '.$this->speed($event->speed_limit_kmh).' km/h)', true));
+
+        // Other Trip events, such as departures and direction corrections.
+        AuditLog::where('barangay_id', $barangayId)
+            ->whereIn('trip_id', $tripIds)
+            ->whereNotIn('action_type', [...self::BOARDING_SCAN_ACTIONS, ...self::REBUILT_ACTIONS])
+            ->with(['trip'])
+            ->get()
+            ->each(fn (AuditLog $log) => $add($tripsById->get($log->trip_id), $log->logged_at, $log->action_taken_label,
+                $log->action_type === 'trip_direction_corrected' ? (string) $log->description : ''));
+
+        return $rows
+            ->sort(fn (array $a, array $b): int => [$b['service_date'], $a['sort_at'], $a['sequence']] <=> [$a['service_date'], $b['sort_at'], $b['sequence']])
+            ->values()
+            ->map(fn (array $row): array => array_diff_key($row, array_flip(['service_date', 'sort_at', 'sequence'])));
+    }
+
+    private function driverResponseDetails(string $response): string
+    {
+        return match ($response) {
+            'wait_5_minutes' => 'Approved (Wait Duration: 5 mins)',
+            'wait_10_minutes' => 'Approved (Wait Duration: 10 mins)',
+            'cannot_wait' => 'Denied (Driver cannot wait)',
+            default => \Illuminate\Support\Str::headline($response),
+        };
+    }
+
+    private function speed(mixed $kmh): string
+    {
+        return rtrim(rtrim(number_format((float) $kmh, 2, '.', ''), '0'), '.');
+    }
+
+    private function tripSession(Trip $trip): string
+    {
+        return $trip->trip_direction === 'return' ? 'Afternoon' : 'Morning';
+    }
+
+    private function tripDurationMinutes(Trip $trip): ?int
+    {
+        return $trip->ended_at && !$trip->ended_at->isBefore($trip->started_at)
+            ? (int) floor($trip->started_at->floatDiffInMinutes($trip->ended_at))
+            : null;
+    }
+
+    private function driverLabel(?Driver $driver): string
+    {
+        return $driver?->user?->display_name ?? $driver?->full_name ?? 'Driver unavailable';
+    }
+
+    /**
+     * Current Bus assignments for the filter auto-select. A Bus pairs with a Driver only when exactly one
+     * Driver is assigned to it, so the pairing is never a guess.
+     *
+     * @return array{busToDriver: array<int, int>, driverToBus: array<int, int>}
+     */
+    private function busDriverPairs($drivers): array
+    {
+        $assigned = $drivers->whereNotNull('bus_id');
+        $busToDriver = $assigned->groupBy('bus_id')
+            ->filter(fn ($busDrivers) => $busDrivers->count() === 1)
+            ->map(fn ($busDrivers) => (int) $busDrivers->first()->id)
+            ->all();
+
+        return [
+            'busToDriver' => $busToDriver,
+            'driverToBus' => $assigned->filter(fn (Driver $driver) => isset($busToDriver[$driver->bus_id]))
+                ->mapWithKeys(fn (Driver $driver) => [$driver->id => (int) $driver->bus_id])
+                ->all(),
+        ];
+    }
+
+    /**
+     * The same coverage wording as the date filters: one date means that day only.
+     *
+     * @return array{dates: string, period: string}
+     */
+    private function coverageLabel(array $filters): array
+    {
+        $from = $filters['date_from'] ?? $filters['date_to'];
+        $to = $filters['date_to'] ?? $filters['date_from'];
+
+        return [
+            'dates' => match (true) {
+                $from === null => 'All matching dates',
+                $from === $to => Carbon::parse($from)->format('M d, Y'),
+                default => Carbon::parse($from)->format('M d, Y').' to '.Carbon::parse($to)->format('M d, Y'),
+            },
+            'period' => match ($filters['trip_direction']) {
+                'outbound' => 'Morning only',
+                'return' => 'Afternoon only',
+                default => 'Morning and Afternoon',
+            },
+        ];
     }
 
     /**
@@ -275,19 +526,17 @@ class AdminTripHistoryController extends Controller
         ];
     }
 
+    // History keeps the names of archived (soft-deleted) Buses, Drivers, Routes, Students and Pickup Points,
+    // like the audit log relations do; every lookup stays inside the Company.
     private function loadReportDetails(Builder $query, int $barangayId): Builder
     {
         return $query
-            ->with([
-                'bus' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-                'driver' => fn ($relation) => $relation->where('barangay_id', $barangayId)
-                    ->with(['user' => fn ($userRelation) => $userRelation->where('barangay_id', $barangayId)]),
-                'route' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+            ->with($this->tripLabelRelations($barangayId) + [
                 'boardingLogs' => fn ($relation) => $relation->where('barangay_id', $barangayId)
                     ->where('boarding_status', 'boarded')
                     ->with([
-                        'student' => fn ($studentRelation) => $studentRelation->where('barangay_id', $barangayId),
-                        'pickupPoint' => fn ($pickupRelation) => $pickupRelation->where('barangay_id', $barangayId),
+                        'student' => fn ($studentRelation) => $studentRelation->withTrashed()->where('barangay_id', $barangayId),
+                        'pickupPoint' => fn ($pickupRelation) => $pickupRelation->withTrashed()->where('barangay_id', $barangayId),
                     ]),
             ])
             ->withCount([
@@ -361,9 +610,9 @@ class AdminTripHistoryController extends Controller
         }
 
         return StudentWaitingState::with([
-            'student' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-            'pickupPoint' => fn ($relation) => $relation->where('barangay_id', $barangayId),
-            'driver' => fn ($relation) => $relation->where('barangay_id', $barangayId),
+            'student' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+            'pickupPoint' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
+            'driver' => fn ($relation) => $relation->withTrashed()->where('barangay_id', $barangayId),
         ])
             ->where('barangay_id', $barangayId)
             ->whereIn('trip_id', $trips->pluck('id'))
