@@ -71,7 +71,7 @@ A school transportation monitoring and management system built with Laravel. The
 
 #### Live Bus Tracking & Route Map
 
-<img width="1766" height="836" alt="Screenshot 2026-09-22 231606" src="https://github.com/user-attachments/assets/d318f558-1175-43e8-b78b-87867aa2e037" />
+<img width="1792" height="897" alt="Screenshot 2026-09-19 195225" src="https://github.com/user-attachments/assets/e42deab0-b997-4eaa-bacc-8d3e4a84690d" />
 
 
 #### Dynamic QR Boarding Pass
