@@ -330,6 +330,42 @@ it('shows the reusable qr inside the existing web my qr page', function () {
             ->exists())->toBeTrue();
 });
 
+it('keeps the web qr page available when a reusable credential cannot be decrypted', function () {
+    $context = mobileQrBoardingContext();
+    $credential = StudentReusableQrCredential::create([
+        'barangay_id' => $context['barangay']->id,
+        'student_id' => $context['student']->id,
+        'token_hash' => StudentReusableQrCredential::hashToken(str_repeat('a', 64)),
+        'encrypted_token' => 'invalid-encrypted-token',
+        'revoked_at' => null,
+    ]);
+
+    $this->actingAs($context['studentUser'])
+        ->get(route('student.qr.index'))
+        ->assertOk()
+        ->assertSee('Your saved reusable QR could not be displayed.')
+        ->assertSee('The saved reusable QR cannot be displayed.')
+        ->assertSee('action="'.route('student.qr.reusable.replace').'"', false)
+        ->assertDontSee('DecryptException');
+
+    expect($credential->fresh()->encrypted_token)->toBe('invalid-encrypted-token')
+        ->and($credential->fresh()->revoked_at)->toBeNull();
+
+    $this->actingAs($context['studentUser'])
+        ->post(route('student.qr.reusable.replace'))
+        ->assertRedirect(route('student.qr.index'))
+        ->assertSessionHas('success', 'Reusable QR replaced. The previous QR is no longer valid.');
+
+    $replacement = $credential->fresh();
+
+    expect($replacement->encrypted_token)
+        ->not->toBe('invalid-encrypted-token')
+        ->and(strlen($replacement->token()))->toBe(64)
+        ->and(AuditLog::where('student_id', $context['student']->id)
+            ->where('action_type', 'student_reusable_qr_replaced')
+            ->exists())->toBeTrue();
+});
+
 it('boards once per active trip with a reusable qr and allows it on a later trip', function () {
     $context = mobileQrBoardingContext();
     $dynamicToken = mobileQrBoardingToken($context['barangay']->id, $context['student']->id);

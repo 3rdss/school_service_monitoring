@@ -7,9 +7,11 @@ use App\Models\StudentQrToken;
 use App\Models\Bus;
 use App\Models\AuditLog;
 use App\Services\ReusableQrCredentialService;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -43,6 +45,8 @@ class StudentQrController extends Controller
 
         $activeQrToken = null;
         $reusableQrCredential = null;
+        $reusableQrToken = null;
+        $reusableQrNeedsReplacement = false;
 
         if ($student->status === 'approved' && $student->is_approved) {
             StudentQrToken::where('student_id', $student->id)
@@ -62,9 +66,30 @@ class StudentQrController extends Controller
                 ->first();
 
             $reusableQrCredential = $reusableQrService->activeFor($student);
+
+            if ($reusableQrCredential) {
+                try {
+                    $reusableQrToken = $reusableQrCredential->token();
+                } catch (DecryptException) {
+                    Log::warning('A reusable QR credential could not be decrypted.', [
+                        'credential_id' => $reusableQrCredential->id,
+                        'student_id' => $student->id,
+                    ]);
+
+                    $reusableQrCredential = null;
+                    $reusableQrNeedsReplacement = true;
+                }
+            }
         }
 
-        return view('student.qr.index', compact('student', 'activeQrToken', 'reusableQrCredential', 'studentDashboardUrl'));
+        return view('student.qr.index', compact(
+            'student',
+            'activeQrToken',
+            'reusableQrCredential',
+            'reusableQrToken',
+            'reusableQrNeedsReplacement',
+            'studentDashboardUrl',
+        ));
     }
 
     public function refresh(): RedirectResponse

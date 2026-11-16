@@ -30,6 +30,64 @@ A school transportation monitoring and management system built with Laravel. The
 - Vite, Node.js, and npm
 - Firebase/Firestore for the selected live-tracking functionality
 
+## Screenshots
+
+Replace each `YOUR_IMAGE_URL_HERE` placeholder with the corresponding GitHub image URL after uploading sanitized screenshots.
+
+### Public Portal
+
+#### Landing Page
+
+![Public Portal - Landing Page](YOUR_IMAGE_URL_HERE)
+
+#### Mobile App Access & QR Download
+
+![Public Portal - Mobile App Access and QR Download](YOUR_IMAGE_URL_HERE)
+
+### Company Admin Portal
+
+#### Control Center
+
+![Company Admin Portal - Control Center](YOUR_IMAGE_URL_HERE)
+
+#### Management Modules
+
+![Company Admin Portal - Management Modules](YOUR_IMAGE_URL_HERE)
+
+#### System Tools
+
+![Company Admin Portal - System Tools](YOUR_IMAGE_URL_HERE)
+
+### Student Portal
+
+#### Student Dashboard
+
+![Student Portal - Student Dashboard](YOUR_IMAGE_URL_HERE)
+
+#### Live Bus Tracking & Route Map
+
+![Student Portal - Live Bus Tracking and Route Map](YOUR_IMAGE_URL_HERE)
+
+#### Dynamic QR Boarding Pass
+
+![Student Portal - Dynamic QR Boarding Pass](YOUR_IMAGE_URL_HERE)
+
+### Driver Portal
+
+#### Driver Dashboard & Trip Controls
+
+![Driver Portal - Driver Dashboard and Trip Controls](YOUR_IMAGE_URL_HERE)
+
+#### QR Scanner & Manual Fallback
+
+![Driver Portal - QR Scanner and Manual Fallback](YOUR_IMAGE_URL_HERE)
+
+### Parent Portal
+
+#### Parent Dashboard (Child Monitoring)
+
+![Parent Portal - Parent Dashboard (Child Monitoring)](YOUR_IMAGE_URL_HERE)
+
 ## Local development
 
 ### Requirements

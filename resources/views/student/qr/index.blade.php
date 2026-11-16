@@ -205,6 +205,12 @@
                     </div>
                 @endif
 
+                @if ($reusableQrNeedsReplacement)
+                    <div class="alert alert-warning shadow-sm">
+                        Your saved reusable QR could not be displayed. It may still work if you have a saved copy. Replacing it will immediately disable the previous QR.
+                    </div>
+                @endif
+
                 <div class="card student-qr-card border-0">
                     <div class="card-body p-4">
                         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-start gap-3 mb-4">
@@ -314,6 +320,25 @@
                                             </div>
                                         </div>
                                 </div>
+                            @elseif ($reusableQrNeedsReplacement)
+                                <div class="student-qr-panel p-4">
+                                    <div class="fw-bold mb-1">The saved reusable QR cannot be displayed.</div>
+                                    <div class="text-muted small mb-3">If you still have a saved copy, it may continue to work. Replace it only when you are ready to invalidate the previous QR.</div>
+                                    <form action="{{ route('student.qr.reusable.replace') }}" method="POST" data-submit-guard="true">
+                                        @csrf
+                                        <span class="d-none" data-confirm-record-name>Reusable QR credential</span>
+                                        <button type="button" class="btn btn-outline-danger student-reusable-replace-action"
+                                            data-destructive-confirmation
+                                            data-confirm-title="Replace Reusable QR?"
+                                            data-confirm-description="After a successful replacement, your previous reusable QR will no longer work. Dynamic QR tokens are separate and remain unchanged."
+                                            data-confirm-record-label="Credential"
+                                            data-confirm-label="Replace Reusable QR"
+                                            data-confirm-submitting-text="Replacing...">
+                                            Replace Reusable QR
+                                        </button>
+                                        <button type="submit" class="d-none" data-confirm-original-submit data-submitting-text="Replacing..." tabindex="-1" aria-hidden="true">Replace Reusable QR</button>
+                                    </form>
+                                </div>
                             @else
                                 <div class="student-qr-panel p-4">
                                     <div class="fw-bold mb-1">No reusable QR generated yet.</div>
@@ -379,7 +404,7 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 new QRCode(document.getElementById('studentReusableQrCode'), {
-                    text: @json($reusableQrCredential->token()),
+                    text: @json($reusableQrToken),
                     width: 220,
                     height: 220
                 });
