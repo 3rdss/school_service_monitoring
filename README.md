@@ -32,61 +32,72 @@ A school transportation monitoring and management system built with Laravel. The
 
 ## Screenshots
 
-Replace each `YOUR_IMAGE_URL_HERE` placeholder with the corresponding GitHub image URL after uploading sanitized screenshots.
 
 ### Public Portal
 
 #### Landing Page
 
-![Public Portal - Landing Page](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="972" alt="Screenshot 2026-11-16 115649" src="https://github.com/user-attachments/assets/50fe8037-8f7e-4240-b0dc-d461e267886d" />
+
 
 #### Mobile App Access & QR Download
 
-![Public Portal - Mobile App Access and QR Download](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="972" alt="Screenshot 2026-11-16 115640" src="https://github.com/user-attachments/assets/10b8b738-bdb5-4534-b1fa-3de7b259731e" />
+
 
 ### Company Admin Portal
 
 #### Control Center
 
-![Company Admin Portal - Control Center](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="972" alt="Screenshot 2026-11-16 120655" src="https://github.com/user-attachments/assets/c2d74129-eef7-46f6-ba5f-6d7f30f7c16c" />
+
 
 #### Management Modules
 
-![Company Admin Portal - Management Modules](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="987" alt="Screenshot 2026-11-16 120703" src="https://github.com/user-attachments/assets/fd843be2-42b8-4c38-8e75-49f52a55f8ab" />
+
 
 #### System Tools
 
-![Company Admin Portal - System Tools](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="980" alt="Screenshot 2026-11-16 120739" src="https://github.com/user-attachments/assets/c5ef11db-3ccf-40ee-b660-03e9ec852723" />
+
 
 ### Student Portal
 
 #### Student Dashboard
 
-![Student Portal - Student Dashboard](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="981" alt="Screenshot 2026-11-16 122721" src="https://github.com/user-attachments/assets/aaa098bf-abac-4921-8461-4d1f6cc8065b" />
+
 
 #### Live Bus Tracking & Route Map
 
-![Student Portal - Live Bus Tracking and Route Map](YOUR_IMAGE_URL_HERE)
+<img width="1766" height="836" alt="Screenshot 2026-09-22 231606" src="https://github.com/user-attachments/assets/d318f558-1175-43e8-b78b-87867aa2e037" />
+
 
 #### Dynamic QR Boarding Pass
 
-![Student Portal - Dynamic QR Boarding Pass](YOUR_IMAGE_URL_HERE)
+<img width="1902" height="983" alt="Screenshot 2026-11-16 132241" src="https://github.com/user-attachments/assets/2d6bc324-957a-434a-8370-c468a54ae65b" />
+
+
 
 ### Driver Portal
 
 #### Driver Dashboard & Trip Controls
 
-![Driver Portal - Driver Dashboard and Trip Controls](YOUR_IMAGE_URL_HERE)
+<img width="1917" height="982" alt="Screenshot 2026-11-16 133037" src="https://github.com/user-attachments/assets/b4e1ffa4-bf99-41c9-8629-10b33b6d3052" />
+
 
 #### QR Scanner & Manual Fallback
 
-![Driver Portal - QR Scanner and Manual Fallback](YOUR_IMAGE_URL_HERE)
+<img width="1900" height="973" alt="Screenshot 2026-11-16 133136" src="https://github.com/user-attachments/assets/00dfd81f-d50f-4612-894c-f790fd532bfe" />
+
 
 ### Parent Portal
 
 #### Parent Dashboard (Child Monitoring)
 
-![Parent Portal - Parent Dashboard (Child Monitoring)](YOUR_IMAGE_URL_HERE)
+<img width="1905" height="975" alt="Screenshot 2026-11-16 133404" src="https://github.com/user-attachments/assets/0a4ba904-a2df-4f0b-9136-aad5037c45b7" />
+
 
 ## Local development
 
