@@ -87,6 +87,16 @@ A school transportation monitoring and management system built with Laravel. The
 <img width="1917" height="982" alt="Screenshot 2026-11-16 133037" src="https://github.com/user-attachments/assets/b4e1ffa4-bf99-41c9-8629-10b33b6d3052" />
 
 
+#### Live Bus Tracking & Route Map
+
+<img width="2400" height="1792" alt="Driver_maps" src="https://github.com/user-attachments/assets/4830c075-c200-4c64-9963-278edd85d637" />
+
+
+#### Real-Time Student Wait Requests
+
+<img width="1697" height="796" alt="wait_request" src="https://github.com/user-attachments/assets/74c07f7f-767e-4a72-b6a3-4c9a6c1a004d" />
+
+
 #### QR Scanner & Manual Fallback
 
 <img width="1900" height="973" alt="Screenshot 2026-11-16 133136" src="https://github.com/user-attachments/assets/00dfd81f-d50f-4612-894c-f790fd532bfe" />
@@ -97,6 +107,13 @@ A school transportation monitoring and management system built with Laravel. The
 #### Parent Dashboard (Child Monitoring)
 
 <img width="1905" height="975" alt="Screenshot 2026-11-16 133404" src="https://github.com/user-attachments/assets/0a4ba904-a2df-4f0b-9136-aad5037c45b7" />
+
+
+#### Live Bus Tracking & Route Map
+
+<img width="2752" height="1536" alt="Parent_LIve_Tracking" src="https://github.com/user-attachments/assets/1faeed06-e8c9-4b17-859a-345afe79913d" />
+
+
 
 
 ## Local development
